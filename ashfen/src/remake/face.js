@@ -84,9 +84,8 @@ function form(x, y, z) {
   if (z > 0) {
     d = join(d, rod(a, y, z, [16, 109, 86], [58, 114, 56], 4, 0), 24);                // brow ridge
     d = scoop(d, egg(a, y, z, 34, 98.5, 101, 20, 9, 12), 10);                       // eye socket
-    d = scoop(d, egg(a, y, z, 66, 95, 68, 13, 9, 16), 12);                           // and its outer corner, or the eye swells past the brow when he turns
     d = scoop(d, egg(a, y, z, 14, 101, 104, 6, 6, 8), 10);                            // the hollow by the bridge of the nose
-    d = join(d, egg(a, y, z, 34, 80, 50, 29, 30, 34), 26);                            // cheekbone, a swelling and no more
+    d = join(d, egg(a, y, z, 32, 84, 50, 23, 30, 29), 22);                            // cheekbone, a swelling and no more
     // the nose: a straight ridge, a small tip, and wings no wider than they must be
     let nose = (z - RIDGE(y) + WALL(y) * (sqrt(a * a + 7) - 2.646)) * 0.55;
     nose = join(nose, egg(a, y, z, 7, 50, 101, 4.2, 5, 7), 4);
@@ -96,7 +95,8 @@ function form(x, y, z) {
     d = join(d, nose, mix(6, 14, clamp((y - 62) / 28) * clamp(a / 9)));                          // running into the cheek softly up by the eyes
     d = scoop(d, egg(a, y, z, 4.4, 45.5, 105, 1.7, 2, 3.6), 1.5);                     // nostril
     // the lips, one over the other, following the teeth back to the corners. PARTING is where they meet
-    const lips = min(rod(a, y, z, [0, 32.6, 99.8], [26, 25.8, 82], 3.1, 0.6), rod(a, y, z, [0, 25.6, 98.6], [24, 24.2, 82], 3.2, 0.6));
+    // They are rounded over the middle, or the mouth has a corner in it at three-quarter
+    const m = hypot(a, 7) - 7, lips = min(rod(m, y, z, [0, 32.6, 99.8], [20, 25.8, 82], 3.1, 0.6), rod(m, y, z, [0, 25.6, 98.6], [18, 24.2, 82], 3.2, 0.6));
     d = join(d, lips, 6);
   }
   return d;
