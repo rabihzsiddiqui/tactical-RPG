@@ -105,7 +105,7 @@ export function tousled({ mat, seed = 7, floor = 1.535 }) {
     [0.024, 1.806, 0.053, 1.768, 0.08, 1.675, 0.003], [0.036, 1.8, 0.058, 1.76, 0.066, 1.708, 0.0021],
   ]) {
     const off = (x, y, d) => { const q = V(x, y, 0).sub(SKULL.c).divide(SKULL.r); return SKULL.c.z + SKULL.r.z * Math.sqrt(Math.max(0.04, 1 - q.x * q.x - q.y * q.y)) + d; };
-    const c = new THREE.CatmullRomCurve3([V(x0, y0, off(x0, y0, 0.012)), V(x1, y1, off(x1, y1, 0.02)), V((x1 + x2) / 2 * 1.02, (y1 + y2) / 2, off((x1 + x2) / 2, (y1 + y2) / 2, 0.02)), V(x2, y2, off(x2, y2, 0.018))]);
+    const c = new THREE.CatmullRomCurve3([V(x0, y0, off(x0, y0, 0.008)), V(x1, y1, off(x1, y1, 0.012)), V((x1 + x2) / 2 * 1.02, (y1 + y2) / 2, off((x1 + x2) / 2, (y1 + y2) / 2, 0.012)), V(x2, y2, off(x2, y2, 0.012))]);
     blade(c.getPoints(N), w, 0, x0 * 9);
   }
 

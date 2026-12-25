@@ -37,6 +37,8 @@ const KIND = { cloth: 0, skin: 1, metal: 2, hair: 3 };
    o.gild       a mask from chasing(): white takes o.gilt instead of o.color
    o.drawn      skin only: the map is a finished drawing, so light it gently
                 and keep the shadow a warm wash instead of a dark mass
+   o.crease     where the ink pass should find a fold too fine to model: see
+                CREASES in paint.js
    o.facing     with drawn: the way the head points in the world, kept up to
                 date by its owner
    o.lining     colour of the back faces, for capes
@@ -56,6 +58,7 @@ export function inkMaterial(o) {
   if (o.normalScale) m.normalScale.setScalar(o.normalScale);
   const flash = { value: new THREE.Color(0, 0, 0) };
   m.userData.flash = flash;
+  m.userData.crease = o.crease || null;
   const col = (c) => ({ value: new THREE.Color(c ?? 0xffffff) });
   m.defines = {
     ...m.defines,

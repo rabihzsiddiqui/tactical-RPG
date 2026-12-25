@@ -8,7 +8,7 @@
 
    There are no lines drawn on the shape. Contours come from the ink pass in
    paint.js, which finds them for whatever angle he is seen from. Only what
-   is colour and not form is painted: brows, lashes, eyes, the mouth.
+   is colour and not form is painted: brows, lashes, eyes, a tint on the lips.
 
    Millimetres from the head bone: x to his left, y up, z forward. The lash
    line is at y 99, the point of the chin at -19, the crown at 225. */
@@ -53,15 +53,18 @@ const rod = (x, y, z, a, b, ra, rb) => {
 /* the face as a wedge, an ellipse at every height: half its width, and how
    far forward it comes. FORE is his profile, brow to chin, less the nose
    and lips. There are no lumps for chin or cheeks: that way the jaw is one
-   clean run from the ear, and the cheek one plane down to it. */
+   clean run from the ear, and the cheek one plane down to it.
+   MUZZLE is how much of FORE belongs to the teeth: the front of the face is
+   bowed out by that, so the mouth wraps round it and has a side. */
 const WIDE = through([[-22, 22], [-16, 29.5], [-8, 39.5], [4, 51], [15, 59], [28, 66], [45, 71.5], [62, 74.5], [84, 76], [104, 75], [122, 72], [150, 60]]);
-const FORE = through([[-24, 84], [-18, 90.5], [-12, 94.5], [-4, 96.5], [8, 97.5], [18, 98.5], [30, 100.5], [42, 100], [62, 97], [84, 95], [100, 95], [112, 97], [124, 95], [140, 86], [160, 66]]);
+const FORE = through([[-24, 84], [-18, 90.5], [-12, 94.5], [-4, 96.5], [8, 97.5], [18, 98.5], [30, 100.5], [42, 100], [62, 97], [84, 95], [100, 96], [112, 96], [124, 93.5], [140, 86.5], [160, 68]]);
+const MUZZLE = (y) => 9 * bell(y - 28, 34);
 /* the lower edge of the jaw, going forward from under the ear to the chin */
 const JAW = through([[-26, 62], [-16, 43], [-4, 25], [10, 9], [28, -1], [50, -9.5], [74, -16.8], [92, -20.5]]);
 
 /* the ridge of the nose, dead straight from between the brows to the tip,
    and how steeply its sides fall away */
-const RIDGE = through([[40, 127], [50, 126], [53.5, 125.2], [58, 123], [77, 111.4], [92, 101.4], [100, 97], [108, 96.5]]);
+const RIDGE = through([[40, 127], [50, 126], [53.5, 125.2], [58, 123], [77, 111.4], [92, 102.4], [100, 98.6], [108, 97.4]]);
 const WALL = through([[42, 1.5], [56, 1.85], [80, 1.9], [100, 1.35]]);
 
 function form(x, y, z) {
@@ -70,12 +73,13 @@ function form(x, y, z) {
   let d = egg(a, y, z, 0, 133, 2, 75, 92, 91);
   // the wedge of the face, and the plane under the jaw that cuts it off
   const Y = clamp(y, -30, 160), s = a / (r + 1e-6), c = z / (r + 1e-6);
-  let face = (r - 1 / hypot(s / WIDE(Y), c / (z > 0 ? FORE(Y) : 34))) * 0.88;
+  const teeth = z > 0 ? MUZZLE(Y) : 0;
+  let face = (r - 1 / hypot(s / WIDE(Y), c / (z > 0 ? FORE(Y) - teeth : 34)) - teeth * bell(a, 21)) * 0.88;
   face = both(face, (JAW(z) - y) * 0.9, 10);
   d = join(d, both(face, y - 138, 30), 16);
 
   if (z > 0) {
-    d = join(d, rod(a, y, z, [8, 108, 93], [58, 114, 58], 5, 0), 18);                // brow ridge
+    d = join(d, rod(a, y, z, [16, 109, 86], [58, 114, 56], 4, 0), 24);                // brow ridge
     d = scoop(d, egg(a, y, z, 34, 98.5, 101, 20, 9, 12), 10);                       // eye socket
     d = scoop(d, egg(a, y, z, 14, 101, 104, 6, 6, 8), 10);                            // the hollow by the bridge of the nose
     d = join(d, egg(a, y, z, 34, 80, 50, 29, 30, 34), 26);                            // cheekbone, a swelling and no more
@@ -87,12 +91,14 @@ function form(x, y, z) {
     nose = both(nose, max((y - 108) * 0.8, 80 - z), 10);
     d = join(d, nose, mix(6, 14, clamp((y - 62) / 28)));                          // running into the cheek softly up by the eyes
     d = scoop(d, egg(a, y, z, 4.4, 45.5, 105, 1.7, 2, 3.6), 1.5);                     // nostril
-    // lips, barely there
-    d = join(d, rod(a, y, z, [0, 32.6, 99.4], [23, 29.6, 93], 2.6, 0.6), 7);
-    d = join(d, rod(a, y, z, [0, 25, 97.6], [19, 27.4, 93.6], 3.2, 0.8), 7);
+    // the lips, one over the other, following the teeth back to the corners. PARTING is where they meet
+    const lips = min(rod(a, y, z, [0, 32.6, 99.8], [26, 25.8, 82], 3.1, 0.6), rod(a, y, z, [0, 25.6, 98.6], [24, 24.2, 82], 3.2, 0.6));
+    d = join(d, lips, 6);
   }
   return d;
 }
+
+const PARTING = through([[0, 29.1], [4, 29.3], [14, 27.9], [27, 24.4]]);
 
 /* the eye is let into the skin a little, so the lid stands proud of it */
 const LID = through([[19, 94.2], [27, 96.8], [38, 98.9], [51, 100.3], [63, 100.7]]);
@@ -126,6 +132,27 @@ const tiltAt = through([[0, -1.52], [0.12, -0.98], [0.3, -0.55], [0.72, 0.62], [
 const SHEET = { x0: -80, x1: 80, y0: -30, y1: 130 }, PX = 2048;
 const uvOf = (x, y, z) => (z > 30 ? [clamp((x - SHEET.x0) / 160), clamp((y - SHEET.y0) / 160)] : [x < 0 ? 0 : 1, clamp((y - SHEET.y0) / 160)]);
 
+/* where the lips part, as a crease for the ink pass (see CREASES in
+   paint.js). White is skin that tips up, black skin that tips down, and
+   the line goes where they meet. It thins out to the corners of the mouth. */
+function parting() {
+  const N = 1024, mm = N / 160, col = (x) => (x - SHEET.x0) * mm, row = (y) => N - (y - SHEET.y0) * mm;
+  return texture(canvas(N, N, (g) => {
+    g.fillStyle = "rgb(128,128,128)";
+    g.fillRect(0, 0, N, N);
+    const fold = (line, wide, tall, deep) => {
+      const x0 = Math.floor(col(-wide)), y0 = Math.floor(row(line(0) + tall)), w = 2 * (N / 2 - x0), h = Math.ceil(2.4 * tall * mm), im = g.getImageData(x0, y0, w, h);
+      for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+        const x = abs((x0 + i + 0.5) / mm + SHEET.x0), off = (N - y0 - j - 0.5) / mm + SHEET.y0 - line(x);
+        const tip = deep(x / wide) * -Math.sign(off) * clamp(1 - abs(off) / tall), k = (j * w + i) * 4;
+        im.data[k] = im.data[k + 1] = im.data[k + 2] = 128 + 127 * tip;
+      }
+      g.putImageData(im, x0, y0);
+    };
+    fold(PARTING, 27, 8, (t) => sqrt(clamp(1 - t * t * t)));
+  }), { srgb: false });
+}
+
 function paint({ skin, ink }) {
   return texture(canvas(PX, PX, (g) => {
     g.fillStyle = skin;
@@ -147,7 +174,7 @@ function paint({ skin, ink }) {
     const line = "#4a2418", rust = "#8a3f28";
     for (const s of [1, -1]) {
       const at = (p) => p.map(([x, y, w]) => [x * s, y, w]);
-      wash(at([[19, 99, 2], [38, 104, 4.2], [62, 108, 3.6]]), rust, 0.4);                  // under the brow
+      wash(at([[17, 97.5, 0.5], [26, 101, 3], [40, 104.8, 4], [56, 107.6, 3], [70, 109.6, 0.2]]), rust, 0.4);                  // under the brow
       wash(at([[26, 91, 1], [44, 91.6, 2.2], [61, 97.6, 1]]), rust, 0.2);                   // under the eye
       // the eye, filled to the lids
       g.fillStyle = "#cdb394"; g.beginPath();
@@ -161,11 +188,10 @@ function paint({ skin, ink }) {
       stroke(at([[29, 92.3, 0.1], [41, 92.8, 0.5], [53, 95.5, 0.8], [62, 99.8, 0.4]]), line);                                       // lower
       stroke(at([[25, 100.4, 0.2], [40, 104.4, 0.5], [62, 106.2, 0.2]]), line, 0.75);                                                    // the fold of the lid
       // the brow: a straight heavy bar, blunt by the nose, running out to a point
-      stroke(at([[11.5, 101.8, 1], [15.5, 104.4, 3.5], [28, 108.2, 4.1], [43, 111.8, 3.6], [57, 114.4, 2.4], [73, 116, 0.3]]), ink);
+      stroke(at([[11, 102.4, 0.2], [13, 103.4, 1.9], [18, 105.2, 3.3], [29, 108.5, 3.9], [43, 111.8, 3.4], [58, 114.4, 2.1], [75, 116.4, 0.1]]), ink);
     }
-    // the mouth, level and shut
-    stroke([[-24, 28, 0.1], [-14, 28.9, 0.7], [-4, 29.4, 0.95], [0, 29.1, 0.9], [4, 29.4, 0.95], [14, 28.9, 0.7], [24, 28, 0.1]], ink);
-    wash([[-14, 25.5, 1], [0, 24.6, 3], [14, 25.5, 1]], "#b0664a", 0.35);
+    // the lips have a little colour and no line: that is parting()'s
+    wash([[-14, 25.5, 1], [0, 24.6, 3], [14, 25.5, 1]], "#a8664a", 0.22);
     wash([[-10, 18.5, 0.5], [0, 17.6, 2], [10, 18.5, 0.5]], rust, 0.5);
   }));
 }
@@ -196,11 +222,11 @@ function ear(side, place) {
 }
 
 /* at: where the head bone is, in the bind pose.
-   make(map): the skin material for a painted texture.
+   make(map, crease): the skin material for a painted texture.
    Gives back { head, face }: everything to fix to the head bone, and the
    one mesh of it that a circlet can be fitted to. */
 export function carve({ at, make, skin, ink }) {
-  const mat = make(paint({ skin, ink })), head = new THREE.Group();
+  const mat = make(paint({ skin, ink }), parting()), head = new THREE.Group();
   const place = (p) => [p[0] / 1000 + at.x, p[1] / 1000 + at.y, p[2] / 1000 + at.z];
   // one half is sculpted and the other is its reflection
   const half = new Map();

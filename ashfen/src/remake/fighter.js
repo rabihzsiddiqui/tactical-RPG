@@ -315,7 +315,7 @@ const WARDROBE = {
       for (const [bone, piece] of fullPlate(m, { body, legs }, bones)) f.bolt(bone, piece, ...piece.position.toArray());
       cut(body, (v) => v.z > -0.05 || v.y < 1.42);   // and his shoulder blades came up through the shoulder plates
       const at = bones.Head.getWorldPosition(V(0, 0, 0)), pale = (o) => ink({ kind: "skin", drawn: true, facing: f.facing, ...o });
-      const { head, face } = carve({ at, skin: "#cb9f79", ink: "#1a0f0d", make: (map) => pale({ map }) });
+      const { head, face } = carve({ at, skin: "#cb9f79", ink: "#1a0f0d", make: (map, crease) => pale({ map, crease }) });
       f.rig.add(neck({ bones: [bones.neck_01, bones.Head], foot: bones.neck_01.getWorldPosition(V(0, 0, 0)), at, make: (map) => pale({ map }), skin: "#c89a73" }));
       f.bolt("Head", head);
       f.bolt("Head", tousled({ mat: ink({ kind: "hair", color: 0x282226, shade: 0x352f48 }) }));
