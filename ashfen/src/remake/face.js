@@ -64,11 +64,13 @@ const MUZZLE = (y) => 9 * bell(y - 28, 34);
 /* the lower edge of the jaw, going forward from under the ear to the chin */
 const JAW = through([[-26, 62], [-16, 43], [-4, 25], [10, 9], [28, -1], [50, -9.5], [74, -16.8], [92, -20.5]]);
 
-/* the ridge of the nose, dead straight from between the brows to the tip.
-   It meets the forehead at a point above the eyes, and the brow starts there.
-   WALL is how steeply its sides fall away. */
-const RIDGE = through([[40, 127], [50, 126], [53.5, 125.2], [58, 122.4], [77, 112], [92, 103.6], [111, 93], [118, 89]]);
+/* the ridge of the nose. It meets the forehead at a point above the eyes,
+   where the brow starts, and is hollowed very slightly on its way down to the
+   tip. WALL is how steeply its sides fall away. */
+const RIDGE = through([[40, 128], [50, 127.4], [53.5, 126], [58, 122.6], [64, 118.6], [72, 113.8], [82, 108.3], [92, 102.9], [111, 93], [118, 89]]);
 const WALL = through([[42, 1.5], [56, 1.85], [80, 1.9], [100, 1.35]]);
+/* its underside, going forward from the lip to the tip: how low it is */
+const KEEL = through([[94, 42.4], [102, 43], [109, 44.4], [115, 46.5], [120.8, 49.7], [125, 53.8], [128, 58.4]]);
 
 function form(x, y, z) {
   const a = abs(x), r = hypot(x, z);
@@ -90,9 +92,10 @@ function form(x, y, z) {
     let nose = (z - RIDGE(y) + WALL(y) * (sqrt(a * a + 7) - 2.646)) * 0.55;
     nose = join(nose, egg(a, y, z, 7, 50, 101, 4.2, 5, 7), 4);
     nose = both(nose, a - 14, 5);
-    nose = both(nose, (42 + (z - 97) * 0.4 - y) * 0.9, 3);                      // cut off underneath, rising to the tip
+    nose = both(nose, (KEEL(z) - y) * 0.75, 3);                                  // cut off underneath, in a curve from the tip to the lip
     nose = both(nose, max((y - 116) * 0.8, 80 - z), 4);
-    d = join(d, nose, mix(6, 14, clamp((y - 62) / 28) * clamp(a / 9)));                          // running into the cheek softly up by the eyes
+    // softest up by the eyes, where it runs into the cheek, and next where it turns down into the lip
+    d = join(d, nose, mix(mix(9, 12, clamp((56 - y) / 10) * clamp(1.5 - a / 6)), 14, clamp((y - 62) / 28) * clamp(a / 9)));
     d = scoop(d, egg(a, y, z, 4.4, 45.5, 105, 1.7, 2, 3.6), 1.5);                     // nostril
     // the lips, one over the other, following the teeth back to the corners. PARTING is where they meet
     // They are rounded over the middle, or the mouth has a corner in it at three-quarter
@@ -107,7 +110,7 @@ const PARTING = through([[0, 29.1], [4, 29.3], [14, 27.9], [27, 24.4]]);
 const FLANK = through([[43, 8.6], [47, 10.4], [54, 10], [66, 8.6], [80, 7.8], [90, 8.4], [97, 10.6], [103, 14.5]]);
 
 /* where the front of the nose ends and its underside begins */
-const UNDERSIDE = through([[0, 53], [4, 52], [8, 49.4], [11, 47]]);
+const UNDERSIDE = through([[0, 49], [4, 48.4], [8, 47], [11, 45.4]]);
 
 /* the eye is let into the skin a little, so the lid stands proud of it. Its
    corners are level: he looks down his nose at people, and from above the
@@ -118,7 +121,7 @@ const UNDER = through([[19, 95.8], [29, 94], [41, 93.4], [53, 94.2], [63, 96.5]]
 /* how far forward the eye comes. It is a ball, foremost at the iris, and its
    inner corner is set well back from that, or it shows white in front of the
    iris from the side */
-const EYEBALL = (a) => 88.5 - pow(a - 38, 2) / 38;
+const EYEBALL = (a) => 81 + 5.6 * bell(a - 38, 7);
 
 /* the skin along a ray from the middle of the head */
 const MIDDLE = [0, 62, 26];
