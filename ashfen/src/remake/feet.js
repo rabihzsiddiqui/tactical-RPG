@@ -5,7 +5,10 @@
    stood as high as its own soles need, and then, wherever a clip or a blend
    between two of them would still push a foot through the floor, the toes
    bend and the knee gives until it only touches. A blade that would cut into
-   the floor is lifted at the wrist. In the air none of this does anything. */
+   the floor is lifted at the wrist. In the air none of this does anything.
+
+   A foot can also be held on the print it stood in while the body goes away
+   from it, so that whoever springs off the floor is seen to push; see mark(). */
 
 import * as THREE from "three";
 
@@ -52,7 +55,7 @@ function ends(of, but) {
   return best.filter((b) => b.far > -Infinity).map((b) => b.at);
 }
 
-const toRig = new THREE.Matrix4(), m = new THREE.Matrix4(), t = V(0, 0, 0), to = V(0, 0, 0), dir = V(0, 0, 0), pole = V(0, 0, 0), knee = V(0, 0, 0), side = V(0, 0, 0);
+const toRig = new THREE.Matrix4(), m = new THREE.Matrix4(), t = V(0, 0, 0), to = V(0, 0, 0), dir = V(0, 0, 0), pole = V(0, 0, 0), knee = V(0, 0, 0), side = V(0, 0, 0), X = V(1, 0, 0);
 const hips = Q(), turn = Q();
 
 export class Feet {
@@ -60,6 +63,10 @@ export class Feet {
   constructor(rig, bones, weapon, blade) {
     this.rig = rig;
     this.hand = bones.hand_r;
+    this.pelvis = bones.pelvis;
+    this.leant = false; this.upright = Q();
+    this.push = null;   // see mark()
+    this.rest = V(0, 0, 0);   // where the clip alone would have his hips
     this.tilted = false; this.held = Q();
     this.arms = [[weapon, ends(weapon, blade)], [blade, ends(blade)]];   // the blade turns in the hilt, so it goes by itself
     this.stand = null;   // how far the clips have to be raised for this figure to stand on the floor. Until level() finds out, plant() leaves him as he was made
@@ -69,7 +76,7 @@ export class Feet {
       for (const p of heel) foot.worldToLocal(p);
       for (const p of toes) ball.worldToLocal(p);
       return {
-        joints, heel, toes, bent: false, was: joints.map(Q), turns: joints.map(Q), at: joints.map(() => V(0, 0, 0)),
+        joints, heel, toes, bent: false, print: { ball: V(0, 0, 0), ankle: V(0, 0, 0), foot: Q(), toe: Q() }, was: joints.map(Q), turns: joints.map(Q), at: joints.map(() => V(0, 0, 0)),
         across: V(-1, 0, 0).applyQuaternion(ball.getWorldQuaternion(Q()).invert()),   // the line the toes bend about
       };
     });
@@ -82,10 +89,26 @@ export class Feet {
   /* takes the pose he is in as standing on the floor */
   level() { this.rig.position.y = 0; this.rig.parent.updateMatrixWorld(true); this.stand = this.rig.parent.position.y - this.lowest(); }
 
+  /* Notes where his feet stand and gives them back, left then right. From
+     then until push is set to null, hip is where his hips are, whatever the
+     clip says, and lean how far his body tips forward from there; hold is how firmly each leg keeps to its print, from 0 to 1,
+     and tip how far that foot has come up on its toes, radians. A leg that
+     cannot reach its print any more stays stretched out toward it. */
+  mark() {
+    this.push = { hip: V(0, 0, 0).setFromMatrixPosition(this.pelvis.matrixWorld), lean: 0, hold: [1, 1], tip: [0, 0] };
+    return this.legs.map((l) => {
+      this.read(l);
+      const { ball, ankle, foot, toe } = l.print, [, , a, b] = l.at;
+      ankle.subVectors(a, b); foot.copy(l.turns[2]); toe.copy(l.turns[3]);
+      return ball.setFromMatrixPosition(l.joints[3].matrixWorld);
+    });
+  }
+
   /* gives the legs back as the clip had them. The mixer leaves alone what has
      not changed since its last frame, so this has to come before it runs */
   undo() {
     for (const l of this.legs) if (l.bent) { l.joints.forEach((b, i) => b.quaternion.copy(l.was[i])); l.bent = false; }
+    if (this.leant) { this.pelvis.quaternion.copy(this.upright); this.leant = false; }
     if (this.tilted) { this.hand.quaternion.copy(this.held); this.tilted = false; }
   }
 
@@ -93,28 +116,79 @@ export class Feet {
   plant() {
     const { rig } = this;
     this.undo();
-    rig.position.y = this.stand ?? 0;
+    rig.position.set(0, this.stand ?? 0, 0);
     rig.parent.updateMatrixWorld(true);
     if (this.stand === null) return;
-    // some clips hold him a few fingers' breadth up. Let him down, unless he is really leaving the ground, or has fallen on it
-    const { smoothstep } = THREE.MathUtils, over = Math.max(0, this.lowest()), hip = this.legs[0].joints[0].matrixWorld.elements[13];
-    const down = Math.min(this.stand, over * (1 - smoothstep(over, 0.07, 0.2)) * smoothstep(hip, 0.25, 0.5));
-    if (down > 0) { rig.position.y -= down; rig.parent.updateMatrixWorld(true); }
+    this.rest.setFromMatrixPosition(this.pelvis.matrixWorld);
+    if (this.push) this.reach(); else this.settle();
     let moved = this.tilt();
     for (const l of this.legs) moved = this.bend(l) || moved;
     if (moved) rig.parent.updateMatrixWorld(true);
   }
 
-  /* works in the rig's own space, where nothing is stretched */
+  settle() {
+    const { rig } = this;
+    // some clips hold him a few fingers' breadth up. Let him down, unless he is really leaving the ground, or has fallen on it
+    const { smoothstep } = THREE.MathUtils, over = Math.max(0, this.lowest()), hip = this.legs[0].joints[0].matrixWorld.elements[13];
+    const down = Math.min(this.stand, over * (1 - smoothstep(over, 0.07, 0.2)) * smoothstep(hip, 0.25, 0.5));
+    if (down > 0) { rig.position.y -= down; rig.parent.updateMatrixWorld(true); }
+  }
+
+  /* carries his hips to where push has them, and his feet toward their prints */
+  reach() {
+    const { rig, push } = this;
+    this.upright.copy(this.pelvis.quaternion); this.leant = true;
+    hips.setFromRotationMatrix(m.multiplyMatrices(toRig.copy(rig.matrixWorld).invert(), this.pelvis.parent.matrixWorld));
+    this.pelvis.quaternion.premultiply(hips).premultiply(turn.setFromAxisAngle(X, push.lean)).premultiply(hips.invert());
+    rig.parent.worldToLocal(to.copy(push.hip)); rig.parent.worldToLocal(t.copy(this.rest));
+    rig.position.add(to.sub(t));
+    rig.parent.updateMatrixWorld(true);
+    this.legs.forEach((l, i) => {
+      const hold = push.hold[i], { ball, ankle, foot, toe } = l.print, { at: [h, k, a], turns } = l;
+      if (hold <= 0) return;
+      this.read(l);
+      turn.setFromAxisAngle(X, push.tip[i]);
+      to.copy(ball).applyMatrix4(toRig).add(t.copy(ankle).applyQuaternion(turn));
+      to.sub(h).clampLength(0, (h.distanceTo(k) + k.distanceTo(a)) * 0.995).add(h);
+      to.lerpVectors(a, to, hold);
+      turns[2].slerp(hips.copy(turn).multiply(foot), hold);
+      turns[3].slerp(hips.copy(turn).multiply(toe), hold);
+      this.fold(l);
+    });
+    rig.parent.updateMatrixWorld(true);
+  }
+
+  /* The next two work in the rig's own space, where nothing is stretched.
+     read() finds where a leg's joints are and how they are turned */
+  read(l) {
+    toRig.copy(this.rig.matrixWorld).invert();
+    l.joints.forEach((b, i) => { m.multiplyMatrices(toRig, b.matrixWorld); l.at[i].setFromMatrixPosition(m); l.turns[i].setFromRotationMatrix(m); if (!l.bent) l.was[i].copy(b.quaternion); });
+    l.bent = true;
+  }
+
+  /* and fold() bends it so that the ankle comes to to. The hip stays where it
+     is, so the knee can only be in one place that is still in front */
+  fold({ joints, turns, at: [h, k, a] }) {
+    const thigh = h.distanceTo(k), shin = k.distanceTo(a);
+    hips.setFromRotationMatrix(m.multiplyMatrices(toRig, joints[0].parent.matrixWorld));
+    dir.subVectors(to, h);
+    const far = Math.min(thigh + shin - 1e-4, Math.max(Math.abs(thigh - shin) + 1e-4, dir.length()));
+    dir.normalize();
+    pole.subVectors(k, h); pole.addScaledVector(dir, -pole.dot(dir)).normalize();
+    const on = (thigh * thigh + far * far - shin * shin) / (2 * far);
+    knee.copy(h).addScaledVector(dir, on).addScaledVector(pole, Math.sqrt(Math.max(0, thigh * thigh - on * on)));
+    turns[0].premultiply(turn.setFromUnitVectors(k.clone().sub(h).normalize(), t.subVectors(knee, h).normalize()));
+    turns[1].premultiply(turn.setFromUnitVectors(a.clone().sub(k).normalize(), t.subVectors(to, knee).normalize()));
+    joints.forEach((b, i) => b.quaternion.copy(i ? turns[i - 1] : hips).invert().multiply(turns[i]));
+  }
+
+  /* lifts a foot out of the floor */
   bend(l) {
     const { joints, heel, toes, turns, at } = l, [, , foot, ball] = joints, { rig } = this;
     let lift = Math.max(0, -this.low(foot, heel)), flex = 0;
     if (!lift && this.low(ball, toes) >= 0) return false;
 
-    toRig.copy(rig.matrixWorld).invert();
-    joints.forEach((b, i) => { m.multiplyMatrices(toRig, b.matrixWorld); at[i].setFromMatrixPosition(m); turns[i].setFromRotationMatrix(m); l.was[i].copy(b.quaternion); });
-    hips.setFromRotationMatrix(m.multiplyMatrices(toRig, joints[0].parent.matrixWorld));
-    l.bent = true;
+    this.read(l);
 
     // the toes first, as far as they go, and the leg takes up what is left
     const tall = rig.scale.y, floor = (-rig.matrixWorld.elements[13] - lift) / tall;
@@ -126,21 +200,12 @@ export class Feet {
       else lift -= clear(FLEX) * tall;
     }
 
-    // hip and ankle are where they are, so the knee can only be in one place that is still in front
-    const [h, k, a] = at, thigh = h.distanceTo(k), shin = k.distanceTo(a);
-    to.copy(a); to.y += lift / tall;
-    dir.subVectors(to, h);
-    const far = Math.min(thigh + shin - 1e-4, Math.max(Math.abs(thigh - shin) + 1e-4, dir.length()));
-    dir.normalize();
-    pole.subVectors(k, h); pole.addScaledVector(dir, -pole.dot(dir)).normalize();
-    const on = (thigh * thigh + far * far - shin * shin) / (2 * far);
-    knee.copy(h).addScaledVector(dir, on).addScaledVector(pole, Math.sqrt(Math.max(0, thigh * thigh - on * on)));
-    turns[0].premultiply(turn.setFromUnitVectors(k.clone().sub(h).normalize(), t.subVectors(knee, h).normalize()));
-    turns[1].premultiply(turn.setFromUnitVectors(a.clone().sub(k).normalize(), t.subVectors(to, knee).normalize()));
+    to.copy(at[2]); to.y += lift / tall;
     turns[3].premultiply(turn.setFromAxisAngle(side, flex));
-    joints.forEach((b, i) => b.quaternion.copy(i ? turns[i - 1] : hips).invert().multiply(turns[i]));
+    this.fold(l);
     return true;
   }
+
   /* turns the hand until the lowest point of what it holds is clear */
   tilt() {
     if (Math.min(...this.arms.map(([o, points]) => this.low(o, points))) >= CLEAR) return false;

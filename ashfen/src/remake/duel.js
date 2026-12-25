@@ -7,33 +7,37 @@ import { ROSTER, makeUnit } from "../core/data.js";
 import { resolveAttack } from "../core/game.js";
 import { forecastOf } from "../core/combat.js";
 import { RISE } from "./fighter.js";
-import { tween, hitStop, resetTweens, easeOutCubic, easeInOutQuad } from "../view/anim.js";
+import { tween, hitStop, resetTweens, easeOutCubic, easeOutQuart, easeInOutQuad } from "../view/anim.js";
 import { playAttackHit, playCritHit, playMiss, playNoDamage, playDeath, playFinalHit, playVictory, playDefeat, playPlayerPhase, playEnemyPhase, playZoomIn } from "../view/audio.js";
 
 /* the two tiles of Ashfen Pass they stand on, a flat stretch of the road,
    so terrain favours neither */
 const SPOT = { kaelen: { x: 5, y: 7 }, garrick: { x: 6, y: 7 } };
 const easeOutQuad = (k) => 1 - (1 - k) * (1 - k);
+const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const wait = (ms) => tween(ms, () => {});
 
 /* how each of them swings. Times are in seconds into the clip: up to go he
    gathers himself where he stands, from go to at he crosses the ground, and
    at is the moment of contact. close is how near that brings him. The
    critical blow is a two metre leap of its own, so it starts part way over
-   and needs no dash. back is the spring home: how high, and how long. near
+   and needs no dash. back is the kick that sends him home: how far
+   he sinks before it, how long the sinking and the kick take in ms, how far
+   behind the kicking foot his hips are and how high when it leaves the floor,
+   how much he rises after that, and how far he slides on landing. near
    is his critical close-up: how far above the head bone to look, and the lens. */
 const SWING = {
   kaelen: {
     first: { clip: "Dash_Cut", go: 0.18, at: 0.33, close: 1.2, coil: 0.75, hold: 0.36, rot: -0.12 },
     again: { clip: "Sword_Regular_A", go: 0.12, at: 0.25, close: 1.3, coil: 0.7, hold: 0.34, rot: 0.5 },
     crit: { clip: "Sword_Regular_C", at: 0.66, close: 2.95, hold: 0.42, rot: 1.2 },
-    back: { high: 0.62, ms: 440 }, trail: 0xbcd8ff, ghost: 0x3f74ff, bolt: 0x5a86ff, near: [0.05, 13.4],
+    back: { sink: 0.14, coil: 110, kick: 130, off: [0.8, 0.8], high: 0.1, skid: 0.5 }, trail: 0xbcd8ff, ghost: 0x3f74ff, bolt: 0x5a86ff, near: [0.05, 13.4],
   },
   garrick: {
     first: { clip: "Sword_Attack", go: 0.24, at: 0.42, close: 1.42, coil: 0.8, hold: 0.4, rot: -0.8 },
     again: { clip: "Sword_Attack", go: 0.24, at: 0.42, close: 1.42, coil: 0.8, hold: 0.4, rot: -0.8 },
     crit: { clip: "Sword_Regular_C", at: 0.66, close: 3.4, hold: 0.42, rot: 1.2 },
-    back: { high: 0.3, ms: 470, heavy: true }, trail: 0xff8a4a, ghost: 0x9a2410, bolt: 0xff4a1c, near: [0.13, 20],
+    back: { sink: 0.16, coil: 130, kick: 170, off: [0.8, 0.8], high: 0.06, skid: 0.6, heavy: true }, trail: 0xff8a4a, ghost: 0x9a2410, bolt: 0xff4a1c, near: [0.13, 20],
   },
 };
 const GLARE = 660;   // how long the critical close-up lasts once he has looked up, ms
@@ -71,7 +75,7 @@ export function createDuel(stage, onChange, rng = Math.random) {
     };
     hp.kaelen = unit("kaelen").hp; hp.garrick = unit("garrick").hp;
     pop.length = 0; busy = quiet = false; over = null; fx.endTrail(); fx.calm();
-    for (const [k, f] of Object.entries(fighters)) { f.root.position.set(home[k], 0, 0); f.flash(0, 0, 0); f.idle(0); f.step(0.02); }
+    for (const [k, f] of Object.entries(fighters)) { f.root.position.set(home[k], 0, 0); f.flash(0, 0, 0); f.feet.push = null; f.idle(0); f.step(0.02); }
     emit();
   };
 
@@ -90,23 +94,55 @@ export function createDuel(stage, onChange, rng = Math.random) {
   /* leaves afterimages behind while something moves */
   const haunt = (f, ms, n, col, bright) => { let next = 0; return tween(ms, (k) => { if (k * n >= next && next < n) { next++; fx.ghost(f, col, 0.3, bright); } }); };
 
-  /* springs backward to where he came from. A leaping blow carries the body
-     away from its root, so the root is first brought up under it, at the
-     rate the new clip fades in. */
+  /* kicks himself back to where he came from. He sinks over the foot that
+     is nearest the enemy and drives off it: the foot stays on its print and
+     the leg opens out behind the push until it is straight, and only then
+     does he leave the floor, low and as fast as the leg threw him. He comes
+     down in a crouch, still moving, and slides the last of the way home. */
   async function springBack(k) {
-    const f = fighters[k], { high, ms, heavy } = SWING[k].back, s = Math.sign(home[k]), x0 = f.root.position.x, on = f.point("pelvis", to).x - x0;
-    fx.puff(x0 + on, 0, -s, 8);
-    f.play("NinjaJump_Start", { fade: 0.09, from: 0.04 });
-    haunt(f, ms * 0.7, 3, SWING[k].ghost, 0.55);
-    let landing = false;
-    await tween(ms, (t) => {
-      const a = Math.max(0, (t - 0.1) / 0.9);   // the push, before his feet leave the floor
-      f.root.position.x = x0 + on * Math.min(1, (t * ms) / 90) + (home[k] - x0 - on) * a;
-      f.root.position.y = high * 4 * a * (1 - a);
-      if (!landing && t * ms > ms - 130) { landing = true; f.play("NinjaJump_Land", { fade: 0.1, speed: 1.1 }); }
+    const f = fighters[k], { feet } = f, { sink, coil, kick, off, high, skid, heavy } = SWING[k].back, s = Math.sign(home[k]);
+    const { lerp, smoothstep, clamp } = THREE.MathUtils, land = home[k] - s * skid;
+    const prints = feet.mark().map((p) => p.x), near = prints[0] * s < prints[1] * s ? 0 : 1, far = 1 - near, { push } = feet;
+    const from = push.hip.clone(), low = V(prints[near] + s * 0.34, from.y - sink, from.z), up = V(prints[near] + s * off[0], off[1], from.z);
+    const pace = 2 * Math.abs(up.x - low.x) / kick;   // metres a millisecond, by the end of the push
+    const air = clamp(Math.abs(up.x - land) / pace, 150, 330), slid = 4 * skid / pace;
+    f.play("NinjaJump_Land", { fade: (coil + kick) / 1000, from: 0.1, speed: 0.12 });
+
+    /* one tween for all of it. Between two there is always a moment lost, and at this speed it shows as a hitch */
+    const once = [
+      [coil, () => stage.move(SHOTS.wide, 420)],
+      [coil + kick, () => {
+        fx.puff(prints[near], 0, -s, heavy ? 20 : 14);
+        fx.streak(prints[near], lerp(up.x, land, 0.7), SWING[k].trail);
+        stage.shake(heavy ? 0.6 : 0.4);
+        haunt(f, air, 3, SWING[k].ghost, 0.55);
+      }],
+      [coil + kick + air, () => { feet.push = null; f.now.timeScale = 0.9; stage.shake(heavy ? 0.6 : 0.3); }],
+      ...[0, 0.12, 0.24, 0.36, 0.48].map((t) => [coil + kick + air + t * slid, () => { for (const foot of ["ball_l", "ball_r"]) { f.point(foot, to); fx.puff(to.x, to.z, -s, heavy ? 5 : 3); } }]),
+    ];
+    const total = coil + kick + air + slid;
+    await tween(total, (all) => {
+      let t = all * total;
+      while (once.length && t >= once[0][0]) once.shift()[1]();
+      f.root.position.x = lerp(land, home[k], easeOutQuart(clamp((t - coil - kick - air) / slid, 0, 1)));   // his hips come to where this has them by themselves
+      if (!feet.push) return;
+      if (t < coil) { push.hip.lerpVectors(from, low, easeInOutQuad(t / coil)); return; }
+      t = (t - coil) / kick;
+      if (t < 1) {
+        push.hip.set(lerp(low.x, up.x, t * t), lerp(low.y, up.y, smoothstep(t, 0, 1)), low.z);
+        push.lean = -0.4 * smoothstep(t, 0.1, 1);   // his back opens with the leg
+        push.tip[near] = smoothstep(t, 0.3, 1);
+        push.tip[far] = 0.8 * smoothstep(t, 0.1, 0.8);
+        push.hold[far] = 1 - 0.5 * smoothstep(t, 0.6, 1);
+        return;
+      }
+      t = (t - 1) * kick / air;
+      push.hip.lerpVectors(up, feet.rest, t); push.hip.y += high * 4 * t * (1 - t);
+      push.lean = -0.4 * (1 - smoothstep(t, 0.3, 1));
+      push.tip[near] = 1; push.tip[far] = 0.8;
+      push.hold[near] = 1 - smoothstep(t, 0.3, 1);
+      push.hold[far] = 0.5 * (1 - smoothstep(t, 0, 0.5));
     });
-    fx.puff(home[k], 0, s, heavy ? 16 : 9);
-    if (heavy) stage.shake(0.6);
   }
 
   /* the moment before a critical blow. He gathers himself with his eyes down
@@ -199,7 +235,6 @@ export function createDuel(stage, onChange, rng = Math.random) {
     const dead = e.hit && e.hpAfter <= 0;
     if (dead) await wait(350);
     else { D.idle(0.35); slide(D, home[d], 430); }
-    stage.move(SHOTS.wide, dead ? 900 : 460);   // far enough back to see the whole jump
     await springBack(a);
     await wait(150);
     A.idle(0.5);
