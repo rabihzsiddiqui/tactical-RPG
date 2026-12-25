@@ -38,6 +38,7 @@ export async function loadWardrobe(onProgress = () => {}) {
 
 const UP = new THREE.Vector3(0, 1, 0), face = new THREE.Vector3(), aim = new THREE.Vector3(), still = new THREE.Quaternion();
 const qp = new THREE.Quaternion(), qh = new THREE.Quaternion(), turn = new THREE.Quaternion();
+const SOLE = 0.055;   // the lowest an ankle can be, metres
 const ONE = new THREE.Vector3(1, 1, 1), spot = new THREE.Vector3(), size = new THREE.Vector3();
 
 /* the clips that carry a blade at an enemy; see whet() */
@@ -269,7 +270,11 @@ export class Fighter {
      worked out here, at one size all round. */
   poise() {
     const h = this.bones.Head;
+    this.rig.position.y = 0;
     this.root.updateMatrixWorld(true);
+    // half way between two poses the legs can come out too long. Stand him on the floor, not in it
+    const sunk = SOLE - Math.min(this.point("foot_l", spot).y, this.point("foot_r", spot).y);
+    if (sunk > 0) { this.rig.position.y = sunk; this.root.updateMatrixWorld(true); }
     h.matrixWorld.multiplyMatrices(h.parent.matrixWorld, h.matrix.compose(h.position, h.quaternion, ONE));
     h.matrixWorld.decompose(spot, qh, size);
     h.matrixWorld.compose(spot, qh, size.setScalar(this.head));
