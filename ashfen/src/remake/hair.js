@@ -107,7 +107,7 @@ function style(seed, collar) {
   let lead = null;
   const add = (o) => {
     const path = o.path ?? grow({ ...o, collar }, rnd);
-    if (o.bunch) { if (o.bunch === 1) lead = path; else path.forEach((p, i) => p.lerp(lead[i], 0.62 * pow(i / N, 1.3))); }
+    if (o.bunch) { if (o.bunch === 1) lead = path; else path.forEach((p, i) => p.lerp(lead[i], 0.85 * pow(i / N, 1.3))); }
     const [up, off] = beyond(path[N], collar), over = up < 0.85 && off > 0.012;
     locks.push({ path, over, wide: o.wide, close: !!o.path, lee: o.lee ?? (o.path ? 0 : o.frame ? 0.3 : 1), twist: o.twist ?? any(-0.35, 0.35), tint: rnd() * 3 });
   };
@@ -119,9 +119,10 @@ function style(seed, collar) {
     // from the edge of the hair at the temple: back over the top of the ear
     for (let i = 0; i < 11; i++) { const t = (i + rnd() * 0.5) / 11, bunch = i % 3 + 1; add({ s, bunch, out: mix(0.62, 1.3, t), back: mix(-0.8, -0.32, t), layer: any(0.78, 0.88), end: any(1.55, 1.62), lift: any(0.15, 0.3), sweep: mix(0.7, 1.3, t), lee: 0.6, weight: any(0.09, 0.12), drift: 0.04, wide: any(0.009, 0.014), stray: 0.12 }); }
     // the mass of it, in rows from the sides up to the parting, each lying over the last and cut a little shorter
-    for (const [row, out, n, end] of [[0, 1.12, 10, 1.55], [1, 0.84, 13, 1.54], [2, 0.56, 14, 1.545], [3, 0.3, 14, 1.55], [4, 0.09, 14, 1.56]]) for (let i = 0; i < n; i++) {
+    for (const [row, out, n, end] of [[0, 1.12, 10, 1.55], [1, 0.84, 13, 1.54], [2, 0.56, 14, 1.545], [3, 0.3, 14, 1.55], [4, 0.09, 14, 1.56]]) for (let i = 0, cut = 0; i < n; i++) {
       const t = (i + rnd() * 0.7) / n, back = mix([-0.1, -0.45, -0.68, -0.76, -0.8][row], 1.35, pow(t, 0.95)), bunch = i % 3 + 1;
-      add({ s, bunch, out: out + any(-0.09, 0.09), back, layer: 0.8 + row * 0.04 + rnd() * 0.05, end: end + (bunch - 1) * 0.03 + any(-0.03, 0.07) - eased(0.2, 1, back) * 0.018, lift: mix(0.2, 0.75, row / 4) * mix(1, 0.45, eased(-0.5, 0.3, back)) * any(0.8, 1.2), sweep: 0.5, weight: any(0.1, 0.14), drift: any(0.03, 0.07) * eased(-0.7, 0, back), flick: any(0, 0.25), wide: any(0.01, 0.017), stray: 0.15 });
+      if (bunch === 1) cut = any(-0.045, 0.055);   // each bunch ends where it likes, or the hem would look trimmed
+      add({ s, bunch, out: out + any(-0.09, 0.09), back, layer: 0.8 + row * 0.04 + rnd() * 0.05, end: end + cut + (bunch - 1) * 0.018 - eased(0.2, 1, back) * 0.018, lift: mix(0.2, 0.75, row / 4) * mix(1, 0.45, eased(-0.5, 0.3, back)) * any(0.8, 1.2), sweep: 0.5, weight: any(0.1, 0.14), drift: any(0.03, 0.07) * eased(-0.7, 0, back), flick: any(0, 0.25), wide: any(0.01, 0.017), stray: 0.15 });
     }
     // from the hairline itself: up off the brow, over, and down past the temple
     for (let i = 0; i < 9; i++) { const out = 0.03 + i * 0.075, back = -Math.acos(min(1, 0.6 / cos(out))); add({ s, out, back: back + any(0, 0.08), layer: any(0.86, 0.98), end: i < 4 ? any(1.6, 1.66) : any(1.56, 1.62), lift: any(0.6, 0.85), sweep: i < 4 ? 0 : 0.3, weight: any(0.1, 0.14), drift: i < 4 ? 0 : 0.03, flick: any(0, 0.08), wide: any(0.007, 0.012), frame: i < 4 ? mix(0.05, 0.03, i / 3) : 0, stray: 0.1 }); }
@@ -187,8 +188,8 @@ export class Hair {
       for (let i = 0; i <= N; i++) for (let j = 0; j <= ACROSS; j++) uv.push((j / ACROSS) * 0.35 + l.tint, i / N);
       for (let i = 0; i < N; i++) for (let j = 0; j < ACROSS; j++) { const v = (k * M + i) * (ACROSS + 1) + j; idx.push(v, v + 1, v + ACROSS + 1, v + 1, v + ACROSS + 2, v + ACROSS + 1); }
     });
-    // how wide a lock is along its length: full a third of the way down, then out to a point
-    this.taper = Array.from({ length: M }, (_, i) => max(0.05, pow(sin(PI * min(1, 0.2 + 0.8 * pow(i / N, 0.9))), 0.8)));
+    // how wide a lock is along its length: soon full, then running out to a long point
+    this.taper = Array.from({ length: M }, (_, i) => { const u = i / N; return max(0.05, mix(0.5, 1, eased(0, 0.2, u)) * (1 - pow(max(0, u - 0.3) / 0.7, 1.5))); });
     const g = new THREE.BufferGeometry();
     for (const k of ["position", "normal"]) g.setAttribute(k, new THREE.BufferAttribute(new Float32Array(count * (ACROSS + 1) * 3), 3));
     g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
