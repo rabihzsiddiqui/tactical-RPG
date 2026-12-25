@@ -11,7 +11,7 @@
    is colour and not form is painted: brows, lashes, eyes, a tint on the lips.
 
    Millimetres from the head bone: x to his left, y up, z forward. The lash
-   line is at y 99, the point of the chin at -19, the crown at 225. */
+   line is at y 99, the point of the chin at -19, the crown at 199. */
 
 import * as THREE from "three";
 import { canvas, texture } from "./ornament.js";
@@ -75,7 +75,7 @@ const KEEL = through([[94, 42.4], [102, 43], [109, 44.4], [115, 46.5], [120.8, 4
 function form(x, y, z) {
   const a = abs(x), r = hypot(x, z);
   // the skull
-  let d = egg(a, y, z, 0, 133, 2, 75, 92, 91);
+  let d = egg(a, y, z, 0, 128, 2, 75, 71, 91);
   // the wedge of the face, and the plane under the jaw that cuts it off
   const Y = clamp(y, -30, 160), n = BLUNT(Y), s = a / (r + 1e-6), c = abs(z) / (r + 1e-6);
   const teeth = z > 0 ? MUZZLE(Y) : 0;
