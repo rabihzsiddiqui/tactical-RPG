@@ -142,6 +142,8 @@ export class Fighter {
     this.lift = 1;                   // how far the head is raised out of the clip's pose
     this.chin = W.chin ?? 0;
     this.bow = this.bowTo = 0;       // and how much lower than usual he then holds it
+    this.fling = { l: 0, r: 0 };     // how far each arm swings ahead of where the clip has it, radians; see swing()
+    this.flung = [];
     this.aside = W.brace.turn ?? 0;  // or, before a critical blow, how far toward us
     this.idle(0);
     this.mixer.update(0.4);
@@ -297,6 +299,7 @@ export class Fighter {
 
   step(dt) {
     this.feet.undo();
+    for (const [b, was] of this.flung.splice(0)) b.quaternion.copy(was);
     this.mixer.update(dt);
     const to = this.twistTo?.[Math.min(this.twistTo.length - 1, Math.round(this.now.time * 60))] ?? 0;
     this.twist = THREE.MathUtils.lerp(near(this.twistWas, to), to, this.now.getEffectiveWeight());
@@ -305,6 +308,7 @@ export class Fighter {
     this.lift += ((facing ? 1 : 0) - this.lift) * Math.min(1, dt * 7);
     this.bow += (this.bowTo - this.bow) * Math.min(1, dt * 26);
     this.gaze();
+    this.swing();
     this.poise();
     for (const c of this.cloths) { this.windward(c); c.step(dt); }
   }
@@ -335,6 +339,20 @@ export class Fighter {
     aim.set(Math.sin(this.root.rotation.y), this.chin - this.bow, Math.cos(this.root.rotation.y) + 0.22 + (this.now.getClip() === this.clips.Brace ? this.aside : 0)).normalize();
     turn.setFromUnitVectors(face, aim).slerp(still, 1 - this.lift * 0.85);
     h.quaternion.copy(qp.invert().multiply(turn.multiply(qh)));
+  }
+
+  /* arms are thrown about by a body that moves fast, more than the clips know */
+  swing() {
+    for (const s of ["l", "r"]) {
+      if (!this.fling[s]) continue;
+      const b = this.bones[`upperarm_${s}`];
+      this.flung.push([b, b.quaternion.clone()]);
+      this.root.updateMatrixWorld(true);
+      face.set(1, 0, 0).applyQuaternion(this.root.quaternion);
+      b.parent.getWorldQuaternion(qp);
+      turn.setFromAxisAngle(face, -this.fling[s]).multiply(qp);
+      b.quaternion.premultiply(turn).premultiply(qp.invert());
+    }
   }
 
   point(bone, out = new THREE.Vector3()) { return out.setFromMatrixPosition(this.bones[bone].matrixWorld); }
@@ -462,7 +480,7 @@ const WARDROBE = {
       const shoulders = 15;
       f.cloths.push(new Cloth({
         rest: capeRest({ cols: shoulders, rows: 19, half: 0.205, top: 1.455, len: 1.3, flare: 0.95, z: -0.165 }),
-        bones: shoulderLine(bones, shoulders), capsules: limbs(bones, 1.1), back: spine(bones, [0.18, 0.165, 0.17, 0.175, 0.16]), wind: 1.5, scale: 1.03,
+        bones: shoulderLine(bones, shoulders), capsules: limbs(bones, 1.1), back: spine(bones, [0.18, 0.165, 0.17, 0.175, 0.16]), quick: true, wind: 1.5, scale: 1.03,
         material: ink({ kind: "cloth", map: brocade({ ...blue, seed: 11, deep: 30 }), lining }),
       }));
       // the skirt under the hip plates, open in front, and the tabard that hangs in the gap

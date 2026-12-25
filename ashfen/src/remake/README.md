@@ -22,6 +22,7 @@ if it cannot keep up.
 | --- | --- |
 | `main.jsx`, `remake.css` | the page: title, HUD, victory and defeat |
 | `duel.js` | turns the events from `src/core/game.js` into swordplay, and picks the camera shots |
+| `track.js` | a smooth line through a few set moments, for moves posed by hand, such as the dash back |
 | `stage.js` | renderer, lights, camera, frame loop, HUD portraits |
 | `paint.js` | the passes that make it look painted: ink outlines on everything but loose hair, brush filter, bloom, colour |
 | `ink.js` | the material every figure wears |

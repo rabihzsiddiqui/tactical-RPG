@@ -275,7 +275,7 @@ export function createFx(depth, flames) {
     calm() { bolt.visible = lines.visible = flare.visible = false; for (const g of Object.values(ghosts).flat()) { g.life = 0; g.group.visible = false; } for (const d of dust) d.life = 0; },
     trail(fighter, color, gain = 1) { owner = fighter; past.length = 0; rp.fill(0); fading = 1; trailU.uCol.value.set(color); trailU.uGain.value = gain; trail.visible = true; },
     endTrail() { owner = null; },
-    burst(at, dir, { n = 34, crit = false, rot = 0.6 } = {}) {
+    burst(at, dir, { n = 34, crit = false, rot = 0.6, flash = true } = {}) {
       let k = 0;
       for (const s of sp) {
         if (k >= n) break;
@@ -285,6 +285,7 @@ export function createFx(depth, flames) {
         s.v.copy(dir).multiplyScalar(1.5 + Math.random() * 4).add(A.set((Math.random() - 0.5) * 5, Math.random() * 4.2, (Math.random() - 0.5) * 5));
         s.life = s.max = 0.25 + Math.random() * 0.5;
       }
+      if (!flash) return;
       flareU.uAt.value.copy(at); flareU.uCol.value.set(crit ? 0xffa060 : 0xffe2b8); flareU.uSize.value = crit ? 3.2 : 1.9; flareU.uRot.value = rot; flareU.uK.value = 0; edge = null;
       flare.visible = true;
     },

@@ -23,11 +23,14 @@ export class Cloth {
      back: [[bone, gap], ...] for a cape, from the hips up to the neck: how far
      off each the wearer's back is, armour and all. The sheet lies on that and
      never passes it. It bends as he does: a flat wall behind his hips, when
-     he bowed, held the cape out from his shoulders like the lid of a box */
-  constructor({ rest, bones, capsules, material, back = null, closed = false, wind = 1, scale = 1 }) {
+     he bowed, held the cape out from his shoulders like the lid of a box
+     quick: for the cape of someone who springs backward fast. It goes with him
+     more as a whole, or it would be pressed against him and crumple up to his
+     waist, and the wind of the dash before that leaves it sooner */
+  constructor({ rest, bones, capsules, material, back = null, quick = false, closed = false, wind = 1, scale = 1 }) {
     this.rows = rest.length; this.cols = rest[0].length;
     this.capsules = capsules.map(([A, B, r, ext = 0]) => ({ A, B, r: r * scale, ext, a: new THREE.Vector3(), b: new THREE.Vector3() }));
-    this.wind = wind; this.time = 0; this.left = 0;
+    this.wind = wind; this.quick = quick; this.carried = quick ? 0.88 : back ? 0.62 : 0.9; this.time = 0; this.left = 0;
     this.rush = 0;   // the wind of his own dash, 0 to 1. It dies down over half a second, so a cape still flies while he holds the blow
     /* which way it blows. The figure sets this to come from in front of it,
        so a cape streams out behind whoever is wearing it. */
@@ -241,9 +244,9 @@ export class Cloth {
       if (this.back) {
         this.go.copy(a).multiplyScalar(0.38 * STEP / Math.max(STEP, dt));
         const speed = -(a.x * this.blow.x + a.z * this.blow.z) / Math.max(STEP, dt);
-        this.rush = Math.max(this.rush * Math.exp(-dt * 2.6), Math.min(1, Math.max(0, speed - 2) / 5));
+        this.rush = Math.max(this.rush * Math.exp(-dt * (this.quick && speed < -1 ? 12 : 2.6)), Math.min(1, Math.max(0, speed - 2) / 5));
       }
-      a.multiplyScalar(this.back || a.x * this.blow.x + a.z * this.blow.z < 0 ? 0.62 : 0.9);   // a skirt or a tabard would stick out in front of him when he springs backward
+      a.multiplyScalar(a.x * this.blow.x + a.z * this.blow.z < 0 ? 0.62 : this.carried);   // a skirt or a tabard would stick out in front of him when he springs backward
       if (this.back && a.y < 0) a.y *= 1.5;   // it drops with him, or it would land after he does and in a heap
       for (let i = this.cols * 3; i < this.pos.length; i += 3) for (const q of [this.pos, this.old]) { q[i] += a.x; q[i + 1] += a.y; q[i + 2] += a.z; }
     } else this.was = new THREE.Vector3();
