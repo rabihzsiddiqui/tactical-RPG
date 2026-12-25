@@ -41,6 +41,7 @@ const KIND = { cloth: 0, skin: 1, metal: 2, hair: 3 };
                 CREASES in paint.js
    o.facing     with drawn: the way the head points in the world, kept up to
                 date by its owner
+   o.loose      hair only: strands too fine to be drawn round, so no outline
    o.lining     colour of the back faces, for capes
    o.lit        metal only: shade it like blue steel in a watercolour, lit from
                 the upper left of the picture, instead of by its reflections */
@@ -60,6 +61,7 @@ export function inkMaterial(o) {
   m.userData.flash = flash;
   m.userData.crease = o.crease || null;
   m.userData.facing = o.facing || null;
+  m.userData.loose = !!o.loose;
   const col = (c) => ({ value: new THREE.Color(c ?? 0xffffff) });
   m.defines = {
     ...m.defines,

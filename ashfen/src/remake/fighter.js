@@ -13,6 +13,7 @@ import { Cloth } from "./cloth.js";
 import { brocade, chasing, gilding, crest, scroll } from "./ornament.js";
 import { fullPlate, circlet, COLLAR } from "./fullplate.js";
 import { Hair, cap } from "./hair.js";
+import { Feet } from "./feet.js";
 import { carve, neck } from "./face.js";
 import { harness, pauldron, warHelm, fur, shamshir, greatAxe } from "./armour.js";
 
@@ -38,7 +39,6 @@ export async function loadWardrobe(onProgress = () => {}) {
 
 const UP = new THREE.Vector3(0, 1, 0), face = new THREE.Vector3(), aim = new THREE.Vector3(), still = new THREE.Quaternion();
 const qp = new THREE.Quaternion(), qh = new THREE.Quaternion(), turn = new THREE.Quaternion();
-const SOLE = 0.055;   // the lowest an ankle can be, metres
 const ONE = new THREE.Vector3(1, 1, 1), spot = new THREE.Vector3(), size = new THREE.Vector3();
 
 /* the clips that carry a blade at an enemy; see whet() */
@@ -119,6 +119,7 @@ export class Fighter {
 
     W.dress(this, { ink, body, legs, parts, bones: this.bones });
     this.weld();
+    this.feet = new Feet(this.rig, this.bones, this.weapon, this.blade);
     this.faces = this.rig.children.filter((o) => o.userData.mood);
     this.mood("calm");
 
@@ -144,7 +145,8 @@ export class Fighter {
     this.aside = W.brace.turn ?? 0;  // or, before a critical blow, how far toward us
     this.idle(0);
     this.mixer.update(0.4);
-    this.root.updateMatrixWorld(true);
+    this.feet.level();
+    this.poise();
 
     this.group = new THREE.Group();   // what goes in the scene: the figure, plus cloth, which lives in world space
     this.group.add(this.root);
@@ -294,6 +296,7 @@ export class Fighter {
   settle() { this.poise(); for (const c of this.cloths) { this.windward(c); c.settle(); } }
 
   step(dt) {
+    this.feet.undo();
     this.mixer.update(dt);
     const to = this.twistTo?.[Math.min(this.twistTo.length - 1, Math.round(this.now.time * 60))] ?? 0;
     this.twist = THREE.MathUtils.lerp(near(this.twistWas, to), to, this.now.getEffectiveWeight());
@@ -312,11 +315,7 @@ export class Fighter {
      worked out here, at one size all round. */
   poise() {
     const h = this.bones.Head;
-    this.rig.position.y = 0;
-    this.root.updateMatrixWorld(true);
-    // half way between two poses the legs can come out too long. Stand him on the floor, not in it
-    const sunk = SOLE - Math.min(this.point("foot_l", spot).y, this.point("foot_r", spot).y);
-    if (sunk > 0) { this.rig.position.y = sunk; this.root.updateMatrixWorld(true); }
+    this.feet.plant();
     h.matrixWorld.multiplyMatrices(h.parent.matrixWorld, h.matrix.compose(h.position, h.quaternion, ONE));
     h.matrixWorld.decompose(spot, qh, size);
     h.matrixWorld.compose(spot, qh, size.setScalar(this.head));
@@ -442,7 +441,7 @@ const WARDROBE = {
       const { head, face } = carve({ at, skin: "#cb9f79", ink: "#1a0f0d", make: (map, crease) => pale({ map, crease }) });
       f.rig.add(neck({ bones: [bones.neck_01, bones.Head], foot: bones.neck_01.getWorldPosition(V(0, 0, 0)), at, make: (map) => pale({ map }), skin: "#c89a73" }));
       f.bolt("Head", head);
-      const dark = ink({ kind: "hair", color: 0x282226, shade: 0x352f48 });
+      const dark = ink({ kind: "hair", loose: true, color: 0x282226, shade: 0x352f48 });
       f.bolt("Head", cap(dark));
       f.cloths.push(f.hair = new Hair({ bone: bones.Head, neck: bones.neck_01, collar: COLLAR, material: dark }));
       f.bolt("Head", circlet(face, { gold: ink({ kind: "metal", lit: true, color: 0xb59a4e, gild: gilding((x, w, h) => {

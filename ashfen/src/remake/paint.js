@@ -72,13 +72,18 @@ const PAINT = `
     return best;
   }
 
+  // a head of hair has no lines of its own. Where it meets something else, the line belongs to that, and is drawn only if that is in front
+  bool loose(vec4 f){ return f.w > .5 && fract(f.w) > .6; }
+  bool before(vec4 f, vec4 o){ return loose(f) != loose(o) && (loose(f) ? f.z - o.z : o.z - f.z) > .012; }
+
   vec3 facing(vec4 f){ return vec3(f.xy, sqrt(max(0., 1.-dot(f.xy,f.xy)))); }
 
   void main(){
     vec4 f = texture2D(tFig, vUv);
-    bool fig = f.w > .5, hair = fig && fract(f.w) > .25;
+    bool fig = f.w > .5, hair = fig && fract(f.w) > .25, strand = loose(f);
     float wob = noise(vUv/uTexel/uPx*.045);           // line weight swells and thins like a nib's
     float outline = 0., inner = 0., stone = 0.;
+    bool wisps = false; vec4 fill = vec4(0.);         // strands beside this pixel, and those on both sides of it
     vec2 ax[4];
     ax[0]=vec2(1.,0.); ax[1]=vec2(0.,1.); ax[2]=vec2(.707,.707); ax[3]=vec2(.707,-.707);
     // three rings: the nearest inks fully and the farthest only softens the edge
@@ -89,7 +94,15 @@ const PAINT = `
         vec2 d = ax[i]*uTexel*w;
         vec4 a = texture2D(tFig, vUv + d), b = texture2D(tFig, vUv - d);
         bool fa = a.w > .5, fb = b.w > .5;
-        if (fa != fig || fb != fig) { outline = max(outline, r==2 ? .65 : k); continue; }
+        if (r < 2 && !strand && (loose(a) || loose(b))) {
+          wisps = true;
+          if (r == 1 && loose(a) && loose(b) && (!fig || f.z > min(a.z, b.z))) fill += vec4(texture2D(tScene, vUv + d).rgb + texture2D(tScene, vUv - d).rgb, 2.);
+        }
+        if (fa != fig || fb != fig) {
+          if (fig ? !strand : (fa && !loose(a)) || (fb && !loose(b))) outline = max(outline, r==2 ? .65 : k);
+          continue;
+        }
+        if (strand || loose(a) || loose(b)) { if (r < 2 && (before(f, a) || before(f, b))) inner = max(inner, k*.9); continue; }
         float bend = 1. - dot(facing(a), facing(b)), jump = a.z + b.z - 2.*f.z;
         if (fig) {
           if (!hair) inner = max(inner, (r==2 ? .6 : k)*smoothstep(.95, 1.2, bend));        // past a right angle, press harder
@@ -104,7 +117,8 @@ const PAINT = `
         }
       }
     }
-    vec3 raw = texture2D(tScene, vUv).rgb, col = fig ? raw : brushed();
+    vec3 raw = texture2D(tScene, vUv).rgb, col = fig || wisps ? raw : brushed();
+    if (fill.w > 0.) col = mix(col, fill.rgb/fill.w, .8);      // a pinhole between strands would sparkle
     col = mix(col, col*.22 + vec3(.012,.005,.004), stone*(.55 + .35*wob));
     col = mix(col, col*.10 + vec3(.010,.004,.005), inner*uInk);
     col = mix(col, vec3(.006,.003,.006), outline*uInk);
@@ -209,7 +223,7 @@ export function createPainter(renderer, { quality = 1 } = {}) {
           vec2 across = vec2(dFdx(vU.x), dFdy(vU.x)), up = vec2(dFdx(vU.y), dFdy(vU.y));      // which way the map lies on the screen
           n = normalize(n + vec3(across/max(length(across), 1e-9)*fold.x + up/max(length(up), 1e-9)*fold.y, 0.)*2.);
         }
-        gl_FragColor = vec4(n.xy, vZ - uFocus, uId > 0. ? 1. + mod(uId*37. + vPart*11., 1021.) + uHair*.5 : uId); }`,
+        gl_FragColor = vec4(n.xy, vZ - uFocus, uId > 0. ? 1. + mod(uId*37. + vPart*11., 509.) + uHair : uId); }`,
     uniforms: { uCut: U(null), uHasCut: U(0), uCrease: U(null), uHasCrease: U(0), uFacing: U(new THREE.Vector3()), uId: U(0), uFocus: U(5), uHair: U(0) }, side: THREE.DoubleSide,
   });
   // torn cloth keeps its tears in this pass too, and every mesh its own number: above zero for a figure's, below for the rest
@@ -221,7 +235,7 @@ export function createPainter(renderer, { quality = 1 } = {}) {
     figMat.uniforms.uHasCrease.value = obj.material.userData.crease ? 1 : 0;
     if (obj.material.userData.facing) figMat.uniforms.uFacing.value.copy(obj.material.userData.facing);
     figMat.uniforms.uId.value = obj.userData.figure ? 1 + (obj.id % 500) : -1 - (obj.id % 1000);
-    figMat.uniforms.uHair.value = obj.material.defines?.INK_KIND === 3 ? 1 : 0;   // and hair a half more, to be told apart
+    figMat.uniforms.uHair.value = obj.material.defines?.INK_KIND !== 3 ? 0 : obj.material.userData.loose ? 0.75 : 0.5;   // and hair a part more, to be told apart
     figMat.uniformsNeedUpdate = true;
   };
 

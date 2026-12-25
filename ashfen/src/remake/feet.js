@@ -1,0 +1,165 @@
+/* keeps a figure's feet on the floor and out of it, and his weapon as well.
+
+   The stock clips were made for a body with thinner soles than these boots
+   and greaves have, and a stretched rig reaches lower still. So the figure is
+   stood as high as its own soles need, and then, wherever a clip or a blend
+   between two of them would still push a foot through the floor, the toes
+   bend and the knee gives until it only touches. A blade that would cut into
+   the floor is lifted at the wrist. In the air none of this does anything. */
+
+import * as THREE from "three";
+
+const V = (x, y, z) => new THREE.Vector3(x, y, z), Q = () => new THREE.Quaternion();
+const FLEX = 1.1;   // the furthest toes bend up, radians
+const CLEAR = 0.012;   // how far off the floor a weapon is kept, metres
+const JOINTS = ["thigh", "calf", "foot", "ball"];
+
+/* the ways a foot can come down on something: flat, on an edge, on its heel or on its toes */
+const WAYS = [V(0, -1, 0), ...[0.5, 1.1].flatMap((up) => Array.from({ length: 8 }, (_, i) => V(Math.sin(i * Math.PI / 4) * Math.sin(up), -Math.cos(up), Math.cos(i * Math.PI / 4) * Math.sin(up))))];
+
+/* the few points of a boot that can be the first to touch, for each of the
+   bones named, in that bone's space. Runs in the bind pose, over what is worn */
+function soles(rig, names) {
+  const best = names.map(() => WAYS.map(() => ({ far: -Infinity, at: V(0, 0, 0) }))), p = V(0, 0, 0);
+  rig.traverse((o) => {
+    if (!o.isSkinnedMesh || !o.visible) return;
+    const { skinIndex: I, skinWeight: W } = o.geometry.attributes, of = o.skeleton.bones.map((b) => names.indexOf(b.name.replace("_leaf", "")));
+    for (let i = 0; i < I.count; i++) {
+      let k = 0;
+      for (let j = 1; j < 4; j++) if (W.getComponent(i, j) > W.getComponent(i, k)) k = j;
+      const n = of[I.getComponent(i, k)];
+      if (n < 0) continue;
+      o.getVertexPosition(i, p).applyMatrix4(o.matrixWorld);
+      WAYS.forEach((d, w) => { const far = p.dot(d), b = best[n][w]; if (far > b.far) { b.far = far; b.at.copy(p); } });
+    }
+  });
+  return best.map((ways) => ways.filter((b) => b.far > -Infinity).map((b) => b.at));
+}
+
+/* and the points of a weapon that stick out furthest, in the space of of, leaving out whatever hangs from but */
+const ROUND = [...WAYS, ...WAYS.map((d) => d.clone().negate()), V(1, 0, 0), V(-1, 0, 0), V(0, 0, 1), V(0, 0, -1)];
+function ends(of, but) {
+  const best = ROUND.map(() => ({ far: -Infinity, at: V(0, 0, 0) })), p = V(0, 0, 0);
+  const look = (o) => {
+    if (o === but) return;
+    if (o.isMesh) for (let i = 0, P = o.geometry.attributes.position; i < P.count; i++) {
+      of.worldToLocal(p.fromBufferAttribute(P, i).applyMatrix4(o.matrixWorld));
+      ROUND.forEach((d, w) => { const far = p.dot(d); if (far > best[w].far) { best[w].far = far; best[w].at.copy(p); } });
+    }
+    o.children.forEach(look);
+  };
+  look(of);
+  return best.filter((b) => b.far > -Infinity).map((b) => b.at);
+}
+
+const toRig = new THREE.Matrix4(), m = new THREE.Matrix4(), t = V(0, 0, 0), to = V(0, 0, 0), dir = V(0, 0, 0), pole = V(0, 0, 0), knee = V(0, 0, 0), side = V(0, 0, 0);
+const hips = Q(), turn = Q();
+
+export class Feet {
+  /* Runs in the bind pose, before the figure is stretched */
+  constructor(rig, bones, weapon, blade) {
+    this.rig = rig;
+    this.hand = bones.hand_r;
+    this.tilted = false; this.held = Q();
+    this.arms = [[weapon, ends(weapon, blade)], [blade, ends(blade)]];   // the blade turns in the hilt, so it goes by itself
+    this.stand = null;   // how far the clips have to be raised for this figure to stand on the floor. Until level() finds out, plant() leaves him as he was made
+    this.legs = ["l", "r"].map((s) => {
+      const joints = JOINTS.map((n) => bones[`${n}_${s}`]), [, , foot, ball] = joints;
+      const [heel, toes] = soles(rig, [foot.name, ball.name]);
+      for (const p of heel) foot.worldToLocal(p);
+      for (const p of toes) ball.worldToLocal(p);
+      return {
+        joints, heel, toes, bent: false, was: joints.map(Q), turns: joints.map(Q), at: joints.map(() => V(0, 0, 0)),
+        across: V(-1, 0, 0).applyQuaternion(ball.getWorldQuaternion(Q()).invert()),   // the line the toes bend about
+      };
+    });
+  }
+
+  /* the height of the lowest of some points on a bone */
+  low(bone, points) { let y = Infinity; for (const p of points) y = Math.min(y, t.copy(p).applyMatrix4(bone.matrixWorld).y); return y; }
+  lowest() { return Math.min(...this.legs.map(({ joints, heel, toes }) => Math.min(this.low(joints[2], heel), this.low(joints[3], toes)))); }
+
+  /* takes the pose he is in as standing on the floor */
+  level() { this.rig.position.y = 0; this.rig.parent.updateMatrixWorld(true); this.stand = this.rig.parent.position.y - this.lowest(); }
+
+  /* gives the legs back as the clip had them. The mixer leaves alone what has
+     not changed since its last frame, so this has to come before it runs */
+  undo() {
+    for (const l of this.legs) if (l.bent) { l.joints.forEach((b, i) => b.quaternion.copy(l.was[i])); l.bent = false; }
+    if (this.tilted) { this.hand.quaternion.copy(this.held); this.tilted = false; }
+  }
+
+  /* leaves every matrix up to date */
+  plant() {
+    const { rig } = this;
+    this.undo();
+    rig.position.y = this.stand ?? 0;
+    rig.parent.updateMatrixWorld(true);
+    if (this.stand === null) return;
+    // some clips hold him a few fingers' breadth up. Let him down, unless he is really leaving the ground, or has fallen on it
+    const { smoothstep } = THREE.MathUtils, over = Math.max(0, this.lowest()), hip = this.legs[0].joints[0].matrixWorld.elements[13];
+    const down = Math.min(this.stand, over * (1 - smoothstep(over, 0.07, 0.2)) * smoothstep(hip, 0.25, 0.5));
+    if (down > 0) { rig.position.y -= down; rig.parent.updateMatrixWorld(true); }
+    let moved = this.tilt();
+    for (const l of this.legs) moved = this.bend(l) || moved;
+    if (moved) rig.parent.updateMatrixWorld(true);
+  }
+
+  /* works in the rig's own space, where nothing is stretched */
+  bend(l) {
+    const { joints, heel, toes, turns, at } = l, [, , foot, ball] = joints, { rig } = this;
+    let lift = Math.max(0, -this.low(foot, heel)), flex = 0;
+    if (!lift && this.low(ball, toes) >= 0) return false;
+
+    toRig.copy(rig.matrixWorld).invert();
+    joints.forEach((b, i) => { m.multiplyMatrices(toRig, b.matrixWorld); at[i].setFromMatrixPosition(m); turns[i].setFromRotationMatrix(m); l.was[i].copy(b.quaternion); });
+    hips.setFromRotationMatrix(m.multiplyMatrices(toRig, joints[0].parent.matrixWorld));
+    l.bent = true;
+
+    // the toes first, as far as they go, and the leg takes up what is left
+    const tall = rig.scale.y, floor = (-rig.matrixWorld.elements[13] - lift) / tall;
+    side.copy(l.across).applyQuaternion(turns[3]);
+    const clear = (by) => { turn.setFromAxisAngle(side, by).multiply(turns[3]); let y = Infinity; for (const p of toes) y = Math.min(y, t.copy(p).applyQuaternion(turn).y); return y + at[3].y - floor; };
+    if (clear(0) < 0) {
+      let lo = 0; flex = FLEX;
+      if (clear(FLEX) > 0) for (let i = 0; i < 12; i++) { const half = (lo + flex) / 2; if (clear(half) < 0) lo = half; else flex = half; }
+      else lift -= clear(FLEX) * tall;
+    }
+
+    // hip and ankle are where they are, so the knee can only be in one place that is still in front
+    const [h, k, a] = at, thigh = h.distanceTo(k), shin = k.distanceTo(a);
+    to.copy(a); to.y += lift / tall;
+    dir.subVectors(to, h);
+    const far = Math.min(thigh + shin - 1e-4, Math.max(Math.abs(thigh - shin) + 1e-4, dir.length()));
+    dir.normalize();
+    pole.subVectors(k, h); pole.addScaledVector(dir, -pole.dot(dir)).normalize();
+    const on = (thigh * thigh + far * far - shin * shin) / (2 * far);
+    knee.copy(h).addScaledVector(dir, on).addScaledVector(pole, Math.sqrt(Math.max(0, thigh * thigh - on * on)));
+    turns[0].premultiply(turn.setFromUnitVectors(k.clone().sub(h).normalize(), t.subVectors(knee, h).normalize()));
+    turns[1].premultiply(turn.setFromUnitVectors(a.clone().sub(k).normalize(), t.subVectors(to, knee).normalize()));
+    turns[3].premultiply(turn.setFromAxisAngle(side, flex));
+    joints.forEach((b, i) => b.quaternion.copy(i ? turns[i - 1] : hips).invert().multiply(turns[i]));
+    return true;
+  }
+  /* turns the hand until the lowest point of what it holds is clear */
+  tilt() {
+    if (Math.min(...this.arms.map(([o, points]) => this.low(o, points))) >= CLEAR) return false;
+    const { hand, rig } = this, points = [], [h] = this.legs[0].at, floor = (CLEAR - rig.matrixWorld.elements[13]) / rig.scale.y;
+    toRig.copy(rig.matrixWorld).invert();
+    h.setFromMatrixPosition(m.multiplyMatrices(toRig, hand.matrixWorld));
+    const now = Q().setFromRotationMatrix(m), arm = Q().setFromRotationMatrix(m.multiplyMatrices(toRig, hand.parent.matrixWorld));
+    for (const [o, ps] of this.arms) { m.multiplyMatrices(toRig, o.matrixWorld); for (const p of ps) points.push(p.clone().applyMatrix4(m).sub(h)); }
+    this.held.copy(hand.quaternion); this.tilted = true;
+    // lifting one point can put another lowest, so go round again
+    for (let k = 0; k < 4; k++) {
+      const p = points.reduce((a, b) => (b.y < a.y ? b : a)), l = p.length(), want = floor - h.y;
+      if (p.y >= want - 1e-4) break;
+      side.set(-p.z, 0, p.x).normalize();
+      turn.setFromAxisAngle(side, Math.asin(Math.min(1, Math.max(-1, want / l))) - Math.asin(Math.max(-1, p.y / l)));
+      for (const q of points) q.applyQuaternion(turn);
+      now.premultiply(turn);
+    }
+    hand.quaternion.copy(arm.invert().multiply(now));
+    return true;
+  }
+}
