@@ -21,23 +21,24 @@ const wait = (ms) => tween(ms, () => {});
    gathers himself where he stands, from go to at he crosses the ground, and
    at is the moment of contact. close is how near that brings him. The
    critical blow is a two metre leap of its own, so it starts part way over
-   and needs no dash. back is the kick that sends him home: how far
-   he sinks before it, how long the sinking and the kick take in ms, how far
-   behind the kicking foot his hips are and how high when it leaves the floor,
-   how much he rises after that, and how far he slides on landing. near
-   is his critical close-up: how far above the head bone to look, and the lens. */
+   and needs no dash. back is the kick that sends him home: how far he sinks
+   before it, how long the sinking and the kick take in ms, how far behind the
+   kicking foot his hips are and how high when it leaves the floor, how much
+   he rises after that and how far he picks up his feet, how far he slides on
+   landing and how far his knees give there. near is his critical close-up:
+   how far above the head bone to look, and the lens. */
 const SWING = {
   kaelen: {
     first: { clip: "Dash_Cut", go: 0.18, at: 0.33, close: 1.2, coil: 0.75, hold: 0.36, rot: -0.12 },
     again: { clip: "Sword_Regular_A", go: 0.12, at: 0.25, close: 1.3, coil: 0.7, hold: 0.34, rot: 0.5 },
     crit: { clip: "Sword_Regular_C", at: 0.66, close: 2.95, hold: 0.42, rot: 1.2 },
-    back: { sink: 0.14, coil: 110, kick: 130, off: [0.8, 0.8], high: 0.1, skid: 0.5 }, trail: 0xbcd8ff, ghost: 0x3f74ff, bolt: 0x5a86ff, near: [0.05, 13.4],
+    back: { sink: 0.14, coil: 110, kick: 130, off: [0.8, 0.8], high: 0.05, clear: 0.16, skid: 0.5, give: 0.14 }, trail: 0xbcd8ff, ghost: 0x3f74ff, bolt: 0x5a86ff, near: [0.05, 13.4],
   },
   garrick: {
     first: { clip: "Sword_Attack", go: 0.24, at: 0.42, close: 1.42, coil: 0.8, hold: 0.4, rot: -0.8 },
     again: { clip: "Sword_Attack", go: 0.24, at: 0.42, close: 1.42, coil: 0.8, hold: 0.4, rot: -0.8 },
     crit: { clip: "Sword_Regular_C", at: 0.66, close: 3.4, hold: 0.42, rot: 1.2 },
-    back: { sink: 0.16, coil: 130, kick: 170, off: [0.8, 0.8], high: 0.06, skid: 0.6, heavy: true }, trail: 0xff8a4a, ghost: 0x9a2410, bolt: 0xff4a1c, near: [0.13, 20],
+    back: { sink: 0.16, coil: 130, kick: 170, off: [0.8, 0.8], high: 0.03, clear: 0.12, skid: 0.45, give: 0.17, heavy: true }, trail: 0xff8a4a, ghost: 0x9a2410, bolt: 0xff4a1c, near: [0.13, 20],
   },
 };
 const GLARE = 660;   // how long the critical close-up lasts once he has looked up, ms
@@ -97,10 +98,11 @@ export function createDuel(stage, onChange, rng = Math.random) {
   /* kicks himself back to where he came from. He sinks over the foot that
      is nearest the enemy and drives off it: the foot stays on its print and
      the leg opens out behind the push until it is straight, and only then
-     does he leave the floor, low and as fast as the leg threw him. He comes
-     down in a crouch, still moving, and slides the last of the way home. */
+     does he leave the floor, low and as fast as the leg threw him. In the
+     air he straightens into his stance. His knees give as he comes down, and
+     by the end of the slide that takes him home he is standing again. */
   async function springBack(k) {
-    const f = fighters[k], { feet } = f, { sink, coil, kick, off, high, skid, heavy } = SWING[k].back, s = Math.sign(home[k]);
+    const f = fighters[k], { feet } = f, { sink, coil, kick, off, high, clear, skid, give, heavy } = SWING[k].back, s = Math.sign(home[k]);
     const { lerp, smoothstep, clamp } = THREE.MathUtils, land = home[k] - s * skid;
     const prints = feet.mark().map((p) => p.x), near = prints[0] * s < prints[1] * s ? 0 : 1, far = 1 - near, { push } = feet;
     const from = push.hip.clone(), low = V(prints[near] + s * 0.34, from.y - sink, from.z), up = V(prints[near] + s * off[0], off[1], from.z);
@@ -116,16 +118,17 @@ export function createDuel(stage, onChange, rng = Math.random) {
         fx.streak(prints[near], lerp(up.x, land, 0.7), SWING[k].trail);
         stage.shake(heavy ? 0.6 : 0.4);
         haunt(f, air, 3, SWING[k].ghost, 0.55);
+        f.idle(air / 1000);
       }],
-      [coil + kick + air, () => { feet.push = null; f.now.timeScale = 0.9; stage.shake(heavy ? 0.6 : 0.3); }],
+      [coil + kick + air, () => stage.shake(heavy ? 0.6 : 0.3)],
       ...[0, 0.12, 0.24, 0.36, 0.48].map((t) => [coil + kick + air + t * slid, () => { for (const foot of ["ball_l", "ball_r"]) { f.point(foot, to); fx.puff(to.x, to.z, -s, heavy ? 5 : 3); } }]),
     ];
     const total = coil + kick + air + slid;
     await tween(total, (all) => {
       let t = all * total;
       while (once.length && t >= once[0][0]) once.shift()[1]();
-      f.root.position.x = lerp(land, home[k], easeOutQuart(clamp((t - coil - kick - air) / slid, 0, 1)));   // his hips come to where this has them by themselves
-      if (!feet.push) return;
+      const down = clamp((t - coil - kick - air) / slid, 0, 1);   // 0 until he lands, 1 when he is home
+      f.root.position.x = lerp(land, home[k], easeOutQuart(down));   // his hips come to where this has them by themselves
       if (t < coil) { push.hip.lerpVectors(from, low, easeInOutQuad(t / coil)); return; }
       t = (t - coil) / kick;
       if (t < 1) {
@@ -137,12 +140,20 @@ export function createDuel(stage, onChange, rng = Math.random) {
         return;
       }
       t = (t - 1) * kick / air;
-      push.hip.lerpVectors(up, feet.rest, t); push.hip.y += high * 4 * t * (1 - t);
-      push.lean = -0.4 * (1 - smoothstep(t, 0.3, 1));
       push.tip[near] = 1; push.tip[far] = 0.8;
       push.hold[near] = 1 - smoothstep(t, 0.3, 1);
       push.hold[far] = 0.5 * (1 - smoothstep(t, 0, 0.5));
+      if (t < 1) {
+        push.hip.lerpVectors(up, feet.rest, t); push.hip.y += high * 4 * t * (1 - t) - 0.5 * give * t;
+        push.lean = lerp(-0.4 * (1 - smoothstep(t, 0, 0.7)), 0.1, t);
+        push.lift = clear * Math.sin(Math.PI * t);
+        return;
+      }
+      push.lift = 0;
+      push.hip.copy(feet.rest); push.hip.y -= give * (0.5 + 0.5 * smoothstep(down, 0, 0.25)) * (1 - smoothstep(down, 0.25, 1));
+      push.lean = 0.1 * (1 - smoothstep(down, 0, 0.8));
     });
+    feet.push = null;
   }
 
   /* the moment before a critical blow. He gathers himself with his eyes down
@@ -236,9 +247,7 @@ export function createDuel(stage, onChange, rng = Math.random) {
     if (dead) await wait(350);
     else { D.idle(0.35); slide(D, home[d], 430); }
     await springBack(a);
-    await wait(150);
-    A.idle(0.5);
-    await wait(dead ? 1100 : last ? 200 : 260);
+    await wait(dead ? 1100 : last ? 150 : 180);
   }
 
   async function exchange(from, to) {

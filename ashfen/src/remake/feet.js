@@ -55,7 +55,7 @@ function ends(of, but) {
   return best.filter((b) => b.far > -Infinity).map((b) => b.at);
 }
 
-const toRig = new THREE.Matrix4(), m = new THREE.Matrix4(), t = V(0, 0, 0), to = V(0, 0, 0), dir = V(0, 0, 0), pole = V(0, 0, 0), knee = V(0, 0, 0), side = V(0, 0, 0), X = V(1, 0, 0);
+const toRig = new THREE.Matrix4(), m = new THREE.Matrix4(), t = V(0, 0, 0), to = V(0, 0, 0), dir = V(0, 0, 0), pole = V(0, 0, 0), knee = V(0, 0, 0), side = V(0, 0, 0), X = V(1, 0, 0), here = V(0, 0, 0);
 const hips = Q(), turn = Q();
 
 export class Feet {
@@ -76,7 +76,7 @@ export class Feet {
       for (const p of heel) foot.worldToLocal(p);
       for (const p of toes) ball.worldToLocal(p);
       return {
-        joints, heel, toes, bent: false, print: { ball: V(0, 0, 0), ankle: V(0, 0, 0), foot: Q(), toe: Q() }, was: joints.map(Q), turns: joints.map(Q), at: joints.map(() => V(0, 0, 0)),
+        joints, heel, toes, bent: false, print: { ball: V(0, 0, 0), ankle: V(0, 0, 0), foot: Q(), toe: Q() }, own: { ankle: V(0, 0, 0), foot: Q(), toe: Q() }, was: joints.map(Q), turns: joints.map(Q), at: joints.map(() => V(0, 0, 0)),
         across: V(-1, 0, 0).applyQuaternion(ball.getWorldQuaternion(Q()).invert()),   // the line the toes bend about
       };
     });
@@ -91,11 +91,11 @@ export class Feet {
 
   /* Notes where his feet stand and gives them back, left then right. From
      then until push is set to null, hip is where his hips are, whatever the
-     clip says, and lean how far his body tips forward from there; hold is how firmly each leg keeps to its print, from 0 to 1,
+     clip says, and lean how far his body tips forward from there. hold is how firmly each leg keeps to its print, from 0 to 1,
      and tip how far that foot has come up on its toes, radians. A leg that
      cannot reach its print any more stays stretched out toward it. */
   mark() {
-    this.push = { hip: V(0, 0, 0).setFromMatrixPosition(this.pelvis.matrixWorld), lean: 0, hold: [1, 1], tip: [0, 0] };
+    this.push = { hip: V(0, 0, 0).setFromMatrixPosition(this.pelvis.matrixWorld), lean: 0, lift: 0, hold: [1, 1], tip: [0, 0] };
     return this.legs.map((l) => {
       this.read(l);
       const { ball, ankle, foot, toe } = l.print, [, , a, b] = l.at;
@@ -134,9 +134,12 @@ export class Feet {
     if (down > 0) { rig.position.y -= down; rig.parent.updateMatrixWorld(true); }
   }
 
-  /* carries his hips to where push has them, and his feet toward their prints */
+  /* carries his hips to where push has them, and his feet to their prints or,
+     as far as they have let go of those, to where the clip has them under him:
+     at the height they have there, however low he sinks, and lift above it */
   reach() {
     const { rig, push } = this;
+    for (const { joints, turns, own } of this.legs.map((l) => (this.read(l), l))) { own.ankle.setFromMatrixPosition(joints[2].matrixWorld); own.foot.copy(turns[2]); own.toe.copy(turns[3]); }
     this.upright.copy(this.pelvis.quaternion); this.leant = true;
     hips.setFromRotationMatrix(m.multiplyMatrices(toRig.copy(rig.matrixWorld).invert(), this.pelvis.parent.matrixWorld));
     this.pelvis.quaternion.premultiply(hips).premultiply(turn.setFromAxisAngle(X, push.lean)).premultiply(hips.invert());
@@ -144,15 +147,15 @@ export class Feet {
     rig.position.add(to.sub(t));
     rig.parent.updateMatrixWorld(true);
     this.legs.forEach((l, i) => {
-      const hold = push.hold[i], { ball, ankle, foot, toe } = l.print, { at: [h, k, a], turns } = l;
-      if (hold <= 0) return;
+      const { print: { ball, ankle, foot, toe }, own, at: [h, k, joint], turns } = l, hold = push.hold[i];
       this.read(l);
+      here.copy(own.ankle).add(push.hip).sub(this.rest).setY(own.ankle.y + push.lift).applyMatrix4(toRig);
       turn.setFromAxisAngle(X, push.tip[i]);
       to.copy(ball).applyMatrix4(toRig).add(t.copy(ankle).applyQuaternion(turn));
-      to.sub(h).clampLength(0, (h.distanceTo(k) + k.distanceTo(a)) * 0.995).add(h);
-      to.lerpVectors(a, to, hold);
-      turns[2].slerp(hips.copy(turn).multiply(foot), hold);
-      turns[3].slerp(hips.copy(turn).multiply(toe), hold);
+      to.sub(h).clampLength(0, (h.distanceTo(k) + k.distanceTo(joint)) * 0.995).add(h);
+      to.lerpVectors(here, to, hold);
+      turns[2].copy(own.foot).slerp(hips.copy(turn).multiply(foot), hold);
+      turns[3].copy(own.toe).slerp(hips.copy(turn).multiply(toe), hold);
       this.fold(l);
     });
     rig.parent.updateMatrixWorld(true);

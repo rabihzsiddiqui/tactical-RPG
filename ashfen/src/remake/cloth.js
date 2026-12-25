@@ -243,7 +243,7 @@ export class Cloth {
         const speed = -(a.x * this.blow.x + a.z * this.blow.z) / Math.max(STEP, dt);
         this.rush = Math.max(this.rush * Math.exp(-dt * 2.6), Math.min(1, Math.max(0, speed - 2) / 5));
       }
-      a.multiplyScalar(0.62);
+      a.multiplyScalar(this.back || a.x * this.blow.x + a.z * this.blow.z < 0 ? 0.62 : 0.9);   // a skirt or a tabard would stick out in front of him when he springs backward
       if (this.back && a.y < 0) a.y *= 1.5;   // it drops with him, or it would land after he does and in a heap
       for (let i = this.cols * 3; i < this.pos.length; i += 3) for (const q of [this.pos, this.old]) { q[i] += a.x; q[i + 1] += a.y; q[i + 2] += a.z; }
     } else this.was = new THREE.Vector3();
