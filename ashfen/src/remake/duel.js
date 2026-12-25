@@ -25,20 +25,21 @@ const wait = (ms) => tween(ms, () => {});
    before it, how long the sinking and the kick take in ms, how far behind the
    kicking foot his hips are and how high when it leaves the floor, how much
    he rises after that and how far he picks up his feet, how far he slides on
-   landing and how far his knees give there. near is his critical close-up:
-   how far above the head bone to look, and the lens. */
+   landing, how far his knees give there and how long he takes to come up
+   again. near is his critical close-up: how far above the head bone to look,
+   and the lens. */
 const SWING = {
   kaelen: {
     first: { clip: "Dash_Cut", go: 0.18, at: 0.33, close: 1.2, coil: 0.75, hold: 0.36, rot: -0.12 },
     again: { clip: "Sword_Regular_A", go: 0.12, at: 0.25, close: 1.3, coil: 0.7, hold: 0.34, rot: 0.5 },
     crit: { clip: "Sword_Regular_C", at: 0.66, close: 2.95, hold: 0.42, rot: 1.2 },
-    back: { sink: 0.14, coil: 110, kick: 130, off: [0.8, 0.8], high: 0.05, clear: 0.16, skid: 0.5, give: 0.14 }, trail: 0xbcd8ff, ghost: 0x3f74ff, bolt: 0x5a86ff, near: [0.05, 13.4],
+    back: { sink: 0.14, coil: 110, kick: 130, off: [0.8, 0.8], high: 0.05, clear: 0.14, skid: 0.5, give: 0.26, rise: 360 }, trail: 0xbcd8ff, ghost: 0x3f74ff, bolt: 0x5a86ff, near: [0.05, 13.4],
   },
   garrick: {
     first: { clip: "Sword_Attack", go: 0.24, at: 0.42, close: 1.42, coil: 0.8, hold: 0.4, rot: -0.8 },
     again: { clip: "Sword_Attack", go: 0.24, at: 0.42, close: 1.42, coil: 0.8, hold: 0.4, rot: -0.8 },
     crit: { clip: "Sword_Regular_C", at: 0.66, close: 3.4, hold: 0.42, rot: 1.2 },
-    back: { sink: 0.16, coil: 130, kick: 170, off: [0.8, 0.8], high: 0.03, clear: 0.12, skid: 0.45, give: 0.17, heavy: true }, trail: 0xff8a4a, ghost: 0x9a2410, bolt: 0xff4a1c, near: [0.13, 20],
+    back: { sink: 0.16, coil: 130, kick: 170, off: [0.8, 0.8], high: 0.03, clear: 0.12, skid: 0.45, give: 0.28, rise: 440, heavy: true }, trail: 0xff8a4a, ghost: 0x9a2410, bolt: 0xff4a1c, near: [0.13, 20],
   },
 };
 const GLARE = 660;   // how long the critical close-up lasts once he has looked up, ms
@@ -76,7 +77,7 @@ export function createDuel(stage, onChange, rng = Math.random) {
     };
     hp.kaelen = unit("kaelen").hp; hp.garrick = unit("garrick").hp;
     pop.length = 0; busy = quiet = false; over = null; fx.endTrail(); fx.calm();
-    for (const [k, f] of Object.entries(fighters)) { f.root.position.set(home[k], 0, 0); f.flash(0, 0, 0); f.feet.push = null; f.idle(0); f.step(0.02); }
+    for (const [k, f] of Object.entries(fighters)) { f.root.position.set(home[k], 0, 0); f.flash(0, 0, 0); f.feet.push = null; f.mixer.stopAllAction(); f.idle(0); f.step(0.02); }
     emit();
   };
 
@@ -98,17 +99,20 @@ export function createDuel(stage, onChange, rng = Math.random) {
   /* kicks himself back to where he came from. He sinks over the foot that
      is nearest the enemy and drives off it: the foot stays on its print and
      the leg opens out behind the push until it is straight, and only then
-     does he leave the floor, low and as fast as the leg threw him. In the
-     air he straightens into his stance. His knees give as he comes down, and
-     by the end of the slide that takes him home he is standing again. */
+     does he leave the floor, low and as fast as the leg threw him. He flies
+     bent forward, comes down on his back foot, and his weight goes on over it
+     and into the knee while he slides. Out of that he rises into his stance. */
   async function springBack(k) {
-    const f = fighters[k], { feet } = f, { sink, coil, kick, off, high, clear, skid, give, heavy } = SWING[k].back, s = Math.sign(home[k]);
+    const f = fighters[k], { feet } = f, { sink, coil, kick, off, high, clear, skid, give, rise, heavy } = SWING[k].back, s = Math.sign(home[k]);
     const { lerp, smoothstep, clamp } = THREE.MathUtils, land = home[k] - s * skid;
     const prints = feet.mark().map((p) => p.x), near = prints[0] * s < prints[1] * s ? 0 : 1, far = 1 - near, { push } = feet;
+    const hind = feet.legs[0].own.ball.z < feet.legs[1].own.ball.z ? 0 : 1, fore = 1 - hind;   // as he stands at home
     const from = push.hip.clone(), low = V(prints[near] + s * 0.34, from.y - sink, from.z), up = V(prints[near] + s * off[0], off[1], from.z);
+    const stood = feet.stood.clone().applyQuaternion(f.root.quaternion), touch = V(land + stood.x, stood.y - give * 0.5, stood.z);
     const pace = 2 * Math.abs(up.x - low.x) / kick;   // metres a millisecond, by the end of the push
-    const air = clamp(Math.abs(up.x - land) / pace, 150, 330), slid = 4 * skid / pace;
+    const air = clamp(Math.abs(up.x - touch.x) / pace, 150, 330), slid = 4 * skid / pace;
     f.play("NinjaJump_Land", { fade: (coil + kick) / 1000, from: 0.1, speed: 0.12 });
+    const bent = f.now;
 
     /* one tween for all of it. Between two there is always a moment lost, and at this speed it shows as a hitch */
     const once = [
@@ -118,18 +122,16 @@ export function createDuel(stage, onChange, rng = Math.random) {
         fx.streak(prints[near], lerp(up.x, land, 0.7), SWING[k].trail);
         stage.shake(heavy ? 0.6 : 0.4);
         haunt(f, air, 3, SWING[k].ghost, 0.55);
-        f.idle(air / 1000);
+        f.idle(0);
       }],
-      [coil + kick + air, () => stage.shake(heavy ? 0.6 : 0.3)],
+      [coil + kick + air, () => { push.aloft = false; stage.shake(heavy ? 0.6 : 0.3); }],
       ...[0, 0.12, 0.24, 0.36, 0.48].map((t) => [coil + kick + air + t * slid, () => { for (const foot of ["ball_l", "ball_r"]) { f.point(foot, to); fx.puff(to.x, to.z, -s, heavy ? 5 : 3); } }]),
     ];
-    const total = coil + kick + air + slid;
+    const total = coil + kick + air + Math.max(slid, rise);
     await tween(total, (all) => {
       let t = all * total;
       while (once.length && t >= once[0][0]) once.shift()[1]();
-      const down = clamp((t - coil - kick - air) / slid, 0, 1);   // 0 until he lands, 1 when he is home
-      f.root.position.x = lerp(land, home[k], easeOutQuart(down));   // his hips come to where this has them by themselves
-      if (t < coil) { push.hip.lerpVectors(from, low, easeInOutQuad(t / coil)); return; }
+      if (t < coil) { f.root.position.x = land; push.hip.lerpVectors(from, low, easeInOutQuad(t / coil)); return; }
       t = (t - coil) / kick;
       if (t < 1) {
         push.hip.set(lerp(low.x, up.x, t * t), lerp(low.y, up.y, smoothstep(t, 0, 1)), low.z);
@@ -139,20 +141,28 @@ export function createDuel(stage, onChange, rng = Math.random) {
         push.hold[far] = 1 - 0.5 * smoothstep(t, 0.6, 1);
         return;
       }
+      const rouse = (w) => { f.now.setEffectiveWeight(w); bent.setEffectiveWeight(1 - w); };   // how far he has come up out of his bow
       t = (t - 1) * kick / air;
-      push.tip[near] = 1; push.tip[far] = 0.8;
-      push.hold[near] = 1 - smoothstep(t, 0.3, 1);
-      push.hold[far] = 0.5 * (1 - smoothstep(t, 0, 0.5));
       if (t < 1) {
-        push.hip.lerpVectors(up, feet.rest, t); push.hip.y += high * 4 * t * (1 - t) - 0.5 * give * t;
-        push.lean = lerp(-0.4 * (1 - smoothstep(t, 0, 0.7)), 0.1, t);
-        push.lift = clear * Math.sin(Math.PI * t);
+        push.hip.lerpVectors(up, touch, t); push.hip.y += high * 4 * t * (1 - t);
+        push.lean = -0.4 * (1 - smoothstep(t, 0, 0.9));
+        push.hold[near] = 1 - smoothstep(t, 0.3, 1);
+        push.hold[far] = 0.5 * (1 - smoothstep(t, 0, 0.5));
+        push.tip[near] = lerp(1, near === hind ? 0.6 : 0.2, t); push.tip[far] = lerp(0.8, far === hind ? 0.6 : 0.2, t);
+        push.lift[hind] = clear * Math.sin(Math.PI * t); push.lift[fore] = clear * Math.sin(Math.PI * 0.8 * t);
+        rouse(0.35 * smoothstep(t, 0, 1));
         return;
       }
-      push.lift = 0;
-      push.hip.copy(feet.rest); push.hip.y -= give * (0.5 + 0.5 * smoothstep(down, 0, 0.25)) * (1 - smoothstep(down, 0.25, 1));
-      push.lean = 0.1 * (1 - smoothstep(down, 0, 0.8));
+      const ms = (t - 1) * air, sunk = smoothstep(ms, 0, rise * 0.28), back = smoothstep(ms, rise * 0.28, rise);
+      f.root.position.x = lerp(land, home[k], easeOutQuart(Math.min(1, ms / slid)));
+      push.hip.set(f.root.position.x + stood.x + s * 0.1 * sunk * (1 - back), stood.y - give * (0.5 + 0.5 * sunk) * (1 - back), stood.z);
+      push.lean = 0.08 * sunk * (1 - back);
+      push.hold[0] = push.hold[1] = 0;
+      push.tip[hind] = 0.6 * (1 - smoothstep(ms, 0, 70)); push.tip[fore] = 0.2 * (1 - smoothstep(ms, 0, 90));
+      push.lift[hind] = 0; push.lift[fore] = clear * Math.sin(Math.PI * 0.8) * (1 - smoothstep(ms, 0, 80));
+      rouse(lerp(0.35, 1, back));
     });
+    bent.stop();
     feet.push = null;
   }
 

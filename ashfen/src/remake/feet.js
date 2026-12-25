@@ -55,8 +55,11 @@ function ends(of, but) {
   return best.filter((b) => b.far > -Infinity).map((b) => b.at);
 }
 
-const toRig = new THREE.Matrix4(), m = new THREE.Matrix4(), t = V(0, 0, 0), to = V(0, 0, 0), dir = V(0, 0, 0), pole = V(0, 0, 0), knee = V(0, 0, 0), side = V(0, 0, 0), X = V(1, 0, 0), here = V(0, 0, 0);
+const toRig = new THREE.Matrix4(), m = new THREE.Matrix4(), t = V(0, 0, 0), to = V(0, 0, 0), dir = V(0, 0, 0), pole = V(0, 0, 0), knee = V(0, 0, 0), side = V(0, 0, 0), X = V(1, 0, 0), here = V(0, 0, 0), drift = V(0, 0, 0);
 const hips = Q(), turn = Q();
+
+/* a place for a foot: where its ball goes, how the ankle stands over that, and how foot and toes are turned */
+const spot = () => ({ ball: V(0, 0, 0), ankle: V(0, 0, 0), foot: Q(), toe: Q() });
 
 export class Feet {
   /* Runs in the bind pose, before the figure is stretched */
@@ -67,6 +70,7 @@ export class Feet {
     this.leant = false; this.upright = Q();
     this.push = null;   // see mark()
     this.rest = V(0, 0, 0);   // where the clip alone would have his hips
+    this.stood = V(0, 0, 0);   // and where they are in his stance, from his root
     this.tilted = false; this.held = Q();
     this.arms = [[weapon, ends(weapon, blade)], [blade, ends(blade)]];   // the blade turns in the hilt, so it goes by itself
     this.stand = null;   // how far the clips have to be raised for this figure to stand on the floor. Until level() finds out, plant() leaves him as he was made
@@ -76,7 +80,7 @@ export class Feet {
       for (const p of heel) foot.worldToLocal(p);
       for (const p of toes) ball.worldToLocal(p);
       return {
-        joints, heel, toes, bent: false, print: { ball: V(0, 0, 0), ankle: V(0, 0, 0), foot: Q(), toe: Q() }, own: { ankle: V(0, 0, 0), foot: Q(), toe: Q() }, was: joints.map(Q), turns: joints.map(Q), at: joints.map(() => V(0, 0, 0)),
+        joints, heel, toes, bent: false, print: spot(), own: spot(), was: joints.map(Q), turns: joints.map(Q), at: joints.map(() => V(0, 0, 0)),
         across: V(-1, 0, 0).applyQuaternion(ball.getWorldQuaternion(Q()).invert()),   // the line the toes bend about
       };
     });
@@ -86,22 +90,33 @@ export class Feet {
   low(bone, points) { let y = Infinity; for (const p of points) y = Math.min(y, t.copy(p).applyMatrix4(bone.matrixWorld).y); return y; }
   lowest() { return Math.min(...this.legs.map(({ joints, heel, toes }) => Math.min(this.low(joints[2], heel), this.low(joints[3], toes)))); }
 
-  /* takes the pose he is in as standing on the floor */
-  level() { this.rig.position.y = 0; this.rig.parent.updateMatrixWorld(true); this.stand = this.rig.parent.position.y - this.lowest(); }
+  /* takes the pose he is in, his stance, as standing on the floor */
+  level() {
+    const { rig } = this;
+    rig.position.y = 0; rig.parent.updateMatrixWorld(true);
+    rig.position.y = this.stand = rig.parent.position.y - this.lowest(); rig.parent.updateMatrixWorld(true);
+    for (const l of this.legs) rig.parent.worldToLocal(this.note(l, l.own));
+    rig.parent.worldToLocal(this.stood.setFromMatrixPosition(this.pelvis.matrixWorld));
+  }
+
+  /* writes down where a foot is now */
+  note(l, spot) {
+    this.read(l);
+    spot.ankle.subVectors(l.at[2], l.at[3]); spot.foot.copy(l.turns[2]); spot.toe.copy(l.turns[3]);
+    return spot.ball.setFromMatrixPosition(l.joints[3].matrixWorld);
+  }
 
   /* Notes where his feet stand and gives them back, left then right. From
-     then until push is set to null, hip is where his hips are, whatever the
-     clip says, and lean how far his body tips forward from there. hold is how firmly each leg keeps to its print, from 0 to 1,
-     and tip how far that foot has come up on its toes, radians. A leg that
-     cannot reach its print any more stays stretched out toward it. */
+     then until push is set to null the clip has no say in his legs. hip is
+     where his hips are, and lean how far his body tips forward from there.
+     hold is how firmly each foot keeps to its print, from 0 to 1. A leg that
+     cannot reach its print any more stays stretched out toward it, and one
+     that lets go of it comes round to where it belongs in his stance, lift
+     metres above the floor. aloft carries that place along under his hips.
+     tip is how far each foot is up on its toes, radians. */
   mark() {
-    this.push = { hip: V(0, 0, 0).setFromMatrixPosition(this.pelvis.matrixWorld), lean: 0, lift: 0, hold: [1, 1], tip: [0, 0] };
-    return this.legs.map((l) => {
-      this.read(l);
-      const { ball, ankle, foot, toe } = l.print, [, , a, b] = l.at;
-      ankle.subVectors(a, b); foot.copy(l.turns[2]); toe.copy(l.turns[3]);
-      return ball.setFromMatrixPosition(l.joints[3].matrixWorld);
-    });
+    this.push = { hip: V(0, 0, 0).setFromMatrixPosition(this.pelvis.matrixWorld), lean: 0, aloft: true, hold: [1, 1], lift: [0, 0], tip: [0, 0] };
+    return this.legs.map((l) => this.note(l, l.print));
   }
 
   /* gives the legs back as the clip had them. The mixer leaves alone what has
@@ -134,31 +149,31 @@ export class Feet {
     if (down > 0) { rig.position.y -= down; rig.parent.updateMatrixWorld(true); }
   }
 
-  /* carries his hips to where push has them, and his feet to their prints or,
-     as far as they have let go of those, to where the clip has them under him:
-     at the height they have there, however low he sinks, and lift above it */
+  /* puts his hips and his feet where push has them */
   reach() {
-    const { rig, push } = this;
-    for (const { joints, turns, own } of this.legs.map((l) => (this.read(l), l))) { own.ankle.setFromMatrixPosition(joints[2].matrixWorld); own.foot.copy(turns[2]); own.toe.copy(turns[3]); }
+    const { rig, push } = this, root = rig.parent;
     this.upright.copy(this.pelvis.quaternion); this.leant = true;
     hips.setFromRotationMatrix(m.multiplyMatrices(toRig.copy(rig.matrixWorld).invert(), this.pelvis.parent.matrixWorld));
     this.pelvis.quaternion.premultiply(hips).premultiply(turn.setFromAxisAngle(X, push.lean)).premultiply(hips.invert());
-    rig.parent.worldToLocal(to.copy(push.hip)); rig.parent.worldToLocal(t.copy(this.rest));
+    root.worldToLocal(to.copy(push.hip)); root.worldToLocal(t.copy(this.rest));
     rig.position.add(to.sub(t));
-    rig.parent.updateMatrixWorld(true);
+    root.updateMatrixWorld(true);
+    root.localToWorld(drift.copy(this.stood)).sub(push.hip).multiplyScalar(push.aloft ? -1 : 0).setY(0);
     this.legs.forEach((l, i) => {
-      const { print: { ball, ankle, foot, toe }, own, at: [h, k, joint], turns } = l, hold = push.hold[i];
+      const { print, own, at: [h, k, a], turns } = l, hold = push.hold[i];
       this.read(l);
-      here.copy(own.ankle).add(push.hip).sub(this.rest).setY(own.ankle.y + push.lift).applyMatrix4(toRig);
       turn.setFromAxisAngle(X, push.tip[i]);
-      to.copy(ball).applyMatrix4(toRig).add(t.copy(ankle).applyQuaternion(turn));
-      to.sub(h).clampLength(0, (h.distanceTo(k) + k.distanceTo(joint)) * 0.995).add(h);
+      const over = (spot) => to.applyMatrix4(toRig).add(t.copy(spot.ankle).applyQuaternion(turn));   // the ankle, for a ball that is at to
+      root.localToWorld(to.copy(own.ball)).add(drift).y += push.lift[i];
+      here.copy(over(own));
+      to.copy(print.ball);
+      over(print).sub(h).clampLength(0, (h.distanceTo(k) + k.distanceTo(a)) * 0.995).add(h);
       to.lerpVectors(here, to, hold);
-      turns[2].copy(own.foot).slerp(hips.copy(turn).multiply(foot), hold);
-      turns[3].copy(own.toe).slerp(hips.copy(turn).multiply(toe), hold);
+      turns[2].slerpQuaternions(own.foot, print.foot, hold).premultiply(turn);
+      turns[3].slerpQuaternions(own.toe, print.toe, hold).premultiply(turn);
       this.fold(l);
     });
-    rig.parent.updateMatrixWorld(true);
+    root.updateMatrixWorld(true);
   }
 
   /* The next two work in the rig's own space, where nothing is stretched.
