@@ -5,6 +5,8 @@ import { VitePWA } from 'vite-plugin-pwa'
 
 // https://vite.dev/config/
 export default defineConfig({
+  // two pages: the game, and the remake's battle scene at /remake.html
+  build: { rollupOptions: { input: { main: 'index.html', remake: 'remake.html' } } },
   plugins: [
     react(),
     tailwindcss(),
@@ -30,6 +32,10 @@ export default defineConfig({
         // the music tracks are large (up to ~5.5MB); cache them at runtime on first
         // play rather than blocking install on precaching it
         globPatterns: ['**/*.{js,css,html,svg,png,ico,woff2}'],
+        // the remake is a page of its own: never precached with the game, and
+        // never answered with the game's index.html
+        globIgnores: ['**/remake*'],
+        navigateFallbackDenylist: [/^\/remake/],
         runtimeCaching: [
           {
             urlPattern: /\/audio\/.*\.mp3$/,

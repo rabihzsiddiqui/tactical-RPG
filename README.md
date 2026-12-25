@@ -63,6 +63,12 @@ state plus a list of events, and `src/view/scene.js` plays those events back
 against the live scene. Tests live beside the modules they cover, in
 `src/core/*.test.js`.
 
+## The remake
+
+`/remake.html` is an alternate version of the game in a dark fantasy style, one
+battle scene so far. It reuses `src/core` and changes nothing in the original.
+See `ashfen/src/remake/README.md`.
+
 ## Renaming the game
 
 `GAME_TITLE` in `ashfen/src/ui/meta.js` feeds the title card and the manual.

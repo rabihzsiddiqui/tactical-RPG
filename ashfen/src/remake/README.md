@@ -1,0 +1,34 @@
+# The remake
+
+One battle, Kaelen against Garrick, drawn in a dark fantasy style: inked figures
+over a painted backdrop, moonlight behind and candlelight in front.
+
+It is a second page beside the game. Nothing in the game imports from this
+folder, and `src/core` is used exactly as it stands, so the odds, damage and
+order of blows are the real ones.
+
+```sh
+cd ashfen
+npm install
+npm run dev     # then open http://localhost:5173/remake.html
+```
+
+Add `?quality=low` for a slow machine. The scene also lowers its own resolution
+if it cannot keep up.
+
+## Where things are
+
+| File | Does |
+| --- | --- |
+| `main.jsx`, `remake.css` | the page: title, HUD, victory and defeat |
+| `duel.js` | turns the events from `src/core/game.js` into swordplay, and picks the camera shots |
+| `stage.js` | renderer, lights, camera, frame loop, HUD portraits |
+| `paint.js` | the passes that make it look painted: ink lines, brush filter, bloom, colour |
+| `ink.js` | the material every figure wears |
+| `fighter.js` | a character: body, face, hair, armour, cloth, animation. `WARDROBE` is where a new one goes |
+| `armour.js` | plate, helm, sword and axe, built from code and moulded to the body |
+| `cloth.js` | capes and coat skirts |
+| `ornament.js` | the gilt scrollwork on armour, cloth, floor and HUD |
+| `keep.js`, `backdrop.js`, `fx.js` | the ruined keep, the sky and city, flames and sparks |
+
+Models and animation are credited in `public/remake/CREDITS.md`.

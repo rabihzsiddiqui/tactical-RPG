@@ -1,0 +1,184 @@
+/* the look of a figure: cel shading with ink in the shadows.
+
+   It rides on MeshStandardMaterial, so skinning, normal maps, shadows and
+   any number of lights keep working. Three's lighting runs as usual, then
+   the last step throws its smooth result away and keeps only how much
+   light arrived. That number is cut into three tones, with a ragged,
+   brushed edge between them:
+
+     shadow   nearly black, tinted, and cross-hatched where it meets light
+     half     the local colour, held down
+     light    the local colour under the colour of whatever is lighting it
+
+   Skin gets a red line where light turns to shadow, the way an oil
+   painter would lay it. Metal ignores the tones and reflects a painted
+   sky and ground instead, a dark band between two bright ones, which is
+   how hand-drawn armour has always been shaded.
+
+   The outlines are not here. They are drawn in screen space by paint.js,
+   from the normals and depth of the figures alone. */
+
+import * as THREE from "three";
+
+export const inkShared = {
+  uMoonDir: { value: new THREE.Vector3(-0.5, 0.45, -0.8).normalize() },
+  uMoonCol: { value: new THREE.Color(0.5, 0.72, 0.92) },
+  uPx: { value: 1 }, // device pixels per 1/1080 of the frame's height, so hatching keeps its scale
+};
+
+const KIND = { cloth: 0, skin: 1, metal: 2, hair: 3 };
+
+/* o.kind       cloth | skin | metal | hair
+   o.map        base colour
+   o.normalMap
+   o.orm        occlusion/roughness/metal map; its blue channel marks metal
+   o.dye        { cloth, leather, metal } recolours the outfit sheet, which
+                is painted green cloth, brown leather and grey metal
+   o.gild       a mask from chasing(): white takes o.gilt instead of o.color
+   o.lining     colour of the back faces, for capes */
+export function inkMaterial(o) {
+  const m = new THREE.MeshStandardMaterial({
+    color: o.color ?? 0xffffff,
+    map: o.map || null,
+    normalMap: o.normalMap || null,
+    roughness: o.roughness ?? 0.5,
+    metalness: 0,
+    side: o.side ?? THREE.DoubleSide,
+    alphaTest: o.alphaTest ?? 0,
+    emissive: o.emissive ?? 0x000000,
+  });
+  if (o.normalScale) m.normalScale.setScalar(o.normalScale);
+  const flash = { value: new THREE.Color(0, 0, 0) };
+  m.userData.flash = flash;
+  const col = (c) => ({ value: new THREE.Color(c ?? 0xffffff) });
+  m.defines = {
+    ...m.defines,
+    INK_KIND: KIND[o.kind || "cloth"],
+    ...(o.dye ? { INK_DYE: 1 } : {}),
+    ...(o.orm ? { INK_ORM: 1 } : {}),
+    ...(o.gild ? { INK_GILD: 1 } : {}),
+    ...(o.lining !== undefined ? { INK_LINING: 1 } : {}),
+  };
+  m.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, inkShared, {
+      uFlash: flash,
+      uOrm: { value: o.orm || null },
+      uGild: { value: o.gild || null },
+      uGilt: col(o.gilt ?? 0xc8963e),
+      uLining: col(o.lining ?? 0),
+      uDyeCloth: col(o.dye?.cloth), uDyeLeather: col(o.dye?.leather), uDyeMetal: col(o.dye?.metal),
+      uShade: col(o.shade ?? 0x2a1c34),
+      uGloss: { value: o.gloss ?? 0.5 },
+    });
+    sh.vertexShader = sh.vertexShader
+      .replace("#include <common>", "#include <common>\n varying vec2 vInkUv;")
+      .replace("#include <begin_vertex>", "#include <begin_vertex>\n vInkUv = uv;");
+    sh.fragmentShader = sh.fragmentShader
+      .replace("#include <common>", `#include <common>
+        varying vec2 vInkUv;
+        uniform sampler2D uOrm, uGild;
+        uniform vec3 uFlash, uGilt, uLining, uDyeCloth, uDyeLeather, uDyeMetal, uShade, uMoonDir, uMoonCol;
+        uniform float uGloss, uPx;
+        float inkHash(vec2 p){ return fract(sin(dot(p, vec2(41.3, 289.1)))*43758.5453); }
+        float inkNoise(vec2 p){
+          vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f);
+          return mix(mix(inkHash(i),inkHash(i+vec2(1,0)),f.x), mix(inkHash(i+vec2(0,1)),inkHash(i+vec2(1,1)),f.x), f.y);
+        }
+        /* a painted reflection: ground, a hot line at the horizon, a dark
+           band over it, then open sky */
+        vec3 inkChrome(float h){
+          vec3 c = mix(vec3(.06,.035,.03), vec3(.34,.17,.09), smoothstep(-.9,-.12,h));
+          c = mix(c, vec3(1.25,.92,.62), smoothstep(-.16,-.04,h));
+          c = mix(c, vec3(.07,.08,.12), smoothstep(-.01,.07,h));
+          c = mix(c, vec3(.30,.38,.50), smoothstep(.16,.6,h));
+          return mix(c, vec3(.95,1.05,1.15), smoothstep(.62,.95,h));
+        }`)
+      .replace("#include <map_fragment>", `#include <map_fragment>
+        float inkMetal = INK_KIND == 2 ? 1.0 : 0.0;
+        #ifdef INK_DYE
+        {
+          vec3 t = diffuseColor.rgb;
+          float lum = dot(t, vec3(.3,.59,.11));
+          float met = 0.0;
+          #ifdef INK_ORM
+            met = smoothstep(.35,.65, texture2D(uOrm, vInkUv).b);
+          #endif
+          float gr = smoothstep(0.0, .03, t.g - max(t.r, t.b)) * (1.-met);
+          float le = (1.-gr)*(1.-met);
+          diffuseColor.rgb = uDyeCloth*gr*pow(lum*3.6,1.15) + uDyeLeather*le*pow(lum*5.,1.1) + uDyeMetal*met*lum*3.;
+          inkMetal = met;
+        }
+        #endif
+        #ifdef INK_GILD
+        {
+          float g = texture2D(uGild, vInkUv).r;
+          diffuseColor.rgb = mix(diffuseColor.rgb, uGilt, g);
+        }
+        #endif
+        #ifdef INK_LINING
+          if (!gl_FrontFacing) diffuseColor.rgb = uLining * (.75 + .5*inkNoise(vInkUv*vec2(60.,6.)));
+        #endif`)
+      .replace("#include <opaque_fragment>", `
+        {
+          vec3 alb = max(diffuseColor.rgb, vec3(.004));
+          vec3 light = reflectedLight.directDiffuse * PI / alb;
+          float l = max(light.r, max(light.g, light.b));
+          vec3 hue = light / max(l, 1e-4);
+          vec3 N = inverseTransformDirection(normal, viewMatrix);
+          vec3 Vw = inverseTransformDirection(normalize(vViewPosition), viewMatrix);
+          vec2 fc = gl_FragCoord.xy / uPx;
+          // the brush: the edge between tones wanders by a few pixels
+          float brush = (inkNoise(fc*.09) - .5)*.16 + (inkNoise(fc*vec2(.5,.16)) - .5)*.08;
+          float lb = l * (1. + brush*1.4) + brush*.12;
+          float half1 = smoothstep(.10, .17, lb);
+          float full = smoothstep(.62, .78, lb);
+          float hot = smoothstep(1.9, 2.3, lb);
+          vec3 shadow = alb * uShade * 1.15 + uShade*.012;
+          // skin keeps more of its own pallor under a coloured light
+          float take = INK_KIND == 1 ? .30 : .58;
+          vec3 mid = alb * mix(vec3(.40,.34,.42), hue, take) * .42;
+          vec3 lit = alb * mix(vec3(1.), hue, take) * 1.05;
+          vec3 c = mix(shadow, mid, half1);
+          c = mix(c, lit, full);
+          c = mix(c, lit*1.35, hot);
+          #if INK_KIND == 1
+            float edge = smoothstep(.04,.14,lb)*(1.-smoothstep(.2,.62,lb));
+            c = mix(c, alb*vec3(.62,.17,.13), edge*.55);
+          #endif
+          // hatching, only in the band just inside the shadow
+          float band = (1.-smoothstep(.12,.5,lb)) * smoothstep(-.02,.05,lb);
+          float w = fc.x*.62 + fc.y*.78 + inkNoise(fc*.05)*5.;
+          float hatch = smoothstep(.25,.75, abs(fract(w*.19)-.5)*2.);
+          #if INK_KIND == 1
+            c *= 1. - .22*band*hatch;
+          #else
+            c *= 1. - .45*band*hatch;
+          #endif
+
+          vec3 R = reflect(-Vw, N);
+          vec3 chrome = inkChrome(R.y + (inkNoise(vInkUv*38.)-.5)*.10) * alb * (0.22 + .95*clamp(l,0.,1.5));
+          chrome += alb * pow(max(dot(R, uMoonDir),0.), 18.) * uMoonCol * 1.6;
+          c = mix(c, chrome, inkMetal);
+
+          float sp = dot(reflectedLight.directSpecular, vec3(.33));
+          #if INK_KIND == 3
+            // a hard ring of light on hair, broken up strand by strand
+            float ring = pow(max(0., 1.-abs(dot(N, normalize(Vw+vec3(0.,.55,0.)))-.86)*7.), 2.);
+            float strand = smoothstep(.35,.8, inkNoise(vInkUv*vec2(90.,4.)));
+            c += (alb*2.2+.05) * ring * strand * (.15+min(l,1.2)) * hue;
+          #else
+            c += hue * smoothstep(.10,.16, sp*uGloss) * (inkMetal*.5 + .06) * mix(vec3(1.), alb*3., .5);
+          #endif
+
+          // the moon behind them, as a thin cold edge
+          float nv = 1. - max(dot(N, Vw), 0.);
+          float rim = smoothstep(.52,.72, nv + brush*.4) * smoothstep(-.15,.45, dot(N, uMoonDir));
+          c += uMoonCol * rim * (.16 + alb*.85) * (INK_KIND == 3 ? .5 : 1.);
+          // a blow lights the edges and the lit side, so the drawing survives it
+          outgoingLight = c + totalEmissiveRadiance + uFlash * (.12 + 2.2*nv*nv + 1.4*min(l,1.));
+        }
+        #include <opaque_fragment>`);
+  };
+  m.customProgramCacheKey = () => "ink" + JSON.stringify(m.defines);
+  return m;
+}
