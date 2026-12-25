@@ -37,7 +37,9 @@ const VERT = `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(positi
    and up (green) on its way in, with half meaning flat. It bends the normals
    of pass 2, so the line is found like any other and from any side. Where
    blue is full the fold is one of a pair, like the sides of a nose, and a
-   pen draws only the one turned away: see uFacing.
+   pen draws only the one turned away: see uFacing. Where it is three
+   quarters full, it leaves off once the head has turned enough for the
+   shape to make its own outline.
 
    Figures are inked in near black. The masonry behind them gets the same
    treatment in thin sepia, fading with distance. */
@@ -201,8 +203,9 @@ export function createPainter(renderer, { quality = 1 } = {}) {
         vec3 n = normalize(vN) * (gl_FrontFacing ? 1. : -1.);
         if (uHasCrease > .5) {
           vec3 fold = texture2D(uCrease, vU).rgb*2. - 1.;
-          float right = smoothstep(.10, .26, (viewMatrix*vec4(uFacing, 0.)).x);     // looking to the right of the screen. Square on, the left is drawn
+          float aside = (viewMatrix*vec4(uFacing, 0.)).x, right = smoothstep(.10, .26, aside);     // looking to the right of the screen. Square on, the left is drawn
           fold.x *= mix(1., vU.x > .5 ? right : 1. - right, step(0., fold.z));
+          fold.x *= 1. - step(0., fold.z)*(1. - smoothstep(.5, .95, fold.z))*smoothstep(.28, .45, abs(aside));     // a nose has a true edge there by now
           vec2 across = vec2(dFdx(vU.x), dFdy(vU.x)), up = vec2(dFdx(vU.y), dFdy(vU.y));      // which way the map lies on the screen
           n = normalize(n + vec3(across/max(length(across), 1e-9)*fold.x + up/max(length(up), 1e-9)*fold.y, 0.)*2.);
         }

@@ -14,6 +14,9 @@ const V = (x, y, z) => new THREE.Vector3(x, y, z);
 
 /* how far p is out from the skull's middle, 1 being on its surface */
 const depth = (p, fat) => p.clone().sub(SKULL.c).divide(SKULL.r.clone().addScalar(fat)).length();
+/* 0 to 1 as v goes from one value to the other, evenly or with soft ends */
+const step01 = (from, to, v) => Math.min(1, Math.max(0, (v - from) / (to - from)));
+const eased = (from, to, v) => THREE.MathUtils.smoothstep(step01(from, to, v), 0, 1);
 const outward = (p) => p.clone().sub(SKULL.c).divide(SKULL.r).divide(SKULL.r).normalize();
 const onSkull = (az, el, fat) => V(Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el)).multiply(SKULL.r.clone().addScalar(fat)).add(SKULL.c);
 
@@ -56,7 +59,8 @@ export function tousled({ mat, seed = 7, floor = 1.535 }) {
       if (k < 1) q.sub(SKULL.c).divideScalar(k).add(SKULL.c);
       // the face stays clear, from the front and from the side: hair that
       // comes down over the brow is drawn out to the temple and back to the ear
-      const s = Math.sign(q.x || az || 1), low = Math.min(1, Math.max(0, (1.785 - q.y) / 0.05));
+      // (and lower down there, so it covers the top of the ear and no more)
+      const s = Math.sign(q.x || az || 1), turn = front < 0 ? 1.785 - 0.015 * step01(0.07, 0.02, q.z) : 1.785, low = step01(turn, turn - 0.05, q.y);
       const ear = THREE.MathUtils.lerp(0.1, front, low), temple = side + fat;
       if (low > 0 && q.z > ear) {
         q.z += (ear - q.z) * 0.6 * low;
@@ -71,12 +75,12 @@ export function tousled({ mat, seed = 7, floor = 1.535 }) {
   };
 
   // the cap underneath, so no scalp shows between locks
-  const cap = new THREE.SphereGeometry(1, 28, 16, 0, Math.PI * 2, 0, Math.PI * 0.62);
+  const cap = new THREE.SphereGeometry(1, 48, 24, 0, Math.PI * 2, 0, Math.PI * 0.62);
   const C = cap.attributes.position;
   for (let i = 0; i < C.count; i++) {
     const p = V(C.getX(i), C.getY(i), C.getZ(i));
-    // the hairline: high over the brow, with a peak in the middle, and down to the nape behind
-    const line = THREE.MathUtils.lerp(0.68, -0.75, Math.min(1, Math.max(0, (0.74 - p.z) / 0.9))) - (p.z > 0 ? 0.05 * Math.exp(-Math.pow(p.x / 0.2, 2)) : 0);
+    // the hairline: high over the brow, with a peak in the middle, level along the top of the ear, and down to the nape behind
+    const line = 0.68 - 0.76 * eased(0.74, 0.2, p.z) - 0.67 * eased(-0.16, -0.42, p.z) - (p.z > 0 ? 0.05 * Math.exp(-Math.pow(p.x / 0.2, 2)) : 0);
     if (p.y < line) { p.y = line; const f = Math.sqrt(Math.max(0, 1 - line * line)) / Math.max(1e-3, Math.hypot(p.x, p.z)); p.x *= f; p.z *= f; }
     p.multiply(SKULL.r.clone().addScalar(0.011)).add(SKULL.c);
     C.setXYZ(i, p.x, p.y, p.z);
@@ -85,19 +89,19 @@ export function tousled({ mat, seed = 7, floor = 1.535 }) {
 
   const spread = (i, n) => ((i + rnd() * 0.8) / n) * Math.PI * 2 - Math.PI;
   // long ones underneath, round the sides and back
-  for (let i = 0; i < 26; i++) { const az = 1.05 + ((i + rnd()) / 26) * (Math.PI * 2 - 2.1); lock({ az, el: 0.1 + rnd() * 0.35, fat: 0.009, len: 0.18 + rnd() * 0.05, wide: 0.02 + rnd() * 0.008, kick: 0.4 + rnd() * 0.8, front: -0.02, wind: Math.cos(az) < -0.6 ? 0.1 : 0.5 }); }
+  for (let i = 0; i < 26; i++) { const az = 1.05 + ((i + rnd()) / 26) * (Math.PI * 2 - 2.1); lock({ az, el: 0.1 + rnd() * 0.35, fat: 0.009, len: 0.18 + rnd() * 0.05, wide: 0.02 + rnd() * 0.008, kick: 0.4 + rnd() * 0.8, front: -0.072, wind: Math.cos(az) < -0.6 ? 0.1 : 0.5 }); }
   // the middle layer, lifting off them
-  for (let i = 0; i < 34; i++) { const az = spread(i, 34); if (Math.abs(az) < 0.5) continue; lock({ az, el: 0.5 + rnd() * 0.45, fat: 0.022, len: 0.19 + rnd() * 0.09, wide: 0.016 + rnd() * 0.009, kick: 0.25 + rnd() * 0.55, sweep: (rnd() - 0.5) * 0.5, front: -0.014, fall: 1.05 + rnd() * 0.4, wind: 0.75 }); }
+  for (let i = 0; i < 34; i++) { const az = spread(i, 34); if (Math.abs(az) < 0.5) continue; lock({ az, el: 0.5 + rnd() * 0.45, fat: 0.022, len: 0.19 + rnd() * 0.09, wide: 0.016 + rnd() * 0.009, kick: 0.25 + rnd() * 0.55, sweep: (rnd() - 0.5) * 0.5, front: -0.066, fall: 1.05 + rnd() * 0.4, wind: 0.75 }); }
   // the top, thrown back off the brow
-  for (let i = 0; i < 32; i++) { const az = spread(i, 32); lock({ az, el: 0.95 + rnd() * 0.4, fat: 0.034 + rnd() * 0.013, len: 0.19 + rnd() * 0.11, wide: 0.014 + rnd() * 0.009, kick: 0.1 + rnd() * 0.45, sweep: Math.abs(az) < 1.1 ? Math.sign(az) * (0.9 + rnd()) : (rnd() - 0.5) * 0.8, front: -0.01, fall: 1.1 + rnd() * 0.4, wind: 0.6 }); }
+  for (let i = 0; i < 32; i++) { const az = spread(i, 32); lock({ az, el: 0.95 + rnd() * 0.4, fat: 0.034 + rnd() * 0.013, len: 0.19 + rnd() * 0.11, wide: 0.014 + rnd() * 0.009, kick: 0.1 + rnd() * 0.45, sweep: Math.abs(az) < 1.1 ? Math.sign(az) * (0.9 + rnd()) : (rnd() - 0.5) * 0.8, front: -0.06, fall: 1.1 + rnd() * 0.4, wind: 0.6 }); }
   // the parting: locks that rise off the brow, turn over and frame the face
-  for (const s of [1, -1]) for (let i = 0; i < 6; i++) lock({ az: s * (0.1 + i * 0.13), el: 1.02 - i * 0.05 + rnd() * 0.08, fat: 0.027 - i * 0.002, len: 0.19 + rnd() * 0.05, wide: 0.011 + rnd() * 0.005, kick: 0.5 + rnd() * 0.7, sweep: s * (1.5 + rnd() * 0.5), front: 0.008 + rnd() * 0.014, side: 0.056 + i * 0.004, fall: i < 3 ? 1.3 : 0.8, wind: 0.15 * i });
+  for (const s of [1, -1]) for (let i = 0; i < 6; i++) lock({ az: s * (0.1 + i * 0.13), el: 1.02 - i * 0.05 + rnd() * 0.08, fat: 0.027 - i * 0.002, len: 0.19 + rnd() * 0.05, wide: 0.011 + rnd() * 0.005, kick: 0.5 + rnd() * 0.7, sweep: s * (1.5 + rnd() * 0.5), front: (i < 2 ? 0.008 : -0.064) + rnd() * 0.014, side: 0.056 + i * 0.004, fall: i < 3 ? 1.3 : 0.8, wind: 0.15 * i });
   // flyaways, thin and long, out on the wind behind him
-  for (let i = 0; i < 24; i++) { const az = 1.2 + rnd() * 3.9; lock({ az, el: 0.15 + rnd() * 0.6, fat: 0.03, len: 0.22 + rnd() * 0.08, wide: 0.004 + rnd() * 0.004, kick: 0.4 + rnd() * 0.7, sweep: (rnd() - 0.5) * 0.8, fall: 0.9 + rnd() * 0.5, wind: 0.8 }); }
-  // a sideburn in front of each ear
-  for (const s of [1, -1]) for (const [y, z, w, len] of [[1.775, 0.036, 0.011, 1], [1.77, 0.022, 0.012, 1.15], [1.765, 0.008, 0.012, 1.25]]) {
-    const c = new THREE.CatmullRomCurve3([V(s * 0.073, y, z + 0.004), V(s * 0.0835, y - 0.045, z), V(s * 0.0835, y - 0.09, z - 0.008), V(s * 0.0745, y - 0.13 * len, z - 0.004)]);
-    blade(c.getPoints(N), w, 0, y * 40);
+  for (let i = 0; i < 24; i++) { const az = 1.2 + rnd() * 3.9; lock({ az, el: 0.15 + rnd() * 0.6, fat: 0.03, len: 0.22 + rnd() * 0.08, wide: 0.004 + rnd() * 0.004, kick: 0.4 + rnd() * 0.7, sweep: (rnd() - 0.5) * 0.8, front: -0.05, fall: 0.9 + rnd() * 0.5, wind: 0.8 }); }
+  // everything above is drawn back behind the ears. Only one thin strand hangs in front of each
+  for (const s of [1, -1]) {
+    const y = 1.78, z = 0.026, c = new THREE.CatmullRomCurve3([V(s * 0.073, y, z + 0.004), V(s * 0.0835, y - 0.045, z), V(s * 0.0835, y - 0.09, z - 0.008), V(s * 0.0745, y - 0.135, z - 0.004)]);
+    blade(c.getPoints(N), 0.0052, 0, s);
   }
   // thin strands that have come loose and hang down across the brow
   for (const [x0, y0, x1, y1, x2, y2, w] of [
