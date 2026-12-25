@@ -135,7 +135,8 @@ export class Fighter {
   }
 
   harness({ chest, back, thighL, thighR }) {
-    this.bolt("spine_03", chest); this.bolt("spine_03", back);
+    this.bolt("spine_03", chest);
+    if (back) this.bolt("spine_03", back);
     this.bolt("thigh_l", thighL); this.bolt("thigh_r", thighR);
   }
 
@@ -277,7 +278,9 @@ const WARDROBE = {
       const bone = ink({ kind: "cloth", color: 0x8d7a62 });
       const haft = ink({ kind: "cloth", color: 0x2a1a14 });
       f.coal = new THREE.MeshBasicMaterial({ color: new THREE.Color(6, 1.1, 0.25) });
-      f.harness(harness(body, legs, { mat: iron, trim: brass, bulk: 1.7 }));
+      const plates = harness(body, legs, { mat: iron, trim: brass, bulk: 1.7 });
+      delete plates.back;   // his cape lies flat over it, and its edge would only cut through
+      f.harness(plates);
       for (const s of [1, -1]) f.bolt(s > 0 ? "upperarm_l" : "upperarm_r", pauldron(s, { mat: iron, trim: brass, lames: 4, size: 1.28, flare: 0.09, spikes: 3 }), s * 0.165, 1.452, -0.018);
       f.bolt("Head", warHelm({ mat: dark, trim: brass, bone, glow: f.coal }), 0, 1.632, 0.0);
       f.bolt("spine_03", new THREE.Mesh(fur({ y: 1.53, r0: 0.085, r1: 0.2 }), ink({ kind: "hair", color: 0x4a3a34, shade: 0x2a2028 })), 0, 0, 0);
