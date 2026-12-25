@@ -65,9 +65,10 @@ function stance(clips, { from, turn = 0, arm }) {
 /* what he does while the picture closes in on him before a critical blow.
    Out of his stance the weapon sweeps up beside his face, shoulder first and
    wrist last, and gets there after RISE seconds, when his head comes up; see
-   gather() and glare(). arm is where the sweep ends. */
+   gather() and glare(). arm is where the sweep ends; lean and twist bend the back, forward
+   and round to his left. */
 export const RISE = 0.36;
-function brace(stance, { arm, lean = 0.1 }) {
+function brace(stance, { arm, lean = 0.1, twist = 0 }) {
   const c = stance.clone(), a = new THREE.Quaternion(), b = new THREE.Quaternion(), fps = 60, n = Math.ceil(c.duration * fps);
   const late = { upperarm_r: 0, lowerarm_r: 0.05, hand_r: 0.1 };
   c.name = "Brace";
@@ -78,7 +79,7 @@ function brace(stance, { arm, lean = 0.1 }) {
     for (let i = 0; i <= n; i++) {
       const s = i / fps, k = THREE.MathUtils.smootherstep(s, late[bone] ?? 0, bends ? RISE + 0.1 : RISE - 0.1 + (late[bone] ?? 0));
       a.fromArray(pose.evaluate(Math.min(s, t.times[t.times.length - 1])));
-      if (bends) a.multiply(b.setFromAxisAngle(new THREE.Vector3(1, 0, 0), lean * k)); else a.slerp(b.fromArray(arm[bone]), k);
+      if (bends) a.multiply(b.setFromEuler(new THREE.Euler(lean * k, (twist / 3) * k, 0, "YXZ"))); else a.slerp(b.fromArray(arm[bone]), k);
       times.push(s); values.push(...a.toArray());
     }
     return new THREE.QuaternionKeyframeTrack(t.name, times, values);
@@ -390,10 +391,10 @@ const WARDROBE = {
     skin: 0xcb9f79, skinShade: 0x6b3f48,
     dye: { cloth: 0x1a2a5c, leather: 0x141826, metal: 0x7d9cd0 },
     build: [0.93, 1.1, 0.94], head: 0.79,
-    // at his ease: upright, the point lowered
-    stance: { from: "Idle_Loop", turn: -0.5, arm: { upperarm_r: [0.1919, -0.7324, 0.6231, 0.2097], lowerarm_r: [0.4398, 0.1349, 0.1338, 0.8771], hand_r: [-0.3412, 0.0087, 0.0222, 0.9387] } },
+    // at his ease: upright, the point lowered, his fist a hand's breadth out from the hip plate, which sways toward it
+    stance: { from: "Idle_Loop", turn: -0.5, arm: { upperarm_r: [0.3192, -0.6689, 0.6413, 0.2374], lowerarm_r: [0.2151, 0.1896, 0.1212, 0.9464], hand_r: [-0.2744, 0.0393, 0.122, 0.9473] } },
     // the blade upright past his cheek, edge to the enemy
-    brace: { arm: { upperarm_r: [0.0761, -0.4041, 0.8411, 0.3591], lowerarm_r: [0.8842, -0.0785, 0.1071, 0.4474], hand_r: [-0.4015, 0.0279, 0.0587, 0.9132] } },
+    brace: { arm: { upperarm_r: [0.0621, -0.0689, 0.8651, 0.5377], lowerarm_r: [-0.5994, 0.1607, -0.2237, -0.7358], hand_r: [0.2239, 0.029, 0.1184, -0.956] }, twist: 0.55 },
     chin: -0.33,   // he looks out from under his brows
     dress(f, { ink, body, legs, parts, bones }) {
       const part = (end) => Object.entries(parts).find(([n]) => n.endsWith(end))[1];
@@ -480,7 +481,7 @@ const WARDROBE = {
     dye: { cloth: 0x3c1418, leather: 0x1c1514, metal: 0x8a7a66 },
     build: [1.17, 1.13, 1.17], head: 1.0,
     // crouched, axe upright before him, the big bit toward the enemy
-    stance: { from: "Sword_Idle", arm: { upperarm_r: [0.2979, -0.5118, 0.7303, 0.3382], lowerarm_r: [0.6913, 0.2407, 0.1364, 0.6675], hand_r: [-0.065, -0.0024, -0.0317, 0.9974] } },
+    stance: { from: "Sword_Idle", arm: { upperarm_r: [0.2979, -0.5118, 0.7303, 0.3382], lowerarm_r: [0.6913, 0.2407, 0.1364, 0.6675], hand_r: [0.0396, -0.0077, -0.035, 0.9986] } },
     // the axe up beside his helm
     brace: { arm: { upperarm_r: [0.2567, -0.5025, 0.7536, 0.3346], lowerarm_r: [0.5037, 0.2749, 0.3007, 0.7618], hand_r: [0.4156, 0.0104, -0.0161, 0.9087] }, lean: -0.12, turn: 0.45 },
     dress(f, { ink, body, legs, bones }) {

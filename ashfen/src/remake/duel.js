@@ -128,7 +128,7 @@ export function createDuel(stage, onChange, rng = Math.random) {
     const [heel, tip] = A.reach.map((p) => A.blade.localToWorld(new THREE.Vector3(...p)));
     fx.glint(heel, tip, 0.2, SWING[a].trail, 1);
     stage.shake(0.5);
-    stage.move(shot([1.25, 0.03, 1.1], [0.07, up], lens * 1.12, 0.05), 110, easeOutCubic).then(() => stage.move(shot([1.2, 0.03, 1.06], [0.07, up], lens, 0.07), GLARE - 110));
+    stage.move(shot([1.25, 0.03, 1.1], [0.09, up], lens * 1.12, 0.05), 110, easeOutCubic).then(() => stage.move(shot([1.2, 0.03, 1.06], [0.09, up], lens, 0.07), GLARE - 110));
     await wait(GLARE);
     fx.calm();
     quiet = false; emit();
