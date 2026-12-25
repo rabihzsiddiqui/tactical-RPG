@@ -1,4 +1,4 @@
-/* Kaelen's hair: two hundred and some locks, each its own small chain, so it
+/* Kaelen's hair: four hundred and some locks, each its own small chain, so it
    sways when he breathes and streams when he moves.
 
    First every lock is grown. It leaves the scalp the way it is combed, away
@@ -17,11 +17,11 @@
 
 import * as THREE from "three";
 import { seeded } from "./ornament.js";
-import { flare } from "./armour.js";
+import { flare, moulded } from "./armour.js";
 
 const SKULL = { c: new THREE.Vector3(0, 1.721, -0.015), r: new THREE.Vector3(0.081, 0.084, 0.101) };
 const V = (x, y, z) => new THREE.Vector3(x, y, z), a = V(), b = V();
-const { sin, cos, min, max, pow, abs, hypot, PI } = Math;
+const { sin, cos, min, max, pow, abs, hypot, round, PI } = Math;
 const mix = (a, b, t) => a + (b - a) * t;
 const eased = (from, to, v) => THREE.MathUtils.smoothstep(min(1, max(0, (v - from) / (to - from))), 0, 1);
 const outward = (p) => p.clone().sub(SKULL.c).divide(SKULL.r).divide(SKULL.r).normalize();
@@ -30,14 +30,18 @@ const depth = (p, fat) => p.clone().sub(SKULL.c).divide(SKULL.r.clone().addScala
 
 /* a place on the scalp: out is how far down the side from the parting, back
    how far from straight up toward the nape (less than zero is toward the
-   brow), both in radians, and s which side */
-const scalp = (s, out, back, fat = 0) => V(s * sin(out), cos(out) * cos(back), -cos(out) * sin(back)).multiply(SKULL.r.clone().addScalar(fat)).add(SKULL.c);
+   brow), both in radians, and s which side, 1 being his left. The parting is
+   on his left at the brow and has come to nothing by the crown. from() is
+   the same place measured from the middle of his head */
+const PARTING = 0.36, EAR = 1.3;
+const from = (s, out, back) => { const at = PARTING * (1 - eased(-0.45, 0.45, back)); return at + s * out * (1 - s * at / EAR); };
+const scalp = (s, out, back, fat = 0) => { const th = from(s, out, back); return V(sin(th), cos(th) * cos(back), -cos(th) * sin(back)).multiply(SKULL.r.clone().addScalar(fat)).add(SKULL.c); };
 
 /* which way hair is combed there: off the parting at the front, more and
    more straight back behind it */
-function comb(s, out, back) {
-  const side = V(s * cos(out), -sin(out) * cos(back), sin(out) * sin(back)), rear = V(0, -sin(back), -cos(back));
-  const k = eased(-0.55, 0.6, back);
+function comb(s, out, back, parted) {
+  const th = from(s, out, back), side = V(cos(th), -sin(th) * cos(back), sin(th) * sin(back)).multiplyScalar(s), rear = V(0, -sin(back), -cos(back));
+  const k = mix(1, eased(-0.55, 0.6, back), parted);
   return side.multiplyScalar(mix(1, 0.12, k)).addScaledVector(rear, mix(0.3, 1, k)).normalize();
 }
 
@@ -54,21 +58,31 @@ function beyond(p, { y, z, h }) {
 /* the outline the hair keeps to, measured on his sheet from the front: a dome
    over the crown, then almost straight down beside the face, never much more
    than half a face wider than it on either side. 1 is on it, less is inside */
-const DOME = { y: 1.742, z: -0.022, wide: 0.116, high: 0.134, front: 0.15, back: 0.132 };
+const DOME = { y: 1.742, z: -0.022, wide: 0.116, high: 0.122, front: 0.15, back: 0.132 };
 /* the middle of it at p's height. Lower down it is carried back a little, all together */
 const core = (p) => a.set(0, min(p.y, DOME.y), DOME.z - max(0, DOME.y - p.y) * 0.42);
 function reach(p) {
   const c = core(p), more = 1 + eased(0, 0.12, c.y < DOME.y ? DOME.y - c.y : 0) * 0.07;
-  return hypot((p.x - c.x) / (DOME.wide * more), (p.y - c.y) / DOME.high, (p.z - c.z) / ((p.z > c.z ? DOME.front : DOME.back) * more));
+  const FULL = 2.4;   // 2 would be an egg. This has more hair over the temples
+  return pow(pow(abs(p.x - c.x) / (DOME.wide * more), FULL) + pow(abs(p.y - c.y) / DOME.high, FULL) + pow(abs(p.z - c.z) / ((p.z > c.z ? DOME.front : DOME.back) * more), FULL), 1 / FULL);
 }
 
+/* hair that is tucked back over the ear: how far forward it may be at the
+   height y, given how far forward it was over the brow */
+const behind = (y, brow) => mix(brow, -0.062, pow(min(1, max(0, (1.8 - y) / 0.095)), 1.4));
+
 /* grows one lock until its tip is down at the height `end`. layer: how far
-   out toward that outline it lies. lift: how much it stands up at the root.
+   out toward that outline it lies. lift: how much it stands up at the root,
+   and rise: how much of that is straight up, whichever way the scalp faces.
    sweep: how far it is combed back there. weight: how soon it bends over.
    drift: how much the air has carried it back by the tip. flick: how the tip
-   turns out. frame: it hangs in front of the ear and not behind it. */
-function grow({ s, out, back, collar, layer = 0.85, end, lift, sweep = 0, weight = 0.12, drift = 0.03, flick = 0, frame = 0, stray = 0, most = 0.42 }, rnd) {
-  const path = [scalp(s, out, back, CAP)], ds = 0.009, d = comb(s, out, back).addScaledVector(V(0, -sin(back) * 0.4, -1), sweep).normalize().addScaledVector(outward(path[0]), lift);
+   turns out. frame: how far forward it may hang over the brow. tuck: below
+   that it goes back over the ear, dip lower than its
+   neighbours. parted: 1 to be
+   combed off the parting, 0 straight back. */
+function grow({ s, out, back, collar, layer = 0.85, end, lift, rise = 0, sweep = 0, weight = 0.12, drift = 0.03, flick = 0, frame = 0.06, tuck = true, dip = 0, parted = 1, stray = 0, most = 0.42 }, rnd) {
+  const path = [scalp(s, out, back, CAP)], ds = 0.009, d = comb(s, out, back, parted).addScaledVector(V(0, -sin(back) * 0.4, -1), sweep).normalize().addScaledVector(outward(path[0]), lift);
+  d.y += rise;
   d.add(V(rnd() - 0.5, rnd() - 0.5, rnd() - 0.5).multiplyScalar(stray)).normalize();
   const guess = max(0.1, path[0].y - end + 0.05);
   for (let went = 0; went < most && path.at(-1).y > end; went += ds) {
@@ -79,9 +93,9 @@ function grow({ s, out, back, collar, layer = 0.85, end, lift, sweep = 0, weight
     d.z -= drift * t;
     d.addScaledVector(b.set(p.x, 0, p.z - DOME.z).normalize(), flick * t * t * 0.35);
     const low = eased(1.77, 1.715, p.y);
-    // what does not frame the face is tucked behind the ear, by leaning and not by a jerk
-    const rim = frame || mix(0.06, -0.03, low);
-    if (p.z > rim) d.z -= 7 * (p.z - rim) * (0.3 + low);
+    // tucked behind the ear by leaning and not by a jerk
+    const rim = tuck ? behind(p.y - dip, frame) : frame;
+    if (p.z > rim) d.z -= (tuck ? 5 : 7) * (p.z - rim) * (0.3 + low);
     d.normalize();
     const q = p.clone().addScaledVector(d, ds);
     // over the skull and never through it, nor into the cheek
@@ -95,21 +109,23 @@ function grow({ s, out, back, collar, layer = 0.85, end, lift, sweep = 0, weight
     d.lerp(q.clone().sub(p).normalize(), 0.7).normalize();
     path.push(q);
   }
-  for (let pass = 0; pass < 6; pass++) for (let i = 1; i < path.length - 1; i++) path[i].multiplyScalar(2).add(path[i - 1]).add(path[i + 1]).multiplyScalar(0.25);
+  for (let pass = 0; pass < 14; pass++) for (let i = 1; i < path.length - 1; i++) path[i].multiplyScalar(2).add(path[i - 1]).add(path[i + 1]).multiplyScalar(0.25);
   return new THREE.CatmullRomCurve3(path).getSpacedPoints(N);
 }
 
-/* every lock on his head: { path, wide, twist, tint, lee: how much of the wind it gets, over: whether it hangs over the collar } */
-function style(seed, collar) {
+/* every lock on his head: { path, wide, twist, tint, lee: how much of the wind it gets, over: whether it hangs over the collar,
+   brow: if it is tucked behind the ear, how far forward it may be above } */
+function style(seed, collar, face) {
   const rnd = seeded(seed), locks = [], any = (a, b) => a + rnd() * (b - a);
   /* locks gather into points: each follows the one that leads its bunch, more
      and more toward the tip */
   let lead = null;
   const add = (o) => {
+    o.dip ??= any(-0.016, 0.01);   // or they would all turn back at one height, like the rim of a helmet
     const path = o.path ?? grow({ ...o, collar }, rnd);
     if (o.bunch) { if (o.bunch === 1) lead = path; else path.forEach((p, i) => p.lerp(lead[i], 0.85 * pow(i / N, 1.3))); }
     const [up, off] = beyond(path[N], collar), over = up < 0.85 && off > 0.012;
-    locks.push({ path, over, wide: o.wide, close: !!o.path, lee: o.lee ?? (o.path ? 0 : o.frame ? 0.3 : 1), twist: o.twist ?? any(-0.35, 0.35), tint: rnd() * 3 });
+    locks.push({ path, over, wide: o.wide, close: !!o.path, brow: o.path || o.tuck === false ? null : o.frame ?? 0.06, dip: o.dip, lee: o.lee ?? (o.path ? 0 : o.tuck === false ? 0.3 : 1), twist: o.twist ?? any(-0.35, 0.35), tint: rnd() * 3 });
   };
   for (const s of [1, -1]) {
     // lowest, from above the ear round to the nape: close to the neck and into the collar
@@ -117,23 +133,48 @@ function style(seed, collar) {
     // the middle of the nape
     for (let i = 0; i < 6; i++) add({ s, out: i * 0.07, back: any(1.8, 2.0), layer: 0.64, end: any(1.535, 1.56), lift: 0.05, lee: 0.2, twist: 0, wide: 0.018 });
     // from the edge of the hair at the temple: back over the top of the ear
-    for (let i = 0; i < 11; i++) { const t = (i + rnd() * 0.5) / 11, bunch = i % 3 + 1; add({ s, bunch, out: mix(0.62, 1.3, t), back: mix(-0.8, -0.32, t), layer: any(0.78, 0.88), end: any(1.55, 1.62), lift: any(0.15, 0.3), sweep: mix(0.7, 1.3, t), lee: 0.6, weight: any(0.09, 0.12), drift: 0.04, wide: any(0.009, 0.014), stray: 0.12 }); }
+    for (let i = 0; i < 16; i++) { const t = (i + rnd() * 0.5) / 16, bunch = i % 3 + 1; add({ s, bunch, out: mix(0.4, 1.3, t), back: mix(-0.86, -0.32, t), layer: any(0.78, 0.88), end: any(1.55, 1.62), lift: any(0.15, 0.3), sweep: mix(0.7, 1.3, t), lee: 0.6, weight: any(0.09, 0.12), drift: 0.04, wide: any(0.009, 0.014), stray: 0.12 }); }
     // the mass of it, in rows from the sides up to the parting, each lying over the last and cut a little shorter
-    for (const [row, out, n, end] of [[0, 1.12, 10, 1.55], [1, 0.84, 13, 1.54], [2, 0.56, 14, 1.545], [3, 0.3, 14, 1.55], [4, 0.09, 14, 1.56]]) for (let i = 0, cut = 0; i < n; i++) {
+    for (const [row, out, n, end] of [[0, 1.12, 10, 1.55], [1, 0.84, 13, 1.54], [2, 0.56, 14, 1.545], [3, 0.3, 14, 1.55], [4, 0.09, 14, 1.56]].map(([row, out, n, end]) => [row, out, s < 0 ? round(n * 1.2) : n, end])) for (let i = 0, cut = 0; i < n; i++) {
       const t = (i + rnd() * 0.7) / n, back = mix([-0.1, -0.45, -0.68, -0.76, -0.8][row], 1.35, pow(t, 0.95)), bunch = i % 3 + 1;
       if (bunch === 1) cut = any(-0.045, 0.055);   // each bunch ends where it likes, or the hem would look trimmed
-      add({ s, bunch, out: out + any(-0.09, 0.09), back, layer: 0.8 + row * 0.04 + rnd() * 0.05, end: end + cut + (bunch - 1) * 0.018 - eased(0.2, 1, back) * 0.018, lift: mix(0.2, 0.75, row / 4) * mix(1, 0.45, eased(-0.5, 0.3, back)) * any(0.8, 1.2), sweep: 0.5, weight: any(0.1, 0.14), drift: any(0.03, 0.07) * eased(-0.7, 0, back), flick: any(0, 0.25), wide: any(0.01, 0.017), stray: 0.15 });
+      add({ s, bunch, out: out + any(-0.09, 0.09), back, layer: 0.8 + row * 0.04 + rnd() * 0.05, end: end + cut + (bunch - 1) * 0.018 - eased(0.2, 1, back) * 0.018, lift: mix(0.2, 0.75, row / 4) * mix(1, 0.6, eased(-0.5, 0.3, back)) * any(0.8, 1.2), rise: row * 0.16, sweep: 0.5, weight: any(0.1, 0.14), drift: any(0.03, 0.07) * eased(-0.7, 0, back), flick: any(0, 0.25), wide: any(0.01, 0.017), stray: 0.15 });
     }
-    // from the hairline itself: up off the brow, over, and down past the temple
-    for (let i = 0; i < 9; i++) { const out = 0.03 + i * 0.075, back = -Math.acos(min(1, 0.6 / cos(out))); add({ s, out, back: back + any(0, 0.08), layer: any(0.86, 0.98), end: i < 4 ? any(1.6, 1.66) : any(1.56, 1.62), lift: any(0.6, 0.85), sweep: i < 4 ? 0 : 0.3, weight: any(0.1, 0.14), drift: i < 4 ? 0 : 0.03, flick: any(0, 0.08), wide: any(0.007, 0.012), frame: i < 4 ? mix(0.05, 0.03, i / 3) : 0, stray: 0.1 }); }
-    // up the parting, close together, so that it shows as a line and not as a bald strip
-    for (let i = 0; i < 12; i++) add({ s, out: any(0.0, 0.05), back: mix(-0.92, 0.5, (i + rnd()) / 12), layer: any(0.86, 0.95), end: any(1.58, 1.68), lift: any(0.5, 0.8), sweep: 0.2, weight: any(0.12, 0.15), drift: 0.03, flick: any(0, 0.15), wide: any(0.007, 0.011), twist: 0, stray: 0.08 });
+    // his bangs, from the hairline: straight up off the brow, over in an arch, and down. They cross the ends of
+    // the circlet and go back over the ear, but for one or two that fall loose before it
+    const n = s < 0 ? 16 : 11;
+    for (let i = 0; i < n; i++) {
+      const u = i / (n - 1), out = mix(0.02, 0.7, u), back = -Math.acos(min(1, 0.6 / cos(from(s, out, -1)))), loose = s > 0 ? i === 3 || i === 6 : i === 8;
+      add({ s, out, back: back + any(0, 0.08), layer: any(0.92, 1), end: loose ? any(1.61, 1.69) : any(1.55, 1.61), lift: any(0.5, 0.7), rise: mix(1.4, 0.5, u) * any(0.85, 1.15), sweep: loose ? -0.2 : 0.1, weight: any(0.13, 0.16), drift: loose ? 0 : 0.03, flick: any(0, 0.08), wide: loose ? any(0.003, 0.006) : any(0.009, 0.014), frame: mix(0.07, 0.045, u), tuck: !loose, stray: 0.1 });
+    }
+    // and in front of those, some that turn over sooner and come down slantwise, off the parting and over the corner of his forehead
+    for (let i = 0; i < 9; i++) {
+      const u = i / 8, out = mix(0.0, s < 0 ? 0.5 : 0.35, u), back = -Math.acos(min(1, 0.59 / cos(from(s, out, -1))));
+      add({ s, out, back, layer: 0.95, end: any(1.56, 1.63), lift: any(0.3, 0.45), rise: mix(1.1, 0.35, u) * any(0.85, 1.15), sweep: -0.25, weight: s < 0 ? any(0.17, 0.23) : any(0.25, 0.33), drift: 0.03, flick: 0, wide: any(0.006, 0.011), frame: 0.07, stray: 0.08 });
+    }
+    // and to his left a curtain of them that is never tucked back: up off the parting, over, and down past his cheek to the collar
+    if (s > 0) for (let i = 0; i < 11; i++) {
+      const u = i / 10, out = mix(0.0, 0.4, u), back = -Math.acos(min(1, 0.6 / cos(from(s, out, -1))));
+      add({ s, out, back: back + any(0, 0.1), layer: any(0.98, 1.06), end: any(1.565, 1.65), lift: any(0.6, 0.8), rise: any(0.9, 1.3), weight: any(0.13, 0.17), drift: 0, flick: any(0.1, 0.4), wide: any(0.006, 0.012), frame: mix(0.06, 0.035, u), tuck: false, stray: 0.1 });
+    }
+    // up the parting, close together, so that it shows as a line and not as a bald strip. It is short: a hand's breadth back it has closed
+    for (let i = 0; i < 12; i++) add({ s, out: any(0.0, 0.05), back: mix(-0.92, -0.3, (i + rnd()) / 12), layer: any(0.9, 1), end: any(1.58, 1.68), lift: any(0.4, 0.6), rise: any(0.8, 1.2), sweep: 0.3, weight: any(0.12, 0.15), drift: 0.03, flick: any(0, 0.15), wide: any(0.008, 0.012), twist: 0, stray: 0.08 });
+    // the crown: up and straight back, across the end of the parting, so that his head is round and has no dip in the middle
+    for (let i = 0; i < 16; i++) add({ s, out: any(0, s < 0 ? 0.6 : 0.3), back: mix(-0.6, 0.45, (i + rnd()) / 16), layer: any(0.99, 1.06), end: any(1.56, 1.66), lift: any(0.35, 0.55), rise: any(0.9, 1.3), parted: 0.15, weight: any(0.1, 0.13), drift: any(0.03, 0.06), flick: any(0, 0.15), wide: any(0.011, 0.017), twist: 0, stray: 0.12 });
     // wisps that leave the mass part way down and curl out at the tip
     for (let i = 0; i < 16; i++) { const back = any(-0.6, 1.5); add({ s, out: any(0.3, 1.2), back, layer: any(0.92, 1), end: any(1.57, 1.71), lift: any(0.2, 0.5), sweep: 0.4, weight: any(0.09, 0.12), drift: any(0.02, 0.08) * eased(-0.6, 0, back), flick: any(0.35, 0.8), wide: any(0.004, 0.008), stray: 0.2 }); }
     // finer ones between, that break up the edges
-    for (let i = 0; i < 22; i++) { const back = any(-0.6, 1.5); add({ s, out: any(0.05, 1.15), back, layer: any(0.9, 1.02), end: any(1.53, 1.66), lift: any(0.3, 0.6), sweep: 0.3, weight: any(0.11, 0.15), drift: any(0.02, 0.06) * eased(-0.6, 0, back), flick: any(0.05, 0.3), wide: any(0.003, 0.006), stray: 0.3 }); }
+    for (let i = 0; i < 16; i++) { const back = any(-0.6, 1.5); add({ s, out: any(0.05, 1.15), back, layer: any(0.9, 1.02), end: any(1.53, 1.66), lift: any(0.3, 0.6), sweep: 0.3, weight: any(0.11, 0.15), drift: any(0.02, 0.06) * eased(-0.6, 0, back), flick: any(0.05, 0.3), wide: any(0.003, 0.006), stray: 0.3 }); }
     // and single hairs that stand up off the crown and turn over
     for (let i = 0; i < 4; i++) add({ s, out: any(0.02, 0.4), back: any(-0.45, 0.6), layer: 1.3, end: any(1.68, 1.75), lift: any(0.6, 0.95), sweep: 0.4, weight: any(0.075, 0.1), drift: any(0.02, 0.1), wide: any(0.0016, 0.0022), stray: 0.3, most: any(0.14, 0.2) });
+  }
+  // sideburns: short hair lying on the skin before the ear, broad where it leaves the temple and running down to a point
+  for (const s of [1, -1]) {
+    const skin = moulded(face, { z: -0.01, from: s * 1.72, to: s * 1.05, top: () => 1.75, bottom: () => 1.635, lift: () => 0, reach: 0.15, nu: 16, nv: 16, smooth: 2 });
+    for (let i = 0; i < 26; i++) {
+      const u = (i + rnd() * 0.6) / 26, stop = mix(0.96, 0.5, pow(u, 0.8)) + any(-0.05, 0.05);
+      add({ path: new THREE.CatmullRomCurve3([0, 0.35, 0.7, 1].map((t) => { const p = skin(mix(0.04 + u * 0.9, 0.03 + u * 0.46, t), stop * t); p.x += s * mix(0.006, 0.0015, t); return p; })).getSpacedPoints(N), wide: any(0.0035, 0.0055), twist: 0 });
+    }
   }
   // thin strands that have come loose and hang down across the brow
   const over = (x, y, d) => { const r = SKULL.r.clone().addScalar(d), u = (x - SKULL.c.x) / r.x, v = (y - SKULL.c.y) / r.y; return V(x, y, SKULL.c.z + r.z * Math.sqrt(max(0.02, 1 - u * u - v * v))); };
@@ -162,6 +203,10 @@ export function cap(mat) {
   return m;
 }
 
+/* where along a lock it stops tipping with the head and starts to hang, where it
+   hangs altogether, and how nearly straight down that is: for one that falls
+   free, one that lies on the skin, and one held up by the ear on its way back */
+const HANG = [[0.05, 0.6, 0.9], [0.05, 0.6, 0.1], [0.4, 0.85, 0.85]];
 const STEP = 1 / 90, KEEP = 0.9;   // seconds a step, and how much of its speed a point has left after one
 const UP = new THREE.Vector3(0, 1, 0), tipped = new THREE.Quaternion(), level = new THREE.Quaternion(), between = new THREE.Quaternion();
 /* the same as depth() for a head with 6 mm of hair on it, and without making anything new, since it is asked thousands of times a frame */
@@ -171,17 +216,17 @@ const along = new THREE.Vector3(), n = new THREE.Vector3(), across = new THREE.V
 /* works like a Cloth: step(), settle(), blow, and a mesh to put in the scene.
    Only its drawing waits, for draw(), until the camera is where it will be */
 export class Hair {
-  constructor({ bone, neck, collar, material, seed = 10 }) {
+  constructor({ bone, neck, collar, face, material, seed = 10 }) {
     this.bone = bone;
     this.blow = new THREE.Vector3(0, 0, -1);
     this.gust = 0; this.gustTo = 0;   // 0 the air of the ruin, 1 a gale from below, as a critical blow gathers
     this.time = 0; this.left = 0;
-    this.locks = style(seed, collar);
+    this.locks = style(seed, collar, face);
     const M = N + 1, count = this.locks.length * M;
     this.bind = bone.matrixWorld.clone().invert();
     this.collar = collar; this.neck = neck; this.neckBind = neck.matrixWorld.clone().invert(); this.body = new THREE.Matrix4(); this.unbody = new THREE.Matrix4();
     this.now = new THREE.Matrix4(); this.back = new THREE.Matrix4();
-    this.turns = [0, 1].map(() => Array.from({ length: M }, () => new THREE.Matrix4()));   // for locks that hang free, and for those that lie on the brow
+    this.turns = HANG.map(() => Array.from({ length: M }, () => new THREE.Matrix4()));
     this.to = new Float32Array(count * 3); this.pos = new Float32Array(count * 3); this.old = new Float32Array(count * 3);
     const uv = [], idx = [];
     this.locks.forEach((l, k) => {
@@ -211,23 +256,27 @@ export class Hair {
     D.decompose(a, tipped, b);
     along.set(0, 0, 1).applyQuaternion(tipped);
     level.setFromAxisAngle(UP, Math.atan2(along.x, along.z));
-    this.turns.forEach((row, k) => row.forEach((m, i) => m.makeRotationFromQuaternion(between.slerpQuaternions(tipped, level, eased(0.05, 0.6, i / N) * [0.9, 0.1][k]))));
+    this.turns.forEach((row, k) => row.forEach((m, i) => m.makeRotationFromQuaternion(between.slerpQuaternions(tipped, level, eased(...HANG[k], i / N) * HANG[k][2]))));
     let j = 0;
-    for (const { path, close } of locks) {
-      const turns = this.turns[close ? 1 : 0];
+    for (const { path, close, brow, dip } of locks) {
+      const turns = this.turns[close ? 1 : brow !== null && path[0].z > 0 ? 2 : 0];
       a.copy(path[0]).applyMatrix4(D);
       for (let i = 0; i <= N; i++, j += 3) {
-        if (i) { a.addScaledVector(b.subVectors(path[i], path[i - 1]).applyMatrix4(turns[i]), this.size); this.clear(a); }
+        if (i) { a.addScaledVector(b.subVectors(path[i], path[i - 1]).applyMatrix4(turns[i]), this.size); this.clear(a, brow, dip); }
         to[j] = a.x; to[j + 1] = a.y; to[j + 2] = a.z;
       }
     }
   }
 
-  /* moves p out of the head, if it is in it */
-  clear(p) {
+  /* moves p out of the head, if it is in it. And the ear holds back what is
+     tucked behind it, or all of it would swing forward when he bows */
+  clear(p, brow = null, dip = 0) {
     n.copy(p).applyMatrix4(this.back);
     const k = within(n);
     if (k < 1 && n.y > SKULL.c.y - 0.04) p.sub(out).divideScalar(k).add(out);
+    if (brow === null) return;
+    const past = n.z - behind(n.y - dip, brow), held = 0.6 * eased(1.745, 1.7, n.y) * eased(1.58, 1.64, n.y);
+    if (past > 0 && held > 0) { n.z -= past * held; p.copy(n).applyMatrix4(this.now); }
   }
 
   /* and what hangs over the collar stays on the outside of it, however he
@@ -248,7 +297,7 @@ export class Hair {
     this.time += STEP;
     const t = this.time, breath = 0.5 + 0.5 * sin(t * 0.9) * sin(t * 0.37 + 1), wild = this.gust;
     for (let k = 0, L = 0; k < pos.length; k += (N + 1) * 3, L++) {
-      const { lee, over } = locks[L];   // the wind would press what hangs over his brow into it, so that only stirs from side to side
+      const { lee, over, brow, dip } = locks[L];   // the wind would press what hangs over his brow into it, so that only stirs from side to side
       pos[k] = to[k]; pos[k + 1] = to[k + 1]; pos[k + 2] = to[k + 2];
       // gusts travel across the head, so neighbours bend together
       const phase = to[k] * 9 + to[k + 1] * 7 + to[k + 2] * 9;
@@ -266,7 +315,7 @@ export class Hair {
         const len = hypot(to[j] - to[h], to[j + 1] - to[h + 1], to[j + 2] - to[h + 2]);
         const dx = x - pos[h], dy = y - pos[h + 1], dz = z - pos[h + 2], f = len / (hypot(dx, dy, dz) || 1e-6);
         a.set(pos[h] + dx * f, pos[h + 1] + dy * f, pos[h + 2] + dz * f);
-        this.clear(a);
+        this.clear(a, brow, dip);
         if (over && i > N / 2) this.rest(a);
         pos[j] = a.x; pos[j + 1] = a.y; pos[j + 2] = a.z;
       }

@@ -443,7 +443,7 @@ const WARDROBE = {
       f.bolt("Head", head);
       const dark = ink({ kind: "hair", loose: true, color: 0x282226, shade: 0x352f48 });
       f.bolt("Head", cap(dark));
-      f.cloths.push(f.hair = new Hair({ bone: bones.Head, neck: bones.neck_01, collar: COLLAR, material: dark }));
+      f.cloths.push(f.hair = new Hair({ bone: bones.Head, neck: bones.neck_01, collar: COLLAR, face, material: dark }));
       f.bolt("Head", circlet(face, { gold: ink({ kind: "metal", lit: true, color: 0xb59a4e, gild: gilding((x, w, h) => {
         for (let i = -15; i <= 15; i++) for (const r of [1, 0.35]) { x.beginPath(); x.ellipse(w / 2 + i * w * 0.03, h * 0.5, w * 0.0155 * r, h * 0.36 * r, 0, 0, 7); x.stroke(); }
       }, 1024), gilt: 0x4a3a18 }) }));

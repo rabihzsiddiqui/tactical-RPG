@@ -150,7 +150,7 @@ const MOODS = {
   },
   /* the brows come down on to the eyes, and the lips off the teeth */
   fierce: {
-    ridge: [13, 104, 88], jaw: 7, spark: 95.9,
+    ridge: [13, 104, 88], jaw: 7, spark: 95.9, iris: 9.4,
     lid: through([[19, 94.8], [27, 96.4], [38, 98.2], [51, 98.9], [63, 97.6]]), under: through([[19, 94.4], [29, 92.8], [41, 92.6], [53, 94], [63, 97.2]]),
     lash: [[16, 93.6, 0.5], [27, 97, 1.8], [38, 99.1, 2.6], [51, 99.9, 2.7], [61, 99, 1.8], [71, 99.6, 0.2]],
     low: [[24, 93.2, 0.2], [41, 92.2, 1.1], [53, 93.4, 1.4], [63, 96.6, 0.7]],
@@ -249,7 +249,10 @@ function paint({ skin, ink }, m, PX) {
         for (let x = 63; x >= 19; x--) g.lineTo(...px(x * s, m.under(x)));
         g.fill(); g.save(); g.clip();
         const disc = (x, y, r, fill) => { g.fillStyle = fill; g.beginPath(); g.arc(...px(x * s, y), (r / 160) * PX, 0, 7); g.fill(); };
-        disc(40, 97.2, 6.4, "#2a120e"); disc(40, 97, 5.4, "#4c2c1e"); disc(40, 97.2, 2.6, "#120a0a"); disc(38 + (s < 0 ? 4 : 0), m.spark ?? 97.6, m.spark ? 1.2 : 0.9, "#e8ddd0");
+        // the iris, half as wide as the eye, so that the lids cut off the top and bottom of it. Paler low down, where light comes through
+        const R = m.iris ?? 10.6;
+        disc(40.5, 97, R, "#24100d"); disc(40.5, 96.8, R - 1.3, "#4a281b"); disc(40.5, 94.4, R * 0.62, "#6d4128"); disc(40.5, 97.4, R * 0.44, "#120a0a");
+        disc(37.6 + (s < 0 ? 5.8 : 0), m.spark ?? 97.4, m.spark ? 1.4 : 1.3, "#efe6da");
         g.restore();
       }
       stroke(at(m.lash), ink);

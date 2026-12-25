@@ -83,7 +83,7 @@ const PAINT = `
     bool fig = f.w > .5, hair = fig && fract(f.w) > .25, strand = loose(f);
     float wob = noise(vUv/uTexel/uPx*.045);           // line weight swells and thins like a nib's
     float outline = 0., inner = 0., stone = 0.;
-    bool wisps = false; vec4 fill = vec4(0.);         // strands beside this pixel, and those on both sides of it
+    bool wisps = false; vec4 fill = vec4(0.);         // strands beside this pixel, and how many of the eight round it they fill
     vec2 ax[4];
     ax[0]=vec2(1.,0.); ax[1]=vec2(0.,1.); ax[2]=vec2(.707,.707); ax[3]=vec2(.707,-.707);
     // three rings: the nearest inks fully and the farthest only softens the edge
@@ -96,7 +96,8 @@ const PAINT = `
         bool fa = a.w > .5, fb = b.w > .5;
         if (r < 2 && !strand && (loose(a) || loose(b))) {
           wisps = true;
-          if (r == 1 && loose(a) && loose(b) && (!fig || f.z > min(a.z, b.z))) fill += vec4(texture2D(tScene, vUv + d).rgb + texture2D(tScene, vUv - d).rgb, 2.);
+          if (r == 1 && loose(a) && (!fig || f.z > a.z)) fill += vec4(texture2D(tScene, vUv + d).rgb, 1.);
+          if (r == 1 && loose(b) && (!fig || f.z > b.z)) fill += vec4(texture2D(tScene, vUv - d).rgb, 1.);
         }
         if (fa != fig || fb != fig) {
           if (fig ? !strand : (fa && !loose(a)) || (fb && !loose(b))) outline = max(outline, r==2 ? .65 : k);
@@ -118,7 +119,7 @@ const PAINT = `
       }
     }
     vec3 raw = texture2D(tScene, vUv).rgb, col = fig || wisps ? raw : brushed();
-    if (fill.w > 0.) col = mix(col, fill.rgb/fill.w, .8);      // a pinhole between strands would sparkle
+    if (fill.w > 3.5) col = mix(col, fill.rgb/fill.w, .8);      // a pinhole between strands would sparkle
     col = mix(col, col*.22 + vec3(.012,.005,.004), stone*(.55 + .35*wob));
     col = mix(col, col*.10 + vec3(.010,.004,.005), inner*uInk);
     col = mix(col, vec3(.006,.003,.006), outline*uInk);
