@@ -7,7 +7,6 @@ any use, commercial included, and no credit is required. It is given anyway.
 | File | From the pack |
 | --- | --- |
 | `ranger_m.glb` | Modular Character Outfits - Fantasy [Standard] |
-| `head_m.glb` | Universal Base Characters [Standard] |
 | `moves_1.glb` | Universal Animation Library [Standard] |
 | `moves_2.glb` | Universal Animation Library 2 [Standard] |
 | `candlestick.glb` | Fantasy Props MegaKit [Standard] |
@@ -15,10 +14,9 @@ any use, commercial included, and no credit is required. It is given anyway.
 The files were fetched from two public GitHub copies of those packs,
 `joega/check-and-conquer` and `Dallolz/moorfall-assets`.
 
-**Changed here:** the head was cut from its body, unused vertex data and
-animation tracks were dropped, textures were shrunk and saved as WebP, and the
-meshes were compressed with meshopt.
+**Changed here:** unused vertex data and animation tracks were dropped, textures
+were shrunk and saved as WebP, and the meshes were compressed with meshopt.
 
-Armour, weapons, hair, capes, ornament, the keep, the sky and every effect are drawn
+Faces, armour, weapons, hair, capes, ornament, the keep, the sky and every effect are drawn
 by the code in `src/remake`. No pictures or models from any other game or artist
 are used.

@@ -13,14 +13,14 @@ import { Cloth } from "./cloth.js";
 import { brocade, chasing, gilding, crest, scroll } from "./ornament.js";
 import { fullPlate, circlet } from "./fullplate.js";
 import { tousled } from "./hair.js";
-import { carve } from "./face.js";
+import { carve, neck } from "./face.js";
 import { harness, pauldron, warHelm, fur, shamshir, greatAxe } from "./armour.js";
 
 /* figures draw on this layer as well as the usual one. paint.js renders
    the layer alone to find their outlines. */
-export const FIGURE_LAYER = 2;
+export const INK_LAYER = 2;
 
-const FILES = ["ranger_m", "head_m", "moves_1", "moves_2"];
+const FILES = ["ranger_m", "moves_1", "moves_2"];
 
 export async function loadWardrobe(onProgress = () => {}) {
   const loader = new GLTFLoader();
@@ -36,22 +36,9 @@ export async function loadWardrobe(onProgress = () => {}) {
   return kit;
 }
 
-/* moves the skinned meshes of `from` onto the skeleton of `rig` */
-function graft(from, rig, bones, dress) {
-  const src = SkeletonUtils.clone(from.scene);
-  src.updateMatrixWorld(true);
-  const found = [];
-  src.traverse((o) => { if (o.isSkinnedMesh) found.push(o); });
-  for (const m of found) {
-    m.skeleton = new THREE.Skeleton(m.skeleton.bones.map((b) => bones[b.name]), m.skeleton.boneInverses);
-    m.material = dress(m);
-    rig.add(m);
-  }
-  return found;
-}
-
 const UP = new THREE.Vector3(0, 1, 0), face = new THREE.Vector3(), aim = new THREE.Vector3(), still = new THREE.Quaternion();
 const qp = new THREE.Quaternion(), qh = new THREE.Quaternion(), turn = new THREE.Quaternion();
+const ONE = new THREE.Vector3(1, 1, 1), spot = new THREE.Vector3(), size = new THREE.Vector3();
 
 export class Fighter {
   constructor(kit, key) {
@@ -60,6 +47,7 @@ export class Fighter {
     this.root = new THREE.Group();   // where the figure stands and which way it faces
     this.rig = SkeletonUtils.clone(kit.ranger_m.scene);
     this.root.add(this.rig);
+    this.facing = new THREE.Vector3(0, 0, 1);
     this.bones = {};
     this.rig.traverse((o) => { if (o.isBone) this.bones[o.name] = o; });
     this.mats = [];
@@ -82,18 +70,13 @@ export class Fighter {
     const body = Object.entries(parts).find(([n]) => /_Body$/.test(n))[1];
     const legs = Object.entries(parts).find(([n]) => /_Legs$/.test(n))[1];
 
-    /* head and hair */
-    const heads = W.masked ? [] : graft(kit.head_m, this.rig, this.bones, (m) => {
-      const was = m.material;
-      if (/Eyes/.test(was.name)) return ink({ kind: "cloth", map: was.map, color: W.eyes ?? 0xffffff, shade: 0x6a5c70 });
-      if (/Hair/.test(was.name)) return ink({ kind: "cloth", color: W.brow ?? W.hair });
-      return ink(W.drawn ? { kind: "skin", drawn: true, color: 0xb27a52 } : { kind: "skin", map: was.map, color: W.skin, shade: W.skinShade, normalMap: was.normalMap, normalScale: 0.7 });
-    });
-    W.dress(this, { ink, body, legs, parts, heads, bones: this.bones });
+    W.dress(this, { ink, body, legs, parts, bones: this.bones });
     this.weld();
 
     this.rig.scale.set(...W.build);
-    this.bones.Head.scale.setScalar(W.head ?? 1);
+    this.head = W.head ?? 1;
+    this.bones.Head.matrixWorldAutoUpdate = false;   // see poise()
+    this.poise();
     this.root.updateMatrixWorld(true);
 
     this.mixer = new THREE.AnimationMixer(this.rig);
@@ -111,7 +94,7 @@ export class Fighter {
     for (const c of this.cloths) this.group.add(c.mesh);
     this.group.traverse((o) => {
       o.frustumCulled = false;
-      if (o.isMesh) { o.castShadow = o.receiveShadow = !o.userData.light; o.layers.enable(FIGURE_LAYER); }
+      if (o.isMesh) { o.castShadow = o.receiveShadow = !o.userData.light; o.userData.figure = true; o.layers.enable(INK_LAYER); }
     });
   }
 
@@ -150,10 +133,12 @@ export class Fighter {
         const g = o.geometry.clone().applyMatrix4(o.matrixWorld), n = g.attributes.position.count;
         // a mirrored plate comes out facing inward unless its corners are read the other way round
         if (o.matrixWorld.determinant() < 0) for (let k = 0, I = g.index; k < I.count; k += 3) { const a = I.getX(k); I.setX(k, I.getX(k + 1)); I.setX(k + 1, a); }
-        const at = new Uint16Array(n * 4), w = new Float32Array(n * 4);
+        // a plate and its rim count as one piece, for the ink
+        const at = new Uint16Array(n * 4), w = new Float32Array(n * 4), part = new Float32Array(n).fill((o.parent.isBone ? o : o.parent).id % 1000);
         for (let k = 0; k < n; k++) { at[k * 4] = b; w[k * 4] = 1; }
         g.setAttribute("skinIndex", new THREE.BufferAttribute(at, 4));
         g.setAttribute("skinWeight", new THREE.BufferAttribute(w, 4));
+        g.setAttribute("part", new THREE.BufferAttribute(part, 1));
         return g;
       })), set[0][0].material);
       Object.assign(one.userData, set[0][0].userData);
@@ -195,16 +180,29 @@ export class Fighter {
 
   flash(r, g, b) { for (const m of this.mats) m.userData.flash.value.setRGB(r, g, b); }
 
-  settle() { this.root.updateMatrixWorld(true); for (const c of this.cloths) { this.windward(c); c.settle(); } }
+  settle() { this.poise(); for (const c of this.cloths) { this.windward(c); c.settle(); } }
 
   step(dt) {
     this.mixer.update(dt);
     this.lift += ((this.now === this.mixer.clipAction(this.clips[this.restless]) ? 1 : 0) - this.lift) * Math.min(1, dt * 7);
     this.gaze();
-    this.root.updateMatrixWorld(true);
+    this.poise();
     for (const c of this.cloths) { this.windward(c); c.step(dt); }
   }
   windward(c) { c.blow.set(-Math.sin(this.root.rotation.y), 0, -Math.cos(this.root.rotation.y)).applyAxisAngle(UP, 0.35 * Math.sign(this.root.rotation.y)); }
+
+  /* the rig is stretched taller and thinner than it was made. A head must
+     not be: it would shear whenever it nods. So its place in the world is
+     worked out here, at one size all round. */
+  poise() {
+    const h = this.bones.Head;
+    this.root.updateMatrixWorld(true);
+    h.matrixWorld.multiplyMatrices(h.parent.matrixWorld, h.matrix.compose(h.position, h.quaternion, ONE));
+    h.matrixWorld.decompose(spot, qh, size);
+    h.matrixWorld.compose(spot, qh, size.setScalar(this.head));
+    this.facing.set(0, 0, 1).applyQuaternion(qh);
+    for (const c of h.children) c.updateMatrixWorld(true);
+  }
 
   /* the stock guard stance looks at the floor. While standing, bring the
      head up to look at whoever is opposite. */
@@ -213,7 +211,7 @@ export class Fighter {
     const h = this.bones.Head;
     this.root.updateMatrixWorld(true);
     h.parent.getWorldQuaternion(qp);
-    h.getWorldQuaternion(qh);
+    qh.copy(qp).multiply(h.quaternion);
     face.set(0, 0, 1).applyQuaternion(qh);
     aim.set(Math.sin(this.root.rotation.y), this.chin, Math.cos(this.root.rotation.y) + 0.22).normalize();
     turn.setFromUnitVectors(face, aim).slerp(still, 1 - this.lift * 0.85);
@@ -230,13 +228,13 @@ const limbs = (b, s = 1) => [
   [b.calf_l, b.foot_l, 0.078 * s], [b.calf_r, b.foot_r, 0.078 * s],
 ];
 
-/* takes away the part of a mesh above a height, in the bind pose */
-function cut(m, y) {
-  const g = m.geometry.clone(), v = new THREE.Vector3(), low = [], I = g.index;
-  for (let i = 0; i < g.attributes.position.count; i++) low.push(m.getVertexPosition(i, v).y < y);
-  const keep = [];
-  for (let k = 0; k < I.count; k += 3) { const t = [I.getX(k), I.getX(k + 1), I.getX(k + 2)]; if (t.some((i) => low[i])) keep.push(...t); }
-  g.setIndex(keep);
+/* keeps only the part of a mesh where keep(point) holds, in the bind pose */
+function cut(m, keep) {
+  const g = m.geometry.clone(), v = new THREE.Vector3(), kept = [], I = g.index;
+  for (let i = 0; i < g.attributes.position.count; i++) kept.push(keep(m.getVertexPosition(i, v)));
+  const idx = [];
+  for (let k = 0; k < I.count; k += 3) { const t = [I.getX(k), I.getX(k + 1), I.getX(k + 2)]; if (t.some((i) => kept[i])) idx.push(...t); }
+  g.setIndex(idx);
   m.geometry = g;
 }
 
@@ -271,14 +269,14 @@ function skirtRest({ cols, rows, y, rx, rz, len, flare, gap }) {
 
 const WARDROBE = {
   kaelen: {
-    skin: 0xcb9f79, skinShade: 0x6b3f48, drawn: true,
+    skin: 0xcb9f79, skinShade: 0x6b3f48,
     dye: { cloth: 0x1a2a5c, leather: 0x141826, metal: 0x7d9cd0 },
-    build: [0.97, 1.06, 0.97], head: 0.97, idle: "Sword_Idle",
+    build: [0.93, 1.1, 0.94], head: 0.79, idle: "Sword_Idle",
     chin: -0.33,   // he looks out from under his brows
-    dress(f, { ink, body, legs, parts, heads, bones }) {
+    dress(f, { ink, body, legs, parts, bones }) {
       const part = (end) => Object.entries(parts).find(([n]) => n.endsWith(end))[1];
       for (const n of ["_Belt_1", "_Belt_2", "_Bracer", "_Boots"]) part(n).visible = false;
-      cut(body, 1.535);   // the shirt's own collar stood up inside the armour's
+      cut(body, (v) => v.y < 1.535);   // the shirt's own collar stood up inside the armour's
       const steel = (o = {}) => ink({ kind: "metal", lit: true, color: 0x6c819f, gilt: 0xe0b04a, gloss: 1.1, ...o });
       const gold = ink({ kind: "metal", lit: true, color: 0xc4933c });
       const plain = steel();
@@ -315,12 +313,10 @@ const WARDROBE = {
         }) }),
       };
       for (const [bone, piece] of fullPlate(m, { body, legs }, bones)) f.bolt(bone, piece, ...piece.position.toArray());
-      const old = heads.find((h) => /Male/.test(h.name));
-      for (const h of heads) if (h !== old) h.visible = false;   // his eyes and brows are painted
-      const { head, face } = carve({
-        old, at: bones.Head.getWorldPosition(V(0, 0, 0)), skin: "#cb9f79", ink: "#1a0f0d",
-        make: (map) => ink({ kind: "skin", drawn: true, map }),
-      });
+      cut(body, (v) => v.z > -0.05 || v.y < 1.42);   // and his shoulder blades came up through the shoulder plates
+      const at = bones.Head.getWorldPosition(V(0, 0, 0)), pale = (o) => ink({ kind: "skin", drawn: true, facing: f.facing, ...o });
+      const { head, face } = carve({ at, skin: "#cb9f79", ink: "#1a0f0d", make: (map) => pale({ map }) });
+      f.rig.add(neck({ bones: [bones.neck_01, bones.Head], foot: bones.neck_01.getWorldPosition(V(0, 0, 0)), at, make: (map) => pale({ map }), skin: "#c89a73" }));
       f.bolt("Head", head);
       f.bolt("Head", tousled({ mat: ink({ kind: "hair", color: 0x282226, shade: 0x352f48 }) }));
       f.bolt("Head", circlet(face, { gold: ink({ kind: "metal", lit: true, color: 0xb59a4e, gild: gilding((x, w, h) => {
@@ -337,8 +333,8 @@ const WARDROBE = {
       }));
       // the skirt under the hip plates, open in front, and the tabard that hangs in the gap
       f.cloths.push(new Cloth({
-        rest: skirtRest({ cols: 25, rows: 8, y: 1.0, rx: 0.172, rz: 0.128, len: 0.33, flare: 0.42, gap: 1 }),
-        bones: Array(25).fill(bones.pelvis), capsules: limbs(bones, 1.02), wind: 0.3, scale: 1.03,
+        rest: skirtRest({ cols: 25, rows: 8, y: 1.0, rx: 0.16, rz: 0.118, len: 0.33, flare: 0.36, gap: 1.05 }),
+        bones: Array(25).fill(bones.pelvis), capsules: limbs(bones, 0.93), wind: 0.3, scale: 1.03,
         material: ink({ kind: "cloth", map: brocade({ ...blue, h: 384, seed: 5 }), lining: 0x141d3d }),
       }));
       const panel = ink({ kind: "cloth", map: brocade({ ...blue, w: 256, h: 512, seed: 9, deep: 7 }), lining: 0x141d3d });

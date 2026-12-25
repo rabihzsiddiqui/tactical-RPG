@@ -1,11 +1,12 @@
 /* the frame, in passes.
 
      1  the world, lit, with its depth
-     2  the figures alone: their normals and depth, no colour
+     2  the same again without colour: which way each point faces, how far
+        off it is, and which piece of what it belongs to
      3  paint: the backdrop is brushed (a Kuwahara filter, which replaces
         each pixel with the calmest of the four patches round it, so
         texture melts into strokes and edges stay put). Figures are left
-        crisp and get ink lines, found in the output of pass 2.
+        crisp. Then everything is inked, from pass 2: see LINES.
      4  fire, ash and light over the top, unbrushed, tested against 1's depth
      5  bloom, in three shrinking blurs
      6  grade: exposure, split tone, vignette, canvas grain, soft edges
@@ -14,23 +15,30 @@
    fantasy of the 1990s was made, and it is most of the look. */
 
 import * as THREE from "three";
-import { FIGURE_LAYER } from "./fighter.js";
+import { INK_LAYER } from "./fighter.js";
 import { inkShared } from "./ink.js";
 
 const VERT = `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }`;
 
+/* LINES. A pen line goes wherever one thing passes in front of another, a
+   plate meets its neighbour, or a surface turns a corner. All three are
+   read off the screen, so the drawing is right from any side and nothing
+   is drawn on the models. Each pixel looks both ways along four axes:
+
+     outline  a figure on one side and not on the other. The heaviest line.
+     seam     two different pieces of the same figure.
+     fold     the near side of a jump in depth: a nose across a cheek, an
+              arm across a chest. Measured against the slope of the surface
+              itself, so a plane seen edge on does not fill with ink.
+     crease   the two sides face different ways.
+
+   Figures are inked in near black. The masonry behind them gets the same
+   treatment in thin sepia, fading with distance. */
 const PAINT = `
   precision highp float;
   varying vec2 vUv;
-  uniform sampler2D tScene, tDepth, tFig;
-  uniform vec2 uTexel; uniform float uNear, uFar, uPx, uInk;
-  float viewZ(vec2 uv){ float d = texture2D(tDepth, uv).r; return uNear*uFar/(uFar - d*(uFar-uNear)); }
-  // figure sample: normal.xy, distance, and 1 where a figure is in front
-  vec4 fig(vec2 uv){
-    vec4 f = texture2D(tFig, uv);
-    f.w *= step(f.z, viewZ(uv)*1.004 + .01);
-    return f;
-  }
+  uniform sampler2D tScene, tFig;
+  uniform vec2 uTexel; uniform float uPx, uInk, uSpan;
   float hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898,78.233)))*43758.5453); }
   float noise(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f);
     return mix(mix(hash(i),hash(i+vec2(1,0)),f.x), mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x), f.y); }
@@ -43,7 +51,7 @@ const PAINT = `
       for (int j=0; j<=BRUSH; j++) for (int i=0; i<=BRUSH; i++) {
         vec2 uv = vUv + vec2(float(i), float(j))*s*uTexel*uPx*1.15;
         // never drag a figure's colour out into the backdrop
-        float w = 1. - texture2D(tFig, uv).w;
+        float w = 1. - step(.5, texture2D(tFig, uv).w);
         vec3 c = min(texture2D(tScene, uv).rgb, vec3(6.));
         m += c*w; v += c*c*w; n += w;
       }
@@ -55,30 +63,41 @@ const PAINT = `
     return best;
   }
 
+  vec3 facing(vec4 f){ return vec3(f.xy, sqrt(max(0., 1.-dot(f.xy,f.xy)))); }
+
   void main(){
-    vec4 f = fig(vUv);
-    vec2 px = vUv/uTexel/uPx;
-    float wob = noise(px*.045);                       // line weight swells and thins like a nib's
-    float w = uPx*(.75 + wob*.85);
-    vec3 col;
-    float ink = 0.;
-    float outside = 0.;
-    vec2 dirs[4];
-    dirs[0]=vec2(1.,0.); dirs[1]=vec2(-1.,0.); dirs[2]=vec2(0.,1.); dirs[3]=vec2(0.,-1.);
-    for (int i=0;i<4;i++) {
-      vec4 g = fig(vUv + dirs[i]*uTexel*w);
-      vec4 g2 = fig(vUv + (dirs[i]+dirs[i<2 ? i+2 : 3-i])*uTexel*w*.8);
-      outside = max(outside, max(abs(g.w-f.w), abs(g2.w-f.w)));
-      if (g.w > .5 && f.w > .5) {
-        float dz = g.z - f.z;
-        ink = max(ink, smoothstep(.022, .05, dz) );                       // a fold or limb in front of another
-        float bend = 1. - dot(vec3(f.xy, sqrt(max(0.,1.-dot(f.xy,f.xy)))), vec3(g.xy, sqrt(max(0.,1.-dot(g.xy,g.xy)))));
-        ink = max(ink, smoothstep(.30,.62, bend)*(.45+.4*wob));            // a crease
+    vec4 f = texture2D(tFig, vUv);
+    bool fig = f.w > .5, hair = fig && fract(f.w) > .25;
+    float wob = noise(vUv/uTexel/uPx*.045);           // line weight swells and thins like a nib's
+    float outline = 0., inner = 0., stone = 0.;
+    vec2 ax[4];
+    ax[0]=vec2(1.,0.); ax[1]=vec2(0.,1.); ax[2]=vec2(.707,.707); ax[3]=vec2(.707,-.707);
+    // three rings: the nearest inks fully and the farthest only softens the edge
+    for (int r=0; r<3; r++) {
+      float w = uPx*(1.15 + wob*1.)*(.5 + .5*float(r)), k = r==0 ? 1. : r==1 ? .85 : .35;
+      float reach = w*uSpan;                          // that many pixels, in metres
+      for (int i=0; i<4; i++) {
+        vec2 d = ax[i]*uTexel*w;
+        vec4 a = texture2D(tFig, vUv + d), b = texture2D(tFig, vUv - d);
+        bool fa = a.w > .5, fb = b.w > .5;
+        if (fa != fig || fb != fig) { outline = max(outline, r==2 ? .65 : k); continue; }
+        float bend = 1. - dot(facing(a), facing(b)), jump = a.z + b.z - 2.*f.z;
+        if (fig) {
+          if (r > 1) continue;
+          if (abs(a.w-f.w) > .5 || abs(b.w-f.w) > .5) inner = max(inner, k*.9);
+          inner = max(inner, k*smoothstep(.8, 1.6, jump/((hair ? .012 : .0035) + reach*.9)));
+          if (!hair) inner = max(inner, k*.8*smoothstep(.34, .75, bend));     // hair is all creases
+        } else if (r < 2 && f.w < -.5) {
+          float far = 1. - smoothstep(1., 9., f.z);
+          float s = max(step(.5, abs(a.w-f.w)) + step(.5, abs(b.w-f.w)), smoothstep(.8, 1.8, jump/(.03 + reach*1.5)));
+          stone = max(stone, k*far*max(min(s,1.), .8*smoothstep(.3, .8, bend)));
+        }
       }
     }
-    if (f.w > .5) col = texture2D(tScene, vUv).rgb; else col = brushed();
-    ink = max(ink, outside);
-    col = mix(col, col*.06 + vec3(.006,.003,.007), clamp(ink*uInk,0.,1.));
+    vec3 raw = texture2D(tScene, vUv).rgb, col = fig ? raw : brushed();
+    col = mix(col, col*.22 + vec3(.012,.005,.004), stone*(.55 + .35*wob));
+    col = mix(col, col*.10 + vec3(.010,.004,.005), inner*uInk);
+    col = mix(col, vec3(.006,.003,.006), outline*uInk);
     gl_FragColor = vec4(col, 1.);
   }`;
 
@@ -133,6 +152,7 @@ export function createPainter(renderer, { quality = 1 } = {}) {
   const half = { type: THREE.HalfFloatType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false };
   const rtScene = new THREE.WebGLRenderTarget(4, 4, { ...half, depthBuffer: true, samples: quality > 0 ? 4 : 0 });
   rtScene.depthTexture = new THREE.DepthTexture(4, 4, THREE.UnsignedIntType);
+  // half floats: distance is kept from the point the camera looks at, where they are fine enough for a nose
   const rtFig = new THREE.WebGLRenderTarget(4, 4, { ...half, depthBuffer: true, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
   const rtPaint = new THREE.WebGLRenderTarget(4, 4, half);
   const blooms = [0, 1, 2].map(() => [new THREE.WebGLRenderTarget(4, 4, half), new THREE.WebGLRenderTarget(4, 4, half)]);
@@ -145,7 +165,7 @@ export function createPainter(renderer, { quality = 1 } = {}) {
   const pass = (frag, uniforms, defines = {}) => new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: frag, uniforms, defines, depthTest: false, depthWrite: false });
   const U = (v) => ({ value: v });
 
-  const paint = pass(PAINT, { tScene: U(rtScene.texture), tDepth: U(rtScene.depthTexture), tFig: U(rtFig.texture), uTexel: U(new THREE.Vector2()), uNear: U(0.1), uFar: U(100), uPx: inkShared.uPx, uInk: U(0.96) }, { BRUSH: quality > 0 ? 4 : 3 });
+  const paint = pass(PAINT, { tScene: U(rtScene.texture), tFig: U(rtFig.texture), uTexel: U(new THREE.Vector2()), uPx: inkShared.uPx, uInk: U(0.97), uSpan: U(0.003) }, { BRUSH: quality > 0 ? 4 : 3 });
   const bright = pass(BRIGHT, { tIn: U(rtPaint.texture) });
   const blur = pass(BLUR, { tIn: U(null), uDir: U(new THREE.Vector2()) });
   const grade = pass(GRADE, {
@@ -156,25 +176,31 @@ export function createPainter(renderer, { quality = 1 } = {}) {
   const figMat = new THREE.ShaderMaterial({
     vertexShader: `#include <common>
       #include <skinning_pars_vertex>
-      varying vec3 vN; varying float vZ; varying vec2 vU;
-      void main(){ vU = uv;
+      attribute float part;
+      varying vec3 vN; varying float vZ; varying vec2 vU; flat varying float vPart;
+      void main(){ vU = uv; vPart = part;
         #include <beginnormal_vertex>
         #include <skinbase_vertex>
         #include <skinnormal_vertex>
-        vN = normalMatrix * objectNormal;
+        #include <defaultnormal_vertex>
+        vN = transformedNormal;
         #include <begin_vertex>
         #include <skinning_vertex>
-        vec4 mv = modelViewMatrix * vec4(transformed, 1.); vZ = -mv.z; gl_Position = projectionMatrix * mv; }`,
-    fragmentShader: `varying vec3 vN; varying float vZ; varying vec2 vU; uniform sampler2D uCut; uniform float uHasCut;
+        #include <project_vertex>
+        vZ = -mvPosition.z; }`,
+    fragmentShader: `varying vec3 vN; varying float vZ; varying vec2 vU; flat varying float vPart; uniform sampler2D uCut; uniform float uHasCut, uId, uFocus, uHair;
       void main(){ if (uHasCut > .5 && texture2D(uCut, vU).a < .5) discard;
-        vec3 n = normalize(vN) * (gl_FrontFacing ? 1. : -1.); gl_FragColor = vec4(n.xy, vZ, 1.); }`,
-    uniforms: { uCut: U(null), uHasCut: U(0) }, side: THREE.DoubleSide,
+        vec3 n = normalize(vN) * (gl_FrontFacing ? 1. : -1.);
+        gl_FragColor = vec4(n.xy, vZ - uFocus, uId > 0. ? 1. + mod(uId*37. + vPart*11., 1021.) + uHair*.5 : uId); }`,
+    uniforms: { uCut: U(null), uHasCut: U(0), uId: U(0), uFocus: U(5), uHair: U(0) }, side: THREE.DoubleSide,
   });
-  // torn cloth keeps its tears in the line pass too
+  // torn cloth keeps its tears in this pass too, and every mesh its own number: above zero for a figure's, below for the rest
   figMat.onBeforeRender = (r, s, c, g, obj) => {
     const cut = obj.material.alphaTest > 0 ? obj.material.map : null;
     figMat.uniforms.uCut.value = cut;
     figMat.uniforms.uHasCut.value = cut ? 1 : 0;
+    figMat.uniforms.uId.value = obj.userData.figure ? 1 + (obj.id % 500) : -1 - (obj.id % 1000);
+    figMat.uniforms.uHair.value = obj.material.defines?.INK_KIND === 3 ? 1 : 0;   // and hair a half more, to be told apart
     figMat.uniformsNeedUpdate = true;
   };
 
@@ -182,7 +208,7 @@ export function createPainter(renderer, { quality = 1 } = {}) {
 
   return {
     grade: grade.uniforms,
-    depth: { tDepth: U(rtScene.depthTexture), uRes: U(new THREE.Vector2()), uNear: paint.uniforms.uNear, uFar: paint.uniforms.uFar },
+    depth: { tDepth: U(rtScene.depthTexture), uRes: U(new THREE.Vector2()), uNear: U(0.1), uFar: U(100) },
     size(w, h) {
       rtScene.setSize(w, h); rtFig.setSize(w, h); rtPaint.setSize(w, h);
       blooms.forEach((b, i) => b.forEach((t) => t.setSize(Math.max(2, w >> (i + 2)), Math.max(2, h >> (i + 2)))));
@@ -192,9 +218,12 @@ export function createPainter(renderer, { quality = 1 } = {}) {
       inkShared.uPx.value = Math.max(0.6, h / 1080);
       this.depth.uRes.value.set(w, h);
     },
-    render(scene, fxScene, camera, time) {
-      paint.uniforms.uNear.value = camera.near;
-      paint.uniforms.uFar.value = camera.far;
+    /* dist: from the camera to what it is looking at */
+    render(scene, fxScene, camera, time, dist) {
+      this.depth.uNear.value = camera.near;
+      this.depth.uFar.value = camera.far;
+      figMat.uniforms.uFocus.value = dist;
+      paint.uniforms.uSpan.value = (2 * dist * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2))) / rtFig.height;
       grade.uniforms.uTime.value = time;
       renderer.autoClear = true;
       renderer.setClearColor(0x000000, 0);
@@ -203,7 +232,7 @@ export function createPainter(renderer, { quality = 1 } = {}) {
       renderer.setRenderTarget(rtScene);
       renderer.render(scene, camera);
 
-      camera.layers.set(FIGURE_LAYER);
+      camera.layers.set(INK_LAYER);
       scene.overrideMaterial = figMat;
       const shadows = renderer.shadowMap.autoUpdate;
       renderer.shadowMap.autoUpdate = false;

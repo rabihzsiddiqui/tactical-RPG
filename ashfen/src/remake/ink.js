@@ -37,6 +37,8 @@ const KIND = { cloth: 0, skin: 1, metal: 2, hair: 3 };
    o.gild       a mask from chasing(): white takes o.gilt instead of o.color
    o.drawn      skin only: the map is a finished drawing, so light it gently
                 and keep the shadow a warm wash instead of a dark mass
+   o.facing     with drawn: the way the head points in the world, kept up to
+                date by its owner
    o.lining     colour of the back faces, for capes
    o.lit        metal only: shade it like blue steel in a watercolour, lit from
                 the upper left of the picture, instead of by its reflections */
@@ -75,6 +77,7 @@ export function inkMaterial(o) {
       uDyeCloth: col(o.dye?.cloth), uDyeLeather: col(o.dye?.leather), uDyeMetal: col(o.dye?.metal),
       uShade: col(o.shade ?? 0x2a1c34),
       uGloss: { value: o.gloss ?? 0.5 },
+      uFacing: { value: o.facing || null },
     });
     sh.vertexShader = sh.vertexShader
       .replace("#include <common>", "#include <common>\n varying vec2 vInkUv;")
@@ -83,7 +86,7 @@ export function inkMaterial(o) {
       .replace("#include <common>", `#include <common>
         varying vec2 vInkUv;
         uniform sampler2D uOrm, uGild;
-        uniform vec3 uFlash, uGilt, uLining, uDyeCloth, uDyeLeather, uDyeMetal, uShade, uMoonDir, uMoonCol;
+        uniform vec3 uFlash, uGilt, uLining, uDyeCloth, uDyeLeather, uDyeMetal, uShade, uMoonDir, uMoonCol, uFacing;
         uniform float uGloss, uPx;
         float inkHash(vec2 p){ return fract(sin(dot(p, vec2(41.3, 289.1)))*43758.5453); }
         float inkNoise(vec2 p){
@@ -144,19 +147,26 @@ export function inkMaterial(o) {
           vec2 fc = gl_FragCoord.xy / uPx;
           // the brush: the edge between tones wanders by a few pixels
           float brush = (inkNoise(fc*.09) - .5)*.16 + (inkNoise(fc*vec2(.5,.16)) - .5)*.08;
+          #ifdef INK_DRAWN
+            brush *= .3;                              // a face wants a clean edge to its shadow
+          #endif
           float lb = l * (1. + brush*1.4) + brush*.12;
           float half1 = smoothstep(.10, .17, lb);
-          float full = smoothstep(.62, .78, lb);
+          #ifdef INK_DRAWN
+            float full = smoothstep(.26, .36, lb);    // and only one, though he stands between two lights
+          #else
+            float full = smoothstep(.62, .78, lb);
+          #endif
           float hot = smoothstep(1.9, 2.3, lb);
           vec3 shadow = alb * uShade * 1.15 + uShade*.012;
           // skin keeps more of its own pallor under a coloured light
-          float take = INK_KIND == 1 ? .30 : .58;
+          float take = INK_KIND == 1 ? .30 : INK_KIND == 3 ? .34 : .58;
           vec3 mid = alb * mix(vec3(.40,.34,.42), hue, take) * .42;
           vec3 lit = alb * mix(vec3(1.), hue, take) * 1.05;
           #ifdef INK_DRAWN
-            shadow = alb * vec3(.44,.34,.36);
+            mid = alb * vec3(.74,.57,.49) * mix(vec3(1.), hue, .25);
+            shadow = mid * vec3(.88,.82,.86);
             hot = 0.;
-            mid = alb * mix(vec3(.76,.60,.52), hue*vec3(.76,.60,.52), .25);
           #endif
           vec3 c = mix(shadow, mid, half1);
           c = mix(c, lit, full);
@@ -169,17 +179,24 @@ export function inkMaterial(o) {
           float band = (1.-smoothstep(.12,.5,lb)) * smoothstep(-.02,.05,lb);
           float w = fc.x*.62 + fc.y*.78 + inkNoise(fc*.05)*5.;
           float hatch = smoothstep(.25,.75, abs(fract(w*.19)-.5)*2.);
-          #if INK_KIND == 1
+          #if defined(INK_DRAWN)
+          #elif INK_KIND == 1
             c *= 1. - .22*band*hatch;
           #else
             c *= 1. - .45*band*hatch;
+          #endif
+          #ifdef INK_DRAWN
+            // thin warm colour down one side of the nose and under the jaw, wherever you stand: the planes
+            // turned from a light over the viewer's shoulder, always on the side he is looking to
+            float to = mix(-.45, .45, smoothstep(-.6, -.25, (viewMatrix*vec4(uFacing, 0.)).x));
+            c *= mix(vec3(1.), vec3(.93,.74,.62), full*(1. - smoothstep(.02, .20, dot(normal, vec3(to,.40,.80)) + brush*.3)));
           #endif
 
           vec3 R = reflect(-Vw, N);
           vec3 chrome = inkChrome(R.y + (inkNoise(vInkUv*38.)-.5)*.10) * alb * (0.22 + .95*clamp(l,0.,1.5));
           chrome += alb * pow(max(dot(R, uMoonDir),0.), 18.) * uMoonCol * 1.6;
           #ifdef INK_LIT
-            float lay = dot(normal, normalize(vec3(-.46,.52,.72))) - .06 + (inkNoise(fc*vec2(.12,.05))-.5)*.10;
+            float lay = dot(normal, normalize(vec3(-.46,.52,.72))) - .06 + (inkNoise(fc*vec2(.12,.05))-.5)*.06;
             // turned edges go dark, as if the pen had gone round them
             lay -= .55*smoothstep(.55,.95, 1.-abs(dot(N,Vw)));
             // the dark band of a reflection survives, only thinner
@@ -190,10 +207,13 @@ export function inkMaterial(o) {
 
           float sp = dot(reflectedLight.directSpecular, vec3(.33));
           #if INK_KIND == 3
-            // a hard ring of light on hair, broken up strand by strand
+            // drawn strand by strand, as many strands as there are pixels for
+            float fine = 90. / exp2(max(0., ceil(log2(max(fwidth(vInkUv.x), 1e-5)*90./.28))));
+            float strand = inkNoise(vInkUv*vec2(max(fine, 9.), 4.));
+            c *= 1. - .72*smoothstep(.52, .66, inkNoise(vInkUv*vec2(max(fine, 9.)*.8, 3.) + 17.));
+            // and a hard ring of light round it, broken up by them
             float ring = pow(max(0., 1.-abs(dot(N, normalize(Vw+vec3(0.,.55,0.)))-.86)*7.), 2.);
-            float strand = smoothstep(.35,.8, inkNoise(vInkUv*vec2(90.,4.)));
-            c += (alb*2.2+.05) * ring * strand * (.15+min(l,1.2)) * hue;
+            c += (alb*2.2+.03) * ring * smoothstep(.4,.7,strand) * (.15+min(l,1.2)) * mix(vec3(1.), hue, .5);
           #else
             c += hue * smoothstep(.10,.16, sp*uGloss) * (inkMetal*.5 + .06) * mix(vec3(1.), alb*3., .5);
           #endif
@@ -201,7 +221,7 @@ export function inkMaterial(o) {
           // the moon behind them, as a thin cold edge
           float nv = 1. - max(dot(N, Vw), 0.);
           float rim = smoothstep(.52,.72, nv + brush*.4) * smoothstep(-.15,.45, dot(N, uMoonDir));
-          c += uMoonCol * rim * (.16 + alb*.85) * (INK_KIND == 3 ? .5 : 1.);
+          c += uMoonCol * rim * (.16 + alb*.85) * (INK_KIND == 3 ? .15 : INK_KIND == 0 ? .3 : 1.);
           // a blow lights the edges and the lit side, so the drawing survives it
           outgoingLight = c + totalEmissiveRadiance + uFlash * (.12 + 2.2*nv*nv + 1.4*min(l,1.));
         }

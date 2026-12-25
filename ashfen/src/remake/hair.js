@@ -9,7 +9,7 @@
 import * as THREE from "three";
 import { seeded } from "./ornament.js";
 
-const SKULL = { c: new THREE.Vector3(0, 1.708, -0.014), r: new THREE.Vector3(0.081, 0.103, 0.107) };
+const SKULL = { c: new THREE.Vector3(0, 1.721, -0.015), r: new THREE.Vector3(0.081, 0.105, 0.101) };
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 
 /* how far p is out from the skull's middle, 1 being on its surface */
@@ -94,6 +94,11 @@ export function tousled({ mat, seed = 7, floor = 1.535 }) {
   for (const s of [1, -1]) for (let i = 0; i < 6; i++) lock({ az: s * (0.1 + i * 0.13), el: 1.02 - i * 0.05 + rnd() * 0.08, fat: 0.027 - i * 0.002, len: 0.19 + rnd() * 0.05, wide: 0.011 + rnd() * 0.005, kick: 0.5 + rnd() * 0.7, sweep: s * (1.5 + rnd() * 0.5), front: 0.008 + rnd() * 0.014, side: 0.056 + i * 0.004, fall: i < 3 ? 1.3 : 0.8, wind: 0.15 * i });
   // flyaways, thin and long, out on the wind behind him
   for (let i = 0; i < 24; i++) { const az = 1.2 + rnd() * 3.9; lock({ az, el: 0.15 + rnd() * 0.6, fat: 0.03, len: 0.22 + rnd() * 0.08, wide: 0.004 + rnd() * 0.004, kick: 0.4 + rnd() * 0.7, sweep: (rnd() - 0.5) * 0.8, fall: 0.9 + rnd() * 0.5, wind: 0.8 }); }
+  // a sideburn in front of each ear
+  for (const s of [1, -1]) for (const [y, z, w, len] of [[1.775, 0.036, 0.011, 1], [1.77, 0.022, 0.012, 1.15], [1.765, 0.008, 0.012, 1.25]]) {
+    const c = new THREE.CatmullRomCurve3([V(s * 0.073, y, z + 0.004), V(s * 0.0835, y - 0.045, z), V(s * 0.0835, y - 0.09, z - 0.008), V(s * 0.0745, y - 0.13 * len, z - 0.004)]);
+    blade(c.getPoints(N), w, 0, y * 40);
+  }
   // thin strands that have come loose and hang down across the brow
   for (const [x0, y0, x1, y1, x2, y2, w] of [
     [-0.022, 1.807, -0.05, 1.77, -0.079, 1.68, 0.0032], [-0.014, 1.808, -0.036, 1.775, -0.05, 1.722, 0.0021],
@@ -109,6 +114,12 @@ export function tousled({ mat, seed = 7, floor = 1.535 }) {
   g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
   g.setIndex(idx);
   g.computeVertexNormals();
+  // light it halfway to one round mass, or every lock flashes on its own like a shard of glass
+  const P = g.attributes.position, S = g.attributes.normal;
+  for (let i = 0; i < P.count; i++) {
+    const n = V(S.getX(i), S.getY(i), S.getZ(i)).multiplyScalar(0.45).addScaledVector(outward(V(P.getX(i), P.getY(i), P.getZ(i))), 0.55).normalize();
+    S.setXYZ(i, n.x, n.y, n.z);
+  }
   const hair = new THREE.Group();
   hair.add(new THREE.Mesh(cap, mat), new THREE.Mesh(g, mat));
   // its shadow falls on the face in red streaks that read as wounds

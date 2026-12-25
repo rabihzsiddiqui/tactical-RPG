@@ -23,12 +23,12 @@ if it cannot keep up.
 | `main.jsx`, `remake.css` | the page: title, HUD, victory and defeat |
 | `duel.js` | turns the events from `src/core/game.js` into swordplay, and picks the camera shots |
 | `stage.js` | renderer, lights, camera, frame loop, HUD portraits |
-| `paint.js` | the passes that make it look painted: ink lines, brush filter, bloom, colour |
+| `paint.js` | the passes that make it look painted: ink outlines on everything, brush filter, bloom, colour |
 | `ink.js` | the material every figure wears |
 | `fighter.js` | a character: body, face, hair, armour, cloth, animation. `WARDROBE` is where a new one goes |
 | `armour.js` | plate, helm, sword and axe, built from code and moulded to the body |
 | `fullplate.js` | Kaelen's harness and circlet, after his character sheet |
-| `face.js` | his head, modelled from the outlines traced off the sheet, with the face painted on |
+| `face.js` | his head, sculpted from solid forms after the sheet. Only colour is painted on it; its lines come from `paint.js` |
 | `hair.js` | collar-length hair blown back, built lock by lock |
 | `cloth.js` | capes and coat skirts |
 | `ornament.js` | the gilt scrollwork on armour, cloth, floor and HUD |

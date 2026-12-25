@@ -1,30 +1,29 @@
-/* Kaelen's head, built to the outlines of the heads on his character sheet.
+/* Kaelen's head, sculpted after the heads on his character sheet.
 
-   The free head is another man, and no amount of pushing made it him. This
-   one is modelled from measurements. The front and side heads on the sheet
-   were traced, stood upright (he is looking down about sixteen degrees in
-   both), and turned into the tables below: how far forward the face comes
-   at each height, how wide it is, and where the edge of the jaw runs.
+   It is modelled the way a sculptor builds one up: a skull, a wedge of a
+   face hung on it, then brow ridge, cheekbones, nose, lips and chin pressed
+   on or scooped out, each blended into the last. form() is that sculpture,
+   as a distance: how far a point is from the skin. A grid of rays from the
+   middle of the head finds the surface.
 
-   Then it is painted. The brows, lids, mouth and the line of the nose are
-   brush strokes on a texture wrapped round the front of the head, also
-   traced, because on the sheet that is all they are.
+   There are no lines drawn on the shape. Contours come from the ink pass in
+   paint.js, which finds them for whatever angle he is seen from. Only what
+   is colour and not form is painted: brows, lashes, eyes, the mouth.
 
-   Metres from the head bone: x to his left, y up, z forward. The lashes are
-   at y 0.10 and the point of the chin at -0.018. */
+   Millimetres from the head bone: x to his left, y up, z forward. The lash
+   line is at y 99, the point of the chin at -19, the crown at 225. */
 
 import * as THREE from "three";
-import { mergeVertices } from "three/addons/utils/BufferGeometryUtils.js";
 import { canvas, texture } from "./ornament.js";
 
+const { abs, max, min, hypot, pow, exp, sqrt, cos, sin, PI } = Math;
 const mix = (a, b, t) => a + (b - a) * t;
-const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
-const ease = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
-const bell = (x, w) => Math.exp(-(x / w) * (x / w));
+const clamp = (x, a = 0, b = 1) => min(b, max(a, x));
+const bell = (x, w) => exp(-(x / w) * (x / w));
 
 /* a smooth curve through [input, output] pairs */
 function through(pts) {
-  const m = pts.map((p, i) => { const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)]; return (b[1] - a[1]) / (b[0] - a[0]); });
+  const m = pts.map((p, i) => { const a = pts[max(0, i - 1)], b = pts[min(pts.length - 1, i + 1)]; return (b[1] - a[1]) / (b[0] - a[0]); });
   return (x) => {
     if (x <= pts[0][0]) return pts[0][1];
     for (let i = 1; i < pts.length; i++) if (x <= pts[i][0]) {
@@ -35,176 +34,221 @@ function through(pts) {
   };
 }
 
-/* the profile, from the point of the chin to the crown, without nose or lips */
-const FRONT = through([[-0.018, 0.09], [-0.0155, 0.0965], [-0.012, 0.101], [-0.006, 0.1035], [0.002, 0.1035], [0.0155, 0.1035], [0.036, 0.1042], [0.056, 0.1035], [0.075, 0.1005], [0.093, 0.1025], [0.103, 0.1045], [0.11, 0.106], [0.12, 0.105], [0.1355, 0.1005], [0.15, 0.0945], [0.17, 0.082], [0.19, 0.062], [0.2, 0.045], [0.207, 0.025], [0.21, 0]]);
-/* how far the mouth stands out from that */
-const LIPS = through([[0.006, 0], [0.0155, 0.003], [0.0215, 0.0083], [0.027, 0.0065], [0.032, 0.011], [0.037, 0.0083], [0.042, 0.0055], [0.056, 0]]);
-/* half the width of the face, ear to ear */
-const WIDE = through([[-0.018, 0.034], [-0.012, 0.0372], [0, 0.0455], [0.01, 0.0535], [0.02, 0.0612], [0.035, 0.0702], [0.052, 0.0757], [0.073, 0.0782], [0.1, 0.0785], [0.13, 0.0775], [0.15, 0.0745], [0.17, 0.067], [0.19, 0.053], [0.2, 0.04], [0.207, 0.023], [0.21, 0]]);
-const BACK = through([[-0.018, 0.05], [0.02, 0.06], [0.05, 0.072], [0.1, 0.088], [0.13, 0.0915], [0.15, 0.09], [0.17, 0.081], [0.19, 0.062], [0.2, 0.046], [0.207, 0.026], [0.21, 0]]);
-/* 2 is an ellipse from above. Lower is a wedge, higher a box. */
-const SQUARE = through([[-0.018, 1.5], [0, 1.6], [0.02, 1.85], [0.05, 2.1], [0.08, 2.25], [0.1, 2.35], [0.13, 2.4], [0.2, 2.1]]);
-/* the edge of the jaw: its height at each turn away from the front */
-const JAW = through([[0, -0.018], [0.22, -0.0155], [0.43, -0.012], [0.84, -0.0005], [1.22, 0.01], [1.43, 0.02], [1.64, 0.038], [2.2, 0.036], [3.15, 0.036]]);
-/* the ridge of the nose runs straight from the brow to the tip */
-const RIDGE = through([[0.0405, 0.108], [0.044, 0.1175], [0.0485, 0.1305], [0.0528, 0.1352], [0.059, 0.133], [0.075, 0.1225], [0.095, 0.1045], [0.1, 0.103]]);
-const NOSE = through([[0.0405, 0.0085], [0.046, 0.0102], [0.055, 0.0086], [0.072, 0.0066], [0.095, 0.006]]);
+/* joining two forms, k millimetres of clay in the seam; and scooping one out of another */
+const join = (a, b, k) => { const h = max(k - abs(a - b), 0) / k; return min(a, b) - h * h * k * 0.25; };
+const scoop = (a, b, k) => -join(-a, b, k);
+const both = (a, b, k) => -join(-a, -b, k);
 
-const radius = (turn, y) => {
-  const n = SQUARE(y), d = Math.abs(turn) < Math.PI / 2 ? FRONT(y) : BACK(y);
-  return Math.pow(Math.pow(Math.abs(Math.sin(turn)) / Math.max(1e-5, WIDE(y)), n) + Math.pow(Math.abs(Math.cos(turn)) / Math.max(1e-5, d), n), -1 / n);
+const egg = (x, y, z, cx, cy, cz, rx, ry, rz) => {
+  const X = (x - cx) / rx, Y = (y - cy) / ry, Z = (z - cz) / rz, k0 = hypot(X, Y, Z), k1 = hypot(X / rx, Y / ry, Z / rz);
+  return k1 < 1e-9 ? -min(rx, ry, rz) : (k0 * (k0 - 1)) / k1;
+};
+/* a rod between two points, thicker at one end than the other */
+const rod = (x, y, z, a, b, ra, rb) => {
+  const bx = b[0] - a[0], by = b[1] - a[1], bz = b[2] - a[2], px = x - a[0], py = y - a[1], pz = z - a[2];
+  const t = clamp((px * bx + py * by + pz * bz) / (bx * bx + by * by + bz * bz));
+  return hypot(px - bx * t, py - by * t, pz - bz * t) - mix(ra, rb, t);
 };
 
-/* a point on the skin */
-function skinAt(turn, y) {
-  const r = radius(turn, y), x = Math.sin(turn) * r, a = Math.abs(x);
-  let z = Math.cos(turn) * r;
-  if (Math.abs(turn) < 1.5) {
-    const t = a / NOSE(y);
-    if (y > 0.0405 && y < 0.1) z += Math.max(0, RIDGE(y) - FRONT(y)) * Math.max(0, 1.02 - Math.sqrt(t * t + 0.016));
-    z += LIPS(y) * bell(a, 0.021);
-    z -= 0.005 * bell(a - 0.042, 0.02) * bell(y - 0.1, 0.008) + 0.003 * bell(a - 0.0165, 0.006) * bell(y - 0.099, 0.008);   // the sockets
-    z += 0.0015 * bell(a - 0.05, 0.014) * bell(y - 0.078, 0.01) - 0.0022 * bell(a - 0.043, 0.013) * bell(y - 0.042, 0.015);   // cheekbone and hollow
-    z += 0.0016 * bell(a, 0.013) * bell(y + 0.004, 0.009);   // the chin's own knob
+/* the face as a wedge: half its width, how far forward it comes, and how
+   square it is from above (2 is an ellipse, less is an arrowhead) */
+const WIDE = through([[-22, 40], [-12, 43], [-4, 47.5], [4, 54], [15, 60.5], [25, 65], [45, 71], [62, 74], [84, 75.5], [104, 75], [122, 72], [150, 60]]);
+const FORE = through([[-22, 86], [-16, 93], [-8, 97], [2, 97.5], [14, 97], [28, 99], [45, 99], [62, 97], [84, 95], [100, 95], [112, 97], [124, 95], [140, 86], [160, 66]]);
+const BLUNT = through([[-20, 1.42], [-10, 1.55], [4, 1.78], [25, 1.95], [50, 2.05], [84, 2.15], [104, 2.3], [140, 2.4]]);
+/* the lower edge of the jaw, going forward from under the ear to the chin */
+const JAW = through([[-26, 60], [-19, 46], [-4, 24], [12, 5], [50, -8.5], [80, -17.5], [92, -19.5]]);
+
+/* the ridge of the nose, dead straight from between the brows to the tip,
+   and how steeply its sides fall away */
+const RIDGE = through([[40, 127], [50, 126], [53.5, 125.2], [58, 123], [77, 111.4], [92, 101.4], [100, 97], [108, 96.5]]);
+const WALL = through([[42, 1.5], [56, 1.85], [80, 1.9], [100, 1.35]]);
+
+function form(x, y, z) {
+  const a = abs(x), r = hypot(x, z);
+  // the skull
+  let d = egg(a, y, z, 0, 133, 2, 75, 92, 91);
+  // the wedge of the face, and the plane under the jaw that cuts it off
+  const Y = clamp(y, -30, 160), n = BLUNT(Y), s = a / (r + 1e-6), c = abs(z) / (r + 1e-6);
+  const R = pow(pow(s / WIDE(Y), n) + pow(c / (z > 0 ? FORE(Y) : 34), n), -1 / n);
+  let face = (r - R) * 0.88;
+  face = both(face, (JAW(z) + 3 * (1 - clamp(a / 40)) * clamp((78 - z) / 30) - y) * 0.9, 9);
+  d = join(d, both(face, y - 138, 30), 16);
+
+  if (z > 0) {
+    d = join(d, rod(a, y, z, [8, 108, 94], [56, 117, 66], 6, 5), 12);                 // brow ridge
+    d = scoop(d, egg(a, y, z, 34, 98.5, 101, 20, 9, 12), 10);                       // eye socket
+    d = scoop(d, egg(a, y, z, 14, 97, 103, 6, 11, 9), 9);                            // the hollow by the bridge of the nose
+    d = join(d, egg(a, y, z, 47, 78, 56, 18, 13, 18), 22);                             // cheekbone
+    d = join(d, egg(a, y, z, 0, 30, 80, 25, 15, 22), 10);                             // the muzzle
+    d = join(d, egg(a, y, z, 0, -7, 85, 11.5, 10, 13), 10);                             // chin
+    // the nose: a straight ridge, a small tip, and wings no wider than they must be
+    let nose = (z - RIDGE(y) + WALL(y) * (sqrt(a * a + 3) - 1.732)) * 0.55;
+    nose = join(nose, egg(a, y, z, 7, 50, 101, 4.2, 5, 7), 4);
+    nose = both(nose, (42 + (z - 97) * 0.4 - y) * 0.9, 1.8);                      // cut off underneath, rising to the tip
+    nose = both(nose, max((y - 108) * 0.8, 80 - z), 10);
+    d = join(d, nose, 6);
+    d = scoop(d, egg(a, y, z, 4.4, 45.5, 105, 1.7, 2, 3.6), 1.5);                     // nostril
+    // lips, barely there
+    d = join(d, rod(a, y, z, [0, 33, 98.2], [15, 30.4, 91], 2.6, 0.8), 4);
+    d = join(d, rod(a, y, z, [0, 25, 97.2], [12, 26.4, 91.5], 3.3, 1), 4);
   }
-  return new THREE.Vector3(x, y, z);
+  return d;
 }
 
-/* which way round the head a point seen from in front lies */
-function turnOf(x, y) {
-  let lo = 0, hi = Math.PI / 2;
-  for (let i = 0; i < 22; i++) { const m = (lo + hi) / 2; if (radius(m, y) * Math.sin(m) < Math.abs(x)) lo = m; else hi = m; }
-  return lo * Math.sign(x || 1);
-}
+/* the eye is let into the skin a little, so the lid stands proud of it */
+const LID = through([[19, 94.2], [27, 96.8], [38, 98.9], [51, 100.3], [63, 100.7]]);
+const UNDER = through([[19, 93.8], [29, 92.7], [41, 93.2], [53, 95.9], [63, 100.4]]);
 
-/* the painting. It wraps the front of the head: SPAN radians either side,
-   from LOW to HIGH. */
-const SPAN = 1.7, LOW = -0.03, HIGH = 0.17, W = 2048, H = 1408;
-const uvOf = (turn, y) => [clamp(turn / SPAN / 2 + 0.5), clamp((y - LOW) / (HIGH - LOW))];
+/* the skin along a ray from the middle of the head */
+const MIDDLE = [0, 62, 26];
+function cast(dx, dy, dz) {
+  let far = 210, near = 20;
+  for (let t = 185; t > 20; t -= 7) { if (form(MIDDLE[0] + dx * t, MIDDLE[1] + dy * t, MIDDLE[2] + dz * t) < 0) { near = t; far = t + 7; break; } }
+  for (let i = 0; i < 11; i++) { const m = (near + far) / 2; if (form(MIDDLE[0] + dx * m, MIDDLE[1] + dy * m, MIDDLE[2] + dz * m) < 0) near = m; else far = m; }
+  const p = [MIDDLE[0] + dx * near, MIDDLE[1] + dy * near, MIDDLE[2] + dz * near], a = abs(p[0]);
+  if (p[2] > 40 && a > 19 && a < 63) {
+    const in_ = min(LID(a) - p[1], p[1] - UNDER(a));
+    if (in_ > -1) p[2] -= 1.8 * clamp((in_ + 1) / 1.6);
+  }
+  return p;
+}
+const slope = (p, h) => {
+  const n = [0, 1, 2].map((k) => { const q = [...p], o = [...p]; q[k] += h; o[k] -= h; return form(...q) - form(...o); }), l = hypot(...n) || 1;
+  return n.map((v) => v / l);
+};
+
+/* rays closer together over the face, and closest across the nose and eyes */
+const NU = 132, NV = 120;
+const turnAt = (u) => { const s = u * 2 - 1; return Math.sign(s) * PI * (0.3 * abs(s) + 0.7 * pow(abs(s), 2.6)); };
+const tiltAt = through([[0, -1.52], [0.12, -0.98], [0.3, -0.55], [0.72, 0.62], [0.86, 1.0], [1, 1.56]]);
+
+/* where the painting lies: straight on to the face, WIDTH millimetres
+   across. Anything off it is plain skin. */
+const SHEET = { x0: -80, x1: 80, y0: -30, y1: 130 }, PX = 2048;
+const uvOf = (x, y, z) => (z > 30 ? [clamp((x - SHEET.x0) / 160), clamp((y - SHEET.y0) / 160)] : [x < 0 ? 0 : 1, clamp((y - SHEET.y0) / 160)]);
 
 function paint({ skin, ink }) {
-  return texture(canvas(W, H, (x) => {
-    x.fillStyle = skin;
-    x.fillRect(0, 0, W, H);
-    const px = (a, y) => { const [u, v] = uvOf(turnOf(a, y), y); return [u * W, (1 - v) * H]; };
+  return texture(canvas(PX, PX, (g) => {
+    g.fillStyle = skin;
+    g.fillRect(0, 0, PX, PX);
+    const px = (x, y) => [((x - SHEET.x0) / 160) * PX, (1 - (y - SHEET.y0) / 160) * PX];
     /* a brush stroke through [x, y, half its width] */
     const stroke = (pts, fill, alpha = 1, fat = 1) => {
       const c = new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(...p)), false, "centripetal"), L = [], R = [];
       for (let i = 0; i <= 60; i++) {
-        const p = c.getPoint(i / 60), t = c.getTangent(i / 60), l = Math.hypot(t.x, t.y) || 1, w = Math.max(0, p.z) * fat;
+        const p = c.getPoint(i / 60), t = c.getTangent(i / 60), l = hypot(t.x, t.y) || 1, w = max(0, p.z) * fat;
         L.push(px(p.x - (t.y / l) * w, p.y + (t.x / l) * w)); R.unshift(px(p.x + (t.y / l) * w, p.y - (t.x / l) * w));
       }
-      x.globalAlpha = alpha; x.fillStyle = fill; x.beginPath();
-      for (const q of [...L, ...R]) x.lineTo(...q);
-      x.closePath(); x.fill(); x.globalAlpha = 1;
+      g.globalAlpha = alpha; g.fillStyle = fill; g.beginPath();
+      for (const q of [...L, ...R]) g.lineTo(...q);
+      g.closePath(); g.fill(); g.globalAlpha = 1;
     };
     /* thin colour, soft at its edges: the same stroke many times, ever narrower */
     const wash = (pts, fill, alpha) => { for (let i = 1; i <= 12; i++) stroke(pts, fill, alpha / 7, i / 9); };
-    const both = (f) => { f((p) => p); f((p) => p.map(([a, y, w]) => [-a, y, w])); };
-    const ochre = "#a35f36", rust = "#8a3f28", line = "#4a2418";
-
-    both((s) => {
-      wash(s([[0.0195, 0.1, 0.002], [0.04, 0.1045, 0.005], [0.062, 0.105, 0.004]]), rust, 0.5);             // under the brow
-      wash(s([[0.03, 0.0925, 0.001], [0.045, 0.093, 0.0026], [0.06, 0.0965, 0.001]]), rust, 0.3);           // under the eye
-      wash(s([[0.0115, 0.098, 0.002], [0.0098, 0.077, 0.0026], [0.0115, 0.055, 0.003]]), ochre, 0.4);       // beside the nose
-    });
-    wash([[-0.012, 0.044, 0.002], [0, 0.0395, 0.004], [0.012, 0.044, 0.002]], ochre, 0.5);
-    wash([[-0.012, 0.0175, 0.001], [0, 0.0165, 0.003], [0.012, 0.0175, 0.001]], ochre, 0.6);
-
-    both((s) => {
-      // the eye: a long narrow blade, half of the iris hidden by the lid
-      const lid = [[0.0195, 0.0962], [0.028, 0.0988], [0.04, 0.1], [0.053, 0.1], [0.0655, 0.0994]];
-      stroke(s([[0.021, 0.0959, 0.0004], [0.031, 0.0966, 0.0018], [0.043, 0.0972, 0.0024], [0.055, 0.0978, 0.0017], [0.0635, 0.099, 0.0003]]), "#cfb394");
-      stroke(s([[0.034, 0.0973, 0.0006], [0.037, 0.0968, 0.0025], [0.0415, 0.0968, 0.003], [0.046, 0.0972, 0.0025], [0.049, 0.0978, 0.0006]]), "#4a2418");
-      stroke(s([[0.0382, 0.0974, 0.0004], [0.0415, 0.0974, 0.0022], [0.0448, 0.0976, 0.0004]]), ink);
-      stroke(s(lid.map(([a, y], i) => [a, y, [0.0007, 0.0021, 0.0027, 0.0026, 0.0003][i]])), ink);
-      stroke(s([[0.03, 0.0939, 0.0001], [0.041, 0.0939, 0.0006], [0.053, 0.0951, 0.0009], [0.062, 0.0978, 0.0004]]), line);
-      stroke(s([[0.025, 0.1016, 0.0002], [0.041, 0.1038, 0.0006], [0.06, 0.1036, 0.0002]]), line, 0.8);
+    const line = "#4a2418", rust = "#8a3f28";
+    for (const s of [1, -1]) {
+      const at = (p) => p.map(([x, y, w]) => [x * s, y, w]);
+      wash(at([[19, 99, 2], [38, 104, 4.2], [62, 108, 3.6]]), rust, 0.4);                  // under the brow
+      wash(at([[26, 91, 1], [44, 91.6, 2.2], [61, 97.6, 1]]), rust, 0.2);                   // under the eye
+      // the eye, filled to the lids
+      g.fillStyle = "#cdb394"; g.beginPath();
+      for (let x = 19; x <= 63; x++) g.lineTo(...px(x * s, LID(x)));
+      for (let x = 63; x >= 19; x--) g.lineTo(...px(x * s, UNDER(x)));
+      g.fill(); g.save(); g.clip();
+      const disc = (x, y, r, fill) => { g.fillStyle = fill; g.beginPath(); g.arc(...px(x * s, y), (r / 160) * PX, 0, 7); g.fill(); };
+      disc(40, 97.4, 6.4, "#2a120e"); disc(40, 97.2, 5.4, "#4c2c1e"); disc(40, 97.4, 2.6, "#120a0a"); disc(38 + (s < 0 ? 4 : 0), 97.6, 0.9, "#e8ddd0");
+      g.restore();
+      stroke(at([[18, 93.6, 0.6], [27, 97.2, 1.7], [38, 99.6, 2.5], [51, 101, 2.6], [61, 101.4, 1.6], [68, 102.6, 0.2]]), ink);   // upper lashes
+      stroke(at([[29, 92.3, 0.1], [41, 92.8, 0.5], [53, 95.5, 0.8], [62, 99.8, 0.4]]), line);                                       // lower
+      stroke(at([[25, 100.4, 0.2], [40, 104.4, 0.5], [62, 106.2, 0.2]]), line, 0.75);                                                    // the fold of the lid
       // the brow: a straight heavy bar, blunt by the nose, running out to a point
-      stroke(s([[0.012, 0.1036, 0.0012], [0.0155, 0.1058, 0.0036], [0.026, 0.1085, 0.0043], [0.042, 0.1105, 0.004], [0.057, 0.111, 0.0028], [0.0715, 0.1098, 0.0003]]), ink);
-      // the wing of the nose
-      stroke(s([[0.0035, 0.0418, 0.0003], [0.0072, 0.0424, 0.001], [0.0108, 0.0458, 0.0003]]), line);
-    });
-    // one side of the nose is drawn, brow to nostril, and the other is left to the light
-    stroke([[-0.0135, 0.1035, 0.0004], [-0.0098, 0.096, 0.0008], [-0.0078, 0.082, 0.0005], [-0.0078, 0.066, 0.0004], [-0.0092, 0.052, 0.0008], [-0.0075, 0.0438, 0.0008], [-0.004, 0.0418, 0.0002]], line);
-    // the mouth, level and shut, and the shadow of the lower lip
-    stroke([[-0.0228, 0.0263, 0.0002], [-0.013, 0.0276, 0.0009], [-0.004, 0.0282, 0.0011], [0, 0.0274, 0.001], [0.004, 0.0282, 0.0011], [0.013, 0.0276, 0.0009], [0.0228, 0.0263, 0.0002]], ink);
-    stroke([[-0.0095, 0.0173, 0.0002], [0, 0.0164, 0.0009], [0.0095, 0.0173, 0.0002]], line, 0.9);
-
-    // the contour of the jaw, and everything under it in shade
-    x.beginPath(); x.moveTo(0, H);
-    const edge = Array.from({ length: 121 }, (_, i) => { const t = (i / 60 - 1) * SPAN, [u, v] = uvOf(t, JAW(Math.abs(t))); return [u * W, (1 - v) * H]; });
-    for (const q of edge) x.lineTo(...q);
-    x.lineTo(W, H); x.closePath(); x.fillStyle = "#7d4a2f"; x.fill();
-    x.beginPath(); for (const q of edge) x.lineTo(q[0], q[1] - 3);
-    x.lineWidth = 11; x.strokeStyle = line; x.stroke();
+      stroke(at([[11.5, 101.8, 1], [15.5, 104.4, 3.5], [28, 108.2, 4.1], [43, 111.8, 3.6], [57, 114.4, 2.4], [73, 116, 0.3]]), ink);
+    }
+    // the mouth, level and shut
+    stroke([[-24, 28, 0.1], [-14, 28.9, 0.7], [-4, 29.4, 0.95], [0, 29.1, 0.9], [4, 29.4, 0.95], [14, 28.9, 0.7], [24, 28, 0.1]], ink);
+    wash([[-14, 25.5, 1], [0, 24.6, 3], [14, 25.5, 1]], "#b0664a", 0.35);
+    wash([[-10, 18.5, 0.5], [0, 17.6, 2], [10, 18.5, 0.5]], rust, 0.5);
   }));
 }
 
-/* a grid of points as a mesh: at(i, j) gives [position, uv] */
+/* a grid of points as a mesh: at(i, j) gives [position, uv, normal] */
 function grid(nu, nv, at) {
-  const pos = [], uv = [], idx = [];
-  for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) { const [p, t] = at(i / nu, j / nv); pos.push(p.x, p.y, p.z); uv.push(...t); }
-  for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const a = j * (nu + 1) + i; idx.push(a, a + nu + 1, a + 1, a + 1, a + nu + 1, a + nu + 2); }
+  const pos = [], uv = [], nor = [], idx = [];
+  for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) { const [p, t, n] = at(i / nu, j / nv); pos.push(...p); uv.push(...t); if (n) nor.push(...n); }
+  for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const a = j * (nu + 1) + i; idx.push(a, a + 1, a + nu + 1, a + 1, a + nu + 2, a + nu + 1); }
   const g = new THREE.BufferGeometry();
   g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
   g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
   g.setIndex(idx);
-  g.computeVertexNormals();
+  if (nor.length) g.setAttribute("normal", new THREE.Float32BufferAttribute(nor, 3)); else g.computeVertexNormals();
   return g;
 }
 
-/* The packed heads keep their points as small integers and undo that in
-   the bones. This rewrites a mesh in plain metres in the bind pose. */
-function thaw(m) {
-  m.updateMatrixWorld(true);
-  const n = m.geometry.attributes.position.count, pos = new Float32Array(n * 3), v = new THREE.Vector3();
-  for (let i = 0; i < n; i++) m.getVertexPosition(i, v).toArray(pos, i * 3);
-  m.geometry = m.geometry.clone();
-  m.geometry.setAttribute("position", new THREE.BufferAttribute(pos, 3));
-  m.bind(new THREE.Skeleton(m.skeleton.bones), new THREE.Matrix4());
+/* an ear: a tilted dish with a rolled rim, narrowing to the lobe */
+function ear(side, place) {
+  const oval = (th, r) => {
+    const up = sin(th), w = (up > 0 ? 14.5 : 14.5 - 6 * up * up) * r;
+    return [side * (75.5 + 4.5 * r * r - cos(th) * 2.5 * r), 77 + up * 27 * r, -17 + cos(th) * w - up * 5 * r];
+  };
+  const curve = new THREE.CatmullRomCurve3(Array.from({ length: 28 }, (_, i) => new THREE.Vector3(...place(oval((i / 28) * PI * 2, 1)))), true);
+  const roll = new THREE.TubeGeometry(curve, 44, 0.0027, 6, true), g = roll.attributes.uv;
+  for (let i = 0; i < g.count; i++) g.setXY(i, 0, 0.1);
+  return [roll, grid(24, 6, (u, v) => [place(oval(u * PI * 2, v)), [0, 0.1]])];
 }
 
-/* old: the free head. Its neck and ears are kept, and the rest is drawn in
-   until it is hidden inside the new one. at: where the head bone is.
+/* at: where the head bone is, in the bind pose.
    make(map): the skin material for a painted texture.
    Gives back { head, face }: everything to fix to the head bone, and the
    one mesh of it that a circlet can be fitted to. */
-export function carve({ old, at, make, skin, ink }) {
-  const mat = make(paint({ skin, ink })), out = new THREE.Group();
-  const rows = (v) => 1 - Math.pow(1 - v, 1.25);   // closer together toward the chin
-  const place = (p) => p.add(at);
-  const turn = (u) => { const s = u * 2 - 1; return Math.sign(s) * Math.PI * Math.pow(Math.abs(s), 1.6); };
-  const face = new THREE.Mesh(grid(128, 100, (u, v) => {
-    const t = turn(u), y = mix(0.2099, JAW(Math.abs(t)), rows(v));
-    return [place(skinAt(t, y)), uvOf(t, y)];
-  }), mat);
-  // the underside: from the edge of the jaw in and up toward the throat
-  const under = new THREE.Mesh(grid(96, 5, (u, v) => {
-    const t = turn(u), y = JAW(Math.abs(t)), p = skinAt(t, y), k = 1 - 0.62 * v;
-    return [place(new THREE.Vector3(p.x * k, y + 0.004 * Math.sin(v * 2.2) - 0.001 * v, (p.z - 0.01) * k + 0.01)), [0.5, 0.004]];
-  }), mat);
-  out.add(face, under);
+export function carve({ at, make, skin, ink }) {
+  const mat = make(paint({ skin, ink })), head = new THREE.Group();
+  const place = (p) => [p[0] / 1000 + at.x, p[1] / 1000 + at.y, p[2] / 1000 + at.z];
+  // one half is sculpted and the other is its reflection
+  const half = new Map();
+  const point = (turn, tilt) => {
+    const key = abs(turn).toFixed(4) + tilt.toFixed(4);
+    if (!half.has(key)) {
+      const p = cast(sin(abs(turn)) * cos(tilt), sin(tilt), cos(turn) * cos(tilt));
+      // light it as broad planes: near the nose and mouth its own form, elsewhere a simpler one
+      const fine = p[2] > 60 ? bell(p[0], 18) * bell(p[1] - 62, 44) : 0, a = slope(p, 1.5), b = slope(p, 13), n = a.map((v, k) => mix(b[k], v, 0.2 + 0.8 * fine)), l = hypot(...n);
+      half.set(key, [p, n.map((v) => v / l)]);
+    }
+    const [p, n] = half.get(key), s = turn < 0 ? -1 : 1;
+    return [[p[0] * s, p[1], p[2]], [n[0] * s, n[1], n[2]]];
+  };
+  const face = new THREE.Mesh(grid(NU, NV, (u, v) => { const [p, n] = point(turnAt(u), tiltAt(v)); return [place(p), uvOf(...p), n]; }), mat);
+  head.add(face);
+  for (const s of [1, -1]) for (const g of ear(s, place)) head.add(new THREE.Mesh(g, mat));
+  for (const m of head.children) m.userData.light = m !== face;   // only the face throws a shadow, on to the neck
+  return { head, face };
+}
 
-  thaw(old);
-  const P = old.geometry.attributes.position, I = old.geometry.index, p = new THREE.Vector3(), ear = [];
-  const local = (i) => new THREE.Vector3().fromBufferAttribute(P, i).sub(at);
-  for (let k = 0; k < I.count; k += 3) {
-    const t = [local(I.getX(k)), local(I.getX(k + 1)), local(I.getX(k + 2))];
-    if (t.every((q) => Math.abs(q.x) > 0.0705 && q.y > 0.045 && q.y < 0.12 && Math.abs(q.z) < 0.03)) ear.push(...t);
-  }
-  const raw = new THREE.BufferGeometry().setFromPoints(ear.map((q) => place(new THREE.Vector3(q.x + Math.sign(q.x) * 0.002, q.y - 0.006, q.z - 0.012))));
-  const lobes = mergeVertices(raw, 1e-5);
-  lobes.setAttribute("uv", new THREE.Float32BufferAttribute(Array.from({ length: lobes.attributes.position.count }, () => [0.5, 0.95]).flat(), 2));
-  lobes.computeVertexNormals();
-  out.add(new THREE.Mesh(lobes, mat));
-  for (let i = 0; i < P.count; i++) {
-    p.copy(local(i));
-    const t = ease(-0.034, -0.004, p.y);
-    p.set(p.x * mix(1, 0.72, t), mix(p.y, 0.09 + (p.y - 0.09) * 0.78, t), p.z * mix(1, 0.72, t)).add(at);
-    P.setXYZ(i, p.x, p.y, p.z);
-  }
-  old.geometry.computeVertexNormals();
-  for (const m of out.children) m.userData.light = true;
-  return { head: out, face };
+/* the neck, from inside the collar up into the skull. It follows the neck
+   bone below and the head above. foot, at: those two joints. */
+export function neck({ bones, foot, at, make, skin }) {
+  const lo = foot.y - 0.03, hi = at.y + 0.045;
+  const g = grid(40, 16, (u, v) => {
+    const th = u * PI * 2 - PI, y = mix(lo, hi, v), k = (y - lo) / (hi - lo), front = cos(th);
+    let r = mix(0.05, 0.045, k) + 0.016 * bell(k, 0.3);
+    r += 0.0028 * bell(abs(th) - mix(0.32, 1.5, k), 0.26) - 0.0015 * bell(abs(th) - mix(0.72, 1.9, k), 0.25);      // the cords, from behind the ear to the pit of the throat
+    if (front > 0) r += 0.004 * bell(th, 0.22) * bell(k - 0.55, 0.16);                                             // the apple
+    return [[sin(th) * r + mix(foot.x, at.x, k), y, cos(th) * r * 1.08 + mix(foot.z + 0.004, at.z + 0.012, k)], [u, k]];
+  });
+  const P = g.attributes.position, idx = [], w = [];
+  for (let i = 0; i < P.count; i++) { const t = clamp((P.getY(i) - foot.y - 0.01) / (at.y - foot.y + 0.005)), s = t * t * (3 - 2 * t); idx.push(0, 1, 0, 0); w.push(1 - s, s, 0, 0); }
+  g.setAttribute("skinIndex", new THREE.Uint16BufferAttribute(idx, 4));
+  g.setAttribute("skinWeight", new THREE.Float32BufferAttribute(w, 4));
+  // the shade the jaw casts, painted in: low in front under the chin, climbing to the ears
+  const map = texture(canvas(256, 256, (c) => {
+    c.fillStyle = skin; c.fillRect(0, 0, 256, 256);
+    c.fillStyle = "#a8663e";
+    for (let i = 0; i < 6; i++) {
+      c.globalAlpha = 0.16; c.beginPath(); c.moveTo(0, 0);
+      for (let x = 0; x <= 256; x += 4) c.lineTo(x, 256 * (0.42 + 0.2 * bell(x - 128, 26) + 0.05 * bell(abs(x - 128) - 60, 18) - i * 0.006));
+      c.lineTo(256, 0); c.fill();
+    }
+  }));
+  const m = new THREE.SkinnedMesh(g, make(map));
+  m.bind(new THREE.Skeleton(bones), new THREE.Matrix4());
+  return m;
 }

@@ -186,7 +186,7 @@ export function circlet(face, { gold }) {
   const point = (u) => Math.max(0, 1 - Math.abs((u - 0.5) * 2.8) / 0.24);
   const band = moulded(face, {
     from: -1.4, to: 1.4, z: -0.01, reach: 0.15, nu: 60, nv: 3, smooth: 2,
-    top: (u) => 1.75 + 0.002 * bump(u - 0.5, 0.05), bottom: (u) => 1.738 - 0.012 * point(u), lift: () => 0.0025,
+    top: (u) => 1.761 + 0.002 * bump(u - 0.5, 0.05), bottom: (u) => 1.748 - 0.013 * point(u), lift: () => 0.0025,
   });
   return plate(band, { mat: gold, trim: gold, nu: 90, nv: 4, thick: 0.002, bead: 0.0011 });
 }

@@ -7,7 +7,7 @@ import { createPainter } from "./paint.js";
 import { createBackdrop } from "./backdrop.js";
 import { createKeep, TILE } from "./keep.js";
 import { createFx } from "./fx.js";
-import { Fighter, loadWardrobe } from "./fighter.js";
+import { Fighter, INK_LAYER, loadWardrobe } from "./fighter.js";
 import { inkShared } from "./ink.js";
 
 /* where the pair stand off, either side of the seam between two tiles */
@@ -54,6 +54,7 @@ export async function createStage(mount, { quality = 1, onProgress } = {}) {
   });
 
   const [kit, keep] = await Promise.all([loadWardrobe(onProgress), createKeep(scene)]);
+  scene.traverse((o) => { if (o.isMesh && !o.material.transparent) o.layers.enable(INK_LAYER); });   // the masonry is inked too, but not the painted sky
   const backdrop = createBackdrop(scene);
   const fx = createFx(painter.depth, keep.flames);
 
@@ -112,7 +113,7 @@ export async function createStage(mount, { quality = 1, onProgress } = {}) {
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld();
   };
-  const render = () => painter.render(scene, fx.scene, camera, time);
+  const render = (at = shot.at) => painter.render(scene, fx.scene, camera, time, camera.position.distanceTo(at));
 
   /* a face for the HUD: the same figure, alone in the dark, through the
      same passes */
@@ -125,11 +126,11 @@ export async function createStage(mount, { quality = 1, onProgress } = {}) {
     inkShared.uPx.value = 0.8;
     f.lift = 1; f.step(0.001);
     const h = f.point("Head"), s = key === "kaelen" ? 1 : -1;
-    camera.position.set(h.x + s * 1.15, h.y + 0.1, h.z + 1.45); camera.fov = key === "kaelen" ? 17 : 23; camera.aspect = 1;
+    camera.position.set(h.x + s * 1.15, h.y + 0.1, h.z + 1.45); camera.fov = key === "kaelen" ? 14.5 : 23; camera.aspect = 1;
     camera.lookAt(h.x + s * 0.01, h.y + (key === "kaelen" ? 0.055 : 0.1), h.z);
     camera.updateProjectionMatrix(); camera.updateMatrixWorld();
     fx.scene.visible = false;
-    render();
+    render(h);
     const url = renderer.domElement.toDataURL("image/jpeg", 0.9);
     fx.scene.visible = true;
     other.forEach((o) => (o.group.visible = true));
