@@ -1,10 +1,10 @@
 /* Kaelen's head, sculpted after the heads on his character sheet.
 
    It is modelled the way a sculptor builds one up: a skull, a wedge of a
-   face hung on it, then brow ridge, cheekbones, nose, lips and chin pressed
-   on or scooped out, each blended into the last. form() is that sculpture,
-   as a distance: how far a point is from the skin. A grid of rays from the
-   middle of the head finds the surface.
+   face hung on it, chin and jaw included, then brow ridge, cheekbones, nose
+   and lips pressed on or scooped out, each blended into the last. form() is
+   that sculpture, as a distance: how far a point is from the skin. A grid
+   of rays from the middle of the head finds the surface.
 
    There are no lines drawn on the shape. Contours come from the ink pass in
    paint.js, which finds them for whatever angle he is seen from. Only what
@@ -50,13 +50,14 @@ const rod = (x, y, z, a, b, ra, rb) => {
   return hypot(px - bx * t, py - by * t, pz - bz * t) - mix(ra, rb, t);
 };
 
-/* the face as a wedge: half its width, how far forward it comes, and how
-   square it is from above (2 is an ellipse, less is an arrowhead) */
-const WIDE = through([[-22, 40], [-12, 43], [-4, 47.5], [4, 54], [15, 60.5], [25, 65], [45, 71], [62, 74], [84, 75.5], [104, 75], [122, 72], [150, 60]]);
-const FORE = through([[-22, 86], [-16, 93], [-8, 97], [2, 97.5], [14, 97], [28, 99], [45, 99], [62, 97], [84, 95], [100, 95], [112, 97], [124, 95], [140, 86], [160, 66]]);
-const BLUNT = through([[-20, 1.3], [-10, 1.36], [4, 1.5], [25, 1.72], [50, 1.95], [84, 2.15], [104, 2.3], [140, 2.4]]);
+/* the face as a wedge, an ellipse at every height: half its width, and how
+   far forward it comes. FORE is his profile, brow to chin, less the nose
+   and lips. There are no lumps for chin or cheeks: that way the jaw is one
+   clean run from the ear, and the cheek one plane down to it. */
+const WIDE = through([[-22, 22], [-16, 29.5], [-8, 39.5], [4, 51], [15, 59], [28, 66], [45, 71.5], [62, 74.5], [84, 76], [104, 75], [122, 72], [150, 60]]);
+const FORE = through([[-24, 84], [-18, 90.5], [-12, 94.5], [-4, 96.5], [8, 97.5], [18, 98.5], [30, 100.5], [42, 100], [62, 97], [84, 95], [100, 95], [112, 97], [124, 95], [140, 86], [160, 66]]);
 /* the lower edge of the jaw, going forward from under the ear to the chin */
-const JAW = through([[-26, 60], [-19, 46], [-4, 24], [12, 5], [50, -8.5], [80, -17.5], [92, -19.5]]);
+const JAW = through([[-26, 62], [-16, 43], [-4, 25], [10, 9], [28, -1], [50, -9.5], [74, -16.8], [92, -20.5]]);
 
 /* the ridge of the nose, dead straight from between the brows to the tip,
    and how steeply its sides fall away */
@@ -68,29 +69,27 @@ function form(x, y, z) {
   // the skull
   let d = egg(a, y, z, 0, 133, 2, 75, 92, 91);
   // the wedge of the face, and the plane under the jaw that cuts it off
-  const Y = clamp(y, -30, 160), n = BLUNT(Y), s = a / (r + 1e-6), c = abs(z) / (r + 1e-6);
-  const R = pow(pow(s / WIDE(Y), n) + pow(c / (z > 0 ? FORE(Y) : 34), n), -1 / n);
-  let face = (r - R) * 0.88;
-  face = both(face, (JAW(z) + 3 * (1 - clamp(a / 40)) * clamp((78 - z) / 30) - y) * 0.9, 9);
+  const Y = clamp(y, -30, 160), s = a / (r + 1e-6), c = z / (r + 1e-6);
+  let face = (r - 1 / hypot(s / WIDE(Y), c / (z > 0 ? FORE(Y) : 34))) * 0.88;
+  face = both(face, (JAW(z) - y) * 0.9, 10);
   d = join(d, both(face, y - 138, 30), 16);
 
   if (z > 0) {
-    d = join(d, rod(a, y, z, [8, 108, 94], [56, 117, 66], 6, 5), 12);                 // brow ridge
+    d = join(d, rod(a, y, z, [8, 108, 93], [58, 114, 58], 5, 0), 18);                // brow ridge
     d = scoop(d, egg(a, y, z, 34, 98.5, 101, 20, 9, 12), 10);                       // eye socket
-    d = scoop(d, egg(a, y, z, 14, 97, 103, 6, 11, 9), 9);                            // the hollow by the bridge of the nose
-    d = join(d, egg(a, y, z, 47, 78, 56, 18, 13, 18), 22);                             // cheekbone
-    d = join(d, egg(a, y, z, 0, 30, 80, 25, 15, 22), 10);                             // the muzzle
-    d = join(d, egg(a, y, z, 0, -7, 85, 11.5, 10, 13), 10);                             // chin
+    d = scoop(d, egg(a, y, z, 14, 101, 104, 6, 6, 8), 10);                            // the hollow by the bridge of the nose
+    d = join(d, egg(a, y, z, 34, 80, 50, 29, 30, 34), 26);                            // cheekbone, a swelling and no more
     // the nose: a straight ridge, a small tip, and wings no wider than they must be
     let nose = (z - RIDGE(y) + WALL(y) * (sqrt(a * a + 3) - 1.732)) * 0.55;
     nose = join(nose, egg(a, y, z, 7, 50, 101, 4.2, 5, 7), 4);
+    nose = both(nose, a - 14, 5);
     nose = both(nose, (42 + (z - 97) * 0.4 - y) * 0.9, 1.8);                      // cut off underneath, rising to the tip
     nose = both(nose, max((y - 108) * 0.8, 80 - z), 10);
-    d = join(d, nose, 6);
+    d = join(d, nose, mix(6, 14, clamp((y - 62) / 28)));                          // running into the cheek softly up by the eyes
     d = scoop(d, egg(a, y, z, 4.4, 45.5, 105, 1.7, 2, 3.6), 1.5);                     // nostril
     // lips, barely there
-    d = join(d, rod(a, y, z, [0, 33, 98.2], [15, 30.4, 91], 2.6, 0.8), 4);
-    d = join(d, rod(a, y, z, [0, 25, 97.2], [12, 26.4, 91.5], 3.3, 1), 4);
+    d = join(d, rod(a, y, z, [0, 32.6, 99.4], [23, 29.6, 93], 2.6, 0.6), 7);
+    d = join(d, rod(a, y, z, [0, 25, 97.6], [19, 27.4, 93.6], 3.2, 0.8), 7);
   }
   return d;
 }
@@ -210,7 +209,7 @@ export function carve({ at, make, skin, ink }) {
     if (!half.has(key)) {
       const p = cast(sin(abs(turn)) * cos(tilt), sin(tilt), cos(turn) * cos(tilt));
       // light it as broad planes: near the nose and mouth its own form, elsewhere a simpler one
-      const fine = p[2] > 60 ? bell(p[0], 18) * bell(p[1] - 62, 44) : 0, a = slope(p, 1.5), b = slope(p, 13), n = a.map((v, k) => mix(b[k], v, 0.2 + 0.8 * fine)), l = hypot(...n);
+      const fine = p[2] > 60 ? bell(p[0], 18) * bell(p[1] - 62, 44) : 0, a = slope(p, 1.5), b = slope(p, 18), n = a.map((v, k) => mix(b[k], v, 0.1 + 0.9 * fine)), l = hypot(...n);
       half.set(key, [p, n.map((v) => v / l)]);
     }
     const [p, n] = half.get(key), s = turn < 0 ? -1 : 1;

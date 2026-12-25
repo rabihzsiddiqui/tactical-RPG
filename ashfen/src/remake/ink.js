@@ -164,8 +164,8 @@ export function inkMaterial(o) {
           vec3 mid = alb * mix(vec3(.40,.34,.42), hue, take) * .42;
           vec3 lit = alb * mix(vec3(1.), hue, take) * 1.05;
           #ifdef INK_DRAWN
-            mid = alb * vec3(.74,.57,.49) * mix(vec3(1.), hue, .25);
-            shadow = mid * vec3(.88,.82,.86);
+            mid = alb * vec3(.86,.68,.57) * mix(vec3(1.), hue, .25);
+            shadow = mid * vec3(.80,.72,.76);
             hot = 0.;
           #endif
           vec3 c = mix(shadow, mid, half1);
@@ -221,7 +221,11 @@ export function inkMaterial(o) {
           // the moon behind them, as a thin cold edge
           float nv = 1. - max(dot(N, Vw), 0.);
           float rim = smoothstep(.52,.72, nv + brush*.4) * smoothstep(-.15,.45, dot(N, uMoonDir));
-          c += uMoonCol * rim * (.16 + alb*.85) * (INK_KIND == 3 ? .15 : INK_KIND == 0 ? .3 : 1.);
+          c += uMoonCol * rim * (.16 + alb*.85) * (INK_KIND == 3 ? .15 : INK_KIND == 0 ? .3 : 1.)
+          #ifdef INK_DRAWN
+            * .25                                     // a pale edge past the shadow would make his cheek look sunken
+          #endif
+          ;
           // a blow lights the edges and the lit side, so the drawing survives it
           outgoingLight = c + totalEmissiveRadiance + uFlash * (.12 + 2.2*nv*nv + 1.4*min(l,1.));
         }
