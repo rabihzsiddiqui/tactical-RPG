@@ -369,9 +369,11 @@ export class Hair {
     this.readBones();
     const jump = hypot(this.pos[0] - this.to[0], this.pos[1] - this.to[1], this.pos[2] - this.to[2]);
     if (jump > 0.8) { this.settle(); return; }
-    // most of a dash is taken by the hair as a whole, or it would stand out behind him like wire
+    // most of a dash is taken by the hair as a whole, or it would stand out behind him like wire. Going backward,
+    // nearly all of it is, or it would lie across his eyes
     if (this.was) {
-      a.subVectors(out, this.was).multiplyScalar(0.72);
+      a.subVectors(out, this.was);
+      a.multiplyScalar(0.72 + 0.24 * max(0, a.dot(this.blow)) / (a.length() + 1e-6));
       for (const q of [this.pos, this.old]) for (let i = 0; i < q.length; i += 3) { q[i] += a.x; q[i + 1] += a.y; q[i + 2] += a.z; }
     } else this.was = new THREE.Vector3();
     this.was.copy(out);
