@@ -228,13 +228,13 @@ export function warHelm({ mat, trim, bone, glow }) {
   g.add(new THREE.Mesh(sheet(f, 40, 22, 0.004), mat));
   const line = (pts, r, m) => g.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), pts.length * 3, r, 6), m));
   const on = (th, v, out = 0) => { const p = f(th / (Math.PI * 2) + 0.5, v); const o = p.clone().setY(0).normalize(); return p.addScaledVector(o, out); };
-  // the eye slits, angled down to the nose, each a dark lid over a live coal
+  // the eye slits, angled down to the nose, each dark with a coal in it that only burns when he is roused
   const dark = new THREE.MeshBasicMaterial({ color: 0x020102 });
   for (const s of [1, -1]) {
     const lid = [], coal = [];
-    for (let i = 0; i <= 8; i++) { const th = s * (0.09 + i * 0.085), v = 0.535 + i * 0.0075; lid.push(on(th, v, 0.0015)); if (i > 1 && i < 7) coal.push(on(th, v, 0.0065)); }
+    for (let i = 0; i <= 8; i++) { const th = s * (0.09 + i * 0.085), v = 0.535 + i * 0.0075; lid.push(on(th, v, 0.0015)); if (i > 1 && i < 7) coal.push(on(th, v, 0.0095)); }
     line(lid, 0.0088, dark);
-    line(coal, 0.0032, glow);
+    line(coal, 0.0042, glow);
     const brow = [];
     for (let i = 0; i <= 10; i++) brow.push(on(s * (0.02 + i * 0.12), 0.60 + i * 0.012 + (i === 0 ? -0.05 : 0), 0.004));
     line(brow, 0.0062, trim);

@@ -62,6 +62,30 @@ function stance(clips, { from, turn = 0, arm }) {
   return c;
 }
 
+/* what he does while the picture closes in on him before a critical blow.
+   Out of his stance the weapon sweeps up beside his face, shoulder first and
+   wrist last, and gets there after RISE seconds, when his head comes up; see
+   gather() and glare(). arm is where the sweep ends. */
+export const RISE = 0.36;
+function brace(stance, { arm, lean = 0.1 }) {
+  const c = stance.clone(), a = new THREE.Quaternion(), b = new THREE.Quaternion(), fps = 60, n = Math.ceil(c.duration * fps);
+  const late = { upperarm_r: 0, lowerarm_r: 0.05, hand_r: 0.1 };
+  c.name = "Brace";
+  c.tracks = c.tracks.map((t) => {
+    const bone = t.name.replace(".quaternion", ""), bends = /^spine_0[123]$/.test(bone);
+    if (!arm[bone] && !bends) return t;
+    const pose = t.createInterpolant(), times = [], values = [];
+    for (let i = 0; i <= n; i++) {
+      const s = i / fps, k = THREE.MathUtils.smootherstep(s, late[bone] ?? 0, bends ? RISE + 0.1 : RISE - 0.1 + (late[bone] ?? 0));
+      a.fromArray(pose.evaluate(Math.min(s, t.times[t.times.length - 1])));
+      if (bends) a.multiply(b.setFromAxisAngle(new THREE.Vector3(1, 0, 0), lean * k)); else a.slerp(b.fromArray(arm[bone]), k);
+      times.push(s); values.push(...a.toArray());
+    }
+    return new THREE.QuaternionKeyframeTrack(t.name, times, values);
+  });
+  return c;
+}
+
 export class Fighter {
   constructor(kit, key) {
     const W = WARDROBE[key];
@@ -94,6 +118,8 @@ export class Fighter {
 
     W.dress(this, { ink, body, legs, parts, bones: this.bones });
     this.weld();
+    this.faces = this.rig.children.filter((o) => o.userData.mood);
+    this.mood("calm");
 
     this.rig.scale.set(...W.build);
     this.head = W.head ?? 1;
@@ -106,12 +132,15 @@ export class Fighter {
     const dash = kit.clips.Sword_Dash_RM.clone();
     dash.tracks = dash.tracks.filter((t) => t.name !== "root.position");
     this.clips = { ...kit.clips, Dash_Cut: dash, Stance: stance(kit.clips, W.stance) };
+    this.clips.Brace = brace(this.clips.Stance, W.brace);
     this.now = null;
     this.restless = "Stance";
     this.twists = kit.twists ??= Object.fromEntries(BLOWS.map((n) => [n, this.whet(n)]));
     this.twist = this.twistWas = 0;
     this.lift = 1;                   // how far the head is raised out of the clip's pose
     this.chin = W.chin ?? 0;
+    this.bow = this.bowTo = 0;       // and how much lower than usual he then holds it
+    this.aside = W.brace.turn ?? 0;  // or, before a critical blow, how far toward us
     this.idle(0);
     this.mixer.update(0.4);
     this.root.updateMatrixWorld(true);
@@ -247,7 +276,16 @@ export class Fighter {
     this.twistTo = this.twists[name];
     return ((clip.duration - from) / speed) * 1000;
   }
-  idle(fade = 0.3) { this.play(this.restless, { fade, loop: true, speed: 0.8 }); }
+  /* puts on one of the faces in face.js. A unit in a helmet has none, only a light behind the eye slits */
+  mood(name) {
+    for (const o of this.faces) o.visible = o.userData.mood === name;
+    this.coal?.color.setRGB(...(name === "fierce" ? [7, 1.2, 0.28] : [0.01, 0.005, 0.005]));
+  }
+  /* the moment before a critical blow: eyes down, the weapon coming up, and
+     then, RISE seconds on, the look he gives the enemy over it */
+  gather() { this.play("Brace", { fade: 0 }); this.mood("lowered"); this.lift = 1; this.bow = this.bowTo = 0.3; }
+  glare() { this.mood("fierce"); this.bowTo = 0.06; }
+  idle(fade = 0.3) { this.mood("calm"); this.bowTo = 0; this.play(this.restless, { fade, loop: true, speed: 0.8 }); }
 
   flash(r, g, b) { for (const m of this.mats) m.userData.flash.value.setRGB(r, g, b); }
 
@@ -258,7 +296,9 @@ export class Fighter {
     const to = this.twistTo?.[Math.min(this.twistTo.length - 1, Math.round(this.now.time * 60))] ?? 0;
     this.twist = THREE.MathUtils.lerp(near(this.twistWas, to), to, this.now.getEffectiveWeight());
     this.blade.rotation.y = this.twist;
-    this.lift += ((this.now === this.mixer.clipAction(this.clips[this.restless]) ? 1 : 0) - this.lift) * Math.min(1, dt * 7);
+    const facing = this.now.getClip() === this.clips[this.restless] || this.now.getClip() === this.clips.Brace;
+    this.lift += ((facing ? 1 : 0) - this.lift) * Math.min(1, dt * 7);
+    this.bow += (this.bowTo - this.bow) * Math.min(1, dt * 26);
     this.gaze();
     this.poise();
     for (const c of this.cloths) { this.windward(c); c.step(dt); }
@@ -291,7 +331,7 @@ export class Fighter {
     h.parent.getWorldQuaternion(qp);
     qh.copy(qp).multiply(h.quaternion);
     face.set(0, 0, 1).applyQuaternion(qh);
-    aim.set(Math.sin(this.root.rotation.y), this.chin, Math.cos(this.root.rotation.y) + 0.22).normalize();
+    aim.set(Math.sin(this.root.rotation.y), this.chin - this.bow, Math.cos(this.root.rotation.y) + 0.22 + (this.now.getClip() === this.clips.Brace ? this.aside : 0)).normalize();
     turn.setFromUnitVectors(face, aim).slerp(still, 1 - this.lift * 0.85);
     h.quaternion.copy(qp.invert().multiply(turn.multiply(qh)));
   }
@@ -352,6 +392,8 @@ const WARDROBE = {
     build: [0.93, 1.1, 0.94], head: 0.79,
     // at his ease: upright, the point lowered
     stance: { from: "Idle_Loop", turn: -0.5, arm: { upperarm_r: [0.1919, -0.7324, 0.6231, 0.2097], lowerarm_r: [0.4398, 0.1349, 0.1338, 0.8771], hand_r: [-0.3412, 0.0087, 0.0222, 0.9387] } },
+    // the blade upright past his cheek, edge to the enemy
+    brace: { arm: { upperarm_r: [0.0761, -0.4041, 0.8411, 0.3591], lowerarm_r: [0.8842, -0.0785, 0.1071, 0.4474], hand_r: [-0.4015, 0.0279, 0.0587, 0.9132] } },
     chin: -0.33,   // he looks out from under his brows
     dress(f, { ink, body, legs, parts, bones }) {
       const part = (end) => Object.entries(parts).find(([n]) => n.endsWith(end))[1];
@@ -439,6 +481,8 @@ const WARDROBE = {
     build: [1.17, 1.13, 1.17], head: 1.0,
     // crouched, axe upright before him, the big bit toward the enemy
     stance: { from: "Sword_Idle", arm: { upperarm_r: [0.2979, -0.5118, 0.7303, 0.3382], lowerarm_r: [0.6913, 0.2407, 0.1364, 0.6675], hand_r: [-0.065, -0.0024, -0.0317, 0.9974] } },
+    // the axe up beside his helm
+    brace: { arm: { upperarm_r: [0.2567, -0.5025, 0.7536, 0.3346], lowerarm_r: [0.5037, 0.2749, 0.3007, 0.7618], hand_r: [0.4156, 0.0104, -0.0161, 0.9087] }, lean: -0.12, turn: 0.45 },
     dress(f, { ink, body, legs, bones }) {
       const chased = chasing({ big: 0.3, rim: 30 });
       const iron = ink({ kind: "metal", color: 0x3b3438, gild: chased, gilt: 0x9c6a34 });
@@ -447,7 +491,7 @@ const WARDROBE = {
       const edge = ink({ kind: "metal", color: 0xb9b4b4, gloss: 1.2 });
       const bone = ink({ kind: "cloth", color: 0x8d7a62 });
       const haft = ink({ kind: "cloth", color: 0x2a1a14 });
-      f.coal = new THREE.MeshBasicMaterial({ color: new THREE.Color(6, 1.1, 0.25) });
+      f.coal = new THREE.MeshBasicMaterial();
       const plates = harness(body, legs, { mat: iron, trim: brass, bulk: 1.7 });
       delete plates.back;   // his cape lies flat over it, and its edge would only cut through
       f.harness(plates);

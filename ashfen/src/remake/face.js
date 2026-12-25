@@ -10,6 +10,9 @@
    paint.js, which finds them for whatever angle he is seen from. Only what
    is colour and not form is painted: brows, lashes, eyes, a tint on the lips.
 
+   He has three faces, after the three busts on the sheet: calm, eyes
+   lowered, and the snarl he strikes a critical blow with. See MOODS.
+
    Millimetres from the head bone: x to his left, y up, z forward. The lash
    line is at y 99, the point of the chin at -19, the crown at 199. */
 
@@ -72,11 +75,12 @@ const WALL = through([[42, 1.5], [56, 1.85], [80, 1.9], [100, 1.35]]);
 /* its underside, going forward from the lip to the tip: how low it is */
 const KEEL = through([[94, 42.4], [102, 43], [109, 44.4], [115, 46.5], [120.8, 49.7], [125, 53.8], [128, 58.4]]);
 
-function form(x, y, z) {
+function form(x, y, z, m) {
   const a = abs(x), r = hypot(x, z);
   // the skull
   let d = egg(a, y, z, 0, 128, 2, 75, 71, 91);
   // the wedge of the face, and the plane under the jaw that cuts it off
+  if (m.jaw && y < 30) y += m.jaw * clamp((30 - y) / 24) * clamp(z / 80);            // the jaw hangs from the ears, so the chin drops furthest
   const Y = clamp(y, -30, 160), n = BLUNT(Y), s = a / (r + 1e-6), c = abs(z) / (r + 1e-6);
   const teeth = z > 0 ? MUZZLE(Y) : 0;
   let face = (r - pow(pow(s / WIDE(Y), n) + pow(c / (z > 0 ? FORE(Y) - teeth : 34), n), -1 / n) - teeth * bell(a, 21)) * 0.88;
@@ -84,7 +88,7 @@ function form(x, y, z) {
   d = join(d, both(face, y - 138, 30), 16);
 
   if (z > 0) {
-    d = join(d, rod(a, y, z, [16, 109, 86], [58, 114, 56], 4, 0), 24);                // brow ridge
+    d = join(d, rod(a, y, z, m.ridge ?? [16, 109, 86], [58, 114, 56], 4, 0), 24);     // brow ridge
     d = scoop(d, egg(a, y, z, 34, 98.5, 101, 20, 9, 12), 10);                       // eye socket
     d = scoop(d, egg(a, y, z, 14, 101, 104, 6, 6, 8), 10);                            // the hollow by the bridge of the nose
     d = join(d, egg(a, y, z, 32, 84, 50, 23, 30, 29), 22);                            // cheekbone, a swelling and no more
@@ -99,12 +103,13 @@ function form(x, y, z) {
     d = scoop(d, egg(a, y, z, 4.4, 45.5, 105, 1.7, 2, 3.6), 1.5);                     // nostril
     // the lips, one over the other, following the teeth back to the corners. PARTING is where they meet
     // They are rounded over the middle, or the mouth has a corner in it at three-quarter
-    const m = hypot(a, 7) - 7, lips = min(rod(m, y, z, [0, 32.6, 99.8], [20, 25.8, 82], 3.1, 0.6), rod(m, y, z, [0, 25.6, 98.6], [18, 24.2, 82], 3.2, 0.6));
-    d = join(d, lips, 6);
+    const b = hypot(a, 7) - 7, [upper, lower] = m.lips ?? LIPS;
+    d = join(d, min(rod(b, y, z, ...upper), rod(b, y, z, ...lower)), 6);
   }
   return d;
 }
 
+const LIPS = [[[0, 32.6, 99.8], [20, 25.8, 82], 3.1, 0.6], [[0, 25.6, 98.6], [18, 24.2, 82], 3.2, 0.6]];
 const PARTING = through([[0, 29.1], [4, 29.3], [14, 27.9], [27, 24.4]]);
 /* the side of the nose, from the wing up into the eyebrow: how far out at each height */
 const FLANK = through([[43, 8.6], [47, 10.4], [54, 10], [66, 8.6], [80, 7.8], [90, 8.4], [97, 10.6], [103, 14.5]]);
@@ -123,22 +128,56 @@ const UNDER = through([[19, 95.8], [29, 94], [41, 93.4], [53, 94.2], [63, 96.5]]
    iris from the side */
 const EYEBALL = (a) => 81 + 5.6 * bell(a - 38, 7);
 
+/* what changes from one mood to the next. lid and under are the edges of the
+   eye, and brow, lash and low the brush strokes round it: [x, y, half the
+   width]. gape is an open mouth, its upper edge and its lower one, out to
+   the CORNER of it. */
+const CORNER = 25;
+const MOODS = {
+  calm: {
+    lid: LID, under: UNDER,
+    lash: [[18, 95.4, 0.6], [27, 98.8, 1.7], [38, 100.3, 2.5], [51, 99.8, 2.6], [61, 98, 1.6], [68, 97.2, 0.2]],
+    low: [[29, 93.6, 0.1], [41, 93, 0.5], [53, 93.8, 0.8], [62, 96, 0.4]],
+    crease: [[25, 101.6, 0.2], [40, 104.9, 0.5], [62, 103.2, 0.2]],                                            // the fold of the lid
+    // a straight heavy bar, blunt by the nose, running out to a point
+    brow: [[11, 103.2, 0.2], [13, 104, 1.9], [18, 105.6, 3.3], [29, 108.6, 3.9], [43, 111.1, 3.4], [57, 112.3, 2.1], [68, 112.1, 0.3]],
+  },
+  lowered: {
+    shut: true, lid: LID, under: UNDER,
+    lash: [[19, 95.6, 0.3], [27, 94.4, 1.3], [38, 93.4, 2], [51, 93.6, 2.2], [61, 95, 1.6], [69, 96.4, 0.2]],
+    crease: [[22, 99, 0.2], [34, 99.6, 0.5], [48, 99.8, 0.6], [64, 99.2, 0.2]],
+    brow: [[11, 101.8, 0.2], [13, 102.6, 1.9], [18, 104, 3.3], [29, 106.8, 3.9], [43, 109.4, 3.4], [57, 110.8, 2.1], [68, 110.8, 0.3]],
+  },
+  /* the brows come down on to the eyes, and the lips off the teeth */
+  fierce: {
+    ridge: [13, 104, 88], jaw: 7, spark: 95.9,
+    lid: through([[19, 94.8], [27, 96.4], [38, 98.2], [51, 98.9], [63, 97.6]]), under: through([[19, 94.4], [29, 92.8], [41, 92.6], [53, 94], [63, 97.2]]),
+    lash: [[16, 93.6, 0.5], [27, 97, 1.8], [38, 99.1, 2.6], [51, 99.9, 2.7], [61, 99, 1.8], [71, 99.6, 0.2]],
+    low: [[24, 93.2, 0.2], [41, 92.2, 1.1], [53, 93.4, 1.4], [63, 96.6, 0.7]],
+    brow: [[6, 97.6, 0.3], [8.5, 98.9, 2.8], [17, 101.6, 4.5], [29, 105.4, 4.7], [43, 109.9, 3.9], [57, 113.8, 2.4], [70, 116.2, 0.3]],
+    lips: [[[0, 37, 99.4], [25, 27.4, 80], 2.8, 0.8], [[0, 15.4, 95.5], [24, 23.8, 79], 3.2, 0.8]],
+    gape: [through([[0, 34.2], [7, 35.4], [15, 33.6], [21, 30.4], [CORNER, 26]]), through([[0, 18.4], [9, 18], [18, 19.8], [CORNER, 25.2]])],
+  },
+};
+
 /* the skin along a ray from the middle of the head */
 const MIDDLE = [0, 62, 26];
-function cast(dx, dy, dz) {
+function cast(dx, dy, dz, m) {
   let far = 210, near = 20;
-  for (let t = 185; t > 20; t -= 7) { if (form(MIDDLE[0] + dx * t, MIDDLE[1] + dy * t, MIDDLE[2] + dz * t) < 0) { near = t; far = t + 7; break; } }
-  for (let i = 0; i < 11; i++) { const m = (near + far) / 2; if (form(MIDDLE[0] + dx * m, MIDDLE[1] + dy * m, MIDDLE[2] + dz * m) < 0) near = m; else far = m; }
+  for (let t = 185; t > 20; t -= 7) { if (form(MIDDLE[0] + dx * t, MIDDLE[1] + dy * t, MIDDLE[2] + dz * t, m) < 0) { near = t; far = t + 7; break; } }
+  for (let i = 0; i < 11; i++) { const t = (near + far) / 2; if (form(MIDDLE[0] + dx * t, MIDDLE[1] + dy * t, MIDDLE[2] + dz * t, m) < 0) near = t; else far = t; }
   const p = [MIDDLE[0] + dx * near, MIDDLE[1] + dy * near, MIDDLE[2] + dz * near], a = abs(p[0]);
   if (p[2] > 40 && a > 11 && a < 63) {
-    const up = LID(a) - p[1], down = p[1] - UNDER(a), inside = min(up, down) - max(0, 19 - a), k = clamp(1 + min(inside, down * 2.4) / 8);
+    const up = m.lid(a) - p[1], down = p[1] - m.under(a), inside = min(up, down) - max(0, 19 - a), k = clamp(1 + min(inside, down * 2.4) / 8);
     p[2] = mix(p[2], min(p[2], EYEBALL(a) + 1.8), k * k * (3 - 2 * k));
-    if (a > 19) p[2] -= 1.8 * clamp((inside + 1) / 1.6);
+    if (a > 19 && !m.shut) p[2] -= 1.8 * clamp((inside + 1) / 1.6);
   }
+  // and the teeth, behind the lips
+  if (m.gape && p[2] > 60 && a < CORNER) p[2] -= 4 * clamp((min(m.gape[0](a) - p[1], p[1] - m.gape[1](a)) + 0.6) / 2);
   return p;
 }
-const slope = (p, h) => {
-  const n = [0, 1, 2].map((k) => { const q = [...p], o = [...p]; q[k] += h; o[k] -= h; return form(...q) - form(...o); }), l = hypot(...n) || 1;
+const slope = (p, h, m) => {
+  const n = [0, 1, 2].map((k) => { const q = [...p], o = [...p]; q[k] += h; o[k] -= h; return form(...q, m) - form(...o, m); }), l = hypot(...n) || 1;
   return n.map((v) => v / l);
 };
 
@@ -149,13 +188,14 @@ const tiltAt = through([[0, -1.52], [0.12, -0.98], [0.3, -0.55], [0.72, 0.62], [
 
 /* where the painting lies: straight on to the face, WIDTH millimetres
    across. Anything off it is plain skin. */
-const SHEET = { x0: -80, x1: 80, y0: -30, y1: 130 }, PX = 2048;
+const SHEET = { x0: -80, x1: 80, y0: -30, y1: 130 };
 const uvOf = (x, y, z) => (z > 30 ? [clamp((x - SHEET.x0) / 160), clamp((y - SHEET.y0) / 160)] : [x < 0 ? 0 : 1, clamp((y - SHEET.y0) / 160)]);
 
 /* the folds for the ink pass to find (see CREASES in paint.js): where the
    lips part, thinning out to the corners of the mouth, the side of the nose,
-   light at the brow and heavier toward the tip, and the tick under it. */
-function folds() {
+   light at the brow and heavier toward the tip, and the tick under it. In a
+   rage, the edges of the open mouth and the furrow between the brows. */
+function folds(m) {
   const N = 1024, mm = N / 160, [x0, y0, w, h] = [N / 2 - 200, N - 145 * mm, 400, 135 * mm];
   return texture(canvas(N, N, (g) => {
     g.fillStyle = "rgb(128,128,0)";
@@ -167,8 +207,10 @@ function folds() {
       if (nose) im.data[k] = tip((a - FLANK(y)) * Math.sign(x), 7, clamp((y - 42) / 3) * clamp((104 - y) / 2) * mix(1, 0.7, clamp((y - 55) / 30)));
       // under the tip of the nose, as far as the nostrils
       if (nose) im.data[k + 1] = tip(y - UNDERSIDE(a), 5, clamp((9 - a) / 4) * 0.8);
+      else if (m.gape) im.data[k + 1] = tip(y - m.gape[y > 26 ? 0 : 1](a), 3, clamp((CORNER + 1 - a) / 3));
       else im.data[k + 1] = tip(y - PARTING(a), 8, sqrt(clamp(1 - pow(a / 27, 3))));
       im.data[k + 2] = nose ? 190 + 65 * clamp((y - 64) / 16) : 0;
+      if (m.gape && y > 100 && a < 8) { im.data[k] = tip((a - 4 - (y - 101) * 0.16) * Math.sign(x), 4, clamp((y - 100) / 3) * clamp((117 - y) / 9)); im.data[k + 2] = 0; }
     }
     g.putImageData(im, x0, y0);
   }), { srgb: false });
@@ -177,7 +219,7 @@ function folds() {
 /* a corner of the painting that no part of the face reaches: skin on the left, the shade inside an ear on the right */
 const INNER = [0.05, 0.02];
 
-function paint({ skin, ink }) {
+function paint({ skin, ink }, m, PX) {
   return texture(canvas(PX, PX, (g) => {
     g.fillStyle = skin;
     g.fillRect(0, 0, PX, PX);
@@ -201,23 +243,36 @@ function paint({ skin, ink }) {
       wash(at([[17, 98.5, 0.5], [26, 102, 3], [40, 105.2, 4], [56, 106, 3], [70, 105.6, 0.2]]), rust, 0.4);                  // under the brow
       wash(at([[26, 92.2, 1], [44, 91.7, 2.2], [61, 94.2, 1]]), rust, 0.2);                   // under the eye
       // the eye, filled to the lids
-      g.fillStyle = "#cdb394"; g.beginPath();
-      for (let x = 19; x <= 63; x++) g.lineTo(...px(x * s, LID(x)));
-      for (let x = 63; x >= 19; x--) g.lineTo(...px(x * s, UNDER(x)));
-      g.fill(); g.save(); g.clip();
-      const disc = (x, y, r, fill) => { g.fillStyle = fill; g.beginPath(); g.arc(...px(x * s, y), (r / 160) * PX, 0, 7); g.fill(); };
-      disc(40, 97.2, 6.4, "#2a120e"); disc(40, 97, 5.4, "#4c2c1e"); disc(40, 97.2, 2.6, "#120a0a"); disc(38 + (s < 0 ? 4 : 0), 97.6, 0.9, "#e8ddd0");
-      g.restore();
-      stroke(at([[18, 95.4, 0.6], [27, 98.8, 1.7], [38, 100.3, 2.5], [51, 99.8, 2.6], [61, 98, 1.6], [68, 97.2, 0.2]]), ink);   // upper lashes
-      stroke(at([[29, 93.6, 0.1], [41, 93, 0.5], [53, 93.8, 0.8], [62, 96, 0.4]]), line);                                       // lower
-      stroke(at([[25, 101.6, 0.2], [40, 104.9, 0.5], [62, 103.2, 0.2]]), line, 0.75);                                                    // the fold of the lid
-      // the brow: a straight heavy bar, blunt by the nose, running out to a point
-      stroke(at([[11, 103.2, 0.2], [13, 104, 1.9], [18, 105.6, 3.3], [29, 108.6, 3.9], [43, 111.1, 3.4], [57, 112.3, 2.1], [68, 112.1, 0.3]]), ink);
+      if (!m.shut) {
+        g.fillStyle = "#cdb394"; g.beginPath();
+        for (let x = 19; x <= 63; x++) g.lineTo(...px(x * s, m.lid(x)));
+        for (let x = 63; x >= 19; x--) g.lineTo(...px(x * s, m.under(x)));
+        g.fill(); g.save(); g.clip();
+        const disc = (x, y, r, fill) => { g.fillStyle = fill; g.beginPath(); g.arc(...px(x * s, y), (r / 160) * PX, 0, 7); g.fill(); };
+        disc(40, 97.2, 6.4, "#2a120e"); disc(40, 97, 5.4, "#4c2c1e"); disc(40, 97.2, 2.6, "#120a0a"); disc(38 + (s < 0 ? 4 : 0), m.spark ?? 97.6, m.spark ? 1.2 : 0.9, "#e8ddd0");
+        g.restore();
+      }
+      stroke(at(m.lash), ink);
+      if (m.low) stroke(at(m.low), line);
+      if (m.crease) stroke(at(m.crease), line, 0.75);
+      stroke(at(m.brow), ink);
     }
     // the shade inside the ears
     const shade = g.createLinearGradient(0, 0, INNER[0] * PX, 0);
     shade.addColorStop(0, skin); shade.addColorStop(1, "#b06a3c");
     g.fillStyle = shade; g.fillRect(0, (1 - INNER[1] * 2) * PX, INNER[0] * PX * 1.2, INNER[1] * 2 * PX);
+    if (m.gape) {
+      // clenched teeth, dark at the corners and where the two rows meet
+      const [up, down] = m.gape, inside = () => { g.beginPath(); for (let x = -CORNER; x <= CORNER; x++) g.lineTo(...px(x, up(abs(x)))); for (let x = CORNER; x >= -CORNER; x--) g.lineTo(...px(x, down(abs(x)))); g.closePath(); };
+      inside(); g.fillStyle = "#d3b39c"; g.fill(); g.save(); g.clip();
+      for (const s of [1, -1]) wash([[s * 27, 38, 3], [s * 23.5, 27, 6], [s * 27, 16, 3]], "#2a0e0c", 1.4);
+      wash([[-24, 33, 1], [-7, 36, 2.2], [0, 35, 2.2], [7, 36, 2.2], [24, 33, 1]], "#5a2a20", 0.8);          // the shade of the upper lip
+      wash([[-20, 18, 0.6], [0, 17, 1.4], [20, 18, 0.6]], "#3a1410", 1);
+      stroke([[-22, 25.6, 0.8], [-9, 24.4, 0.5], [0, 24.1, 0.4], [9, 24.4, 0.5], [22, 25.6, 0.8]], "#4a1e18", 0.9);
+      g.restore();
+      wash([[-12, 12.6, 1], [0, 11.4, 2.6], [12, 12.6, 1]], rust, 0.5);
+      return;
+    }
     // the lips have a little colour and no line: that is the ink pass's
     wash([[-14, 25.5, 1], [0, 24.6, 3], [14, 25.5, 1]], "#a8664a", 0.22);
     wash([[-10, 18.5, 0.5], [0, 17.6, 2], [10, 18.5, 0.5]], rust, 0.5);
@@ -260,28 +315,44 @@ function ear(side, place) {
 /* at: where the head bone is, in the bind pose.
    make(map, crease): the skin material for a painted texture.
    Gives back { head, face }: everything to fix to the head bone, and the
-   one mesh of it that a circlet can be fitted to. */
+   one mesh of it that a circlet can be fitted to. Each mood is a face of
+   its own, and only one is to be shown: see Fighter.mood(). */
 export function carve({ at, make, skin, ink }) {
-  const mat = make(paint({ skin, ink }), folds()), head = new THREE.Group();
+  const head = new THREE.Group();
   const place = (p) => [p[0] / 1000 + at.x, p[1] / 1000 + at.y, p[2] / 1000 + at.z];
-  // one half is sculpted and the other is its reflection
-  const half = new Map();
-  const point = (turn, tilt) => {
-    const key = abs(turn).toFixed(4) + tilt.toFixed(4);
-    if (!half.has(key)) {
-      const p = cast(sin(abs(turn)) * cos(tilt), sin(tilt), cos(turn) * cos(tilt));
-      // light it as broad planes: near the nose and mouth its own form, elsewhere a simpler one
-      const fine = p[2] > 60 ? bell(p[0], 18) * bell(p[1] - 62, 44) : 0, a = slope(p, 1.5), b = slope(p, 18), n = a.map((v, k) => mix(b[k], v, 0.1 + 0.9 * fine)), l = hypot(...n);
-      half.set(key, [p, n.map((v) => v / l)]);
-    }
-    const [p, n] = half.get(key), s = turn < 0 ? -1 : 1;
-    return [[p[0] * s, p[1], p[2]], [n[0] * s, n[1], n[2]]];
+  const calm = new Map();
+  const sculpt = (m) => {
+    // one half is sculpted and the other is its reflection
+    const half = m === MOODS.calm ? calm : new Map();
+    const point = (turn, tilt) => {
+      const key = abs(turn).toFixed(4) + tilt.toFixed(4);
+      if (!half.has(key)) {
+        const was = calm.get(key);
+        if (was && was[0][2] < 20) half.set(key, was);   // no mood reaches the back of his head
+        else {
+          const p = cast(sin(abs(turn)) * cos(tilt), sin(tilt), cos(turn) * cos(tilt), m);
+          // light it as broad planes: near the nose and mouth its own form, elsewhere a simpler one
+          const fine = p[2] > 60 ? bell(p[0], 18) * bell(p[1] - 62, 44) : 0, a = slope(p, 1.5, m), b = slope(p, 18, m), n = a.map((v, k) => mix(b[k], v, 0.1 + 0.9 * fine)), l = hypot(...n);
+          half.set(key, [p, n.map((v) => v / l)]);
+        }
+      }
+      const [p, n] = half.get(key), s = turn < 0 ? -1 : 1;
+      return [[p[0] * s, p[1], p[2]], [n[0] * s, n[1], n[2]]];
+    };
+    return grid(NU, NV, (u, v) => { const [p, n] = point(turnAt(u), tiltAt(v)); return [place(p), uvOf(...p), n]; });
   };
-  const face = new THREE.Mesh(grid(NU, NV, (u, v) => { const [p, n] = point(turnAt(u), tiltAt(v)); return [place(p), uvOf(...p), n]; }), mat);
-  head.add(face);
-  for (const s of [1, -1]) head.add(new THREE.Mesh(ear(s, place), mat));
-  for (const m of head.children) m.userData.light = m !== face;   // only the face throws a shadow, on to the neck
-  return { head, face };
+  const faces = Object.entries(MOODS).map(([mood, m]) => {
+    const face = new THREE.Mesh(sculpt(m), make(paint({ skin, ink }, m, mood === "calm" ? 2048 : 1024), folds(m)));
+    face.userData.mood = mood;
+    head.add(face);
+    return face;
+  });
+  for (const s of [1, -1]) {
+    const e = new THREE.Mesh(ear(s, place), faces[0].material);
+    e.userData.light = true;   // only the face throws a shadow, on to the neck
+    head.add(e);
+  }
+  return { head, face: faces[0] };
 }
 
 /* the neck, from inside the collar up into the skull. It follows the neck

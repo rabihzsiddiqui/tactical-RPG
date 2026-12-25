@@ -6,6 +6,7 @@ import * as THREE from "three";
 import { ROSTER, makeUnit } from "../core/data.js";
 import { resolveAttack } from "../core/game.js";
 import { forecastOf } from "../core/combat.js";
+import { RISE } from "./fighter.js";
 import { tween, hitStop, resetTweens, easeOutCubic, easeInOutQuad } from "../view/anim.js";
 import { playAttackHit, playCritHit, playMiss, playNoDamage, playDeath, playFinalHit, playVictory, playDefeat, playPlayerPhase, playEnemyPhase, playZoomIn } from "../view/audio.js";
 
@@ -19,22 +20,23 @@ const wait = (ms) => tween(ms, () => {});
    gathers himself where he stands, from go to at he crosses the ground, and
    at is the moment of contact. close is how near that brings him. The
    critical blow is a two metre leap of its own, so it starts part way over
-   and needs no dash. back is the spring home: how high, and how long. */
+   and needs no dash. back is the spring home: how high, and how long. near
+   is his critical close-up: how far above the head bone to look, and the lens. */
 const SWING = {
   kaelen: {
     first: { clip: "Dash_Cut", go: 0.18, at: 0.33, close: 1.2, coil: 0.75, hold: 0.36, rot: -0.12 },
     again: { clip: "Sword_Regular_A", go: 0.12, at: 0.25, close: 1.3, coil: 0.7, hold: 0.34, rot: 0.5 },
     crit: { clip: "Sword_Regular_C", at: 0.66, close: 2.95, hold: 0.42, rot: 1.2 },
-    back: { high: 0.62, ms: 440 }, trail: 0xbcd8ff, ghost: 0x3f74ff, bolt: 0x5a86ff,
+    back: { high: 0.62, ms: 440 }, trail: 0xbcd8ff, ghost: 0x3f74ff, bolt: 0x5a86ff, near: [0.05, 13.4],
   },
   garrick: {
     first: { clip: "Sword_Attack", go: 0.24, at: 0.42, close: 1.42, coil: 0.8, hold: 0.4, rot: -0.8 },
     again: { clip: "Sword_Attack", go: 0.24, at: 0.42, close: 1.42, coil: 0.8, hold: 0.4, rot: -0.8 },
     crit: { clip: "Sword_Regular_C", at: 0.66, close: 3.4, hold: 0.42, rot: 1.2 },
-    back: { high: 0.3, ms: 470, heavy: true }, trail: 0xff8a4a, ghost: 0x9a2410, bolt: 0xff4a1c,
+    back: { high: 0.3, ms: 470, heavy: true }, trail: 0xff8a4a, ghost: 0x9a2410, bolt: 0xff4a1c, near: [0.13, 20],
   },
 };
-const ZOOM = 760;   // how long the critical close-up lasts, ms
+const GLARE = 660;   // how long the critical close-up lasts once he has looked up, ms
 
 /* the shots, for an attacker on the left; mirrored when it is Garrick */
 export const SHOTS = {
@@ -44,7 +46,7 @@ export const SHOTS = {
   low: { pos: [-2.1, 0.42, 4.1], at: [0.1, 1.3, 0], fov: 34 },
   fall: { pos: [-1.9, 1.0, 5.4], at: [0.4, 0.75, 0], fov: 29 },
 };
-const mirror = (s, m) => (m ? { ...s, pos: [-s.pos[0], s.pos[1], s.pos[2]], at: [-s.at[0], s.at[1], s.at[2]] } : s);
+const mirror = (s, m) => (m ? { ...s, roll: -(s.roll ?? 0), pos: [-s.pos[0], s.pos[1], s.pos[2]], at: [-s.at[0], s.at[1], s.at[2]] } : s);
 
 export function createDuel(stage, onChange, rng = Math.random) {
   let state, busy = false, over = null, quiet = false, run = 0;
@@ -107,19 +109,36 @@ export function createDuel(stage, onChange, rng = Math.random) {
     if (heavy) stage.shake(0.6);
   }
 
+  /* the moment before a critical blow. He gathers himself with his eyes down
+     while the weapon comes up, then looks at the enemy, and the picture jumps
+     in to his face as the lightning runs behind it. */
+  async function closeUp(a, s) {
+    const A = fighters[a], h = new THREE.Vector3(), [up, lens] = SWING[a].near;
+    /* a shot from in front of him and to his right, by where his head is: how far ahead, up and aside, and where to look */
+    const shot = ([x, y, z], [ax, ay], fov, roll) => ({ pos: [h.x + s * x, h.y + y, h.z + z], at: [h.x + s * ax, h.y + ay, h.z], fov, roll: roll * s });
+    A.gather(); A.step(0);
+    A.point("Head", h);
+    playZoomIn();
+    quiet = true; emit();
+    stage.cut(shot([1.5, -0.2, 1.3], [0.08, -0.08], 31, -0.1));
+    stage.move(shot([1.4, -0.12, 1.2], [0.08, -0.03], 27, -0.07), RISE * 1000);
+    await wait(RISE * 1000);
+    A.glare();
+    fx.lightning(A.point("Head", h).clone().setY(h.y + 0.07), SWING[a].bolt, GLARE / 1000 + 0.2, s);   // it is still at its height when the picture cuts away
+    const [heel, tip] = A.reach.map((p) => A.blade.localToWorld(new THREE.Vector3(...p)));
+    fx.glint(heel, tip, 0.2, SWING[a].trail, 1);
+    stage.shake(0.5);
+    stage.move(shot([1.25, 0.03, 1.1], [0.07, up], lens * 1.12, 0.05), 110, easeOutCubic).then(() => stage.move(shot([1.2, 0.03, 1.06], [0.07, up], lens, 0.07), GLARE - 110));
+    await wait(GLARE);
+    fx.calm();
+    quiet = false; emit();
+  }
+
   async function strike(e, nth, last) {
     const a = key(e.srcId), d = key(e.tgtId), A = fighters[a], D = fighters[d], s = a === "kaelen" ? 1 : -1;
     const sw = SWING[a][e.crit ? "crit" : nth ? "again" : "first"];
     if (e.crit) {
-      playZoomIn();
-      // the eyes, wherever the stance has put them
-      const h = A.point("Head", at).clone(), look = [h.x + s * 0.05, h.y + 0.07, h.z];
-      stage.cut({ pos: [h.x + s * 1.5, h.y + 0.02, h.z + 1.25], at: look, fov: 19 });
-      stage.move({ pos: [h.x + s * 1.25, h.y + 0.05, h.z + 1.1], at: look, fov: 15 }, ZOOM, easeOutCubic);
-      fx.lightning(h.setY(h.y + 0.07), SWING[a].bolt, ZOOM / 1000, s);
-      quiet = true; emit();
-      await wait(ZOOM);
-      quiet = false; emit();
+      await closeUp(a, s);
       stage.cut(mirror(SHOTS.low, s < 0));
     } else stage.move(mirror(nth ? SHOTS.low : SHOTS.close, s < 0), 420);
 

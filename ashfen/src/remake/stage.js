@@ -64,15 +64,15 @@ export async function createStage(mount, { quality = 1, onProgress } = {}) {
   const home = { kaelen: -GAP / 2, garrick: GAP / 2 + 0.06 };
   for (const [k, f] of Object.entries(fighters)) { f.root.position.set(home[k], 0, 0); scene.add(f.group); f.settle(); }
 
-  /* the camera is a point, what it looks at, and a lens. A shot is one of
+  /* the camera is a point, what it looks at, a lens, and how far it is tipped over. A shot is one of
      those; moving between two is a tween. A slow sway sits on top. */
-  const shot = { pos: new THREE.Vector3(), at: new THREE.Vector3(), fov: 27 };
+  const shot = { pos: new THREE.Vector3(), at: new THREE.Vector3(), fov: 27, roll: 0 };
   const shakeV = new THREE.Vector3();
   let shake = 0, time = 0, cutId = 0;
-  const cut = (s) => { cutId++; shot.pos.set(...s.pos); shot.at.set(...s.at); shot.fov = s.fov; };
+  const cut = (s) => { cutId++; shot.pos.set(...s.pos); shot.at.set(...s.at); shot.fov = s.fov; shot.roll = s.roll ?? 0; };
   const move = (s, ms, ease = easeInOutQuad) => {
-    const id = ++cutId, p0 = shot.pos.clone(), a0 = shot.at.clone(), f0 = shot.fov, p1 = new THREE.Vector3(...s.pos), a1 = new THREE.Vector3(...s.at);
-    return tween(ms, (k) => { if (id !== cutId) return; const e = ease(k); shot.pos.lerpVectors(p0, p1, e); shot.at.lerpVectors(a0, a1, e); shot.fov = f0 + (s.fov - f0) * e; });
+    const id = ++cutId, p0 = shot.pos.clone(), a0 = shot.at.clone(), f0 = shot.fov, r0 = shot.roll, p1 = new THREE.Vector3(...s.pos), a1 = new THREE.Vector3(...s.at);
+    return tween(ms, (k) => { if (id !== cutId) return; const e = ease(k); shot.pos.lerpVectors(p0, p1, e); shot.at.lerpVectors(a0, a1, e); shot.fov = f0 + (s.fov - f0) * e; shot.roll = r0 + ((s.roll ?? 0) - r0) * e; });
   };
 
   let scale = quality > 0 ? 1 : 0.75;
@@ -110,14 +110,17 @@ export async function createStage(mount, { quality = 1, onProgress } = {}) {
     camera.position.x += Math.sin(time * 0.31) * 0.05; camera.position.y += Math.sin(time * 0.43 + 1) * 0.025;
     if (shake > 0) camera.position.add(shakeV.set(Math.sin(time * 91), Math.sin(time * 113 + 2), 0).multiplyScalar(shake * shake * 0.09));
     camera.lookAt(shot.at);
+    camera.rotateZ(shot.roll);
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld();
   };
   const render = (at = shot.at) => painter.render(scene, fx.scene, camera, time, camera.position.distanceTo(at));
 
   fx.ready(Object.values(fighters));
+  for (const f of Object.values(fighters)) for (const o of f.faces) o.visible = true;   // so that no expression has to load in mid fight
   step(0); render();
   fx.calm();
+  for (const f of Object.values(fighters)) f.mood("calm");
 
   /* a face for the HUD: the same figure, alone in the dark, through the
      same passes */

@@ -130,6 +130,13 @@ export function createFx(depth, flames) {
       gl_FragColor = vec4(uCol*(line*3.4+rays*k*.55+exp(-r*r*26.)*k*.7)*k,1.); }`,
   }));
   flare.visible = false;
+  let edge = null;   // two points it is to lie along, wherever the camera goes
+  flare.onBeforeRender = (r, sc, cam) => {
+    if (!edge) return;
+    A.copy(edge[0]).applyMatrix4(cam.matrixWorldInverse); B.copy(edge[1]).applyMatrix4(cam.matrixWorldInverse);
+    flareU.uRot.value = Math.atan2(B.y - A.y, B.x - A.x);
+    flare.material.uniformsNeedUpdate = true;
+  };
 
   /* afterimages: the figure as it stood a moment ago, as one flat shape of
      light. Lighten-only blending, so limbs that overlap do not add up and
@@ -278,9 +285,11 @@ export function createFx(depth, flames) {
         s.v.copy(dir).multiplyScalar(1.5 + Math.random() * 4).add(A.set((Math.random() - 0.5) * 5, Math.random() * 4.2, (Math.random() - 0.5) * 5));
         s.life = s.max = 0.25 + Math.random() * 0.5;
       }
-      flareU.uAt.value.copy(at); flareU.uCol.value.set(crit ? 0xffa060 : 0xffe2b8); flareU.uSize.value = crit ? 3.2 : 1.9; flareU.uRot.value = rot; flareU.uK.value = 0;
+      flareU.uAt.value.copy(at); flareU.uCol.value.set(crit ? 0xffa060 : 0xffe2b8); flareU.uSize.value = crit ? 3.2 : 1.9; flareU.uRot.value = rot; flareU.uK.value = 0; edge = null;
       flare.visible = true;
     },
+    /* light catching a blade, a part k of the way from one point on it to another */
+    glint(from, to, k, color, size) { edge = [from.clone(), to.clone()]; flareU.uAt.value.lerpVectors(from, to, k); flareU.uCol.value.set(color); flareU.uSize.value = size; flareU.uK.value = 0; flare.visible = true; },
     step(dt, now) {
       time.value = now;
       if (trail.visible) {
