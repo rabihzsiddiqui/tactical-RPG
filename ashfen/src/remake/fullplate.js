@@ -25,6 +25,7 @@ const turned = ({ x = 0, z = 0, from, to, top, bottom, r, squash = 1 }) => (u, v
    shoulder at the origin and hand below, with +z the side that faces out
    when the arm hangs and +x the side the elbow points to. */
 const armFrame = new THREE.Matrix4().makeBasis(V(0, 0, -1), V(-1, 0, 0), V(0, 1, 0)).setPosition(0.192, 1.455, -0.068);
+export const COLLAR = { y: 1.478, z: -0.006, h: 0.118 };   // where the collar stands, and how high
 const ELBOW = -0.251, WRIST = -0.491;
 
 /* the winged shoulder: a saddle over the joint whose front hangs down over
@@ -97,8 +98,8 @@ export function fullPlate(m, src, bones) {
     from: -Math.PI, to: Math.PI, z: -0.01, nu: 40, smooth: 10,
     top: (u) => 1.112 - 0.062 * slung(u), bottom: (u) => 1.084 - 0.062 * slung(u), lift: (u) => 0.03 + 0.02 * slung(u),
   }), m.leather, m.leather, { edge: "none", nu: 60, nv: 3, thick: 0.004 });
-  const neck = collar({ mat: m.collar, trim: m.gold, h: 0.118, open: 0.62 });
-  neck.position.set(0, 1.478, -0.006);
+  const neck = collar({ mat: m.collar, trim: m.gold, h: COLLAR.h, open: 0.62 });
+  neck.position.set(0, COLLAR.y, COLLAR.z);
   out.push(["neck_01", neck]);
 
   /* the arms */

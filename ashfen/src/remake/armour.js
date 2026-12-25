@@ -176,13 +176,16 @@ export function pauldron(s, { mat, trim, lames = 3, size = 1, flare = 0.05, spik
   return g;
 }
 
+/* how far out a collar of height h stands, and how high, at th round from the
+   front and v of the way up it. Hair that hangs over it needs to know too */
+export const flare = (th, v, h) => { const back = Math.pow(0.5 - 0.5 * Math.cos(th), 1.4); return [0.079 + v * (0.035 + back * 0.05), v * h * (0.55 + back * 0.55)]; };
+
 /* the standing collar, open at the throat and flared behind the head */
 export function collar({ mat, trim, h = 0.15, open = 0.95 }) {
   const f = (u, v) => {
     const th = open + u * (Math.PI * 2 - open * 2);
-    const back = Math.pow(0.5 - 0.5 * Math.cos(th), 1.4);
-    const r = 0.079 + v * (0.035 + back * 0.05);
-    return new THREE.Vector3(Math.sin(th) * r * 1.08, v * h * (0.55 + back * 0.55), Math.cos(th) * r - 0.018);
+    const [r, y] = flare(th, v, h);
+    return new THREE.Vector3(Math.sin(th) * r * 1.08, y, Math.cos(th) * r - 0.018);
   };
   const g = new THREE.Group();
   g.add(new THREE.Mesh(sheet(f, 28, 5, 0.006), mat));
