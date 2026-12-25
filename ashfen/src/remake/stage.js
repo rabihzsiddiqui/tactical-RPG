@@ -67,7 +67,7 @@ export async function createStage(mount, { quality = 1, onProgress } = {}) {
   /* the camera is a point, what it looks at, a lens, and how far it is tipped over. A shot is one of
      those; moving between two is a tween. A slow sway sits on top. */
   const shot = { pos: new THREE.Vector3(), at: new THREE.Vector3(), fov: 27, roll: 0 };
-  const shakeV = new THREE.Vector3();
+  const shakeV = new THREE.Vector3(), headAt = new THREE.Vector3();
   let shake = 0, time = 0, cutId = 0;
   const cut = (s) => { cutId++; shot.pos.set(...s.pos); shot.at.set(...s.at); shot.fov = s.fov; shot.roll = s.roll ?? 0; };
   const move = (s, ms, ease = easeInOutQuad) => {
@@ -92,6 +92,9 @@ export async function createStage(mount, { quality = 1, onProgress } = {}) {
   const ro = new ResizeObserver(size);
   ro.observe(mount);
 
+  /* hair is drawn last, when it is known how large it will be seen */
+  const comb = () => { for (const f of Object.values(fighters)) f.hair?.draw(2 * camera.position.distanceTo(f.point("Head", headAt)) * Math.tan(camera.fov * Math.PI / 360) / renderer.domElement.height); };
+
   const step = (dt) => {
     const moved = stepTweens(dt * 1000) / 1000;
     time += dt;
@@ -113,6 +116,7 @@ export async function createStage(mount, { quality = 1, onProgress } = {}) {
     camera.rotateZ(shot.roll);
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld();
+    comb();
   };
   const render = (at = shot.at) => painter.render(scene, fx.scene, camera, time, camera.position.distanceTo(at));
 
@@ -136,6 +140,7 @@ export async function createStage(mount, { quality = 1, onProgress } = {}) {
     camera.position.set(h.x + s * 1.15, h.y + 0.1, h.z + 1.45); camera.fov = key === "kaelen" ? 14.5 : 23; camera.aspect = 1;
     camera.lookAt(h.x + s * 0.01, h.y + (key === "kaelen" ? 0.055 : 0.1), h.z);
     camera.updateProjectionMatrix(); camera.updateMatrixWorld();
+    comb();
     fx.scene.visible = false;
     render(h);
     const url = renderer.domElement.toDataURL("image/jpeg", 0.9);

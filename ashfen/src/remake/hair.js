@@ -107,8 +107,8 @@ function style(seed) {
   // thin strands that have come loose and hang down across the brow
   const over = (x, y, d) => { const r = SKULL.r.clone().addScalar(d), u = (x - SKULL.c.x) / r.x, v = (y - SKULL.c.y) / r.y; return V(x, y, SKULL.c.z + r.z * Math.sqrt(max(0.02, 1 - u * u - v * v))); };
   for (const [x0, y0, x1, y1, x2, y2, wide] of [
-    [-0.022, 1.79, -0.05, 1.762, -0.069, 1.682, 0.0032], [-0.014, 1.791, -0.036, 1.766, -0.05, 1.722, 0.0021],
-    [0.027, 1.788, 0.062, 1.756, 0.079, 1.68, 0.003], [0.036, 1.785, 0.057, 1.762, 0.067, 1.732, 0.0021],
+    [-0.022, 1.79, -0.051, 1.766, -0.069, 1.722, 0.003], [-0.014, 1.791, -0.036, 1.768, -0.049, 1.737, 0.0021],
+    [0.027, 1.788, 0.06, 1.759, 0.077, 1.712, 0.003], [0.016, 1.79, 0.037, 1.77, 0.047, 1.743, 0.002],
   ]) add({ path: new THREE.CatmullRomCurve3([over(x0, y0, 0.01), over(x1, y1, 0.017), over(mix(x1, x2, 0.6), mix(y1, y2, 0.5), 0.02), over(x2, y2, 0.022)]).getSpacedPoints(N), wide, twist: 0 });
   return locks;
 }
@@ -137,7 +137,8 @@ const UP = new THREE.Vector3(0, 1, 0), tipped = new THREE.Quaternion(), level = 
 const within = (p) => hypot((p.x - SKULL.c.x) / (SKULL.r.x + 0.006), (p.y - SKULL.c.y) / (SKULL.r.y + 0.006), (p.z - SKULL.c.z) / (SKULL.r.z + 0.006));
 const a = new THREE.Vector3(), b = new THREE.Vector3(), along = new THREE.Vector3(), n = new THREE.Vector3(), across = new THREE.Vector3(), out = new THREE.Vector3();
 
-/* works like a Cloth: step(), settle(), blow, and a mesh to put in the scene */
+/* works like a Cloth: step(), settle(), blow, and a mesh to put in the scene.
+   Only its drawing waits, for draw(), until the camera is where it will be */
 export class Hair {
   constructor({ bone, material, seed = 10 }) {
     this.bone = bone;
@@ -196,21 +197,21 @@ export class Hair {
     if (k < 1 && n.y > SKULL.c.y - 0.04) p.sub(out).divideScalar(k).add(out);
   }
 
-  settle() { this.gust = this.gustTo; this.readBones(); this.pos.set(this.to); this.old.set(this.to); this.was = null; for (let i = 0; i < 40; i++) this.substep(); this.write(); }
+  settle() { this.gust = this.gustTo; this.readBones(); this.pos.set(this.to); this.old.set(this.to); this.was = null; for (let i = 0; i < 40; i++) this.substep(); this.draw(); }
 
   substep() {
     const { pos, old, to, locks } = this;
     this.time += STEP;
     const t = this.time, breath = 0.5 + 0.5 * sin(t * 0.9) * sin(t * 0.37 + 1), wild = this.gust;
     for (let k = 0, L = 0; k < pos.length; k += (N + 1) * 3, L++) {
-      const lee = locks[L].close ? 0.2 : 1;   // the wind would press what hangs over his brow into it
+      const lee = locks[L].close ? 0 : 1;   // the wind would press what hangs over his brow into it, so that only stirs from side to side
       pos[k] = to[k]; pos[k + 1] = to[k + 1]; pos[k + 2] = to[k + 2];
       // gusts travel across the head, so neighbours bend together
       const phase = to[k] * 9 + to[k + 1] * 7 + to[k + 2] * 9;
       for (let i = 1; i <= N; i++) {
-        const j = k + i * 3, h = j - 3, u = i / N, bend = pow(u, 1.6) * this.size * lee;
-        const wave = sin(t * mix(1.7, 13, wild) - u * 2.6 + phase), lean = (0.015 + 0.075 * breath + 0.024 * wave) * (1 - wild) + (0.17 + 0.035 * wave) * wild;
-        const up = (0.02 * breath + 0.009 * wave) * (1 - wild) + (0.1 + 0.04 * wave) * wild, aside = mix(0.016, 0.025, wild) * sin(t * mix(1.1, 9, wild) + phase * 1.7);
+        const j = k + i * 3, h = j - 3, u = i / N, bend = pow(u, 1.6) * this.size;
+        const wave = sin(t * mix(1.7, 13, wild) - u * 2.6 + phase), lean = ((0.015 + 0.075 * breath + 0.024 * wave) * (1 - wild) + (0.17 + 0.035 * wave) * wild) * lee;
+        const up = ((0.02 * breath + 0.009 * wave) * (1 - wild) + (0.1 + 0.04 * wave) * wild) * lee, aside = mix(0.016, 0.025, wild) * mix(0.35, 1, lee) * sin(t * mix(1.1, 9, wild) + phase * 1.7);
         const pull = mix(0.42, 0.05, pow(u, 0.7));
         let x = pos[j] + (pos[j] - old[j]) * KEEP, y = pos[j + 1] + (pos[j + 1] - old[j + 1]) * KEEP, z = pos[j + 2] + (pos[j + 2] - old[j + 2]) * KEEP;
         old[j] = pos[j]; old[j + 1] = pos[j + 1]; old[j + 2] = pos[j + 2];
@@ -240,14 +241,14 @@ export class Hair {
     this.gust += (this.gustTo - this.gust) * min(1, dt * (this.gustTo > this.gust ? 11 : 4));
     this.left = min(this.left + dt, 0.05);
     while (this.left >= STEP) { this.substep(); this.left -= STEP; }
-    this.write();
   }
 
   /* each lock is a flat blade that swells and runs out to a point, the shape
      a brush makes, its face turned out from the head. It is lit half as
      itself and half as part of one round mass, or every lock would flash on
-     its own like a shard of glass. */
-  write() {
+     its own like a shard of glass. pixel: how wide one is where he stands. A
+     tip finer than that would break up into a row of dots. */
+  draw(pixel = 0) {
     const { pos } = this, P = this.mesh.geometry.attributes.position, Q = this.mesh.geometry.attributes.normal;
     let v = 0;
     this.locks.forEach((l, k) => {
@@ -258,7 +259,7 @@ export class Hair {
         a.set(pos[j] - out.x, pos[j + 1] - out.y, pos[j + 2] - out.z).normalize();
         n.copy(a).addScaledVector(along, -a.dot(along)).normalize().applyAxisAngle(along, l.twist * i / N);
         across.crossVectors(along, n);
-        const w = l.wide * this.taper[i] * this.size;
+        const w = max(l.wide * this.taper[i] * this.size, pixel * 0.8);
         for (let q = 0; q <= ACROSS; q++, v++) {
           const s = (q / ACROSS) * 2 - 1, hump = (1 - s * s) * w * 0.32;
           P.array[v * 3] = pos[j] + across.x * s * w + n.x * hump; P.array[v * 3 + 1] = pos[j + 1] + across.y * s * w + n.y * hump; P.array[v * 3 + 2] = pos[j + 2] + across.z * s * w + n.z * hump;
