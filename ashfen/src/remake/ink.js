@@ -35,7 +35,9 @@ const KIND = { cloth: 0, skin: 1, metal: 2, hair: 3 };
    o.dye        { cloth, leather, metal } recolours the outfit sheet, which
                 is painted green cloth, brown leather and grey metal
    o.gild       a mask from chasing(): white takes o.gilt instead of o.color
-   o.lining     colour of the back faces, for capes */
+   o.lining     colour of the back faces, for capes
+   o.lit        metal only: shade it like blue steel in a watercolour, lit from
+                the upper left of the picture, instead of by its reflections */
 export function inkMaterial(o) {
   const m = new THREE.MeshStandardMaterial({
     color: o.color ?? 0xffffff,
@@ -58,6 +60,7 @@ export function inkMaterial(o) {
     ...(o.orm ? { INK_ORM: 1 } : {}),
     ...(o.gild ? { INK_GILD: 1 } : {}),
     ...(o.lining !== undefined ? { INK_LINING: 1 } : {}),
+    ...(o.lit ? { INK_LIT: 1 } : {}),
   };
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, inkShared, {
@@ -92,6 +95,15 @@ export function inkMaterial(o) {
           c = mix(c, vec3(.07,.08,.12), smoothstep(-.01,.07,h));
           c = mix(c, vec3(.30,.38,.50), smoothstep(.16,.6,h));
           return mix(c, vec3(.95,1.05,1.15), smoothstep(.62,.95,h));
+        }
+        /* washes laid over each other: ink in the hollows, violet, then the
+           metal's own colour, then bare paper where the light sits */
+        vec3 inkSteel(float h, vec3 alb){
+          vec3 pale = mix(alb/max(alb.r, max(alb.g, alb.b)), vec3(1.), .5);
+          vec3 c = mix(alb*vec3(.07,.07,.12), alb*vec3(.34,.33,.50), smoothstep(-.12,.10,h));
+          c = mix(c, alb*.95, smoothstep(.36,.56,h));
+          c = mix(c, mix(alb, pale, .42), smoothstep(.80,.86,h));
+          return mix(c, pale*.98, smoothstep(.94,.965,h));
         }`)
       .replace("#include <map_fragment>", `#include <map_fragment>
         float inkMetal = INK_KIND == 2 ? 1.0 : 0.0;
@@ -143,7 +155,7 @@ export function inkMaterial(o) {
           c = mix(c, lit*1.35, hot);
           #if INK_KIND == 1
             float edge = smoothstep(.04,.14,lb)*(1.-smoothstep(.2,.62,lb));
-            c = mix(c, alb*vec3(.62,.17,.13), edge*.55);
+            c = mix(c, alb*vec3(.66,.26,.20), edge*.45);
           #endif
           // hatching, only in the band just inside the shadow
           float band = (1.-smoothstep(.12,.5,lb)) * smoothstep(-.02,.05,lb);
@@ -158,6 +170,14 @@ export function inkMaterial(o) {
           vec3 R = reflect(-Vw, N);
           vec3 chrome = inkChrome(R.y + (inkNoise(vInkUv*38.)-.5)*.10) * alb * (0.22 + .95*clamp(l,0.,1.5));
           chrome += alb * pow(max(dot(R, uMoonDir),0.), 18.) * uMoonCol * 1.6;
+          #ifdef INK_LIT
+            float lay = dot(normal, normalize(vec3(-.46,.52,.72))) - .06 + (inkNoise(fc*vec2(.12,.05))-.5)*.10;
+            // turned edges go dark, as if the pen had gone round them
+            lay -= .55*smoothstep(.55,.95, 1.-abs(dot(N,Vw)));
+            // the dark band of a reflection survives, only thinner
+            lay -= .30*(1.-smoothstep(.0,.10,abs(R.y+.22)));
+            chrome = inkSteel(lay, alb) * mix(vec3(1.), hue, .28) * (.30 + .62*clamp(l,0.,1.1));
+          #endif
           c = mix(c, chrome, inkMetal);
 
           float sp = dot(reflectedLight.directSpecular, vec3(.33));

@@ -114,7 +114,7 @@ export const gilt = (x) => { x.strokeStyle = GILT; x.fillStyle = GILT; };
 /* cloth: a field colour, a gilt scroll border on the hem and both sides,
    and a scatter of small crests. u runs across the cloth and v down it.
    `mask` in the alpha channel is 1 where the thread is metal. */
-export function brocade({ field, field2, w = 512, h = 1024, sides = true, sprigs = true, torn = 0, seed = 1 }) {
+export function brocade({ field, field2, w = 512, h = 1024, sides = true, sprigs = true, torn = 0, seed = 1, band = "rgba(6,4,8,0.72)", deep = 0 }) {
   const rnd = seeded(seed);
   const c = canvas(w, h, (x) => {
     const g = x.createLinearGradient(0, 0, 0, h);
@@ -135,13 +135,21 @@ export function brocade({ field, field2, w = 512, h = 1024, sides = true, sprigs
       x.globalAlpha = 1;
     }
     const b = 74;
-    x.fillStyle = "rgba(6,4,8,0.72)";
+    x.fillStyle = band;
     x.fillRect(0, h - b, w, b);
     if (sides) { x.fillRect(0, 0, b * 0.72, h); x.fillRect(w - b * 0.72, 0, b * 0.72, h); }
     gilt(x);
     border(x, 6, h - b + 8, w - 12, b - 18);
-    x.fillRect(0, h - b, w, 4);
+    if (!deep) x.fillRect(0, h - b, w, 4);
     x.fillRect(0, h - 7, w, 7);
+    // a deep hem: loose foliage climbing the cloth, highest at the corners
+    for (let i = 0; i < deep; i++) {
+      const u = (i + rnd()) / deep, climb = deep > 20 ? 0.07 + 0.15 * Math.pow(Math.abs(u * 2 - 1), 1.7) : 0.1;
+      for (let py = h - 66; py > h - 66 - climb * h; py -= 34 + rnd() * 12) {
+        const fade = (h - 66 - py) / (climb * h);
+        scroll(x, 26 + u * (w - 52) + (rnd() - 0.5) * 20, py, -1.57 + (rnd() - 0.5) * 2, 30 - fade * 12 + rnd() * 8, rnd() > 0.5 ? 1 : -1, 1);
+      }
+    }
     if (sides) for (const m of [0, 1]) {
       x.save();
       x.translate(m ? w : 0, 0);
@@ -171,6 +179,15 @@ export function brocade({ field, field2, w = 512, h = 1024, sides = true, sprigs
     }
   });
   return texture(c);
+}
+
+/* any other mask for ink.js: white where the gold goes */
+export function gilding(draw, size = 512) {
+  return texture(canvas(size, size, (x, w, h) => {
+    x.fillStyle = "#000"; x.fillRect(0, 0, w, h);
+    x.fillStyle = x.strokeStyle = "#fff"; x.lineCap = "round";
+    draw(x, w, h);
+  }), { srgb: false });
 }
 
 /* plate: dark steel, chased with a crest and bordered. White is where the

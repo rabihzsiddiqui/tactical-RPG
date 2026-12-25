@@ -1,4 +1,4 @@
-/* a figure: a body, a head and hair from the free packs, joined onto one
+/* a figure: a body and a head from the free packs, joined onto one
    skeleton, dressed, armed, and given cloth to wear. The WARDROBE table at
    the bottom is what makes one Kaelen and the other Garrick, so another
    unit is another entry there. */
@@ -7,16 +7,19 @@ import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import * as SkeletonUtils from "three/addons/utils/SkeletonUtils.js";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { inkMaterial } from "./ink.js";
 import { Cloth } from "./cloth.js";
-import { brocade, chasing } from "./ornament.js";
-import { harness, pauldron, collar, warHelm, fur, shamshir, greatAxe } from "./armour.js";
+import { brocade, chasing, gilding, crest, scroll } from "./ornament.js";
+import { fullPlate, circlet } from "./fullplate.js";
+import { tousled } from "./hair.js";
+import { harness, pauldron, warHelm, fur, shamshir, greatAxe } from "./armour.js";
 
 /* figures draw on this layer as well as the usual one. paint.js renders
    the layer alone to find their outlines. */
 export const FIGURE_LAYER = 2;
 
-const FILES = ["ranger_m", "head_m", "hair_long", "moves_1", "moves_2"];
+const FILES = ["ranger_m", "head_m", "moves_1", "moves_2"];
 
 export async function loadWardrobe(onProgress = () => {}) {
   const loader = new GLTFLoader();
@@ -79,27 +82,14 @@ export class Fighter {
     const legs = Object.entries(parts).find(([n]) => /_Legs$/.test(n))[1];
 
     /* head and hair */
-    if (!W.masked) graft(kit.head_m, this.rig, this.bones, (m) => {
+    const heads = W.masked ? [] : graft(kit.head_m, this.rig, this.bones, (m) => {
       const was = m.material;
       if (/Eyes/.test(was.name)) return ink({ kind: "cloth", map: was.map, color: W.eyes ?? 0xffffff, shade: 0x6a5c70 });
       if (/Hair/.test(was.name)) return ink({ kind: "cloth", color: W.brow ?? W.hair });
       return ink({ kind: "skin", map: was.map, color: W.skin, shade: W.skinShade, normalMap: was.normalMap, normalScale: 0.7 });
     });
-    if (W.hairstyle) {
-      const hm = ink({ kind: "hair", color: W.hair, shade: 0x3a3048, map: kit[W.hairstyle].scene.getObjectByProperty("isSkinnedMesh", true).material.map, normalMap: kit[W.hairstyle].scene.getObjectByProperty("isSkinnedMesh", true).material.normalMap, normalScale: 1.4 });
-      for (const m of graft(kit[W.hairstyle], this.rig, this.bones, () => hm)) {
-        /* the long hair was cut for the shorter female head. Move and
-           stretch it in its own space before the skin takes hold of it. */
-        const f = W.hairFit;
-        const about = new THREE.Vector3(0, 1.66, 0);
-        const fit = new THREE.Matrix4().makeTranslation(about.x + f.x, about.y + f.y, about.z + f.z)
-          .multiply(new THREE.Matrix4().makeScale(...f.s)).multiply(new THREE.Matrix4().makeTranslation(-about.x, -about.y, -about.z));
-        m.bindMatrix.premultiply(fit);
-        m.bindMatrixInverse.copy(m.bindMatrix).invert();
-      }
-    }
-
-    W.dress(this, { ink, body, legs, bones: this.bones });
+    W.dress(this, { ink, body, legs, parts, heads, bones: this.bones });
+    this.weld();
 
     this.rig.scale.set(...W.build);
     this.bones.Head.scale.setScalar(W.head ?? 1);
@@ -120,7 +110,7 @@ export class Fighter {
     for (const c of this.cloths) this.group.add(c.mesh);
     this.group.traverse((o) => {
       o.frustumCulled = false;
-      if (o.isMesh) { o.castShadow = o.receiveShadow = true; o.layers.enable(FIGURE_LAYER); }
+      if (o.isMesh) { o.castShadow = o.receiveShadow = !o.userData.light; o.layers.enable(FIGURE_LAYER); }
     });
   }
 
@@ -132,6 +122,38 @@ export class Fighter {
     this.rig.updateMatrixWorld(true);
     this.bones[bone].attach(obj);
     return obj;
+  }
+
+  /* a suit of armour is some fifty plates and their rims. Joins the ones
+     that share a bone and a metal, so it costs a few draws and not a
+     hundred. The weapon is left alone. */
+  weld() {
+    for (const bone of Object.values(this.bones)) {
+      const sets = new Map(), away = new THREE.Matrix4().copy(bone.matrixWorld).invert();
+      const gather = (o) => {
+        if (o.isBone || o === this.weapon) return;
+        if (o.isMesh && !o.isSkinnedMesh && o.geometry.index && o.geometry.attributes.uv) {
+          const key = o.material.uuid + !!o.userData.light;
+          if (!sets.has(key)) sets.set(key, []);
+          sets.get(key).push(o);
+        }
+        o.children.forEach(gather);
+      };
+      bone.children.forEach(gather);
+      for (const set of sets.values()) {
+        if (set.length < 2) continue;
+        const parts = set.map((o) => {
+          const m = new THREE.Matrix4().multiplyMatrices(away, o.matrixWorld), g = o.geometry.clone().applyMatrix4(m);
+          // a mirrored plate comes out facing inward unless its corners are read the other way round
+          if (m.determinant() < 0) for (let i = 0, I = g.index; i < I.count; i += 3) { const a = I.getX(i); I.setX(i, I.getX(i + 1)); I.setX(i + 1, a); }
+          return g;
+        });
+        const one = new THREE.Mesh(mergeGeometries(parts), set[0].material);
+        Object.assign(one.userData, set[0].userData);
+        for (const o of set) { while (o.children.length) o.parent.attach(o.children[0]); o.removeFromParent(); }
+        bone.add(one);
+      }
+    }
   }
 
   harness({ chest, back, thighL, thighR }) {
@@ -232,35 +254,69 @@ function skirtRest({ cols, rows, y, rx, rz, len, flare, gap }) {
 
 const WARDROBE = {
   kaelen: {
-    skin: 0xf6e2d2, skinShade: 0x6b3f48, eyes: 0xd8e4f4, hair: 0x5a4238, brow: 0x1d1410,
-    hairstyle: "hair_long", hairFit: { x: 0, y: 0.047, z: 0.004, s: [1.1, 1.12, 1.08] },
-    dye: { cloth: 0x222a44, leather: 0x231a1c, metal: 0xc09650 },
+    skin: 0xf6e2d2, skinShade: 0x6b3f48, eyes: 0xd8e4f4, brow: 0x1d1410,
+    dye: { cloth: 0x1a2a5c, leather: 0x141826, metal: 0x7d9cd0 },
     build: [0.97, 1.06, 0.97], head: 0.97, idle: "Sword_Idle",
-    dress(f, { ink, body, legs, bones }) {
-      const chased = chasing({ big: 0.25 });
-      const steel = ink({ kind: "metal", color: 0x5a6379, gild: chased, gilt: 0xe0b057 });
-      const gold = ink({ kind: "metal", color: 0xd8a650 });
-      const bright = ink({ kind: "metal", color: 0xdfe8f5, gloss: 1.4 });
-      const wrap = ink({ kind: "cloth", color: 0x3a1218 });
-      f.harness(harness(body, legs, { mat: steel, trim: gold }));
-      for (const s of [1, -1]) f.bolt(s > 0 ? "upperarm_l" : "upperarm_r", pauldron(s, { mat: steel, trim: gold, lames: 3, size: s > 0 ? 1.0 : 0.88, flare: 0.075 }), s * 0.168, 1.452, -0.018);
-      f.bolt("neck_01", collar({ mat: ink({ kind: "cloth", color: 0x151a2c, lining: 0x6a1420 }), trim: gold, h: 0.125 }), 0, 1.488, -0.008);
-      const lining = 0x7c1322;
-      const cape = brocade({ field: "#10162b", field2: "#070a16", seed: 11 });
+    dress(f, { ink, body, legs, parts, heads, bones }) {
+      const part = (end) => Object.entries(parts).find(([n]) => n.endsWith(end))[1];
+      for (const n of ["_Belt_1", "_Belt_2", "_Bracer", "_Boots"]) part(n).visible = false;
+      const steel = (o = {}) => ink({ kind: "metal", lit: true, color: 0x6c819f, gilt: 0xe0b04a, gloss: 1.1, ...o });
+      const gold = ink({ kind: "metal", lit: true, color: 0xd9a43c });
+      const plain = steel();
+
+      /* where the gold is laid into the steel: a tulip among scrolls. A
+         plate's drawing is stretched over it, so each is squeezed to suit,
+         and turned to stand upright once it is on. */
+      const spray = (x, cx, cy, s, tall, turn = 0) => {
+        x.save(); x.translate(cx, cy); x.scale(1, tall); x.rotate(turn);
+        crest(x, 0, 0, s);
+        for (const d of [1, -1]) {
+          const a = (t) => (d > 0 ? t : Math.PI - t);
+          scroll(x, d * s * 0.25, s * 0.5, a(-0.5), s * 0.8, -d, 1);
+          scroll(x, d * s * 0.2, -s * 0.5, a(-0.9), s * 0.55, d, 1);
+        }
+        x.restore();
+      };
+      const m = {
+        steel: plain, gold, edge: steel({ color: 0xa3b4cc }), dark: steel({ color: 0x3f4f70 }),
+        belt: ink({ kind: "metal", lit: true, color: 0xb98a35, gild: gilding((x, w, h) => { x.lineWidth = 6; for (let i = 0; i < 24; i++) x.strokeRect(i * w / 24, 60, w / 24 - 8, h - 120); }), gilt: 0x5a3d14 }),
+        breast: steel({ gild: gilding((x, w, h) => spray(x, w / 2, h * 0.44, w * 0.11, 1.7), 1024) }),
+        wing: steel({ color: 0x4c689a, gild: gilding((x, w, h) => { for (const u of [0.17, 0.83]) spray(x, w * u, h * 0.46, w * 0.07, 2.5, u < 0.5 ? Math.PI / 2 : -Math.PI / 2); }, 1024) }),
+        elbow: steel({ gild: gilding((x, w, h) => spray(x, w * 0.5, h * 0.5, w * 0.06, 2.4)) }),
+        collar: steel({ color: 0x4c689a, gild: gilding((x, w, h) => { for (let i = 0; i < 9; i++) scroll(x, (i + 0.2) * w / 9, h * (i % 2 ? 0.35 : 0.65), i % 2 ? 0.6 : -0.6, 34, i % 2 ? 1 : -1, 1); }) }),
+        knee: steel({ gild: gilding((x, w, h) => { x.fillRect(0, 0, w, h * 0.3); x.globalCompositeOperation = "destination-out"; x.lineWidth = 7; for (let i = 0; i < 7; i++) scroll(x, (i + 0.3) * w / 7, h * 0.15, 0, 26, i % 2 ? 1 : -1, 0); x.globalCompositeOperation = "destination-over"; x.fillStyle = "#000"; x.fillRect(0, 0, w, h); }) }),
+        greave: steel({ gild: gilding((x, w, h) => {
+          x.save(); x.beginPath(); x.moveTo(w * 0.24, 0); x.lineTo(w * 0.5, h * 0.52); x.lineTo(w * 0.76, 0); x.closePath(); x.clip();
+          for (let i = 0; i < 9; i++) for (const d of [1, -1]) scroll(x, w / 2 + d * 5, h * (0.02 + i * 0.055), d > 0 ? -0.5 : Math.PI + 0.5, 46 - i * 3.4, d, 1);
+          x.restore(); x.lineWidth = 7; x.beginPath(); x.moveTo(w * 0.24, 0); x.quadraticCurveTo(w * 0.42, h * 0.16, w * 0.5, h * 0.52); x.quadraticCurveTo(w * 0.58, h * 0.16, w * 0.76, 0); x.stroke();
+        }) }),
+      };
+      for (const [bone, piece] of fullPlate(m, { body, legs })) f.bolt(bone, piece, ...piece.position.toArray());
+      const skull = heads.find((h) => /Male/.test(h.name));
+      f.bolt("Head", tousled({ mat: ink({ kind: "hair", color: 0x33251f, shade: 0x3a3048 }) }));
+      f.bolt("Head", circlet(skull, { gold, stone: ink({ kind: "metal", color: 0xcfe6ff, gloss: 1.5 }) }));
+
+      const lining = 0x8a1626, blue = { field: "#2b4279", field2: "#1f3160", band: "rgba(14,24,70,0.45)", sprigs: false };
       const shoulders = 15;
       const pin = (c) => (c < 4 ? bones.clavicle_l : c > shoulders - 5 ? bones.clavicle_r : bones.spine_03);
       f.cloths.push(new Cloth({
-        rest: capeRest({ cols: shoulders, rows: 19, half: 0.19, top: 1.47, len: 1.28, flare: 1.05 }),
-        bones: Array.from({ length: shoulders }, (_, c) => pin(c)), capsules: limbs(bones), back: { bone: bones.pelvis, gap: 0.13 }, wind: 1.5, scale: 1.03,
-        material: ink({ kind: "cloth", map: cape, lining }),
+        rest: capeRest({ cols: shoulders, rows: 19, half: 0.205, top: 1.455, len: 1.3, flare: 0.95, z: -0.165 }),
+        bones: Array.from({ length: shoulders }, (_, c) => pin(c)), capsules: limbs(bones, 1.1), back: { bone: bones.pelvis, gap: 0.15 }, wind: 1.5, scale: 1.03,
+        material: ink({ kind: "cloth", map: brocade({ ...blue, seed: 11, deep: 26 }), lining }),
       }));
-      const coat = brocade({ field: "#1a2238", field2: "#0b0f1e", h: 512, sprigs: false, seed: 5 });
+      // the skirt under the hip plates, open in front, and the tabard that hangs in the gap
       f.cloths.push(new Cloth({
-        rest: skirtRest({ cols: 25, rows: 11, y: 1.0, rx: 0.172, rz: 0.142, len: 0.52, flare: 0.75, gap: 0.42 }),
-        bones: Array(25).fill(bones.pelvis), capsules: limbs(bones), wind: 0.8, scale: 1.03,
-        material: ink({ kind: "cloth", map: coat, lining }),
+        rest: skirtRest({ cols: 25, rows: 8, y: 1.0, rx: 0.172, rz: 0.128, len: 0.33, flare: 0.42, gap: 1 }),
+        bones: Array(25).fill(bones.pelvis), capsules: limbs(bones, 1.02), wind: 0.3, scale: 1.03,
+        material: ink({ kind: "cloth", map: brocade({ ...blue, h: 384, seed: 5 }), lining: 0x141d3d }),
       }));
-      f.arm(shamshir({ steel: bright, trim: gold, grip: wrap }), { pos: [0, 0.085, 0.03], rot: [0, 0, 0] });
+      f.cloths.push(new Cloth({
+        rest: Array.from({ length: 11 }, (_, r) => Array.from({ length: 7 }, (_, c) => V((c / 6 - 0.5) * 0.165, 1.035 - r * 0.036, 0.152 + r * 0.002 - Math.pow(c / 3 - 1, 2) * 0.018))),
+        bones: Array(7).fill(bones.pelvis), capsules: limbs(bones, 1.25), wind: 0.05, scale: 1.03,
+        material: ink({ kind: "cloth", map: brocade({ ...blue, w: 256, h: 512, seed: 9, deep: 7 }), lining: 0x141d3d }),
+      }));
+      const bright = ink({ kind: "metal", color: 0xdfe8f5, gloss: 1.4 });
+      f.arm(shamshir({ steel: bright, trim: gold, grip: ink({ kind: "cloth", color: 0x3a1218 }) }), { pos: [0, 0.085, 0.03], rot: [0, 0, 0] });
       f.reach = { base: 0.2, tip: 0.98 };
     },
   },

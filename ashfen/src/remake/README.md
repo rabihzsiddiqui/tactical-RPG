@@ -27,6 +27,8 @@ if it cannot keep up.
 | `ink.js` | the material every figure wears |
 | `fighter.js` | a character: body, face, hair, armour, cloth, animation. `WARDROBE` is where a new one goes |
 | `armour.js` | plate, helm, sword and axe, built from code and moulded to the body |
+| `fullplate.js` | Kaelen's harness and circlet, after his character sheet |
+| `hair.js` | short, loose hair, built lock by lock |
 | `cloth.js` | capes and coat skirts |
 | `ornament.js` | the gilt scrollwork on armour, cloth, floor and HUD |
 | `keep.js`, `backdrop.js`, `fx.js` | the ruined keep, the sky and city, flames and sparks |

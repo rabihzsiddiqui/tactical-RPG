@@ -22,6 +22,15 @@ export function moulded(src, { x = 0, z = 0, from, to, top, bottom, lift, reach 
   const n = src.geometry.attributes.position.count, I = src.geometry.index, pts = [];
   for (let i = 0; i < n; i++) pts.push(src.getVertexPosition(i, new THREE.Vector3()));
   const ray = new THREE.Ray(), hit = new THREE.Vector3(), w = nu + 1;
+  // only the triangles near enough to be hit, or a boot takes a second to read
+  let lo = Infinity, hi = -Infinity;
+  for (let i = 0; i <= nu; i++) { lo = Math.min(lo, bottom(i / nu), top(i / nu)); hi = Math.max(hi, bottom(i / nu), top(i / nu)); }
+  const near = [];
+  for (let k = 0; k < I.count; k += 3) {
+    const t = [pts[I.getX(k)], pts[I.getX(k + 1)], pts[I.getX(k + 2)]];
+    if (t.every((p) => p.y < lo) || t.every((p) => p.y > hi) || t.every((p) => Math.hypot(p.x - x, p.z - z) > reach + 0.05)) continue;
+    near.push(t);
+  }
   let r = new Float64Array(w * (nv + 1));
   const yAt = (u, v) => top(u) + (bottom(u) - top(u)) * v;
   for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) {
@@ -29,8 +38,7 @@ export function moulded(src, { x = 0, z = 0, from, to, top, bottom, lift, reach 
     ray.direction.set(-Math.sin(th), 0, -Math.cos(th));
     ray.origin.set(x, y, z).addScaledVector(ray.direction, -0.6);
     let best = 0;
-    for (let k = 0; k < I.count; k += 3) {
-      const a = pts[I.getX(k)], b = pts[I.getX(k + 1)], c = pts[I.getX(k + 2)];
+    for (const [a, b, c] of near) {
       if ((a.y < y && b.y < y && c.y < y) || (a.y > y && b.y > y && c.y > y)) continue;
       if (!ray.intersectTriangle(a, b, c, false, hit)) continue;
       // near side only, and within reach, or a ray for one thigh finds the other
@@ -62,16 +70,23 @@ export function moulded(src, { x = 0, z = 0, from, to, top, bottom, lift, reach 
   };
 }
 
-/* a moulded plate and the rolled gilt edge round it */
-export function plate(f, { mat, trim, nu = 34, nv = 20, thick = 0.007, bead = 0.0048 }) {
+/* a moulded plate and the rolled gilt edge round it. edge: "all", "foot"
+   for the lower edge alone, or "none" */
+export function plate(f, { mat, trim, nu = 34, nv = 20, thick = 0.007, bead = 0.0048, edge = "all" }) {
   const g = new THREE.Group();
   g.add(new THREE.Mesh(sheet((u, v) => f(u, 1 - v), nu, nv, thick), mat));
+  if (edge === "none") return g;
   const pts = [], N = 22;
+  if (edge === "foot") {
+    for (let i = 0; i <= N; i++) pts.push(f(i / N, 1));
+    g.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, false, "centripetal"), 40, bead, 5), trim));
+    return g;
+  }
   for (let i = 0; i < N; i++) pts.push(f(i / N, 0));
   for (let i = 0; i < N; i++) pts.push(f(1, i / N));
   for (let i = 0; i < N; i++) pts.push(f(1 - i / N, 1));
   for (let i = 0; i < N; i++) pts.push(f(0, 1 - i / N));
-  g.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, true, "centripetal"), 150, bead, 6, true), trim));
+  g.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, true, "centripetal"), 110, bead, 5, true), trim));
   return g;
 }
 
