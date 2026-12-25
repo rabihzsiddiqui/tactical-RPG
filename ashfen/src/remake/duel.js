@@ -12,32 +12,36 @@ import { playAttackHit, playCritHit, playMiss, playNoDamage, playDeath, playFina
 /* the two tiles of Ashfen Pass they stand on, a flat stretch of the road,
    so terrain favours neither */
 const SPOT = { kaelen: { x: 5, y: 7 }, garrick: { x: 6, y: 7 } };
+const easeOutQuad = (k) => 1 - (1 - k) * (1 - k);
 const wait = (ms) => tween(ms, () => {});
 
-/* how each of them swings. at is the moment of contact, in seconds into
-   the clip; close is how near they step before starting it. The critical
-   blow is a two metre leap, so it starts from far out and needs no run. */
+/* how each of them swings. Times are in seconds into the clip: up to go he
+   gathers himself where he stands, from go to at he crosses the ground, and
+   at is the moment of contact. close is how near that brings him. The
+   critical blow is a two metre leap of its own, so it starts part way over
+   and needs no dash. back is the spring home: how high, and how long. */
 const SWING = {
   kaelen: {
-    first: { clip: "Sword_Regular_A", rec: "Sword_Regular_A_Rec", at: 0.2, close: 1.36, speed: 1, rot: 0.5 },
-    again: { clip: "Sword_Regular_B", rec: "Sword_Regular_B_Rec", at: 0.27, close: 1.32, speed: 1, rot: -0.35 },
-    crit: { clip: "Sword_Regular_C", at: 0.62, close: 2.85, leap: true, speed: 1, rot: 1.2 },
-    trail: 0xbcd8ff,
+    first: { clip: "Dash_Cut", go: 0.18, at: 0.33, close: 1.2, coil: 0.75, hold: 0.36, rot: -0.12 },
+    again: { clip: "Sword_Regular_A", go: 0.12, at: 0.25, close: 1.3, coil: 0.7, hold: 0.34, rot: 0.5 },
+    crit: { clip: "Sword_Regular_C", at: 0.66, close: 2.95, hold: 0.42, rot: 1.2 },
+    back: { high: 0.62, ms: 440 }, trail: 0xbcd8ff, ghost: 0x3f74ff, bolt: 0x5a86ff,
   },
   garrick: {
-    first: { clip: "Sword_Attack", at: 0.5, close: 1.45, speed: 0.92, rot: -0.8 },
-    again: { clip: "Sword_Attack", at: 0.5, close: 1.45, speed: 0.92, rot: -0.8 },
-    crit: { clip: "Sword_Regular_C", at: 0.62, close: 3.35, leap: true, speed: 0.95, rot: 1.2 },
-    trail: 0xff8a4a,
+    first: { clip: "Sword_Attack", go: 0.24, at: 0.42, close: 1.42, coil: 0.8, hold: 0.4, rot: -0.8 },
+    again: { clip: "Sword_Attack", go: 0.24, at: 0.42, close: 1.42, coil: 0.8, hold: 0.4, rot: -0.8 },
+    crit: { clip: "Sword_Regular_C", at: 0.66, close: 3.4, hold: 0.42, rot: 1.2 },
+    back: { high: 0.3, ms: 470, heavy: true }, trail: 0xff8a4a, ghost: 0x9a2410, bolt: 0xff4a1c,
   },
 };
+const ZOOM = 760;   // how long the critical close-up lasts, ms
 
 /* the shots, for an attacker on the left; mirrored when it is Garrick */
 export const SHOTS = {
   wide: { pos: [0.15, 1.42, 7.3], at: [0.05, 1.12, 0], fov: 27 },
   title: { pos: [-3.4, 0.85, 7.6], at: [0.1, 1.75, -1], fov: 34 },
-  close: { pos: [-2.6, 1.55, 4.3], at: [0.15, 1.12, 0], fov: 29 },
-  low: { pos: [-2.0, 0.42, 3.7], at: [0.2, 1.3, 0], fov: 34 },
+  close: { pos: [-2.7, 1.5, 4.9], at: [0.0, 1.12, 0], fov: 30 },
+  low: { pos: [-2.1, 0.42, 4.1], at: [0.1, 1.3, 0], fov: 34 },
   fall: { pos: [-1.9, 1.0, 5.4], at: [0.4, 0.75, 0], fov: 29 },
 };
 const mirror = (s, m) => (m ? { ...s, pos: [-s.pos[0], s.pos[1], s.pos[2]], at: [-s.at[0], s.at[1], s.at[2]] } : s);
@@ -64,7 +68,7 @@ export function createDuel(stage, onChange, rng = Math.random) {
       log: [], status: "playing", turn: 1, phase: "player",
     };
     hp.kaelen = unit("kaelen").hp; hp.garrick = unit("garrick").hp;
-    pop.length = 0; busy = quiet = false; over = null; fx.endTrail();
+    pop.length = 0; busy = quiet = false; over = null; fx.endTrail(); fx.calm();
     for (const [k, f] of Object.entries(fighters)) { f.root.position.set(home[k], 0, 0); f.flash(0, 0, 0); f.idle(0); f.step(0.02); }
     emit();
   };
@@ -81,9 +85,27 @@ export function createDuel(stage, onChange, rng = Math.random) {
 
   const slide = (f, x, ms, ease = easeInOutQuad) => { const x0 = f.root.position.x; return tween(ms, (k) => { f.root.position.x = x0 + (x - x0) * ease(k); }); };
 
-  /* a leap carries the body away from its root. Bring the root up under it
-     at the rate the guard stance fades in, so the feet stay where they land. */
-  const land = (f, ms) => { const on = f.point("pelvis", to).x - f.root.position.x; f.idle(ms / 1000); return slide(f, f.root.position.x + on, ms, (k) => k); };
+  /* leaves afterimages behind while something moves */
+  const haunt = (f, ms, n, col, bright) => { let next = 0; return tween(ms, (k) => { if (k * n >= next && next < n) { next++; fx.ghost(f, col, 0.3, bright); } }); };
+
+  /* springs backward to where he came from. A leaping blow carries the body
+     away from its root, so the root is first brought up under it, at the
+     rate the new clip fades in. */
+  async function springBack(k) {
+    const f = fighters[k], { high, ms, heavy } = SWING[k].back, s = Math.sign(home[k]), x0 = f.root.position.x, on = f.point("pelvis", to).x - x0;
+    fx.puff(x0 + on, 0, -s, 8);
+    f.play("NinjaJump_Start", { fade: 0.09, from: 0.04 });
+    haunt(f, ms * 0.7, 3, SWING[k].ghost, 0.55);
+    let landing = false;
+    await tween(ms, (t) => {
+      const a = Math.max(0, (t - 0.1) / 0.9);   // the push, before his feet leave the floor
+      f.root.position.x = x0 + on * Math.min(1, (t * ms) / 90) + (home[k] - x0 - on) * a;
+      f.root.position.y = high * 4 * a * (1 - a);
+      if (!landing && t * ms > ms - 130) { landing = true; f.play("NinjaJump_Land", { fade: 0.1, speed: 1.1 }); }
+    });
+    fx.puff(home[k], 0, s, heavy ? 16 : 9);
+    if (heavy) stage.shake(0.6);
+  }
 
   async function strike(e, nth, last) {
     const a = key(e.srcId), d = key(e.tgtId), A = fighters[a], D = fighters[d], s = a === "kaelen" ? 1 : -1;
@@ -93,24 +115,33 @@ export function createDuel(stage, onChange, rng = Math.random) {
       // the eyes, wherever the stance has put them
       const h = A.point("Head", at).clone(), look = [h.x + s * 0.05, h.y + 0.07, h.z];
       stage.cut({ pos: [h.x + s * 1.5, h.y + 0.02, h.z + 1.25], at: look, fov: 19 });
-      stage.move({ pos: [h.x + s * 1.25, h.y + 0.05, h.z + 1.1], at: look, fov: 15 }, 620, easeOutCubic);
+      stage.move({ pos: [h.x + s * 1.25, h.y + 0.05, h.z + 1.1], at: look, fov: 15 }, ZOOM, easeOutCubic);
+      fx.lightning(h.setY(h.y + 0.07), SWING[a].bolt, ZOOM / 1000, s);
       quiet = true; emit();
-      await wait(620);
+      await wait(ZOOM);
       quiet = false; emit();
       stage.cut(mirror(SHOTS.low, s < 0));
-    } else stage.move(mirror(nth ? SHOTS.low : SHOTS.close, s < 0), 520);
+    } else stage.move(mirror(nth ? SHOTS.low : SHOTS.close, s < 0), 420);
 
-    const spot = D.root.position.x - s * sw.close;
-    if (sw.leap) A.root.position.x = spot;   // on the cut, where it cannot be seen
-    else {
-      A.play("Sprint_Loop", { loop: true, fade: 0.1, speed: a === "kaelen" ? 1.15 : 0.8 });
-      await slide(A, spot, a === "kaelen" ? 300 : 420);
+    const spot = D.root.position.x - s * sw.close, lead = 0.13;   // the ribbon only draws the blow, not the windup
+    if (!sw.go) {
+      A.root.position.x = spot;   // on the cut, where it cannot be seen
+      A.play(sw.clip, { fade: 0.09 });
+      await wait((sw.at - lead) * 1000);
+      fx.trail(A, SWING[a].trail, 0.75);
+      haunt(A, 200, 4, SWING[a].ghost, 0.6);
+      await wait(lead * 1000);
+    } else {
+      A.play(sw.clip, { fade: 0.08, speed: sw.coil });
+      await wait((sw.go / sw.coil) * 1000);
+      A.now.timeScale = 1;
+      const x = A.root.position.x, ms = (sw.at - sw.go) * 1000;
+      fx.puff(x, 0, -s, 12);
+      fx.streak(x - s * 0.3, spot + s * 0.5, SWING[a].trail);
+      fx.trail(A, SWING[a].trail, 0.6);
+      haunt(A, ms, 3, SWING[a].ghost, 1);
+      await slide(A, spot, ms, easeOutQuad);
     }
-    const len = A.play(sw.clip, { fade: 0.09, speed: sw.speed });
-    const lead = Math.min(170, (sw.at * 1000) / sw.speed);   // the ribbon only draws the blow, not the windup
-    await wait((sw.at * 1000) / sw.speed - lead);
-    fx.trail(A, SWING[a].trail, e.crit ? 0.75 : 0.6);
-    await wait(lead);
 
     // contact
     D.point("spine_03", at); at.y += 0.08; at.x -= s * 0.22; at.z += 0.1;
@@ -143,16 +174,17 @@ export function createDuel(stage, onChange, rng = Math.random) {
       number(d, "Miss", "miss");
       slide(D, D.root.position.x + s * 0.28, 200, easeOutCubic);
     }
-    await wait(150);
+    await wait(80);
     fx.endTrail();
-    await wait(Math.max(0, len - (sw.at * 1000) / sw.speed - 150) * (sw.rec ? 1 : 0.55));
-    if (e.hit && e.hpAfter <= 0) { if (sw.leap) land(A, 500); else A.idle(0.5); await wait(1500); return; }
-    if (sw.leap) await land(A, 260);
-    if (sw.rec) A.play(sw.rec, { fade: 0.05, speed: 1.35 });
-    D.idle(0.35);
-    await Promise.all([slide(A, home[a], 430), slide(D, home[d], 430)]);
-    A.idle(0.25);
-    await wait(last ? 120 : 200);
+    await wait(sw.hold * 1000 - 80);
+    const dead = e.hit && e.hpAfter <= 0;
+    if (dead) await wait(350);
+    else { D.idle(0.35); slide(D, home[d], 430); }
+    stage.move(SHOTS.wide, dead ? 900 : 460);   // far enough back to see the whole jump
+    await springBack(a);
+    await wait(150);
+    A.idle(0.5);
+    await wait(dead ? 1100 : last ? 200 : 260);
   }
 
   async function exchange(from, to) {

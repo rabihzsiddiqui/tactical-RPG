@@ -11,7 +11,7 @@ import { Fighter, INK_LAYER, loadWardrobe } from "./fighter.js";
 import { inkShared } from "./ink.js";
 
 /* where the pair stand off, either side of the seam between two tiles */
-export const GAP = TILE * 1.18;
+export const GAP = TILE * 1.9;
 
 export async function createStage(mount, { quality = 1, onProgress } = {}) {
   const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: "high-performance" });
@@ -61,7 +61,7 @@ export async function createStage(mount, { quality = 1, onProgress } = {}) {
   const fighters = { kaelen: new Fighter(kit, "kaelen"), garrick: new Fighter(kit, "garrick") };
   fighters.kaelen.root.rotation.y = Math.PI / 2;
   fighters.garrick.root.rotation.y = -Math.PI / 2;
-  const home = { kaelen: -GAP / 2 - 0.32, garrick: GAP / 2 + 0.38 };
+  const home = { kaelen: -GAP / 2, garrick: GAP / 2 + 0.06 };
   for (const [k, f] of Object.entries(fighters)) { f.root.position.set(home[k], 0, 0); scene.add(f.group); f.settle(); }
 
   /* the camera is a point, what it looks at, and a lens. A shot is one of
@@ -114,6 +114,10 @@ export async function createStage(mount, { quality = 1, onProgress } = {}) {
     camera.updateMatrixWorld();
   };
   const render = (at = shot.at) => painter.render(scene, fx.scene, camera, time, camera.position.distanceTo(at));
+
+  fx.ready(Object.values(fighters));
+  step(0); render();
+  fx.calm();
 
   /* a face for the HUD: the same figure, alone in the dark, through the
      same passes */

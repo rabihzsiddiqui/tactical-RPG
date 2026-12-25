@@ -32,6 +32,6 @@ if it cannot keep up.
 | `hair.js` | collar-length hair blown back, built lock by lock |
 | `cloth.js` | capes and coat skirts |
 | `ornament.js` | the gilt scrollwork on armour, cloth, floor and HUD |
-| `keep.js`, `backdrop.js`, `fx.js` | the ruined keep, the sky and city, flames and sparks |
+| `keep.js`, `backdrop.js`, `fx.js` | the ruined keep, the sky and city, flames, sparks, afterimages and lightning |
 
 Models and animation are credited in `public/remake/CREDITS.md`.

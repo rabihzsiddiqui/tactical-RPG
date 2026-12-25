@@ -1,5 +1,6 @@
 /* light and loose matter, drawn over the painted frame: candle flames,
-   falling ash, embers, ground mist, sword trails and sparks. None of it
+   falling ash, embers, ground mist, sword trails and sparks, and what a
+   dash leaves behind it, and the lightning of a critical blow. None of it
    writes depth; each material reads the scene's depth and fades itself out
    behind things, softly, so mist does not end in a line on a pillar. */
 
@@ -130,8 +131,141 @@ export function createFx(depth, flames) {
   }));
   flare.visible = false;
 
+  /* afterimages: the figure as it stood a moment ago, as one flat shape of
+     light. Lighten-only blending, so limbs that overlap do not add up and
+     show each other through, and set back in depth, so an image never covers
+     the figure that left it. */
+  const GHOSTS = 5, ghosts = {};
+  const shade = (skinned) => mat({
+    blending: THREE.CustomBlending, blendEquation: THREE.MaxEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, side: THREE.DoubleSide,
+    uniforms: { uCol: { value: new THREE.Color() }, uK: { value: 0 } }, defines: skinned ? {} : { LOOSE: 1 },
+    vertexShader: `#include <common>
+      #include <skinning_pars_vertex>
+      varying float vZ, vRim;
+      void main(){
+        #include <beginnormal_vertex>
+        #include <skinbase_vertex>
+        #include <skinnormal_vertex>
+        #include <defaultnormal_vertex>
+        #include <begin_vertex>
+        #include <skinning_vertex>
+        #include <project_vertex>
+        vZ = -mvPosition.z + .6; vRim = 1.-abs(normalize(transformedNormal).z); }`,
+    fragmentShader: `precision highp float; varying float vRim; uniform vec3 uCol; uniform float uK; ${SOFT}
+      void main(){ gl_FragColor = vec4(uCol*(.65+.8*vRim*vRim)*uK*clear(.05),1.); }`,
+  });
+  const haunt = (fighter) => {
+    const from = [];
+    fighter.group.traverse((o) => { if (o.isMesh && o.visible) from.push(o); });
+    return Array.from({ length: GHOSTS }, () => {
+      const ms = [shade(true), shade(false)], group = new THREE.Group();
+      const parts = from.map((o) => {
+        const loose = fighter.cloths.some((c) => c.mesh === o);
+        const m = o.isSkinnedMesh ? new THREE.SkinnedMesh(o.geometry, ms[0]) : new THREE.Mesh(loose ? o.geometry.clone() : o.geometry, ms[1]);
+        if (o.isSkinnedMesh) { m.bind(new THREE.Skeleton(o.skeleton.bones, o.skeleton.boneInverses), o.bindMatrix); m.skeleton.update(); m.skeleton.update = () => {}; }
+        m.matrixAutoUpdate = m.matrixWorldAutoUpdate = m.frustumCulled = false;
+        group.add(m);
+        return { o, m, loose };
+      });
+      group.visible = false;
+      scene.add(group);
+      return { group, ms, parts, life: 0, max: 1 };
+    });
+  };
+  const still = THREE.Skeleton.prototype.update;
+
+  /* the lines a dash draws in the air: they race ahead with it, then their
+     tails catch up */
+  const LINES = 30, lineU = { uCol: { value: new THREE.Color() }, uK: { value: 1 }, uFrom: { value: 0 }, uTo: { value: 0 } };
+  const lines = put(quad(LINES, { aAt: [Array.from({ length: LINES }, () => [0.12 + rnd() * 1.75, (rnd() - 0.5) * 1.1, rnd()]).flat(), 3] }), mat({
+    uniforms: lineU, side: THREE.DoubleSide,
+    vertexShader: `attribute vec3 aAt; uniform float uK, uFrom, uTo; varying vec2 vUv; varying float vZ, vA; void main(){ vUv = uv; float s = aAt.z;
+      float head = 1.-pow(1.-min(1.,uK*2.6+s*.2),3.), tail = smoothstep(.12+s*.25,1.,uK); float x = mix(uFrom,uTo,mix(min(tail,head),head,uv.x)*(1.05+s*.25)-.12*s);
+      vec4 mv = viewMatrix*vec4(x, aAt.x, aAt.y, 1.); mv.y += position.y*mix(.006,.03,s*s); vZ = -mv.z; vA = (1.-uK)*mix(.2,.75,s*s); gl_Position = projectionMatrix*mv; }`,
+    fragmentShader: `precision highp float; varying vec2 vUv; varying float vA; uniform vec3 uCol; ${SOFT}
+      void main(){ gl_FragColor = vec4(uCol*vA*vUv.x*smoothstep(0.,.5,1.-abs(vUv.y-.5)*2.)*clear(.1),1.); }`,
+  }));
+  lines.visible = false;
+
+  /* dust kicked up by a foot: soft lumps that swell, slow and thin out */
+  const DU = 44, dust = Array.from({ length: DU }, () => ({ p: new THREE.Vector3(), v: new THREE.Vector3(), life: 0, max: 1, size: 1 }));
+  const da = new Float32Array(DU * 4), db = new Float32Array(DU * 2), dg = quad(DU, {});
+  dg.setAttribute("aP", new THREE.InstancedBufferAttribute(da, 4)); dg.setAttribute("aK", new THREE.InstancedBufferAttribute(db, 2));
+  put(dg, mat({
+    blending: THREE.NormalBlending,
+    vertexShader: `attribute vec4 aP; attribute vec2 aK; varying vec2 vUv; varying float vZ, vK, vS; void main(){ vUv = uv; vK = aK.x; vS = aK.y; vec4 mv = viewMatrix*vec4(aP.xyz,1.); vZ = -mv.z - .1; mv.xy += position.xy*aP.w; gl_Position = projectionMatrix*mv; }`,
+    fragmentShader: `precision highp float; varying vec2 vUv; varying float vK, vS; ${SOFT} ${NOISE}
+      void main(){ vec2 p = vUv-.5; float r = length(p)*2., n = noise(p*5.+vS*40.)*.6+noise(p*11.+vS*70.)*.4;
+        float a = smoothstep(1.,.35,r+(n-.5)*.9)*vK*.5; gl_FragColor = vec4(mix(vec3(.16,.12,.11),vec3(.42,.32,.25),n*smoothstep(-.5,.5,p.y+.2)), a*clear(.15)); }`,
+  }));
+
+  /* lightning, for the moment before a critical blow. It covers the picture
+     but lies in depth just behind the attacker's head, so the head and hair
+     stand in front of it. The rest of the picture goes dark while it lasts.
+     The bolt is a jagged line, drawn afresh fifteen times a second. */
+  const boltU = { uT: { value: 0 }, uLen: { value: 1 }, uAt: { value: new THREE.Vector3() }, uAsp: { value: 1.7 }, uSide: { value: 1 }, uCol: { value: new THREE.Color() } };
+  const bolt = put(new THREE.PlaneGeometry(2, 2), mat({
+    blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, uniforms: boltU,
+    vertexShader: `uniform vec3 uAt; uniform float uAsp, uSide; varying vec2 vP; varying float vZ; void main(){ vP = vec2((position.x)*uAsp*uSide, position.y-uAt.y); vZ = uAt.z; gl_Position = vec4(position.xy,0.,1.); }`,
+    fragmentShader: `precision highp float; varying vec2 vP; uniform float uT, uLen, uAsp; uniform vec3 uCol; ${SOFT}
+      float h(float n){ return fract(sin(n*127.1)*43758.5453)-.5; }
+      float zig(float x, float s){ float i = floor(x); return mix(h(i+s), h(i+1.+s), x-i); }
+      float path(float x, float s){ return zig(x*1.7+3., s)*.42 + zig(x*4.3+9., s+17.)*.20 + zig(x*11.+5., s+31.)*.085 + zig(x*27., s+53.)*.03; }
+      // how bright a line is at a point: a hard thin core and a glow round it
+      float line(float d, float slope, float w){ d = abs(d)/sqrt(1.+slope*slope); return 3.2*smoothstep(w, w*.35, d) + .020/(d+.028) - .03; }
+      void main(){ float s = floor(uT*15.)*7.3+1., x = vP.x, e = .004;
+        float strike = max(max(exp(-uT*9.), step(.2,uT)*exp(-(uT-.2)*11.)), step(.4,uT)*exp(-(uT-.4)*7.)), live = (.42+.9*strike)*smoothstep(uLen,uLen-.1,uT);
+        float reach = mix(-uAsp-.2, uAsp+.4, min(1.,uT/.09));     // it runs across from behind him toward the enemy
+        float y = path(x,s), g = (path(x+e,s)-y)/e, on = smoothstep(reach,reach-.1,x);
+        float b = line(vP.y-y, g, .017)*on;
+        for (int i=0; i<5; i++) { float f = float(i), x0 = (h(f*3.1+s)*2.)*uAsp*.95, l = .5+h(f+s*2.)*.5, u = (x-x0)/l;     // forks
+          float k = step(0.,u)*step(u,1.)*(1.-u); float up = h(f*5.+s)>0. ? 1. : -1.;
+          float yy = path(x0,s)+up*u*l*(.55+h(f*9.+s)*.5)+(path(x*1.6+f*11.,s+f)-path(x0*1.6+f*11.,s+f))*.55; b += line(vP.y-yy, up*.8, .009)*k*on*.6; }
+        float haze = exp(-vP.y*vP.y*5.)*(.10+.38*strike);
+        float back = clear(.12), dark = .78*smoothstep(0.,.05,uT)*smoothstep(uLen,uLen-.1,uT);
+        vec3 c = uCol*(max(b,0.)+haze)*live + vec3(1.)*max(0.,b-1.1)*live*1.3;
+        gl_FragColor = vec4(c*back, dark*back); }`,
+  }));
+  bolt.visible = false;
+  bolt.renderOrder = 5;
+  const headAt = new THREE.Vector3();
+  bolt.onBeforeRender = (r, sc, cam) => {
+    A.copy(headAt).applyMatrix4(cam.matrixWorldInverse);
+    boltU.uAt.value.z = -A.z + 0.2; boltU.uAt.value.y = B.copy(headAt).project(cam).y; boltU.uAsp.value = cam.aspect;
+    bolt.material.uniformsNeedUpdate = true;
+  };
+
   return {
     scene,
+    /* leaves an image of the figure where it now stands */
+    ghost(fighter, color, life = 0.3, bright = 1) {
+      const set = (ghosts[fighter.key] ??= haunt(fighter)), g = set.reduce((a, b) => (b.life < a.life ? b : a));
+      for (const { o, m, loose } of g.parts) {
+        m.matrixWorld.copy(o.matrixWorld);
+        if (o.isSkinnedMesh) { m.bindMatrixInverse.copy(o.bindMatrixInverse); still.call(m.skeleton); }
+        if (loose) for (const k of ["position", "normal"]) { m.geometry.attributes[k].array.set(o.geometry.attributes[k].array); m.geometry.attributes[k].needsUpdate = true; }
+      }
+      for (const m of g.ms) m.uniforms.uCol.value.set(color).multiplyScalar(bright);
+      g.life = g.max = life; g.group.visible = true;
+    },
+    streak(from, to, color) { lineU.uFrom.value = from; lineU.uTo.value = to; lineU.uCol.value.set(color); lineU.uK.value = 0; lines.visible = true; },
+    /* dust from a foot at a point on the floor, thrown mostly one way along x */
+    puff(x, z, way = 0, n = 10) {
+      for (const d of dust) {
+        if (n <= 0) break;
+        if (d.life > 0) continue;
+        n--;
+        d.p.set(x + (Math.random() - 0.5) * 0.25, 0.05 + Math.random() * 0.08, z + (Math.random() - 0.5) * 0.4);
+        d.v.set(way * (0.6 + Math.random() * 1.9) + (Math.random() - 0.5) * 1.6, 0.25 + Math.random() * 0.7, (Math.random() - 0.5) * 1.2);
+        d.life = d.max = 0.4 + Math.random() * 0.45; d.size = 0.22 + Math.random() * 0.3;
+      }
+    },
+    /* head: where it passes behind; side: 1 if it should run to the right */
+    lightning(head, color, seconds, side) { headAt.copy(head); boltU.uCol.value.set(color); boltU.uLen.value = seconds; boltU.uSide.value = side; boltU.uT.value = 0; bolt.visible = true; },
+    /* builds and shows all that is only seen in a fight, once, behind the
+       loading screen, or the first blow would stutter while it is made */
+    ready(fighters) { for (const f of fighters) for (const g of (ghosts[f.key] ??= haunt(f))) g.group.visible = true; bolt.visible = lines.visible = trail.visible = flare.visible = true; },
+    calm() { bolt.visible = lines.visible = flare.visible = false; for (const g of Object.values(ghosts).flat()) { g.life = 0; g.group.visible = false; } for (const d of dust) d.life = 0; },
     trail(fighter, color, gain = 1) { owner = fighter; past.length = 0; rp.fill(0); fading = 1; trailU.uCol.value.set(color); trailU.uGain.value = gain; trail.visible = true; },
     endTrail() { owner = null; },
     burst(at, dir, { n = 34, crit = false, rot = 0.6 } = {}) {
@@ -151,8 +285,7 @@ export function createFx(depth, flames) {
       time.value = now;
       if (trail.visible) {
         if (owner) {
-          const w = owner.weapon.matrixWorld;
-          past.unshift([new THREE.Vector3(0, owner.reach.base, 0).applyMatrix4(w), new THREE.Vector3(0, owner.reach.tip, 0).applyMatrix4(w)]);
+          past.unshift(owner.reach.map((p) => new THREE.Vector3(...p).applyMatrix4(owner.blade.matrixWorld)));
           past.length = Math.min(past.length, PAST);
           if (past.length > 1) curves.forEach((c, e) => {
             c.points = past.map((q) => q[e]);
@@ -166,6 +299,15 @@ export function createFx(depth, flames) {
         sa.set([s.p.x, s.p.y, s.p.z], i * 3); B.copy(s.p).addScaledVector(s.v, -0.035); sb.set([B.x, B.y, B.z], i * 3); sl[i] = Math.max(0, s.life / s.max);
       });
       for (const k of ["aA", "aB", "aL"]) sg.attributes[k].needsUpdate = true;
+      for (const g of Object.values(ghosts).flat()) if (g.group.visible) { g.life -= dt; const k = Math.max(0, g.life / g.max); for (const m of g.ms) m.uniforms.uK.value = k * k; if (k <= 0) g.group.visible = false; }
+      if (lines.visible) { lineU.uK.value += dt * 2.6; if (lineU.uK.value >= 1) lines.visible = false; }
+      if (bolt.visible) { boltU.uT.value += dt; if (boltU.uT.value >= boltU.uLen.value) bolt.visible = false; }
+      dust.forEach((d, i) => {
+        if (d.life > 0) { d.life -= dt; d.v.multiplyScalar(1 - 4.5 * dt); d.p.addScaledVector(d.v, dt); }
+        const k = Math.max(0, d.life / d.max);
+        da.set([d.p.x, d.p.y, d.p.z, k > 0 ? d.size * (1.9 - k) : 0], i * 4); db.set([k * k, i / DU], i * 2);
+      });
+      dg.attributes.aP.needsUpdate = dg.attributes.aK.needsUpdate = true;
       if (flare.visible) { flareU.uK.value += dt * 4.5; if (flareU.uK.value >= 1) flare.visible = false; }
     },
   };

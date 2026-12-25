@@ -32,13 +32,34 @@ export async function loadWardrobe(onProgress = () => {}) {
     return g;
   }));
   const kit = Object.fromEntries(FILES.map((f, i) => [f, files[i]]));
-  kit.clips = Object.fromEntries([...kit.moves_1.animations, ...kit.moves_2.animations].map((c) => [c.name, c]));
+  kit.clips = Object.fromEntries(FILES.flatMap((f) => kit[f].animations).map((c) => [c.name, c]));
   return kit;
 }
 
 const UP = new THREE.Vector3(0, 1, 0), face = new THREE.Vector3(), aim = new THREE.Vector3(), still = new THREE.Quaternion();
 const qp = new THREE.Quaternion(), qh = new THREE.Quaternion(), turn = new THREE.Quaternion();
 const ONE = new THREE.Vector3(1, 1, 1), spot = new THREE.Vector3(), size = new THREE.Vector3();
+
+/* the clips that carry a blade at an enemy; see whet() */
+const BLOWS = ["Sword_Regular_A", "Sword_Regular_C", "Dash_Cut", "Sword_Attack", "Sword_Block"];
+
+/* the same angle as a, by whole turns, as close as it comes to b */
+const near = (a, b) => a - Math.round((a - b) / (Math.PI * 2)) * Math.PI * 2;
+
+/* how a unit stands when nothing is happening: one of the stock idles,
+   turned a little from the enemy if need be so that the chest shows, with
+   the sword arm set by hand. The arm is held at one angle to the chest, so
+   it still rises and falls with the breath. */
+function stance(clips, { from, turn = 0, arm }) {
+  const c = clips[from].clone(), q = new THREE.Quaternion(), by = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), turn);
+  c.name = "Stance";
+  for (const t of c.tracks) {
+    const set = arm[t.name.replace(".quaternion", "")];
+    if (set) t.values = t.values.map((_, i) => set[i % 4]);
+    else if (t.name === "pelvis.quaternion") for (let i = 0; i < t.values.length; i += 4) q.fromArray(t.values, i).premultiply(by).toArray(t.values, i);
+  }
+  return c;
+}
 
 export class Fighter {
   constructor(kit, key) {
@@ -80,9 +101,14 @@ export class Fighter {
     this.root.updateMatrixWorld(true);
 
     this.mixer = new THREE.AnimationMixer(this.rig);
-    this.clips = kit.clips;
+    /* the stock dash carries the body off by itself. Here it stays put, and duel.js does the carrying */
+    const dash = kit.clips.Sword_Dash_RM.clone();
+    dash.tracks = dash.tracks.filter((t) => t.name !== "root.position");
+    this.clips = { ...kit.clips, Dash_Cut: dash, Stance: stance(kit.clips, W.stance) };
     this.now = null;
-    this.restless = W.idle;
+    this.restless = "Stance";
+    this.twists = kit.twists ??= Object.fromEntries(BLOWS.map((n) => [n, this.whet(n)]));
+    this.twist = this.twistWas = 0;
     this.lift = 1;                   // how far the head is raised out of the clip's pose
     this.chin = W.chin ?? 0;
     this.idle(0);
@@ -154,11 +180,53 @@ export class Fighter {
     this.bolt("thigh_l", thighL); this.bolt("thigh_r", thighR);
   }
 
-  arm(weapon, { pos, rot }) {
+  /* puts a weapon in his fist. The fingers close round a line that comes out
+     past the thumb, along the hand bone's z, so the weapon runs that way and
+     not on from the forearm. The knuckles are toward y, and the edge goes with
+     them: the clips were made to lead with the knuckles. lean tips the head of
+     it forward, the way a hilt lies across the palm; edge is which side of the
+     model is the sharp one; at is where on the grip he holds it. */
+  arm(weapon, { lean = 0.4, edge = 1, at = 0 }) {
     this.weapon = weapon;
-    weapon.position.set(...pos);
-    weapon.rotation.set(...rot);
+    this.blade = weapon.getObjectByName("blade");
+    const along = new THREE.Vector3(0, Math.sin(lean), Math.cos(lean)), sharp = new THREE.Vector3(0, Math.cos(lean), -Math.sin(lean)).multiplyScalar(edge);
+    weapon.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3().crossVectors(along, sharp), along, sharp));
+    weapon.position.set(-0.031, 0.088, -0.004).addScaledVector(along, -at);
     this.bones.hand_r.add(weapon);
+  }
+
+  /* The curve of a sabre bends away from its edge, so whichever way the edge
+     faces, the curve faces the other. The stock swings lead with the edge at
+     the moment they land, but wind up and follow through with it turned back
+     on the swordsman. This works out, for each sixtieth of a second of a
+     clip, how far to turn the blade about its own length so that the edge
+     faces the enemy, or during the cut itself, faces where it is going. Runs once, before the figure is placed, when the enemy is at +z. */
+  whet(name) {
+    const clip = this.clips[name], act = this.mixer.clipAction(clip), n = Math.ceil(clip.duration * 60) + 1, frames = [];
+    act.play();
+    for (let i = 0; i < n; i++) {
+      act.time = Math.min(i / 60, clip.duration - 1e-4);
+      this.mixer.update(0);
+      this.root.updateMatrixWorld(true);
+      const x = new THREE.Vector3(), y = new THREE.Vector3(), z = new THREE.Vector3();
+      this.weapon.matrixWorld.extractBasis(x, y, z);
+      frames.push({ x: x.normalize(), y: y.normalize(), z: z.normalize(), at: new THREE.Vector3(0, 0.7, 0).applyMatrix4(this.weapon.matrixWorld) });
+    }
+    act.stop();
+    const want = frames.map(({ x, y, z }, i) => {
+      const a = frames[Math.max(0, i - 1)], b = frames[Math.min(n - 1, i + 1)], go = b.at.clone().sub(a.at).multiplyScalar(30);
+      const fast = THREE.MathUtils.smoothstep(go.length(), 18, 32);
+      const to = new THREE.Vector3(0, 0, 1 - fast).addScaledVector(go.normalize(), fast);
+      to.addScaledVector(y, -to.dot(y));   // what is left is short when the blade points straight at the mark, and counts for less
+      const l = to.length();
+      return [to.dot(x) * l, to.dot(z) * l + 0.12];   // and then the edge stays under the knuckles
+    });
+    let last = 0;
+    return want.map((_, i) => {
+      let s = 0, c = 0;
+      for (let k = -6; k <= 6; k++) { const q = want[Math.min(n - 1, Math.max(0, i + k))], w = Math.exp(-k * k / 6); s += q[0] * w; c += q[1] * w; }
+      return (last = near(Math.atan2(s, c), last));
+    });
   }
 
   play(name, { fade = 0.12, speed = 1, loop = false, from = 0 } = {}) {
@@ -174,6 +242,8 @@ export class Fighter {
     next.play();
     if (this.now && this.now !== next) next.crossFadeFrom(this.now, fade, false);
     this.now = next;
+    this.twistWas = this.twist;
+    this.twistTo = this.twists[name];
     return ((clip.duration - from) / speed) * 1000;
   }
   idle(fade = 0.3) { this.play(this.restless, { fade, loop: true, speed: 0.8 }); }
@@ -184,6 +254,9 @@ export class Fighter {
 
   step(dt) {
     this.mixer.update(dt);
+    const to = this.twistTo?.[Math.min(this.twistTo.length - 1, Math.round(this.now.time * 60))] ?? 0;
+    this.twist = THREE.MathUtils.lerp(near(this.twistWas, to), to, this.now.getEffectiveWeight());
+    this.blade.rotation.y = this.twist;
     this.lift += ((this.now === this.mixer.clipAction(this.clips[this.restless]) ? 1 : 0) - this.lift) * Math.min(1, dt * 7);
     this.gaze();
     this.poise();
@@ -271,7 +344,9 @@ const WARDROBE = {
   kaelen: {
     skin: 0xcb9f79, skinShade: 0x6b3f48,
     dye: { cloth: 0x1a2a5c, leather: 0x141826, metal: 0x7d9cd0 },
-    build: [0.93, 1.1, 0.94], head: 0.79, idle: "Sword_Idle",
+    build: [0.93, 1.1, 0.94], head: 0.79,
+    // at his ease: upright, the point lowered
+    stance: { from: "Idle_Loop", turn: -0.5, arm: { upperarm_r: [0.1919, -0.7324, 0.6231, 0.2097], lowerarm_r: [0.4398, 0.1349, 0.1338, 0.8771], hand_r: [-0.3412, 0.0087, 0.0222, 0.9387] } },
     chin: -0.33,   // he looks out from under his brows
     dress(f, { ink, body, legs, parts, bones }) {
       const part = (end) => Object.entries(parts).find(([n]) => n.endsWith(end))[1];
@@ -348,15 +423,17 @@ const WARDROBE = {
         bones: Array(7).fill(bones.pelvis), capsules: limbs(bones, 1.02), wind: 0, scale: 1.03, material: panel,
       }));
       const bright = ink({ kind: "metal", color: 0xdfe8f5, gloss: 1.4 });
-      f.arm(shamshir({ steel: bright, trim: gold, grip: ink({ kind: "cloth", color: 0x2a2024 }) }), { pos: [0, 0.085, 0.03], rot: [0, 0, 0] });
-      f.reach = { base: 0.2, tip: 0.98 };
+      f.arm(shamshir({ steel: bright, trim: gold, grip: ink({ kind: "cloth", color: 0x2a2024 }) }), {});
+      f.reach = [[0, 0.2, 0], [0, 0.98, -0.155]];
     },
   },
 
   garrick: {
     masked: true, gloves: 0x241a1a,
     dye: { cloth: 0x3c1418, leather: 0x1c1514, metal: 0x8a7a66 },
-    build: [1.17, 1.13, 1.17], head: 1.0, idle: "Sword_Idle",
+    build: [1.17, 1.13, 1.17], head: 1.0,
+    // crouched, axe upright before him, the big bit toward the enemy
+    stance: { from: "Sword_Idle", arm: { upperarm_r: [0.2979, -0.5118, 0.7303, 0.3382], lowerarm_r: [0.6913, 0.2407, 0.1364, 0.6675], hand_r: [-0.065, -0.0024, -0.0317, 0.9974] } },
     dress(f, { ink, body, legs, bones }) {
       const chased = chasing({ big: 0.3, rim: 30 });
       const iron = ink({ kind: "metal", color: 0x3b3438, gild: chased, gilt: 0x9c6a34 });
@@ -384,8 +461,8 @@ const WARDROBE = {
         bones: Array(23).fill(bones.pelvis), capsules: limbs(bones, 1.15), wind: 0.6, scale: 1.14,
         material: ink({ kind: "cloth", map: brocade({ field: "#33090d", field2: "#120406", h: 512, torn: 8, sides: false, sprigs: false, seed: 31 }), alphaTest: 0.5, lining: 0x140708 }),
       }));
-      f.arm(greatAxe({ steel: edge, trim: brass, haft, gildMat: ink({ kind: "metal", color: 0x8f8a8c, gild: chasing({ big: 0.2, rim: 4 }), gilt: 0x8a5a2c, gloss: 1.2 }) }), { pos: [0, 0.085, 0.03], rot: [0, 0, 0] });
-      f.reach = { base: 0.45, tip: 0.95 };
+      f.arm(greatAxe({ steel: edge, trim: brass, haft, gildMat: ink({ kind: "metal", color: 0x8f8a8c, gild: chasing({ big: 0.2, rim: 4 }), gilt: 0x8a5a2c, gloss: 1.2 }) }), { edge: -1 });
+      f.reach = [[0, 0.45, 0], [0, 0.95, 0]];
     },
   },
 };

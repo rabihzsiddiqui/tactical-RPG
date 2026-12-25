@@ -287,7 +287,9 @@ export function fur({ rows = 5, n = 46, r0 = 0.1, r1 = 0.235, y = 1.5, drop = 0.
 /* Kaelen's Shamshir. Grip at the origin, blade along +y, edge toward +z.
    The blade is a lens in section and curves back away from its edge. */
 export function shamshir({ steel, trim, grip }) {
-  const g = new THREE.Group();
+  const g = new THREE.Group(), blade = new THREE.Group();
+  blade.name = "blade";   // turns about its own length in the hilt; see whet() in fighter.js
+  g.add(blade);
   const LEN = 0.92, BEND = 0.17;
   const f = (side) => (u, v) => {
     const y = 0.075 + v * LEN, z = -BEND * Math.pow(v, 1.9);
@@ -296,7 +298,7 @@ export function shamshir({ steel, trim, grip }) {
   };
   for (const s of [1, -1]) {
     const face = sheet(s > 0 ? f(s) : (u, v) => f(s)(1 - u, v), 6, 40, 0.0002);
-    g.add(new THREE.Mesh(face, steel));
+    blade.add(new THREE.Mesh(face, steel));
   }
   const tube = (pts, r, m, seg = 24) => { const t = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(...p))), seg, r, 8), m); g.add(t); return t; };
   tube([[0, -0.085, 0.004], [0, -0.03, 0], [0, 0.03, 0], [0, 0.075, -0.002]], 0.0135, grip);
@@ -316,7 +318,9 @@ export function shamshir({ steel, trim, grip }) {
 /* Garrick's axe: a long haft, two crescent bits of different size and a
    spike. Same axes as the sword: grip at the origin, head along +y. */
 export function greatAxe({ steel, trim, haft, gildMat }) {
-  const g = new THREE.Group();
+  const g = new THREE.Group(), whole = new THREE.Group();
+  g.name = "blade";   // the haft is round, so the whole axe turns in the hand
+  whole.add(g);
   const bit = (s, scale) => {
     const shape = new THREE.Shape();
     const S = (x, y) => [x * scale, y * scale];
@@ -342,5 +346,5 @@ export function greatAxe({ steel, trim, haft, gildMat }) {
   spike.position.y = 0.94; g.add(spike);
   const butt = new THREE.Mesh(new THREE.ConeGeometry(0.022, 0.1, 6), trim);
   butt.position.y = -0.57; butt.rotation.x = Math.PI; g.add(butt);
-  return g;
+  return whole;
 }
