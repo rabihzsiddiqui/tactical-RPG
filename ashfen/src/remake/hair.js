@@ -21,16 +21,36 @@ export function tousled({ mat, seed = 7, floor = 1.535 }) {
   const rnd = seeded(seed), pos = [], uv = [], idx = [], N = 14, W = 4;
   const crown = onSkull(2.6, 1.25, 0);
 
-  const lock = ({ az, el, fat, len, wide, kick, sweep = 0, front = 0.004, side = 0.074 }) => {
-    const path = [onSkull(az, el, fat)], out = [], step = len / N;
+  /* one lock along a path: a blade that swells and runs out to a point */
+  const blade = (path, wide, twist, tint) => {
+    const base = pos.length / 3;
+    for (let i = 0; i <= N; i++) {
+      const t = i / N, along = path[Math.min(N, i + 1)].clone().sub(path[Math.max(0, i - 1)]).normalize(), up = outward(path[i]);
+      const n = up.addScaledVector(along, -up.dot(along)).normalize().applyAxisAngle(along, twist * t);
+      const across = along.clone().cross(n), w = wide * Math.pow(Math.sin(Math.PI * Math.min(1, 0.24 + 0.76 * Math.pow(t, 0.9))), 0.8);
+      for (let k = 0; k <= W; k++) {
+        const s = (k / W) * 2 - 1, p = path[i].clone().addScaledVector(across, s * w).addScaledVector(n, (1 - s * s) * w * 0.32);
+        pos.push(p.x, p.y, p.z); uv.push(k / W * 0.35 + tint, t);
+      }
+    }
+    for (let i = 0; i < N; i++) for (let k = 0; k < W; k++) {
+      const a = base + i * (W + 1) + k;
+      idx.push(a, a + 1, a + W + 1, a + 1, a + W + 2, a + W + 1);
+    }
+  };
+
+  const lock = ({ az, el, fat, len, wide, kick, sweep = 0, front = 0.004, side = 0.074, fall = 1.5, wind = 0 }) => {
+    const path = [onSkull(az, el, fat)], step = len / N;
     const heading = path[0].clone().sub(crown).normalize();
     heading.x += sweep;
     for (let i = 0; i < N; i++) {
       const p = path[i], n = outward(p), t = i / N;
-      // along the skull at first, then more and more straight down
+      // along the skull at first, then more and more down, or away on the wind
       const d = heading.clone().addScaledVector(n, -heading.dot(n)).normalize();
-      d.y -= 0.35 + t * 1.5;
+      d.y -= (0.23 + t) * fall;
+      d.z -= (0.25 + t) * wind;
       d.addScaledVector(n, 0.1 + kick * Math.pow(t, 3));
+      d.x *= 1 - 0.5 * wind * t;
       const q = p.clone().addScaledVector(d.normalize(), step);
       const k = depth(q, fat);
       if (k < 1) q.sub(SKULL.c).divideScalar(k).add(SKULL.c);
@@ -43,25 +63,11 @@ export function tousled({ mat, seed = 7, floor = 1.535 }) {
         if (Math.abs(q.x) < temple) q.x += (s * temple - q.x) * 0.7 * low;
       }
       if (q.y < floor) q.y = floor + (q.y - floor) * 0.3;
-      out.push(n); path.push(q);
+      path.push(q);
     }
-    out.push(outward(path[N]));
     // iron out the corners where it was pushed off the face
     for (let pass = 0; pass < 3; pass++) for (let i = 1; i < N; i++) path[i].multiplyScalar(2).add(path[i - 1]).add(path[i + 1]).multiplyScalar(0.25);
-    const base = pos.length / 3, twist = (rnd() - 0.5) * 0.7;
-    for (let i = 0; i <= N; i++) {
-      const t = i / N, along = path[Math.min(N, i + 1)].clone().sub(path[Math.max(0, i - 1)]).normalize();
-      const n = out[i].clone().addScaledVector(along, -out[i].dot(along)).normalize().applyAxisAngle(along, twist * t);
-      const across = along.clone().cross(n), w = wide * Math.pow(Math.sin(Math.PI * Math.min(1, 0.24 + 0.76 * Math.pow(t, 0.9))), 0.8);
-      for (let k = 0; k <= W; k++) {
-        const s = (k / W) * 2 - 1, p = path[i].clone().addScaledVector(across, s * w).addScaledVector(n, (1 - s * s) * w * 0.32);
-        pos.push(p.x, p.y, p.z); uv.push(k / W * 0.35 + az, t);
-      }
-    }
-    for (let i = 0; i < N; i++) for (let k = 0; k < W; k++) {
-      const a = base + i * (W + 1) + k;
-      idx.push(a, a + 1, a + W + 1, a + 1, a + W + 2, a + W + 1);
-    }
+    blade(path, wide, (rnd() - 0.5) * 0.7, az);
   };
 
   // the cap underneath, so no scalp shows between locks
@@ -70,7 +76,7 @@ export function tousled({ mat, seed = 7, floor = 1.535 }) {
   for (let i = 0; i < C.count; i++) {
     const p = V(C.getX(i), C.getY(i), C.getZ(i));
     // the hairline: high over the brow, with a peak in the middle, and down to the nape behind
-    const line = THREE.MathUtils.lerp(0.68, -0.75, Math.min(1, Math.max(0, (0.74 - p.z) / 0.9))) - (p.z > 0 ? 0.13 * Math.exp(-Math.pow(p.x / 0.13, 2)) : 0);
+    const line = THREE.MathUtils.lerp(0.68, -0.75, Math.min(1, Math.max(0, (0.74 - p.z) / 0.9))) - (p.z > 0 ? 0.05 * Math.exp(-Math.pow(p.x / 0.2, 2)) : 0);
     if (p.y < line) { p.y = line; const f = Math.sqrt(Math.max(0, 1 - line * line)) / Math.max(1e-3, Math.hypot(p.x, p.z)); p.x *= f; p.z *= f; }
     p.multiply(SKULL.r.clone().addScalar(0.011)).add(SKULL.c);
     C.setXYZ(i, p.x, p.y, p.z);
@@ -79,17 +85,24 @@ export function tousled({ mat, seed = 7, floor = 1.535 }) {
 
   const spread = (i, n) => ((i + rnd() * 0.8) / n) * Math.PI * 2 - Math.PI;
   // long ones underneath, round the sides and back
-  for (let i = 0; i < 26; i++) { const az = 1.05 + ((i + rnd()) / 26) * (Math.PI * 2 - 2.1); lock({ az, el: 0.1 + rnd() * 0.35, fat: 0.009, len: 0.19 + rnd() * 0.05, wide: 0.02 + rnd() * 0.008, kick: 0.4 + rnd() * 0.8 }); }
-  // the middle layer
-  for (let i = 0; i < 30; i++) { const az = spread(i, 30); if (Math.abs(az) < 0.5) continue; lock({ az, el: 0.55 + rnd() * 0.35, fat: 0.021, len: 0.2 + rnd() * 0.07, wide: 0.018 + rnd() * 0.009, kick: 0.5 + rnd() * 1.1, sweep: (rnd() - 0.5) * 0.5 }); }
-  // the top, thrown back off the brow and falling either side of it
-  for (let i = 0; i < 28; i++) { const az = spread(i, 28); lock({ az, el: 1.0 + rnd() * 0.35, fat: 0.032 + rnd() * 0.01, len: 0.16 + rnd() * 0.1, wide: 0.016 + rnd() * 0.01, kick: 0.6 + rnd() * 1.5, sweep: Math.abs(az) < 1.1 ? Math.sign(az) * (0.9 + rnd()) : (rnd() - 0.5) * 0.8 }); }
+  for (let i = 0; i < 26; i++) { const az = 1.05 + ((i + rnd()) / 26) * (Math.PI * 2 - 2.1); lock({ az, el: 0.1 + rnd() * 0.35, fat: 0.009, len: 0.18 + rnd() * 0.05, wide: 0.02 + rnd() * 0.008, kick: 0.4 + rnd() * 0.8, front: -0.02, wind: Math.cos(az) < -0.6 ? 0.1 : 0.5 }); }
+  // the middle layer, lifting off them
+  for (let i = 0; i < 34; i++) { const az = spread(i, 34); if (Math.abs(az) < 0.5) continue; lock({ az, el: 0.5 + rnd() * 0.45, fat: 0.022, len: 0.19 + rnd() * 0.09, wide: 0.016 + rnd() * 0.009, kick: 0.25 + rnd() * 0.55, sweep: (rnd() - 0.5) * 0.5, front: -0.014, fall: 1.05 + rnd() * 0.4, wind: 0.75 }); }
+  // the top, thrown back off the brow
+  for (let i = 0; i < 32; i++) { const az = spread(i, 32); lock({ az, el: 0.95 + rnd() * 0.4, fat: 0.034 + rnd() * 0.013, len: 0.19 + rnd() * 0.11, wide: 0.014 + rnd() * 0.009, kick: 0.1 + rnd() * 0.45, sweep: Math.abs(az) < 1.1 ? Math.sign(az) * (0.9 + rnd()) : (rnd() - 0.5) * 0.8, front: -0.01, fall: 1.1 + rnd() * 0.4, wind: 0.6 }); }
   // the parting: locks that rise off the brow, turn over and frame the face
-  for (const s of [1, -1]) for (let i = 0; i < 6; i++) lock({ az: s * (0.1 + i * 0.13), el: 1.02 - i * 0.05 + rnd() * 0.08, fat: 0.027 - i * 0.002, len: 0.2 + rnd() * 0.05, wide: 0.012 + rnd() * 0.005, kick: 0.25 + rnd() * 0.5, sweep: s * (1.5 + rnd() * 0.5), front: 0.045 + rnd() * 0.02, side: 0.045 + i * 0.004 });
-  // flyaways, thin and long, caught by the wind behind him
-  for (let i = 0; i < 14; i++) { const az = 1.3 + rnd() * 3.7; lock({ az, el: 0.15 + rnd() * 0.45, fat: 0.026, len: 0.2 + rnd() * 0.05, wide: 0.007 + rnd() * 0.003, kick: 1.5 + rnd() * 0.8, sweep: (rnd() - 0.5) * 0.8 }); }
-  // a few thin strands loose over the temples
-  for (const s of [1, -1]) for (let i = 0; i < 3; i++) lock({ az: s * (0.45 + i * 0.16), el: 0.74 + rnd() * 0.12, fat: 0.012 + i * 0.002, len: 0.09 + rnd() * 0.05, wide: 0.006 + rnd() * 0.003, kick: 0.2 + rnd() * 0.5, sweep: s * (0.7 + rnd() * 0.6), front: 0.05 });
+  for (const s of [1, -1]) for (let i = 0; i < 6; i++) lock({ az: s * (0.1 + i * 0.13), el: 1.02 - i * 0.05 + rnd() * 0.08, fat: 0.027 - i * 0.002, len: 0.19 + rnd() * 0.05, wide: 0.011 + rnd() * 0.005, kick: 0.5 + rnd() * 0.7, sweep: s * (1.5 + rnd() * 0.5), front: 0.008 + rnd() * 0.014, side: 0.056 + i * 0.004, fall: i < 3 ? 1.3 : 0.8, wind: 0.15 * i });
+  // flyaways, thin and long, out on the wind behind him
+  for (let i = 0; i < 24; i++) { const az = 1.2 + rnd() * 3.9; lock({ az, el: 0.15 + rnd() * 0.6, fat: 0.03, len: 0.22 + rnd() * 0.08, wide: 0.004 + rnd() * 0.004, kick: 0.4 + rnd() * 0.7, sweep: (rnd() - 0.5) * 0.8, fall: 0.9 + rnd() * 0.5, wind: 0.8 }); }
+  // thin strands that have come loose and hang down across the brow
+  for (const [x0, y0, x1, y1, x2, y2, w] of [
+    [-0.022, 1.807, -0.05, 1.77, -0.079, 1.68, 0.0032], [-0.014, 1.808, -0.036, 1.775, -0.05, 1.722, 0.0021],
+    [0.024, 1.806, 0.053, 1.768, 0.08, 1.675, 0.003], [0.036, 1.8, 0.058, 1.76, 0.066, 1.708, 0.0021],
+  ]) {
+    const off = (x, y, d) => { const q = V(x, y, 0).sub(SKULL.c).divide(SKULL.r); return SKULL.c.z + SKULL.r.z * Math.sqrt(Math.max(0.04, 1 - q.x * q.x - q.y * q.y)) + d; };
+    const c = new THREE.CatmullRomCurve3([V(x0, y0, off(x0, y0, 0.012)), V(x1, y1, off(x1, y1, 0.02)), V((x1 + x2) / 2 * 1.02, (y1 + y2) / 2, off((x1 + x2) / 2, (y1 + y2) / 2, 0.02)), V(x2, y2, off(x2, y2, 0.018))]);
+    blade(c.getPoints(N), w, 0, x0 * 9);
+  }
 
   const g = new THREE.BufferGeometry();
   g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));

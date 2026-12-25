@@ -87,7 +87,7 @@ export class Fighter {
       const was = m.material;
       if (/Eyes/.test(was.name)) return ink({ kind: "cloth", map: was.map, color: W.eyes ?? 0xffffff, shade: 0x6a5c70 });
       if (/Hair/.test(was.name)) return ink({ kind: "cloth", color: W.brow ?? W.hair });
-      return ink(W.drawn ? { kind: "skin", color: W.skin, shade: W.skinShade, washed: true } : { kind: "skin", map: was.map, color: W.skin, shade: W.skinShade, normalMap: was.normalMap, normalScale: 0.7 });
+      return ink(W.drawn ? { kind: "skin", drawn: true, color: 0xb27a52 } : { kind: "skin", map: was.map, color: W.skin, shade: W.skinShade, normalMap: was.normalMap, normalScale: 0.7 });
     });
     W.dress(this, { ink, body, legs, parts, heads, bones: this.bones });
     this.weld();
@@ -271,9 +271,10 @@ function skirtRest({ cols, rows, y, rx, rz, len, flare, gap }) {
 
 const WARDROBE = {
   kaelen: {
-    skin: 0xcb9f79, skinShade: 0x6b3f48, eyes: 0xe6e0da, drawn: true,
+    skin: 0xcb9f79, skinShade: 0x6b3f48, drawn: true,
     dye: { cloth: 0x1a2a5c, leather: 0x141826, metal: 0x7d9cd0 },
     build: [0.97, 1.06, 0.97], head: 0.97, idle: "Sword_Idle",
+    chin: -0.33,   // he looks out from under his brows
     dress(f, { ink, body, legs, parts, heads, bones }) {
       const part = (end) => Object.entries(parts).find(([n]) => n.endsWith(end))[1];
       for (const n of ["_Belt_1", "_Belt_2", "_Bracer", "_Boots"]) part(n).visible = false;
@@ -314,15 +315,17 @@ const WARDROBE = {
         }) }),
       };
       for (const [bone, piece] of fullPlate(m, { body, legs }, bones)) f.bolt(bone, piece, ...piece.position.toArray());
-      const skull = heads.find((h) => /Male/.test(h.name));
-      heads.find((h) => /Eyebrows/.test(h.name)).visible = false;   // his are drawn on
-      const pen = (color) => ink({ kind: "cloth", color, shade: 0x1a1014 });
-      f.bolt("Head", carve({
-        skin: skull, eyes: heads.find((h) => /Eyes/.test(h.name)), head: bones.Head.getWorldPosition(V(0, 0, 0)),
-        ink: pen(0x17100f), lip: pen(0xb9705c), line: pen(0x8a5240),
-      }));
-      f.bolt("Head", tousled({ mat: ink({ kind: "hair", color: 0x2b201c, shade: 0x3a3048 }) }));
-      f.bolt("Head", circlet(skull, { gold, stone: ink({ kind: "metal", color: 0xcfe6ff, gloss: 1.5 }) }));
+      const old = heads.find((h) => /Male/.test(h.name));
+      for (const h of heads) if (h !== old) h.visible = false;   // his eyes and brows are painted
+      const { head, face } = carve({
+        old, at: bones.Head.getWorldPosition(V(0, 0, 0)), skin: "#cb9f79", ink: "#1a0f0d",
+        make: (map) => ink({ kind: "skin", drawn: true, map }),
+      });
+      f.bolt("Head", head);
+      f.bolt("Head", tousled({ mat: ink({ kind: "hair", color: 0x282226, shade: 0x352f48 }) }));
+      f.bolt("Head", circlet(face, { gold: ink({ kind: "metal", lit: true, color: 0xb59a4e, gild: gilding((x, w, h) => {
+        for (let i = -15; i <= 15; i++) for (const r of [1, 0.35]) { x.beginPath(); x.ellipse(w / 2 + i * w * 0.03, h * 0.5, w * 0.0155 * r, h * 0.36 * r, 0, 0, 7); x.stroke(); }
+      }, 1024), gilt: 0x4a3a18 }) }));
 
       const lining = 0x8a1626, blue = { field: "#2b4279", field2: "#1f3160", band: "rgba(14,24,70,0.45)", sprigs: false };
       const shoulders = 15;

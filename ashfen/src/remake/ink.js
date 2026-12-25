@@ -35,7 +35,8 @@ const KIND = { cloth: 0, skin: 1, metal: 2, hair: 3 };
    o.dye        { cloth, leather, metal } recolours the outfit sheet, which
                 is painted green cloth, brown leather and grey metal
    o.gild       a mask from chasing(): white takes o.gilt instead of o.color
-   o.washed     the mesh carries its own shading in a colour attribute
+   o.drawn      skin only: the map is a finished drawing, so light it gently
+                and keep the shadow a warm wash instead of a dark mass
    o.lining     colour of the back faces, for capes
    o.lit        metal only: shade it like blue steel in a watercolour, lit from
                 the upper left of the picture, instead of by its reflections */
@@ -48,7 +49,6 @@ export function inkMaterial(o) {
     metalness: 0,
     side: o.side ?? THREE.DoubleSide,
     alphaTest: o.alphaTest ?? 0,
-    vertexColors: !!o.washed,
     emissive: o.emissive ?? 0x000000,
   });
   if (o.normalScale) m.normalScale.setScalar(o.normalScale);
@@ -63,6 +63,7 @@ export function inkMaterial(o) {
     ...(o.gild ? { INK_GILD: 1 } : {}),
     ...(o.lining !== undefined ? { INK_LINING: 1 } : {}),
     ...(o.lit ? { INK_LIT: 1 } : {}),
+    ...(o.drawn ? { INK_DRAWN: 1 } : {}),
   };
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, inkShared, {
@@ -152,10 +153,15 @@ export function inkMaterial(o) {
           float take = INK_KIND == 1 ? .30 : .58;
           vec3 mid = alb * mix(vec3(.40,.34,.42), hue, take) * .42;
           vec3 lit = alb * mix(vec3(1.), hue, take) * 1.05;
+          #ifdef INK_DRAWN
+            shadow = alb * vec3(.44,.34,.36);
+            hot = 0.;
+            mid = alb * mix(vec3(.76,.60,.52), hue*vec3(.76,.60,.52), .25);
+          #endif
           vec3 c = mix(shadow, mid, half1);
           c = mix(c, lit, full);
           c = mix(c, lit*1.35, hot);
-          #if INK_KIND == 1
+          #if INK_KIND == 1 && !defined(INK_DRAWN)
             float edge = smoothstep(.04,.14,lb)*(1.-smoothstep(.2,.62,lb));
             c = mix(c, alb*vec3(.72,.34,.24), edge*.45);
           #endif

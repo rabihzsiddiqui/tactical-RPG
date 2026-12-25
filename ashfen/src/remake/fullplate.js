@@ -180,16 +180,13 @@ export function fullPlate(m, src, bones) {
   return out;
 }
 
-/* the circlet: a thin gold band pressed to the brow, dipping to a leaf and
-   a pale stone in the middle */
-export function circlet(head, { gold, stone }) {
-  const band = moulded(head, {
-    z: -0.01, from: -Math.PI, to: Math.PI, reach: 0.15, nu: 40, nv: 3, smooth: 3,
-    top: (u) => 1.753 + 0.003 * bump(mid(u), 0.1), bottom: (u) => 1.7445 - 0.012 * bump(mid(u), 0.05), lift: () => 0.0035,
+/* the circlet: a broad band of gold wire across the brow, coming to a point
+   between the eyes. The hair covers the ends. */
+export function circlet(face, { gold }) {
+  const point = (u) => Math.max(0, 1 - Math.abs((u - 0.5) * 2.8) / 0.24);
+  const band = moulded(face, {
+    from: -1.4, to: 1.4, z: -0.01, reach: 0.15, nu: 60, nv: 3, smooth: 2,
+    top: (u) => 1.75 + 0.002 * bump(u - 0.5, 0.05), bottom: (u) => 1.738 - 0.012 * point(u), lift: () => 0.0025,
   });
-  const g = plate(band, { mat: gold, trim: gold, nu: 80, nv: 3, thick: 0.003, bead: 0.0016 });
-  const s = new THREE.Mesh(new THREE.SphereGeometry(0.0048, 10, 8), stone);
-  s.position.copy(band(0.5, 0.55)); s.position.z += 0.002; s.scale.y = 1.35;
-  g.add(s);
-  return g;
+  return plate(band, { mat: gold, trim: gold, nu: 90, nv: 4, thick: 0.002, bead: 0.0011 });
 }
