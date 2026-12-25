@@ -69,7 +69,8 @@ function tower(x, cx, base, w, h, rnd, lit) {
   x.fillStyle = keep;
 }
 
-function city({ w = 2048, h = 768, tint, foot, seed, towers, lit, tall }) {
+/* open: from where to where across it nothing runs between the towers */
+function city({ w = 2048, h = 768, tint, foot, seed, towers, lit, tall, open = [0, 0] }) {
   const rnd = seeded(seed);
   return texture(canvas(w, h, (x) => {
     const g = x.createLinearGradient(0, h * 0.1, 0, h);
@@ -86,8 +87,10 @@ function city({ w = 2048, h = 768, tint, foot, seed, towers, lit, tall }) {
       const b = ridge[Math.round(u * 64)] + 26;
       const tw = 20 + rnd() * 34 * (0.5 + mid);
       tower(x, u * w, b, tw, (60 + rnd() * 160) * tall * (0.35 + mid), rnd, lit);
-      if (rnd() > 0.45) { // a flying buttress down to its neighbour
-        x.lineWidth = 7; x.strokeStyle = g; x.beginPath(); x.moveTo(u * w, b - 70 * tall); x.quadraticCurveTo(u * w + 60, b - 74 * tall, u * w + 84, b + 10); x.stroke();
+      if (rnd() > 0.45 && !(u > open[0] && u < open[1])) { // a flying buttress down to a pier of its own
+        const x0 = u * w, y0 = b - 84 * tall, x1 = x0 + 84, y1 = b - 40 * tall;
+        x.beginPath(); x.moveTo(x0, y0); x.lineTo(x1, y1); x.lineTo(x1 + 9, y1 - 26); x.lineTo(x1 + 18, y1); x.lineTo(x1 + 18, b + 40); x.lineTo(x1, b + 40);
+        x.lineTo(x1, y1 + 34); x.quadraticCurveTo(x0 + 62, y0 + 34, x0, y0 + 30); x.fill();
       }
     }
   }));
@@ -148,7 +151,8 @@ export function createBackdrop(scene) {
     return m;
   };
   card(volcano(), 74, 32, 31, 9.5, -70, 1.25).renderOrder = -9;
-  card(city({ tint: "#18232c", foot: "#2c2426", seed: 12, towers: 21, lit: 0.10, tall: 1.5 }), 74, 28, -24, 7.5, -58, 0.72).renderOrder = -8;
+  // Kaelen's head is against the moon in the wide shot, and a buttress there looked like hair standing out from it
+  card(city({ tint: "#18232c", foot: "#2c2426", seed: 12, towers: 21, lit: 0.10, tall: 1.5, open: [0.5, 0.7] }), 74, 28, -24, 7.5, -58, 0.72).renderOrder = -8;
   card(city({ tint: "#0e131b", foot: "#241a1c", seed: 41, towers: 13, lit: 0.22, tall: 1.05 }), 50, 19, 13, 1.2, -40, 0.8).renderOrder = -7;
   return { step(t) { uniforms.uTime.value = t; } };
 }
