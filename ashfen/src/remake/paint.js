@@ -33,9 +33,11 @@ const VERT = `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(positi
      crease   the two sides face different ways.
 
    CREASES. A fold can be finer than the mesh, like the parting of the lips.
-   A material may carry a map of them: how far the skin tips up (white) or
-   down (black) on its way in. It bends the normals of pass 2, so the line
-   is found like any other, as thick as any other and from any side.
+   A material may carry a map of them: how far the skin tips across (red)
+   and up (green) on its way in, with half meaning flat. It bends the normals
+   of pass 2, so the line is found like any other and from any side. Where
+   blue is full the fold is one of a pair, like the sides of a nose, and a
+   pen draws only the one turned away: see uFacing.
 
    Figures are inked in near black. The masonry behind them gets the same
    treatment in thin sepia, fading with distance. */
@@ -194,15 +196,18 @@ export function createPainter(renderer, { quality = 1 } = {}) {
         #include <skinning_vertex>
         #include <project_vertex>
         vZ = -mvPosition.z; }`,
-    fragmentShader: `varying vec3 vN; varying float vZ; varying vec2 vU; flat varying float vPart; uniform sampler2D uCut, uCrease; uniform float uHasCut, uHasCrease, uId, uFocus, uHair;
+    fragmentShader: `varying vec3 vN; varying float vZ; varying vec2 vU; flat varying float vPart; uniform vec3 uFacing; uniform sampler2D uCut, uCrease; uniform float uHasCut, uHasCrease, uId, uFocus, uHair;
       void main(){ if (uHasCut > .5 && texture2D(uCut, vU).a < .5) discard;
         vec3 n = normalize(vN) * (gl_FrontFacing ? 1. : -1.);
         if (uHasCrease > .5) {
-          vec2 up = vec2(dFdx(vU.y), dFdy(vU.y));         // which way is up the map, on the screen
-          n = normalize(n + vec3(up/max(length(up), 1e-9) * (texture2D(uCrease, vU).r*2. - 1.) * 2., 0.));
+          vec3 fold = texture2D(uCrease, vU).rgb*2. - 1.;
+          float right = smoothstep(.10, .26, (viewMatrix*vec4(uFacing, 0.)).x);     // looking to the right of the screen. Square on, the left is drawn
+          fold.x *= mix(1., vU.x > .5 ? right : 1. - right, step(0., fold.z));
+          vec2 across = vec2(dFdx(vU.x), dFdy(vU.x)), up = vec2(dFdx(vU.y), dFdy(vU.y));      // which way the map lies on the screen
+          n = normalize(n + vec3(across/max(length(across), 1e-9)*fold.x + up/max(length(up), 1e-9)*fold.y, 0.)*2.);
         }
         gl_FragColor = vec4(n.xy, vZ - uFocus, uId > 0. ? 1. + mod(uId*37. + vPart*11., 1021.) + uHair*.5 : uId); }`,
-    uniforms: { uCut: U(null), uHasCut: U(0), uCrease: U(null), uHasCrease: U(0), uId: U(0), uFocus: U(5), uHair: U(0) }, side: THREE.DoubleSide,
+    uniforms: { uCut: U(null), uHasCut: U(0), uCrease: U(null), uHasCrease: U(0), uFacing: U(new THREE.Vector3()), uId: U(0), uFocus: U(5), uHair: U(0) }, side: THREE.DoubleSide,
   });
   // torn cloth keeps its tears in this pass too, and every mesh its own number: above zero for a figure's, below for the rest
   figMat.onBeforeRender = (r, s, c, g, obj) => {
@@ -211,6 +216,7 @@ export function createPainter(renderer, { quality = 1 } = {}) {
     figMat.uniforms.uHasCut.value = cut ? 1 : 0;
     figMat.uniforms.uCrease.value = obj.material.userData.crease || null;
     figMat.uniforms.uHasCrease.value = obj.material.userData.crease ? 1 : 0;
+    if (obj.material.userData.facing) figMat.uniforms.uFacing.value.copy(obj.material.userData.facing);
     figMat.uniforms.uId.value = obj.userData.figure ? 1 + (obj.id % 500) : -1 - (obj.id % 1000);
     figMat.uniforms.uHair.value = obj.material.defines?.INK_KIND === 3 ? 1 : 0;   // and hair a half more, to be told apart
     figMat.uniformsNeedUpdate = true;

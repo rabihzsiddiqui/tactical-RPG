@@ -59,6 +59,7 @@ export function inkMaterial(o) {
   const flash = { value: new THREE.Color(0, 0, 0) };
   m.userData.flash = flash;
   m.userData.crease = o.crease || null;
+  m.userData.facing = o.facing || null;
   const col = (c) => ({ value: new THREE.Color(c ?? 0xffffff) });
   m.defines = {
     ...m.defines,
