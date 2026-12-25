@@ -28,6 +28,7 @@ if it cannot keep up.
 | `fighter.js` | a character: body, face, hair, armour, cloth, animation. `WARDROBE` is where a new one goes |
 | `armour.js` | plate, helm, sword and axe, built from code and moulded to the body |
 | `fullplate.js` | Kaelen's harness and circlet, after his character sheet |
+| `face.js` | his face: the free head resculpted, then drawn on with pen strokes |
 | `hair.js` | short, loose hair, built lock by lock |
 | `cloth.js` | capes and coat skirts |
 | `ornament.js` | the gilt scrollwork on armour, cloth, floor and HUD |

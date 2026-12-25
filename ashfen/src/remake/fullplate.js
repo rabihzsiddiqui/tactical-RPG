@@ -51,10 +51,11 @@ const sabaton = (a, b) => (u, v) => {
 };
 
 /* m: { steel, dark, breast, wing, elbow, knee, greave, collar } metals and
-      { gold, edge } for the rims
+      { gold, edge } for the rims, { leather } for the sword belt
    src: { body, legs } the meshes the plates are beaten to fit
+   bones: the skeleton in its bind pose, for the fingers
    Gives back [bone, piece] pairs. A bone without its _l gets both sides. */
-export function fullPlate(m, src) {
+export function fullPlate(m, src, bones) {
   const out = [], both = [];
   const p = (bone, f, mat, trim, o = {}) => { const g = plate(f, { mat, trim, ...o }); (/_$/.test(bone) ? both : out).push([bone, g]); return g; };
   const arm = (bone, f, mat, trim, o) => { const g = plate(f, { mat, trim, ...o }); g.applyMatrix4(armFrame); const w = new THREE.Group(); w.add(g); both.push([bone, w]); };
@@ -68,7 +69,8 @@ export function fullPlate(m, src) {
   }), m.breast, m.edge, { bead: 0.0042, nu: 34, nv: 18 });
   p("spine_03", moulded(src.body, {
     from: Math.PI - 1.25, to: Math.PI + 1.25, z: -0.01,
-    top: (u) => 1.45 - 0.1 * Math.pow(Math.max(0, mid(u) - 0.5) / 0.5, 1.6), bottom: (u) => 1.2 + 0.03 * mid(u), lift: () => 0.008,
+    top: (u) => 1.45 - 0.1 * Math.pow(Math.max(0, mid(u) - 0.5) / 0.5, 1.6), bottom: (u) => 1.2 + 0.03 * mid(u) - 0.05 * bump(mid(u), 0.35), smooth: 10,
+    lift: (u) => 0.007 + 0.007 * bump(mid(u), 0.07) + 0.005 * bump(mid(u) - 0.5, 0.2),
   }), m.steel, m.edge, { bead: 0.0036 });
   p("spine_02", moulded(src.body, {
     from: -0.78, to: 0.78, z: -0.01, top: () => 1.32, bottom: (u) => 1.03 + 0.2 * Math.pow(mid(u), 1.1), smooth: 16,
@@ -89,6 +91,12 @@ export function fullPlate(m, src) {
     z: (v) => -0.034 + 0.016 * v, from: -Math.PI, to: Math.PI, top: () => 1.588, bottom: (u) => 1.452 + 0.02 * mid(u),
     r: (u, v, th) => 0.077 + 0.063 * Math.pow(v, 1.7) + 0.055 * v * Math.pow(Math.sin(th), 2) + 0.026 * Math.sin(v * Math.PI) * Math.max(0, -Math.cos(th)) + 0.007 * ((v * 3.999) % 1),
   }), m.dark, m.gold, { edge: "foot", bead: 0.004, nu: 40, nv: 24 });
+  // the sword belt, slung low on the left hip
+  const slung = (u) => bump((u - 0.5) * Math.PI * 2 - 1.5, 1.1);
+  p("pelvis", moulded(src.body, {
+    from: -Math.PI, to: Math.PI, z: -0.01, nu: 40, smooth: 10,
+    top: (u) => 1.112 - 0.062 * slung(u), bottom: (u) => 1.084 - 0.062 * slung(u), lift: (u) => 0.03 + 0.02 * slung(u),
+  }), m.leather, m.leather, { edge: "none", nu: 60, nv: 3, thick: 0.004 });
   const neck = collar({ mat: m.collar, trim: m.gold, h: 0.118, open: 0.62 });
   neck.position.set(0, 1.478, -0.006);
   out.push(["neck_01", neck]);
@@ -97,9 +105,9 @@ export function fullPlate(m, src) {
   p("clavicle_", wing, m.wing, m.gold, { bead: 0.0068, nu: 34, nv: 18, thick: 0.009 });
   arm("upperarm_", turned({ from: -Math.PI, to: Math.PI, top: () => 0.068, bottom: () => -0.03, r: (u, v) => 0.08 * Math.sqrt(Math.max(0.01, 1 - Math.pow(1 - v, 2.4))) }), m.dark, m.edge, { edge: "foot", bead: 0.003, nu: 26, nv: 12 });
   for (let k = 0; k < 3; k++) arm("upperarm_", turned({
-    from: -2.25, to: 2.1, top: () => 0.005 - k * 0.046, bottom: (u) => -0.07 - k * 0.046 - 0.014 * bump(mid(u), 0.5),
-    r: (u, v) => 0.079 - k * 0.0035 + 0.011 * v,
-  }), m.steel, k ? m.gold : m.edge, { edge: "foot", bead: 0.0046, nu: 30, nv: 8 });
+    from: -2.25, to: 2.1, top: () => 0.005 - k * 0.046, bottom: (u) => -0.07 - k * 0.046 - 0.014 * bump(mid(u), 0.5) - 0.012 * bump(mid(u), 0.14),
+    r: (u, v, th) => 0.079 - k * 0.0035 + 0.011 * v + 0.02 * v * v * bump(th, 0.6),   // the outer edge stands off, like tiles on a roof
+  }), m.steel, m.gold, { edge: "foot", bead: 0.0046, nu: 30, nv: 8 });
   arm("upperarm_", turned({ from: -Math.PI, to: Math.PI, top: () => -0.15, bottom: () => -0.226, r: (u, v) => 0.066 + 0.004 * ((v * 1.999) % 1) }), m.dark, m.edge, { edge: "foot", bead: 0.003, nu: 26, nv: 10 });
   arm("lowerarm_", turned({
     from: -1.35, to: 2.65, top: (u) => ELBOW + 0.052 + 0.012 * bump(mid(u), 0.4), bottom: (u) => ELBOW - 0.05 - 0.012 * bump(mid(u), 0.4),
@@ -111,6 +119,26 @@ export function fullPlate(m, src) {
     r: (u, v, th) => mix(0.064, 0.045, ease(0, 0.85, v)) + 0.012 * ease(0.85, 1, v) + 0.008 * bump(th, 0.22) * (1 - v * 0.6),
   }), m.steel, m.edge, { edge: "foot", bead: 0.0034, nu: 32, nv: 20 });
   arm("lowerarm_", turned({ from: -1.5, to: 1.5, top: () => WRIST + 0.045, bottom: (u) => WRIST - 0.052 * bump(mid(u), 0.75), r: (u, v) => 0.05 + 0.012 * v }), m.dark, m.gold, { edge: "foot", bead: 0.003, nu: 24, nv: 8 });
+
+  /* the gauntlet: three lames over the back of the hand, and one plate to
+     each joint of each finger. The palm stays leather. */
+  const at = (n) => bones[n].getWorldPosition(new THREE.Vector3());
+  const finger = (bone, a, b, r, up) => {
+    const d = b.clone().sub(a), side = d.clone().normalize().cross(up).normalize(), top = side.clone().cross(d).normalize();
+    p(bone.slice(0, -1), (u, v) => {
+      const th = (0.5 - u) * 3.5, R = r * (1.12 - 0.16 * v);
+      return a.clone().addScaledVector(d, mix(-0.12, 1, v)).addScaledVector(top, Math.cos(th) * R).addScaledVector(side, Math.sin(th) * R);
+    }, m.steel, m.edge, { edge: "none", nu: 8, nv: 3, thick: 0.002 });
+  };
+  for (const [name, r] of [["index", 0.0125], ["middle", 0.0128], ["ring", 0.0122], ["pinky", 0.011], ["thumb", 0.0145]]) {
+    const j = ["01", "02", "03", "04_leaf"].map((k) => at(`${name}_${k}_l`)), up = name === "thumb" ? V(0.3, 1, 0.5) : V(0, 1, 0);
+    for (let k = 0; k < 3; k++) finger(`${name}_0${k + 1}_l`, j[k], j[k + 1], r - k * 0.0008, up);
+  }
+  const wrist = at("hand_l"), first = at("index_01_l"), last = at("pinky_01_l");
+  p("hand_", (u, v) => {
+    const over = Math.cos((u - 0.5) * 2.9), z = mix(first.z + 0.016, last.z - 0.014, u), step = 0.004 * ((v * 2.999) % 1);
+    return V(mix(wrist.x - 0.012, mix(first.x, last.x, u) + 0.006, v), wrist.y - 0.008 + (0.03 + step) * Math.sqrt(Math.max(0, over)), mix(mix(wrist.z, z, 0.72), z, v));
+  }, m.steel, m.edge, { edge: "foot", bead: 0.0026, nu: 18, nv: 18, thick: 0.003 });
 
   /* the hips and legs */
   p("thigh_", turned({
@@ -157,7 +185,7 @@ export function fullPlate(m, src) {
 export function circlet(head, { gold, stone }) {
   const band = moulded(head, {
     z: -0.01, from: -Math.PI, to: Math.PI, reach: 0.15, nu: 40, nv: 3, smooth: 3,
-    top: (u) => 1.757 + 0.004 * bump(mid(u), 0.08), bottom: (u) => 1.747 - 0.014 * bump(mid(u), 0.055), lift: () => 0.0035,
+    top: (u) => 1.753 + 0.003 * bump(mid(u), 0.1), bottom: (u) => 1.7445 - 0.012 * bump(mid(u), 0.05), lift: () => 0.0035,
   });
   const g = plate(band, { mat: gold, trim: gold, nu: 80, nv: 3, thick: 0.003, bead: 0.0016 });
   const s = new THREE.Mesh(new THREE.SphereGeometry(0.0048, 10, 8), stone);

@@ -300,14 +300,16 @@ export function shamshir({ steel, trim, grip }) {
   }
   const tube = (pts, r, m, seg = 24) => { const t = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(...p))), seg, r, 8), m); g.add(t); return t; };
   tube([[0, -0.085, 0.004], [0, -0.03, 0], [0, 0.03, 0], [0, 0.075, -0.002]], 0.0135, grip);
-  for (let i = 0; i < 6; i++) { const t = new THREE.Mesh(new THREE.TorusGeometry(0.0142, 0.0022, 5, 14), trim); t.rotation.x = Math.PI / 2 + 0.25; t.position.y = -0.055 + i * 0.022; g.add(t); }
+  // the grip is wrapped both ways, which leaves it covered in diamonds
+  for (const d of [1, -1]) tube(Array.from({ length: 41 }, (_, i) => { const t = i / 40, a = d * t * Math.PI * 9; return [Math.cos(a) * 0.0142, -0.082 + t * 0.142, Math.sin(a) * 0.0142 + 0.003 * (1 - t)]; }), 0.0014, trim, 120);
   // the guard: two scrolls, the front one sweeping down over the knuckles
   tube([[0, 0.075, 0], [0, 0.083, 0.05], [0, 0.07, 0.085], [0, 0.03, 0.09], [0, -0.03, 0.075], [0, -0.075, 0.045], [0, -0.092, 0.012]], 0.0052, trim, 40);
   tube([[0, 0.075, 0], [0, 0.085, -0.045], [0, 0.105, -0.075], [0, 0.125, -0.062], [0, 0.118, -0.045]], 0.0056, trim, 30);
   const boss = new THREE.Mesh(new THREE.SphereGeometry(0.021, 14, 10), trim);
   boss.position.y = 0.077; boss.scale.set(0.8, 0.8, 1.15); g.add(boss);
-  const pommel = new THREE.Mesh(new THREE.SphereGeometry(0.02, 14, 10), trim);
-  pommel.position.set(0, -0.097, 0.006); pommel.scale.y = 1.3; g.add(pommel);
+  // the pommel: a closed bud
+  const pommel = new THREE.Mesh(new THREE.LatheGeometry([[0.001, -0.05], [0.007, -0.04], [0.019, -0.018], [0.021, -0.004], [0.013, 0.008], [0.017, 0.014], [0.012, 0.02]].map(([a, b]) => new THREE.Vector2(a, b)), 14), trim);
+  pommel.position.set(0, -0.092, 0.006); g.add(pommel);
   return g;
 }
 

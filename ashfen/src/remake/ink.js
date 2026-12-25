@@ -35,6 +35,7 @@ const KIND = { cloth: 0, skin: 1, metal: 2, hair: 3 };
    o.dye        { cloth, leather, metal } recolours the outfit sheet, which
                 is painted green cloth, brown leather and grey metal
    o.gild       a mask from chasing(): white takes o.gilt instead of o.color
+   o.washed     the mesh carries its own shading in a colour attribute
    o.lining     colour of the back faces, for capes
    o.lit        metal only: shade it like blue steel in a watercolour, lit from
                 the upper left of the picture, instead of by its reflections */
@@ -47,6 +48,7 @@ export function inkMaterial(o) {
     metalness: 0,
     side: o.side ?? THREE.DoubleSide,
     alphaTest: o.alphaTest ?? 0,
+    vertexColors: !!o.washed,
     emissive: o.emissive ?? 0x000000,
   });
   if (o.normalScale) m.normalScale.setScalar(o.normalScale);
@@ -155,7 +157,7 @@ export function inkMaterial(o) {
           c = mix(c, lit*1.35, hot);
           #if INK_KIND == 1
             float edge = smoothstep(.04,.14,lb)*(1.-smoothstep(.2,.62,lb));
-            c = mix(c, alb*vec3(.66,.26,.20), edge*.45);
+            c = mix(c, alb*vec3(.72,.34,.24), edge*.45);
           #endif
           // hatching, only in the band just inside the shadow
           float band = (1.-smoothstep(.12,.5,lb)) * smoothstep(-.02,.05,lb);
