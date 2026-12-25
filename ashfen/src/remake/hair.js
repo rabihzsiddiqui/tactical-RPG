@@ -143,10 +143,10 @@ function style(seed, collar, face) {
       add({ s, bunch, out: out + any(-0.09, 0.09), back, layer: 0.8 + row * 0.04 + rnd() * 0.05, end: end + cut + (bunch - 1) * 0.018 - eased(0.2, 1, back) * 0.018, lift: mix(0.2, 0.75, row / 4) * mix(1, 0.6, eased(-0.5, 0.3, back)) * any(0.8, 1.2), rise: row * 0.16, sweep: 0.5, weight: any(0.1, 0.14), drift: any(0.03, 0.07) * eased(-0.7, 0, back), flick: any(0, 0.25), wide: any(0.01, 0.017), stray: 0.15 });
     }
     // his bangs, from the hairline: straight up off the brow, over in an arch, and down. They cross the ends of
-    // the circlet and go back over the ear, but for one or two that fall loose before it
+    // the circlet and go back over the ear, but for two on his left that fall loose before it
     const n = s < 0 ? 16 : 11;
     for (let i = 0; i < n; i++) {
-      const u = i / (n - 1), out = mix(0.02, 0.7, u), back = -Math.acos(min(1, 0.6 / cos(from(s, out, -1)))), loose = s > 0 ? i === 3 || i === 6 : i === 8;
+      const u = i / (n - 1), out = mix(0.02, 0.7, u), back = -Math.acos(min(1, 0.6 / cos(from(s, out, -1)))), loose = s > 0 && (i === 3 || i === 6);
       add({ s, out, back: back + any(0, 0.08), layer: any(0.92, 1), end: loose ? any(1.61, 1.69) : any(1.55, 1.61), lift: any(0.5, 0.7), rise: mix(1.4, 0.5, u) * any(0.85, 1.15), sweep: loose ? -0.2 : 0.1, weight: any(0.13, 0.16), drift: loose ? 0 : 0.03, flick: any(0, 0.08), wide: loose ? any(0.003, 0.006) : any(0.009, 0.014), frame: mix(0.07, 0.045, u), tuck: !loose, stray: 0.1 });
     }
     // and in front of those, some that turn over sooner and come down slantwise, off the parting and over the corner of his forehead

@@ -12,22 +12,30 @@ import * as THREE from "three";
 const STEP = 1 / 90, ITER = 5, DRAG = 0.962, GRAVITY = -9.8;
 const TOP = 3.2 * STEP;   // the fastest a thread may travel, metres a step: heavy cloth, not silk
 
+const turn = new THREE.Quaternion();
 const a = new THREE.Vector3(), b = new THREE.Vector3(), p = new THREE.Vector3(), d = new THREE.Vector3();
 
 export class Cloth {
   /* rest: rows of Vector3, in the figure's own space in its bind pose; row
-     0 is pinned. bones: per column, the bone that holds its pin.
+     0 is pinned. bones: per column, the bone that holds its pin, or several
+     that share it: [[bone, how much], ...]
      capsules: [boneA, boneB, radius] or [boneA, boneB, radius, extend]
-     back: { bone, gap }, for a cape: a wall down the wearer's back that the
-     sheet may not pass, so it can never slip through to the front */
+     back: [[bone, gap], ...] for a cape, from the hips up to the neck: how far
+     off each the wearer's back is, armour and all. The sheet lies on that and
+     never passes it. It bends as he does: a flat wall behind his hips, when
+     he bowed, held the cape out from his shoulders like the lid of a box */
   constructor({ rest, bones, capsules, material, back = null, closed = false, wind = 1, scale = 1 }) {
     this.rows = rest.length; this.cols = rest[0].length;
     this.capsules = capsules.map(([A, B, r, ext = 0]) => ({ A, B, r: r * scale, ext, a: new THREE.Vector3(), b: new THREE.Vector3() }));
     this.wind = wind; this.time = 0; this.left = 0;
+    this.rush = 0;   // the wind of his own dash, 0 to 1. It dies down over half a second, so a cape still flies while he holds the blow
     /* which way it blows. The figure sets this to come from in front of it,
        so a cape streams out behind whoever is wearing it. */
     this.blow = new THREE.Vector3(1, 0, 0);
-    if (back) this.back = { ...back, fwd: new THREE.Vector3(0, 0, 1).applyQuaternion(back.bone.getWorldQuaternion(new THREE.Quaternion()).invert()), n: new THREE.Vector3(), at: new THREE.Vector3(), q: new THREE.Quaternion() };
+    if (back) {
+      this.back = back.map(([bone, gap]) => ({ bone, gap: gap * scale, fwd: new THREE.Vector3(0, 0, -1).applyQuaternion(bone.getWorldQuaternion(turn).invert()), n: new THREE.Vector3(), at: new THREE.Vector3() }));
+      this.level = new THREE.Vector3(); this.go = new THREE.Vector3();   // straight back from him, and how he is moving, a step
+    }
     const n = this.rows * this.cols;
     this.pos = new Float32Array(n * 3);
     this.old = new Float32Array(n * 3);
@@ -35,7 +43,7 @@ export class Cloth {
     rest.forEach((row, r) => row.forEach((v, c) => {
       const i = (r * this.cols + c) * 3;
       this.pos.set([v.x, v.y, v.z], i);
-      if (r === 0) this.pins.push({ bone: bones[c], local: bones[c].worldToLocal(v.clone()), world: new THREE.Vector3() });
+      if (r === 0) this.pins.push({ holds: (Array.isArray(bones[c]) ? bones[c] : [[bones[c], 1]]).map(([bone, k]) => ({ bone, k, local: bone.worldToLocal(v.clone()) })), world: new THREE.Vector3() });
     }));
     this.old.set(this.pos);
     this.links = [];
@@ -43,6 +51,12 @@ export class Cloth {
       const i = r1 * this.cols + c1, j = r2 * this.cols + c2;
       this.links.push([i * 3, j * 3, rest[r1][c1].distanceTo(rest[r2][c2]) * scale, k]);
     };
+    // how long the thread above each point is, and how far that leaves the point from its pin
+    this.hang = new Float32Array(n); this.far = new Float32Array(n);
+    for (let r = 1; r < this.rows; r++) for (let c = 0; c < this.cols; c++) {
+      const i = r * this.cols + c;
+      this.hang[i] = rest[r][c].distanceTo(rest[r - 1][c]) * scale; this.far[i] = this.far[i - this.cols] + this.hang[i];
+    }
     const wrap = (c) => (closed ? c % this.cols : c);
     for (let r = 0; r < this.rows; r++) for (let c = 0; c < this.cols; c++) {
       if (r + 1 < this.rows) link(r, c, r + 1, c, 1);
@@ -90,12 +104,20 @@ export class Cloth {
   readBones() {
     this.centre = this.centre || new THREE.Vector3();
     this.centre.set(0, 0, 0);
-    for (const q of this.pins) { q.world.copy(q.local).applyMatrix4(q.bone.matrixWorld); this.centre.add(q.world); }
+    for (const q of this.pins) {
+      q.world.set(0, 0, 0);
+      for (const { bone, k, local } of q.holds) q.world.addScaledVector(a.copy(local).applyMatrix4(bone.matrixWorld), k);
+      this.centre.add(q.world);
+    }
     this.centre.divideScalar(this.pins.length);
     if (this.back) {
-      const k = this.back;
-      k.n.copy(k.fwd).applyQuaternion(k.bone.getWorldQuaternion(k.q)).setY(0).normalize().negate();
-      k.at.setFromMatrixPosition(k.bone.matrixWorld);
+      this.back.forEach((k, i) => {
+        k.at.setFromMatrixPosition(k.bone.matrixWorld);
+        // the last is his neck, which turns with his head. His back does not
+        if (i && i === this.back.length - 1) k.n.copy(this.back[i - 1].n);
+        else k.n.copy(k.fwd).applyQuaternion(k.bone.getWorldQuaternion(turn)).normalize();
+      });
+      this.level.copy(this.back[0].n).setY(0).normalize();   // below the hips it hangs, however far he leans
     }
     for (const k of this.capsules) {
       k.a.setFromMatrixPosition(k.A.matrixWorld);
@@ -107,18 +129,23 @@ export class Cloth {
   substep() {
     const { pos, old, cols } = this;
     this.time += STEP;
-    const t = this.time, g = GRAVITY * STEP * STEP;
+    const t = this.time, g = GRAVITY * (this.back ? 1.7 : 1) * STEP * STEP;   // a cape is lined, and falls like it
     const gust = (0.55 + 0.45 * Math.sin(t * 0.9) * Math.sin(t * 0.37 + 1)) * this.wind * 1.5 * STEP * STEP;
+    const rush = this.rush * 26 * STEP * STEP;
     for (let i = cols * 3; i < pos.length; i += 3) {
       const wob = Math.sin(t * 2.3 + pos[i] * 5 + pos[i + 1] * 3);
       let vx = pos[i] - old[i], vy = pos[i + 1] - old[i + 1], vz = pos[i + 2] - old[i + 2];
       const slow = DRAG * Math.min(1, TOP / (Math.hypot(vx, vy, vz) || 1));
       vx *= slow; vy *= slow; vz *= slow;
+      if (this.back) {   // when he pulls up short his cape does not run on into his back: the air between holds it off
+        const into = (this.go.x - vx) * this.level.x + (this.go.z - vz) * this.level.z;
+        if (into > 0) { vx += this.level.x * into * 0.3; vz += this.level.z * into * 0.3; }
+      }
       old[i] = pos[i]; old[i + 1] = pos[i + 1]; old[i + 2] = pos[i + 2];
-      const f = gust * (1.6 + wob * 1.3), s = gust * wob * 0.9;
+      const f = gust * (1.6 + wob * 1.3) + rush * (1 + wob * 0.25), s = gust * wob * 0.9 + rush * wob * 0.2;
       pos[i] += vx + f * this.blow.x + s * this.blow.z;
       pos[i + 1] += vy + g;
-      pos[i + 2] += vz + f * this.blow.z + s * this.blow.x;
+      pos[i + 2] += vz + f * this.blow.z - s * this.blow.x;
     }
     for (let it = 0; it < ITER; it++) {
       for (let c = 0; c < cols; c++) { const w = this.pins[c].world, i = c * 3; pos[i] = w.x; pos[i + 1] = w.y; pos[i + 2] = w.z; }
@@ -141,20 +168,64 @@ export class Cloth {
           const m = a.length();
           if (m < k.r) {
             a.multiplyScalar(k.r / (m || 1e-6)).add(b);
-            pos[i] = a.x; pos[i + 1] = a.y; pos[i + 2] = a.z;
+            this.shove(i, a.x - pos[i], a.y - pos[i + 1], a.z - pos[i + 2]);
           }
         }
       }
       if (this.back) {
-        const { n, at, gap } = this.back;
-        for (let i = cols * 3; i < pos.length; i += 3) {
-          const u = Math.abs(((i / 3) % cols) / (cols - 1) * 2 - 1);
-          const want = gap - Math.max(0, u - 0.55) * 0.3;     // the edges may wrap a little round the sides
-          const s = (pos[i] - at.x) * n.x + (pos[i + 2] - at.z) * n.z;
-          if (s < want) { pos[i] += n.x * (want - s); pos[i + 2] += n.z * (want - s); }
-        }
+        this.taut();
+        this.lean();
       }
       for (let i = cols * 3 + 1; i < pos.length; i += 3) if (pos[i] < 0.03) pos[i] = 0.03;
+    }
+  }
+
+  /* moves a point out of something, and stops it dead against it. Being
+     pushed must not count as speed, or he would kick his own cape into the
+     air, and it must not go on pressing in, or it would crawl up his back */
+  shove(i, x, y, z) {
+    const { pos, old } = this, l = Math.hypot(x, y, z) || 1e-6;
+    pos[i] += x; pos[i + 1] += y; pos[i + 2] += z;
+    const v = ((pos[i] - old[i]) * x + (pos[i + 1] - old[i + 1]) * y + (pos[i + 2] - old[i + 2]) * z) / (l * l);
+    old[i] += x * v; old[i + 1] += y * v; old[i + 2] += z * v;
+  }
+
+  /* threads do not stretch. Pulling two points together a little at a time
+     lets the top ones grow under the weight of all the rest, so each point is
+     also brought to within reach of the one above, and of its pin */
+  taut() {
+    const { pos, cols, hang, far } = this;
+    for (let k = cols; k < hang.length; k++) for (const [o, most] of [[(k % cols) * 3, far[k] * 1.01], [(k - cols) * 3, hang[k] * 1.04]]) {
+      const i = k * 3, dx = pos[i] - pos[o], dy = pos[i + 1] - pos[o + 1], dz = pos[i + 2] - pos[o + 2], len = Math.hypot(dx, dy, dz);
+      if (len <= most) continue;
+      const f = most / len;
+      pos[i] = pos[o] + dx * f; pos[i + 1] = pos[o + 1] + dy * f; pos[i + 2] = pos[o + 2] + dz * f;
+    }
+  }
+
+  /* lays the sheet on his back: each point is measured off the nearest place
+     on his spine, straight out from it */
+  lean() {
+    const { pos, cols, back, level } = this;
+    for (let i = cols * 3; i < pos.length; i += 3) {
+      p.set(pos[i], pos[i + 1], pos[i + 2]);
+      let near = Infinity, k = 0, t = 0;
+      for (let q = 0; q + 1 < back.length; q++) {
+        d.subVectors(back[q + 1].at, back[q].at);
+        const u = Math.min(1, Math.max(0, a.subVectors(p, back[q].at).dot(d) / d.lengthSq())), m = a.addScaledVector(d, -u).lengthSq();
+        if (m < near) { near = m; k = q; t = u; }
+      }
+      const A = back[k], B = back[k + 1];
+      b.lerpVectors(A.n, B.n, t);
+      if (k === 0 && t === 0) b.lerp(level, Math.min(1, Math.max(0, (A.at.y - p.y) / 0.15)));
+      b.normalize();
+      const u = Math.abs(((i / 3) % cols) / (cols - 1) * 2 - 1);
+      const want = A.gap + (B.gap - A.gap) * t - Math.max(0, u - 0.55) * 0.3;     // the edges may wrap a little round the sides
+      const s = a.lerpVectors(A.at, B.at, t).sub(p).dot(b) + want;
+      if (s > 0) this.shove(i, b.x * s, b.y * s, b.z * s);
+      // and however he drops or spins, it streams out behind him and not up over his head
+      const over = pos[i + 1] - (this.pins[(i / 3) % cols].world.y - 0.12 * this.far[i / 3]);
+      if (over > 0) this.shove(i, 0, -over, 0);
     }
   }
 
@@ -162,11 +233,18 @@ export class Cloth {
     this.readBones();
     // a cut or a teleport is not wind: carry the whole sheet with the pins
     const jump = Math.hypot(this.pos[0] - this.pins[0].world.x, this.pos[1] - this.pins[0].world.y, this.pos[2] - this.pins[0].world.z);
-    if (jump > 0.8) { this.settle(60); this.was = null; return; }
+    if (jump > 0.8) { this.rush = 0; this.settle(60); this.was = null; return; }
     /* half of any dash is taken by the sheet as a whole and only the rest
        is felt as wind, or a sprint would throw a cape over its owner's head */
     if (this.was) {
-      a.subVectors(this.centre, this.was).multiplyScalar(0.62);
+      a.subVectors(this.centre, this.was);
+      if (this.back) {
+        this.go.copy(a).multiplyScalar(0.38 * STEP / Math.max(STEP, dt));
+        const speed = -(a.x * this.blow.x + a.z * this.blow.z) / Math.max(STEP, dt);
+        this.rush = Math.max(this.rush * Math.exp(-dt * 2.6), Math.min(1, Math.max(0, speed - 2) / 5));
+      }
+      a.multiplyScalar(0.62);
+      if (this.back && a.y < 0) a.y *= 1.5;   // it drops with him, or it would land after he does and in a heap
       for (let i = this.cols * 3; i < this.pos.length; i += 3) for (const q of [this.pos, this.old]) { q[i] += a.x; q[i + 1] += a.y; q[i + 2] += a.z; }
     } else this.was = new THREE.Vector3();
     this.was.copy(this.centre);
@@ -175,8 +253,17 @@ export class Cloth {
     this.write();
   }
 
+  /* what is drawn has its creases eased, twice over. The points themselves stay where they are */
   write() {
-    this.attr.array.set(this.pos);
+    const { rows, cols } = this, out = this.attr.array;
+    out.set(this.pos);
+    if (this.back) for (let pass = 0; pass < 2; pass++) for (let r = 1; r < rows; r++) for (let c = 0; c < cols; c++) {
+      const i = (r * cols + c) * 3, side = c > 0 && c + 1 < cols, deep = r + 1 < rows;
+      for (let q = i; q < i + 3; q++) {
+        const across = side ? (out[q - 3] + out[q + 3]) / 2 : out[q], down = deep ? (out[q - cols * 3] + out[q + cols * 3]) / 2 : out[q];
+        out[q] = out[q] * 0.4 + (side && deep ? (across + down) / 2 : side ? across : down) * 0.6;
+      }
+    }
     this.attr.needsUpdate = true;
     this.mesh.geometry.computeVertexNormals();
   }

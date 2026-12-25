@@ -357,6 +357,16 @@ function cut(m, keep) {
   m.geometry = g;
 }
 
+/* what holds the top edge of a cape: his collarbones at the ends, his spine in
+   the middle, and between those both, so that it is not torn apart when he
+   lifts an arm */
+const shoulderLine = (b, cols) => Array.from({ length: cols }, (_, c) => {
+  const u = 1 - (c / (cols - 1)) * 2, k = THREE.MathUtils.smoothstep(Math.abs(u), 0.1, 1);
+  return [[u > 0 ? b.clavicle_l : b.clavicle_r, k], [b.spine_03, 1 - k]];
+});
+/* his back, for a cape to lie on: how far off his hips, his waist and so on up to his neck */
+const spine = (b, gaps) => ["pelvis", "spine_01", "spine_02", "spine_03", "neck_01"].map((k, i) => [b[k], gaps[i]]);
+
 /* a cape's rest shape: a fan from the shoulder line, wider at the hem */
 function capeRest({ cols, rows, half, top, len, flare, z = -0.15, curve = 0.06 }) {
   const rest = [];
@@ -450,10 +460,9 @@ const WARDROBE = {
 
       const lining = 0x8a1626, blue = { field: "#2b4279", field2: "#1f3160", band: "rgba(14,24,70,0.45)", sprigs: false };
       const shoulders = 15;
-      const pin = (c) => (c < 4 ? bones.clavicle_l : c > shoulders - 5 ? bones.clavicle_r : bones.spine_03);
       f.cloths.push(new Cloth({
         rest: capeRest({ cols: shoulders, rows: 19, half: 0.205, top: 1.455, len: 1.3, flare: 0.95, z: -0.165 }),
-        bones: Array.from({ length: shoulders }, (_, c) => pin(c)), capsules: limbs(bones, 1.1), back: { bone: bones.pelvis, gap: 0.19 }, wind: 1.5, scale: 1.03,
+        bones: shoulderLine(bones, shoulders), capsules: limbs(bones, 1.1), back: spine(bones, [0.18, 0.165, 0.17, 0.175, 0.16]), wind: 1.5, scale: 1.03,
         material: ink({ kind: "cloth", map: brocade({ ...blue, seed: 11, deep: 30 }), lining }),
       }));
       // the skirt under the hip plates, open in front, and the tabard that hangs in the gap
@@ -502,10 +511,9 @@ const WARDROBE = {
       f.bolt("Head", warHelm({ mat: dark, trim: brass, bone, glow: f.coal }), 0, 1.632, 0.0);
       f.bolt("spine_03", new THREE.Mesh(fur({ y: 1.53, r0: 0.085, r1: 0.2 }), ink({ kind: "hair", color: 0x4a3a34, shade: 0x2a2028 })), 0, 0, 0);
       const shoulders = 13;
-      const pin = (c) => (c < 3 ? bones.clavicle_l : c > shoulders - 4 ? bones.clavicle_r : bones.spine_03);
       f.cloths.push(new Cloth({
         rest: capeRest({ cols: shoulders, rows: 17, half: 0.18, top: 1.44, len: 1.22, flare: 1.1, z: -0.17 }),
-        bones: Array.from({ length: shoulders }, (_, c) => pin(c)), capsules: limbs(bones, 1.15), back: { bone: bones.pelvis, gap: 0.16 }, wind: 1.3, scale: 1.14,
+        bones: shoulderLine(bones, shoulders), capsules: limbs(bones, 1.15), back: spine(bones, [0.17, 0.17, 0.17, 0.17, 0.16]), wind: 1.3, scale: 1.14,
         material: ink({ kind: "cloth", map: brocade({ field: "#4a0c12", field2: "#1c0508", torn: 13, sides: false, seed: 23 }), alphaTest: 0.5, lining: 0x1d0a0c }),
       }));
       f.cloths.push(new Cloth({
