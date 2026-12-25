@@ -29,7 +29,7 @@ if it cannot keep up.
 | `armour.js` | plate, helm, sword and axe, built from code and moulded to the body |
 | `fullplate.js` | Kaelen's harness and circlet, after his character sheet |
 | `face.js` | his head, sculpted from solid forms after the sheet, once for each expression in `MOODS`. Only colour is painted on it; its lines come from `paint.js` |
-| `hair.js` | collar-length hair blown back, built lock by lock |
+| `hair.js` | collar-length hair: each lock is grown from the scalp, then sways and streams as a small chain |
 | `cloth.js` | capes and coat skirts |
 | `ornament.js` | the gilt scrollwork on armour, cloth, floor and HUD |
 | `keep.js`, `backdrop.js`, `fx.js` | the ruined keep, the sky and city, flames, sparks, afterimages and lightning |

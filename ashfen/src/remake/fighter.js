@@ -12,7 +12,7 @@ import { inkMaterial } from "./ink.js";
 import { Cloth } from "./cloth.js";
 import { brocade, chasing, gilding, crest, scroll } from "./ornament.js";
 import { fullPlate, circlet } from "./fullplate.js";
-import { tousled } from "./hair.js";
+import { Hair, cap } from "./hair.js";
 import { carve, neck } from "./face.js";
 import { harness, pauldron, warHelm, fur, shamshir, greatAxe } from "./armour.js";
 
@@ -273,6 +273,7 @@ export class Fighter {
     next.play();
     if (this.now && this.now !== next) next.crossFadeFrom(this.now, fade, false);
     this.now = next;
+    if (this.hair) this.hair.gustTo = 0;
     this.twistWas = this.twist;
     this.twistTo = this.twists[name];
     return ((clip.duration - from) / speed) * 1000;
@@ -284,8 +285,8 @@ export class Fighter {
   }
   /* the moment before a critical blow: eyes down, the weapon coming up, and
      then, RISE seconds on, the look he gives the enemy over it */
-  gather() { this.play("Brace", { fade: 0 }); this.mood("lowered"); this.lift = 1; this.bow = this.bowTo = 0.3; }
-  glare() { this.mood("fierce"); this.bowTo = 0.06; }
+  gather() { this.play("Brace", { fade: 0 }); this.mood("lowered"); if (this.hair) this.hair.gustTo = 0.25; this.lift = 1; this.bow = this.bowTo = 0.3; }
+  glare() { this.mood("fierce"); if (this.hair) this.hair.gustTo = 1; this.bowTo = 0.06; }
   idle(fade = 0.3) { this.mood("calm"); this.bowTo = 0; this.play(this.restless, { fade, loop: true, speed: 0.8 }); }
 
   flash(r, g, b) { for (const m of this.mats) m.userData.flash.value.setRGB(r, g, b); }
@@ -441,7 +442,9 @@ const WARDROBE = {
       const { head, face } = carve({ at, skin: "#cb9f79", ink: "#1a0f0d", make: (map, crease) => pale({ map, crease }) });
       f.rig.add(neck({ bones: [bones.neck_01, bones.Head], foot: bones.neck_01.getWorldPosition(V(0, 0, 0)), at, make: (map) => pale({ map }), skin: "#c89a73" }));
       f.bolt("Head", head);
-      f.bolt("Head", tousled({ mat: ink({ kind: "hair", color: 0x282226, shade: 0x352f48 }) }));
+      const dark = ink({ kind: "hair", color: 0x282226, shade: 0x352f48 });
+      f.bolt("Head", cap(dark));
+      f.cloths.push(f.hair = new Hair({ bone: bones.Head, material: dark }));
       f.bolt("Head", circlet(face, { gold: ink({ kind: "metal", lit: true, color: 0xb59a4e, gild: gilding((x, w, h) => {
         for (let i = -15; i <= 15; i++) for (const r of [1, 0.35]) { x.beginPath(); x.ellipse(w / 2 + i * w * 0.03, h * 0.5, w * 0.0155 * r, h * 0.36 * r, 0, 0, 7); x.stroke(); }
       }, 1024), gilt: 0x4a3a18 }) }));
