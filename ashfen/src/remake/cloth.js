@@ -26,11 +26,13 @@ export class Cloth {
      he bowed, held the cape out from his shoulders like the lid of a box
      quick: for the cape of someone who springs backward fast. It goes with him
      more as a whole, or it would be pressed against him and crumple up to his
-     waist, and the wind of the dash before that leaves it sooner */
-  constructor({ rest, bones, capsules, material, back = null, quick = false, closed = false, wind = 1, scale = 1 }) {
+     waist, and the wind of the dash before that leaves it sooner
+     low: for a tabard. A knee that comes up fast would toss it over his belt,
+     and it would hang there in a bunch, so it stays below that and falls fast */
+  constructor({ rest, bones, capsules, material, back = null, quick = false, low = false, closed = false, wind = 1, scale = 1 }) {
     this.rows = rest.length; this.cols = rest[0].length;
     this.capsules = capsules.map(([A, B, r, ext = 0]) => ({ A, B, r: r * scale, ext, a: new THREE.Vector3(), b: new THREE.Vector3() }));
-    this.wind = wind; this.quick = quick; this.carried = quick ? 0.88 : back ? 0.62 : 0.9; this.time = 0; this.left = 0;
+    this.wind = wind; this.quick = quick; this.low = low; this.carried = quick ? 0.98 : back ? 0.62 : 0.9; this.time = 0; this.left = 0;
     this.rush = 0;   // the wind of his own dash, 0 to 1. It dies down over half a second, so a cape still flies while he holds the blow
     /* which way it blows. The figure sets this to come from in front of it,
        so a cape streams out behind whoever is wearing it. */
@@ -132,7 +134,7 @@ export class Cloth {
   substep() {
     const { pos, old, cols } = this;
     this.time += STEP;
-    const t = this.time, g = GRAVITY * (this.back ? 1.7 : 1) * STEP * STEP;   // a cape is lined, and falls like it
+    const t = this.time, g = GRAVITY * (this.low ? 2.5 : this.back ? 1.7 : 1) * STEP * STEP;   // a cape is lined, and falls like it
     const gust = (0.55 + 0.45 * Math.sin(t * 0.9) * Math.sin(t * 0.37 + 1)) * this.wind * 1.5 * STEP * STEP;
     const rush = this.rush * 26 * STEP * STEP;
     for (let i = cols * 3; i < pos.length; i += 3) {
@@ -158,6 +160,10 @@ export class Cloth {
         const f = ((dist - len) / dist) * 0.5 * k;
         pos[i] += dx * f; pos[i + 1] += dy * f; pos[i + 2] += dz * f;
         pos[j] -= dx * f; pos[j + 1] -= dy * f; pos[j + 2] -= dz * f;
+      }
+      if (this.low) for (let i = cols * 3; i < pos.length; i += 3) {
+        const over = pos[i + 1] - this.pins[(i / 3) % cols].world.y;
+        if (over > 0) this.shove(i, 0, -over, 0);
       }
       for (const k of this.capsules) {
         d.subVectors(k.b, k.a);

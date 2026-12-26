@@ -80,7 +80,7 @@ export function createDuel(stage, onChange, rng = Math.random) {
     };
     hp.kaelen = unit("kaelen").hp; hp.garrick = unit("garrick").hp;
     pop.length = 0; busy = quiet = false; over = null; fx.endTrail(); fx.calm();
-    for (const [k, f] of Object.entries(fighters)) { f.root.position.set(home[k], 0, 0); f.flash(0, 0, 0); f.feet.push = null; f.fling.l.fill(0); f.fling.r.fill(0); f.mixer.stopAllAction(); f.idle(0); f.step(0.02); }
+    for (const [k, f] of Object.entries(fighters)) { f.root.position.set(home[k], 0, 0); f.flash(0, 0, 0); f.feet.push = null; f.pose = { on: 0 }; f.mixer.stopAllAction(); f.idle(0); f.step(0.02); }
     emit();
   };
 
@@ -222,24 +222,22 @@ export function createDuel(stage, onChange, rng = Math.random) {
     const risen = track([[T1, 0], [T2, 0.45], [T3, 0.85], [T5, 1]]);   // out of his bow, into the stance
     const back = b === (end[0].x * s > end[1].x * s ? 0 : 1);   // whether the leg that catches him is the one that stays behind
     const paths = [];
-    paths[a] = {   // straight from the push until he is caught, its toes just off the floor
-      x: track([[0, start[a].x], [T2, start[a].x], ahead(T2 + 50, 0.96), ahead(T3, 0.9), ahead(T3 + 80, 0.45), [T4, end[a].x - s * 0.1], [T5, end[a].x]]),
-      y: track([[0, start[a].y], [T2, start[a].y], [T2 + 50, 0.1], [T3, 0.1], [T3 + 80, 0.13], [T4, end[a].y], [T5, end[a].y]]),
-      tip: track([[0, 0], [T2, 0], [T2 + 60, -0.25], [T3, -0.2], [T4, back ? 0 : 0.35], [T5 - 60, 0]]),   // flat while it pushes, for he goes back off it and not over his toes
+    paths[a] = {   // straight from the push until he is caught, swinging up before him as he flies
+      x: track([[0, start[a].x], [T2, start[a].x], ahead(T2 + 50, 0.96), ahead(T2 + fly * 0.5, 0.92), ahead(T3, 0.9), ahead(T3 + 80, 0.55), [T4, end[a].x - s * 0.1], [T5, end[a].x]]),
+      y: track([[0, start[a].y], [T2, start[a].y], [T2 + fly * 0.5, 0.6], [T3, 0.48], [T4, end[a].y], [T5, end[a].y]]),
+      tip: track([[0, 0], [T2, 0], [T2 + fly * 0.5, -1.15], [T3, -1], [T4, back ? 0 : 0.2], [T5 - 60, 0]]),   // square to the shin all the way
       like: track([[T2, 0], [T2 + 80, 1]]),
     };
     paths[b] = {   // forward, with the knee up, and down again under him
-      x: track([[0, start[b].x], ahead(T1, -0.5), ahead(T2, 0.2), ahead(T2 + fly * 0.45, 0.38), [T3, end[b].x + (back ? -0.2 : 0) * s], [T4, end[b].x + (back ? -0.08 : 0) * s], [T5, end[b].x]]),
-      y: track([[0, start[b].y], [T1, 0.14], [T2, 0.3], [T2 + fly * 0.45, 0.32], [T3, end[b].y], [T5, end[b].y]]),
-      tip: track([[0, 0], [T1, 0.5], [T2, 0.15], [T2 + fly * 0.45, 0], [T3, 0.12], [T3 + 90, 0], [T5, 0]]),
+      x: track([[0, start[b].x], ahead(T1, -0.5), ahead(T2, 0.15), ahead(T2 + fly * 0.5, 0.27), [T3, end[b].x + (back ? -0.2 : 0) * s], [T4, end[b].x + (back ? -0.08 : 0) * s], [T5, end[b].x]]),
+      y: track([[0, start[b].y], [T1, 0.14], [T2, 0.32], [T2 + fly * 0.5, 0.42], [T3, end[b].y], [T5, end[b].y]]),
+      tip: track([[0, 0], [T1, 0.5], [T2, 0.4], [T2 + fly * 0.5, 0.3], [T3, 0.12], [T3 + 90, 0], [T5, 0]]),
       like: track([[0, 0], [T2, 1]]),
     };
     const knee = track([[0, 0], [T1, 1.5], [T4, 1.5], [T5, 0]]);
-    // his arms go out to balance him in the air, the free one before him and the sword behind, and come down as he does
-    const arm = (...most) => most.map((m) => track([[0, 0], [T1, m * 0.15], [T2, m * 0.9], [T2 + fly * 0.5, m], [T3, m * 0.8], [T4, m * 0.15], [T5, 0]]));
-    const arms = { l: arm(1.1, 0.45, 0.15, 0), r: arm(-1, 0.6, 0, -0.7) };
-    // the blade comes round to the front again wide of him, or it would go through the floor
-    arms.r[1] = track([[0, 0], [T1, 0.1], [T2, 0.55], [T3, 0.95], [T4, 0.4], [T5, 0]]); arms.r[2] = track([[T2, 0], [T3, 0.35], [T4, 0.4], [T5, 0]]);
+    // his arms balance him: the empty one straight out before him, the other drawn back and bent, with the blade held level past his hip
+    const hold = track([[T1 * 0.5, 0], [T2 + 30, 1], [T3 + 20, 1], [T5, 0]]);
+    f.pose = { on: 0, l: { upper: [0.18, -0.16, 1], fore: [0.02, -0.02, 1], thumb: [-0.5, 1, 0] }, r: { upper: [0.45, -0.3, -1], fore: [0.12, -1, -0.25], blade: [0.12, -0.16, 1], edge: [0, -1, 0] } };
 
     const turned = T1 + kick * 0.5;   // out of the blow by then. Any sooner and he would spin out of his cape
     f.play("NinjaJump_Land", { fade: turned / 1000, from: 0.1, speed: 0.12 });
@@ -262,7 +260,7 @@ export function createDuel(stage, onChange, rng = Math.random) {
       const t = all * T5;
       while (once.length && t >= once[0][0]) once.shift()[1]();
       push.hip.set(hipX(t), hipY(t), lerp(from.z, stood.z, all));
-      push.lean = lean(t); push.knee = knee(t); for (const side of ["l", "r"]) arms[side].forEach((way, i) => { f.fling[side][i] = way(t); });
+      push.lean = lean(t); push.knee = knee(t); f.pose.on = hold(t);
       paths.forEach((p, i) => {
         push.like[i] = p.like(t); push.tip[i] = p.tip(t);
         prints[i].set(p.x(t), p.y(t), lerp(start[i].z, end[i].z, push.like[i]));

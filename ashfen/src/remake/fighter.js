@@ -39,7 +39,7 @@ export async function loadWardrobe(onProgress = () => {}) {
 
 const UP = new THREE.Vector3(0, 1, 0), face = new THREE.Vector3(), aim = new THREE.Vector3(), still = new THREE.Quaternion();
 const qp = new THREE.Quaternion(), qh = new THREE.Quaternion(), turn = new THREE.Quaternion();
-const ONE = new THREE.Vector3(1, 1, 1), spot = new THREE.Vector3(), size = new THREE.Vector3();
+const shape = new THREE.Matrix4(), ONE = new THREE.Vector3(1, 1, 1), spot = new THREE.Vector3(), size = new THREE.Vector3();
 
 /* the clips that carry a blade at an enemy; see whet() */
 const BLOWS = ["Sword_Regular_A", "Sword_Regular_C", "Dash_Cut", "Sword_Attack", "Sword_Block"];
@@ -142,8 +142,8 @@ export class Fighter {
     this.lift = 1;                   // how far the head is raised out of the clip's pose
     this.chin = W.chin ?? 0;
     this.bow = this.bowTo = 0;       // and how much lower than usual he then holds it
-    this.fling = { l: [0, 0, 0, 0], r: [0, 0, 0, 0] };   // how far each arm is swung ahead of where the clip has it, and out to the side, and how far its elbow and its wrist turn up, radians
-    this.flung = [];
+    this.pose = { on: 0 };           // where his arms go instead of where the clip has them; see hold()
+    this.held = [];
     this.aside = W.brace.turn ?? 0;  // or, before a critical blow, how far toward us
     this.idle(0);
     this.mixer.update(0.4);
@@ -227,6 +227,7 @@ export class Fighter {
     const along = new THREE.Vector3(0, Math.sin(lean), Math.cos(lean)), sharp = new THREE.Vector3(0, Math.cos(lean), -Math.sin(lean)).multiplyScalar(edge);
     weapon.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3().crossVectors(along, sharp), along, sharp));
     weapon.position.set(-0.031, 0.088, -0.004).addScaledVector(along, -at);
+    this.along = along;
     this.bones.hand_r.add(weapon);
   }
 
@@ -299,7 +300,7 @@ export class Fighter {
 
   step(dt) {
     this.feet.undo();
-    for (const [b, was] of this.flung.splice(0)) b.quaternion.copy(was);
+    for (const [b, was] of this.held.splice(0)) b.quaternion.copy(was);
     this.mixer.update(dt);
     const to = this.twistTo?.[Math.min(this.twistTo.length - 1, Math.round(this.now.time * 60))] ?? 0;
     this.twist = THREE.MathUtils.lerp(near(this.twistWas, to), to, this.now.getEffectiveWeight());
@@ -308,7 +309,7 @@ export class Fighter {
     this.lift += ((facing ? 1 : 0) - this.lift) * Math.min(1, dt * 7);
     this.bow += (this.bowTo - this.bow) * Math.min(1, dt * 26);
     this.gaze();
-    this.swing();
+    this.hold();
     this.poise();
     for (const c of this.cloths) { this.windward(c); c.step(dt); }
   }
@@ -341,22 +342,35 @@ export class Fighter {
     h.quaternion.copy(qp.invert().multiply(turn.multiply(qh)));
   }
 
-  /* arms are thrown about by a body that moves fast, more than the clips know */
-  swing() {
-    const by = (name, x, z) => {
-      const b = this.bones[name];
-      this.flung.push([b, b.quaternion.clone()]);
-      this.root.updateMatrixWorld(true);
-      b.parent.getWorldQuaternion(qp);
-      turn.setFromAxisAngle(face.set(0, 0, 1).applyQuaternion(this.root.quaternion), z);
-      turn.multiply(qh.setFromAxisAngle(face.set(1, 0, 0).applyQuaternion(this.root.quaternion), -x)).multiply(qp);
-      b.quaternion.premultiply(turn).premultiply(qp.invert());
-    };
+  /* puts his arms into a pose of their own, as far as pose.on says, from 0 to
+     1. For each arm the pose has the ways its upper arm and its forearm point,
+     and for the empty hand the way its thumb does, for the other the way the
+     blade does and its edge. All of them are [out to that side, up, ahead]. */
+  hold() {
+    const { on } = this.pose;
+    if (!on) return;
+    const { rig } = this, basis = (x, y) => new THREE.Quaternion().setFromRotationMatrix(shape.makeBasis(x, y, x.clone().cross(y)));
     for (const s of ["l", "r"]) {
-      const [ahead, out, bend, wrist] = this.fling[s];
-      if (ahead || out) by(`upperarm_${s}`, ahead, s === "l" ? out : -out);
-      if (bend) by(`lowerarm_${s}`, bend, 0);
-      if (wrist) by(`hand_${s}`, wrist, 0);
+      const p = this.pose[s];
+      const way = ([out, up, ahead]) => new THREE.Vector3(s === "l" ? out : -out, up, ahead).divide(rig.scale).normalize();   // as the rig has it before it is stretched
+      const off = (v, from) => v.clone().addScaledVector(from, -v.dot(from)).normalize();   // squared up with from
+      const upper = way(p.upper), fore = way(p.fore), hinge = upper.clone().cross(fore).normalize();   // an elbow only bends the one way
+      let hand;
+      if (p.blade) {   // arm() has how it lies in the fist
+        const along = way(p.blade), sharp = off(way(p.edge), along), lean = Math.atan2(this.along.y, this.along.z);
+        const y = along.clone().multiplyScalar(Math.sin(lean)).addScaledVector(sharp, Math.cos(lean)), z = along.multiplyScalar(Math.cos(lean)).addScaledVector(sharp, -Math.sin(lean));
+        hand = basis(y.clone().cross(z), y);
+      } else hand = basis(fore.clone().cross(off(way(p.thumb), fore)), fore);
+      // the forearm goes half the way round with the hand
+      const round = off(new THREE.Vector3(1, 0, 0).applyQuaternion(hand), fore), by = Math.atan2(hinge.clone().cross(round).dot(fore), hinge.dot(round)) / 2;
+      const to = [basis(hinge, upper), basis(hinge.clone().applyAxisAngle(fore, by), fore), hand];
+      ["upperarm", "lowerarm", "hand"].forEach((n, i) => {
+        const b = this.bones[`${n}_${s}`];
+        this.held.push([b, b.quaternion.clone()]);
+        rig.updateMatrixWorld(true);
+        qp.setFromRotationMatrix(shape.copy(rig.matrixWorld).invert().multiply(b.parent.matrixWorld));
+        b.quaternion.slerp(qp.invert().multiply(to[i]), on);
+      });
     }
   }
 
@@ -497,7 +511,7 @@ const WARDROBE = {
       const panel = ink({ kind: "cloth", map: brocade({ ...blue, w: 256, h: 512, seed: 9, deep: 7 }), lining: 0x141d3d });
       f.cloths.push(new Cloth({
         rest: Array.from({ length: 11 }, (_, r) => Array.from({ length: 7 }, (_, c) => V((c / 6 - 0.5) * 0.165, 1.035 - r * 0.036, 0.152 + r * 0.002 - Math.pow(c / 3 - 1, 2) * 0.018))),
-        bones: Array(7).fill(bones.pelvis), capsules: limbs(bones, 1.25), wind: 0.05, scale: 1.03, material: panel,
+        bones: Array(7).fill(bones.pelvis), capsules: limbs(bones, 1.25), low: true, wind: 0.05, scale: 1.03, material: panel,
       }));
       // the same panel again behind, seen when the cape lifts
       f.cloths.push(new Cloth({
