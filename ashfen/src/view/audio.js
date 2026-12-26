@@ -102,6 +102,16 @@ const SFX_FILES = {
   defeat: "/audio/defeat.wav",
 };
 
+/* the close-up on the face before a critical, which only the inked style
+   has (/?duel and /remake.html), so the original game never fetches these.
+   Two files and not one, so that the strike goes off with the bolt even if
+   the picture runs late. Both are mixed from recordings, see CREDITS.md in
+   public/remake, and cut to the timing of closeUp() in inked/moves.js. */
+const CRIT_FILES = {
+  critCharge: "/audio/Crit Charge.wav",
+  critLightning: "/audio/Crit Lightning.wav",
+};
+
 // four interchangeable takes for a plain (non-crit) landed hit, picked at
 // random each strike so normal attacks don't sound identical every time.
 const ATTACK_HIT_NAMES = ["attackHit1", "attackHit2", "attackHit3", "attackHit4"];
@@ -111,6 +121,7 @@ let musicGain = null;
 let sfxGain = null;
 const sfxBuffers = {};
 let sfxReady = null;
+let critReady = null;
 const musicBuffers = {}; // keyed by MUSIC_TRACKS name, each a decode promise
 let musicSource = null; // the currently-playing BufferSourceNode, if any
 let musicTrack = DEFAULT_MUSIC_TRACK;
@@ -137,29 +148,27 @@ function getContext() {
   return ctx;
 }
 
-function loadSfx(c) {
-  if (!sfxReady) {
-    sfxReady = Promise.all(
-      Object.entries(SFX_FILES).map(async ([name, url]) => {
-        /* per-file catch on purpose. These share one Promise.all, so without
-           it a single missing or undecodable asset rejects the lot: every
-           SFX goes quiet and unlockAudio never reaches its music start,
-           because it awaits this before playing anything. Swallowing the
-           failure costs one sound instead of all of them, and playSfx
-           already no-ops on a buffer that is not there. */
-        try {
-          const res = await fetch(url);
-          if (!res.ok) throw new Error(res.status + " for " + url);
-          const bytes = await res.arrayBuffer();
-          sfxBuffers[name] = await c.decodeAudioData(bytes);
-        } catch (err) {
-          console.warn("sfx failed to load:", name, err);
-        }
-      })
-    );
-  }
-  return sfxReady;
-}
+const decodeAll = (c, files) => Promise.all(
+  Object.entries(files).map(async ([name, url]) => {
+    /* per-file catch on purpose. These share one Promise.all, so without
+       it a single missing or undecodable asset rejects the lot: every
+       SFX goes quiet and unlockAudio never reaches its music start,
+       because it awaits this before playing anything. Swallowing the
+       failure costs one sound instead of all of them, and playSfx
+       already no-ops on a buffer that is not there. */
+    try {
+      const res = await fetch(url);
+      if (!res.ok) throw new Error(res.status + " for " + url);
+      const bytes = await res.arrayBuffer();
+      sfxBuffers[name] = await c.decodeAudioData(bytes);
+    } catch (err) {
+      console.warn("sfx failed to load:", name, err);
+    }
+  })
+);
+
+const loadSfx = (c) => (sfxReady ??= decodeAll(c, SFX_FILES));
+export const preloadCritical = () => (critReady ??= decodeAll(getContext(), CRIT_FILES));
 
 // gain defaults to 1 (the shared sfxGain level); pass a multiplier to trim
 // one sound's volume without touching every other SFX on the same bus.
@@ -201,6 +210,23 @@ export const playMenu = () => playSfx("menu");
 export const playDrag = () => playSfx("drag");
 export const playZoomIn = () => playSfx("zoomIn");
 export const playDefeat = () => playSfx("defeat");
+/* the buildup to that strike, which falls `lead` seconds from now. The file
+   ends on it, so this starts as far in as it has to. A fight that sees a
+   critical coming can start it before the close-up does: the close-up asks
+   for it again, and that does nothing while it is still building. */
+let chargedAt = 0;
+export function playCritCharge(lead) {
+  const buf = sfxBuffers.critCharge;
+  if (!ctx || !buf || ctx.currentTime < chargedAt) return;
+  chargedAt = ctx.currentTime + lead;
+  const src = ctx.createBufferSource(), swell = ctx.createGain();
+  src.buffer = buf;
+  swell.gain.setValueAtTime(0, ctx.currentTime);
+  swell.gain.linearRampToValueAtTime(1, ctx.currentTime + 0.05);
+  src.connect(swell).connect(sfxGain);
+  src.start(ctx.currentTime + Math.max(0, lead - buf.duration), Math.max(0, buf.duration - lead));
+}
+export const playCritLightning = () => playSfx("critLightning");
 
 /* the pause menu's volume sliders, both taking 0 to 1. Safe to call before
    the audio context exists: the level is remembered here and getContext

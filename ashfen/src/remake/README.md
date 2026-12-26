@@ -38,4 +38,4 @@ if it cannot keep up.
 | `ornament.js` | the gilt scrollwork on armour, cloth, floor and HUD |
 | `keep.js`, `backdrop.js`, `fx.js` | the ruined keep, the sky and city, flames, sparks, afterimages and lightning |
 
-Models and animation are credited in `public/remake/CREDITS.md`.
+Models, animation and the sound of a critical are credited in `public/remake/CREDITS.md`.

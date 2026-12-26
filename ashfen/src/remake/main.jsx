@@ -6,7 +6,7 @@ import { createRoot } from "react-dom/client";
 import "../index.css";
 import "./remake.css";
 import { WEAPONS } from "../core/data.js";
-import { unlockAudio, preloadAudio, playActionSelect } from "../view/audio.js";
+import { unlockAudio, preloadAudio, preloadCritical, playActionSelect } from "../view/audio.js";
 import { createStage } from "./stage.js";
 import { createDuel, SHOTS } from "./duel.js";
 import { scroll } from "./ornament.js";
@@ -82,7 +82,7 @@ function Remake() {
   }, []);
 
   const begin = () => {
-    preloadAudio(); unlockAudio(); playActionSelect();
+    preloadAudio(); preloadCritical(); unlockAudio(); playActionSelect();
     setBegun(true);
     stageRef.current.move(SHOTS.wide, 1700);
   };

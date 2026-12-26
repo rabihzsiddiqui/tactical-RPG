@@ -24,7 +24,7 @@ import {
 import {
   POST_VERT, POST_FRAG, TILE_VERT, TILE_FRAG, RING_FRAG, WATER_VERT, WATER_FRAG,
 } from "./shaders.js";
-import { tween, stepTweens, resetTweens, hitStop, easeOutCubic, easeInOutQuad } from "./anim.js";
+import { tween, stepTweens, resetTweens, hitStop, easeOutCubic, easeInOutQuad, AFTER_BLOW_MS, AFTER_CRIT_MS } from "./anim.js";
 import { createDirector } from "./camera.js";
 import { createAttackPlayer, CARRY } from "./attacks.js";
 import { createEffects } from "./effects.js";
@@ -911,7 +911,7 @@ export function mountScene({ mount, menuRef, forecastRef, hudRef, g, camRef, set
         const src = g.units.find((z) => z.id === events[i].srcId);
         const tgt = g.units.find((z) => z.id === events[i].tgtId);
         if (src && tgt && src !== tgt) { faceToward(src, tgt); faceToward(tgt, src); }
-        look?.attacks.begin();
+        look?.attacks.begin(events.slice(i, end));
       }
       if (end > i && director.enabled) {
         const first = events[i];
@@ -1028,7 +1028,7 @@ export function mountScene({ mount, menuRef, forecastRef, hudRef, g, camRef, set
         /* the recovery already sits between impact and here, so this is
            shorter than the old post-lunge pause and the pacing per strike
            comes out about the same */
-        await sleep(crit ? 240 : 100);
+        await sleep(crit ? AFTER_CRIT_MS : AFTER_BLOW_MS);
         break;
       }
       case "death": {

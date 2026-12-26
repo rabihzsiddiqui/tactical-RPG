@@ -220,7 +220,7 @@ export function buildBoard() {
   };
   /* the ground keeps its height while the rest of the land grows, see land in figure.js */
   const lie = [add(tops(), paint.ground), add(banks(), paint.wall), add(steps(), paint.step)];
-  board.userData.level = (s) => { for (const m of lie) m.scale.y = 1 / s; water.position.y = WATER / s; };
+  board.userData.level = (s) => { for (const m of [...lie, water]) m.scale.y = 1 / s; };
 
   const water = add(place(new THREE.PlaneGeometry(MW + FAR * 2, 1), { at: [0, WATER, RIVER - CZ], turn: [-Math.PI / 2, 0, 0] }), paint.water, { cast: false });
   water.renderOrder = -1;

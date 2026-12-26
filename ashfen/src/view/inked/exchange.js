@@ -17,7 +17,9 @@
    that changes on the way hangs off that one number. */
 
 import * as THREE from "three";
-import { tween, easeInOutQuad } from "../anim.js";
+import { RISE } from "../../remake/fighter.js";
+import { tween, easeInOutQuad, AFTER_BLOW_MS, AFTER_CRIT_MS } from "../anim.js";
+import { playCritCharge } from "../audio.js";
 import { LIFE, TILE, land } from "./figure.js";
 import { strike } from "./moves.js";
 import { climb, rise } from "./relief.js";
@@ -86,7 +88,7 @@ function approach(from, via, end, begin, stride, togo) {
 
 export function createExchange({ fx, isEnabled, onHit }) {
   const shot = { pos: V(0, 5, 10), at: V(0, 0, 0), fov: 30, roll: 0 };
-  let mix = 0, up = 0, shake = 0, time = 0, cutId = 0, pair = null, struck = new Set();
+  let mix = 0, up = 0, shake = 0, time = 0, cutId = 0, pair = null, struck = new Set(), coming = [];
   const target = V(0, 0, 0), jolt = V(0, 0, 0), spot = V(0, 0, 0);
 
   const move = (s, ms, ease = easeInOutQuad) => {
@@ -130,6 +132,9 @@ export function createExchange({ fx, isEnabled, onHit }) {
     if (who & 1) set(A, off(via) * TILE, near);
     if (who & 2) set(D, off(foe) * TILE, far);
   };
+
+  /* the moment before the first blow. If that is a critical, its buildup begins here */
+  const breath = () => { if (coming[0]?.crit) playCritCharge(SETTLE_MS / 1000 + RISE); return tween(SETTLE_MS, () => {}); };
 
   const director = {
     get enabled() { return isEnabled(); },
@@ -178,7 +183,7 @@ export function createExchange({ fx, isEnabled, onHit }) {
         cut(framed("wide", way));
         await tween(FALL_MS, (k) => { mix = plunge(k); land.spread(LIFE ** mix); build(smoothstep(k, 0.18, 0.95)); stand(); });
         shake = Math.max(shake, 0.45);
-        await tween(SETTLE_MS, () => {});
+        await breath();
         return;
       }
       const walk = approach(from, via, at.clone().addScaledVector(way, pair.near / (TILE * LIFE)), A.led, A.stride, slope ? LEFT / 2 : LEFT);
@@ -196,7 +201,7 @@ export function createExchange({ fx, isEnabled, onHit }) {
         if (f >= 1 && !landed) { landed = true; shake = Math.max(shake, 0.45); move(framed("wide", way), Math.max(300, last) + SETTLE_MS * 0.6); }
       });
       mix = 1; build(1); A.led = 0;
-      await tween(SETTLE_MS, () => {});
+      await breath();
     },
     async flyOut() {
       const { src, tgt, via, foe, both: [A, D] } = pair;
@@ -250,13 +255,15 @@ export function createExchange({ fx, isEnabled, onHit }) {
   return {
     director, cam,
     attacks: {
-      begin() { struck = new Set(); },
+      /* blows: the events of the exchange, in order */
+      begin(blows) { struck = new Set(); coming = blows.filter((e) => e.type === "strike"); },
       async play(src, tgt, { hit, crit, dead, onImpact }) {
         const again = struck.has(src.id);
         struck.add(src.id);
+        coming = coming.slice(1);
         const both = [src.view, tgt.view];
         for (const v of both) v.detail(true);       // with the cinematics off it is fought up on the map
-        await strike({ fx, cam }, src.view, tgt.view, { hit, crit, dead, again, onImpact });
+        await strike({ fx, cam }, src.view, tgt.view, { hit, crit, dead, again, next: coming[0]?.crit ? (crit ? AFTER_CRIT_MS : AFTER_BLOW_MS) / 1000 : null, onImpact });
         if (!pair) for (const v of both) v.detail(false);
       },
     },

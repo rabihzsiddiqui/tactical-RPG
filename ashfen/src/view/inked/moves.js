@@ -19,7 +19,7 @@ import * as THREE from "three";
 import { RISE } from "../../remake/fighter.js";
 import { track, tracks } from "../../remake/track.js";
 import { tween, hitStop, easeOutCubic, easeOutQuart, easeInOutQuad } from "../anim.js";
-import { playZoomIn } from "../audio.js";
+import { playCritCharge, playCritLightning } from "../audio.js";
 import { TILE, land } from "./figure.js";
 import { rise } from "./relief.js";
 
@@ -223,11 +223,12 @@ async function closeUp({ fx, cam }, line, A) {
   const shot = ([x, y, z], [ax, ay], fov, roll) => ({ pos: at(x, y, z), at: at(ax, ay), fov, roll: roll * right });
   f.gather(); f.step(0);
   f.point("Head", h);
-  playZoomIn();
+  playCritCharge(RISE);
   cam.cut(shot([1.5, -0.2, 1.3], [0.08, -0.08], 31, -0.1));
   cam.move(shot([1.4, -0.12, 1.2], [0.08, -0.03], 27, -0.07), RISE * 1000);
   await wait(RISE * 1000);
   f.glare();
+  playCritLightning();
   fx.lightning(f.point("Head", h).clone().setY(h.y + 0.07), S.bolt, GLARE / 1000 + 0.2, right);
   const [heel, tip] = f.reach.map((p) => f.blade.localToWorld(V(...p)));
   fx.glint(heel, tip, 0.2, S.trail, 1);
@@ -238,9 +239,11 @@ async function closeUp({ fx, cam }, line, A) {
 }
 
 /* One blow, from the first step to back where he stood. hit, crit and dead
-   say how it goes, again if he has already struck once in this exchange.
+   say how it goes, again if he has already struck once in this exchange,
+   and next is how long until the blow after this one, in seconds from the
+   end of it, if that is a critical: its buildup begins while they stand.
    onImpact runs at the frame of contact. */
-export async function strike(stage, A, D, { hit, crit, dead, again, onImpact }) {
+export async function strike(stage, A, D, { hit, crit, dead, again, next, onImpact }) {
   const { fx, cam } = stage, line = new Line(A, D), S = SWING[A.key], a = A.fighter, d = D.fighter;
   const near = crit && cam.live, sw = S[near ? "crit" : again ? "again" : "first"], { step } = line;
   const spot = line.len - sw.close, lead = 0.13, at = V(0, 0, 0);   // lead: the ribbon only draws the blow, not the windup
@@ -313,6 +316,7 @@ export async function strike(stage, A, D, { hit, crit, dead, again, onImpact }) 
   pitch(0, 260);
   await (S.back.light ? dashBack : springBack)(stage, line, A);
   A.shift.set(0, 0, 0);
+  if (next != null && cam.live) playCritCharge(0.15 + next + RISE);
   if (!dead) await wait(150);
   A.busy = false; D.busy = false;
 }
