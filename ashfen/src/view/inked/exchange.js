@@ -76,11 +76,11 @@ export function createExchange({ fx, isEnabled, ground, onHit }) {
     get mix() { return mix; },
     target,
     /* the ground between the camera and the two of them, for look.js to
-       clear of trees and walls. It is swept from the far side of the board
-       to just in front of them on the way down */
+       clear of trees and walls. It is swept from beyond the edge of the
+       board to just in front of them on the way down */
     between(out) {
       if (!pair) return out.set(0, 0, 1);
-      return out.set(pair.toward.x, pair.toward.z, pair.mid.dot(pair.toward) + lerp(16, 0.55, smoothstep(mix, 0.15, 0.8)));
+      return out.set(pair.toward.x, pair.toward.z, pair.mid.dot(pair.toward) + lerp(30, 0.55, smoothstep(mix, 0.1, 0.8)));
     },
     shake() {},                // the blows see to their own
     /* the player's unit is on the left whichever way the two of them stand,

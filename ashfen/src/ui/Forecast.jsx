@@ -203,8 +203,10 @@ const reach = (s) => (s ? s.dmg * (s.doubles ? 2 : 1) : 0);
    heal { a, d, heal }: healer, target and the amount; null to go.
    `boxRef` is the ref scene.js places. `into` is true while a cut-in is
    up, which is how a null `fc` after Attack or Heal knows the HUD has
-   taken over and it should drop out rather than fade. */
-export default function Forecast({ fc, boxRef, into, onAttack, onHeal, onCancel }) {
+   taken over and it should drop out rather than fade. `walks` is true when
+   the attacker has yet to walk over: the HUD comes a while after Attack
+   then, so this only fades, and the HUD opens on its own. */
+export default function Forecast({ fc, boxRef, into, walks, onAttack, onHeal, onCancel }) {
   /* the last pair shown, kept so the fade out has faces to fade. Units
      are stable objects, so a new pair is a new attacker or defender. */
   const [last, setLast] = useState(fc);
@@ -242,7 +244,7 @@ export default function Forecast({ fc, boxRef, into, onAttack, onHeal, onCancel 
       <Rule />
       <div className="flex" style={{ gap: 8 }}>
         <RuleBtn strong tabIndex={fc ? 0 : -1} on={() => {
-          if (boxRef.current) handOff(boxRef.current.getBoundingClientRect());
+          if (boxRef.current && !walks) handOff(boxRef.current.getBoundingClientRect());
           if (healing) onHeal(d.id); else onAttack(d.id);
         }}>{healing ? "Heal" : "Attack"}</RuleBtn>
         <RuleBtn tabIndex={fc ? 0 : -1} on={onCancel}>Back</RuleBtn>

@@ -381,7 +381,7 @@ export default function App() {
 
             {/* battle forecast, over the enemy it is about (scene.js places
                 it), and the battle HUD's starting box on Attack. See Forecast.jsx */}
-            <Forecast fc={fc} boxRef={forecastRef} into={!!g.cutIn}
+            <Forecast fc={fc} boxRef={forecastRef} into={!!g.cutIn} walks={!!g.forecast?.from}
               onAttack={api.confirmAttack} onHeal={api.confirmHeal} onCancel={api.cancelForecast} />
 
             {/* battle HUD: sits along the bottom edge of the canvas for the
