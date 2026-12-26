@@ -26,7 +26,7 @@ const burst = (inner, mid, edge) =>
    motion it only fades, where it landed. */
 export const FLOATER_CSS = `
   .float { position: absolute; z-index: 12; pointer-events: none; transform: translate(-50%, 0);
-    font-family: Cinzel, ${SERIF}; font-weight: 600; font-size: ${SIZE}px; line-height: 1;
+    font-family: var(--display-face, Cinzel), ${SERIF}; font-weight: 600; font-size: ${SIZE}px; line-height: 1;
     letter-spacing: 0.02em; text-transform: uppercase; white-space: nowrap; color: ${C.parch};
     text-shadow: 0 1px 0 rgba(0,0,0,0.9), 0 0 2px rgba(0,0,0,0.9), 0 0 6px rgba(0,0,0,0.5);
     animation: floatUp ${FLOAT_MS}ms ease-out forwards; }
