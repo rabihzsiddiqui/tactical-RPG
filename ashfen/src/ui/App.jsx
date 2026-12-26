@@ -292,7 +292,7 @@ export default function App() {
       paddingRight: "calc(env(safe-area-inset-right, 0px) + 12px)",
       paddingBottom: "calc(env(safe-area-inset-bottom, 0px) + 12px)",
       paddingLeft: "calc(env(safe-area-inset-left, 0px) + 12px)",
-    }} className="w-full ashfen">
+    }} className={"w-full ashfen" + (DUEL ? " inked" : "")}>
       <style>{`
         /* height of the map viewport, shared by the canvas and every overlay
            sized to it. Phones and small tablets keep the old value so the
