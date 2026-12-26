@@ -14,7 +14,7 @@ import { INK_LAYER } from "../../remake/fighter.js";
 import { seeded } from "../../remake/ornament.js";
 import { gouache } from "./gouache.js";
 import { dye, join, place } from "./shapes.js";
-import { buildSkyline, cleared } from "./skyline.js";
+import { brink, buildSkyline } from "./skyline.js";
 
 const WATER = -0.1, BED = -0.35, FAR = 34;     // how far the country goes on past the map
 const RIVER = 4;                               // the row it runs along, in and out of the map
@@ -51,8 +51,10 @@ function tops() {
   // and the country round the map, with the river's channel left open in it
   const lay = (x0, x1, z0, z1) => { const b = pos.length / 3; pos.push(x0, 0, z0, x0, 0, z1, x1, 0, z0, x1, 0, z1); idx.push(b, b + 1, b + 2, b + 2, b + 1, b + 3); };
   const W = MW / 2, H = MH / 2, r0 = RIVER - CZ - 0.5, r1 = r0 + 1;
-  lay(-W - FAR, W + FAR, -H - FAR, -H); lay(-W - FAR, W + FAR, H, H + FAR);
+  lay(-W - FAR, W + FAR, H, H + FAR);
   for (const [a, b] of [[-W - FAR, -W], [W, W + FAR]]) { lay(a, b, -H, r0); lay(a, b, r1, H); }
+  // to the north it ends in a cliff
+  for (let x = -W - FAR; x < W + FAR; x += 0.2) { const b = pos.length / 3, e = x + 0.2; pos.push(x, 0, brink(x), x, 0, -H, e, 0, brink(e), e, 0, -H); idx.push(b, b + 1, b + 2, b + 2, b + 1, b + 3); }
   const g = new THREE.BufferGeometry();
   g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
   g.setIndex(idx);
@@ -194,21 +196,27 @@ export function buildBoard() {
 
   /* fallen rock at the foot of the hills, and round the map a scatter of
      rock and trees, thicker with distance, so that it does not end at a line */
-  const loose = [], near = new THREE.Group();
+  const loose = [], woods = new THREE.Group();
   for (const [x, y] of [[3.62, 1.1], [8.42, 2.35], [4.4, 3.45], [7.55, 3.4], [3.6, 0.35], [8.45, 0.7]]) for (let k = 0; k < 3; k++) loose.push(place(rock(rnd, 0.05 + rnd() * 0.07), { at: [x - CX + (rnd() - 0.5) * 0.35, 0.01, y - CZ + (rnd() - 0.5) * 0.35], turn: [0, rnd() * 6, 0] }));
   const kinds = [0, 1, 2].map((i) => conifer(rnd, 1.5 + i * 0.28)), spots = [[], [], []];
   for (let k = 0; k < 900; k++) {
     const a = rnd() * 6.283, r = 1 + 30 * rnd() ** 1.25, w = MW / 2 + r, h = MH / 2 + r, q = Math.max(Math.abs(Math.cos(a)), Math.abs(Math.sin(a)));
     const X = (Math.cos(a) / q) * w, Z = (Math.sin(a) / q) * h;
     if (Math.abs(Z - (RIVER - CZ)) < 0.9 || (Z > 0 && r < 7 && Math.abs(X) < 9 && rnd() < 0.8)) continue;     // the camera looks in over this side
-    if (Math.sin(X * 0.55 + 1) + Math.sin(Z * 0.6 + X * 0.2) < -0.25 + (r < 3 ? 0.9 : 0)) { if (rnd() < 0.16) loose.push(place(rock(rnd, 0.08 + rnd() * 0.22), { at: [X, 0, Z], turn: [0, rnd() * 6, 0] })); continue; }
+    if (Math.sin(X * 0.55 + 1) + Math.sin(Z * 0.6 + X * 0.2) < -0.25 + (r < 3 ? 0.9 : 0)) { if (rnd() < 0.16) { const r = place(rock(rnd, 0.08 + rnd() * 0.22), { at: [X, 0, Z], turn: [0, rnd() * 6, 0] }); if (Z > brink(X) + 0.2) loose.push(r); } continue; }
     const spot = new THREE.Matrix4().compose(V(X, 0, Z), new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), rnd() * 6), V(1, 1, 1).multiplyScalar(0.7 + rnd() * 0.6));
-    if (!cleared(X, Z)) spots[k % 3].push(spot);
+    if (Z > brink(X) + 0.2) spots[k % 3].push(spot);
   }
-  kinds.forEach((g, i) => { const m = new THREE.InstancedMesh(g, paint.prop, spots[i].length); spots[i].forEach((s, k) => m.setMatrixAt(k, s)); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.layers.enable(INK_LAYER); near.add(m); });
-  board.add(near);
-  board.userData.woods = near;       // look.js lays them flat for a fight: at their true size they would stand before the moon
+  kinds.forEach((g, i) => { const m = new THREE.InstancedMesh(g, paint.prop, spots[i].length); spots[i].forEach((s, k) => m.setMatrixAt(k, s)); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.layers.enable(INK_LAYER); woods.add(m); });
+  board.add(woods);
   add(join(loose), paint.prop);
-  board.add((board.userData.skyline = buildSkyline()));
+
+  /* past the cliff. For a fight, seen from down here, the land goes on instead, as far as the painted backdrop */
+  const skyline = buildSkyline(), on = add(place(new THREE.PlaneGeometry(MW + FAR * 2, FAR), { at: [0, -0.01, -MH / 2 - FAR / 2], turn: [-Math.PI / 2, 0, 0] }), paint.ground, { cast: false });
+  board.add(skyline);
+  board.userData.recede = (near) => {
+    skyline.userData.lay(near); on.visible = !skyline.visible;
+    woods.scale.y = 1 - 0.98 * THREE.MathUtils.smoothstep(near, 0.3, 0.85);       // at their true size they would stand before the moon
+  };
   return board;
 }
