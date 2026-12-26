@@ -28,15 +28,15 @@ const wait = (ms) => tween(ms, () => {});
    he rises after that and how far he picks up his feet, how far he slides on
    landing, how far his knees give there and how long he takes to come up
    again. The light ones do not slide: fly is how long they are off the floor
-   before one foot catches them, and land how long until they are down on both and
-   at their lowest; see dashBack(). near is his critical close-up: how far above the head bone to look,
+   before the first foot is down, and land how long until the second is; see
+   dashBack(). near is his critical close-up: how far above the head bone to look,
    and the lens. */
 const SWING = {
   kaelen: {
     first: { clip: "Dash_Cut", go: 0.18, at: 0.33, close: 1.2, coil: 0.75, hold: 0.36, rot: -0.12 },
     again: { clip: "Sword_Regular_A", go: 0.12, at: 0.25, close: 1.3, coil: 0.7, hold: 0.34, rot: 0.5 },
     crit: { clip: "Sword_Regular_C", at: 0.66, close: 2.95, hold: 0.42, rot: 1.2 },
-    back: { light: true, sink: 0.07, coil: 130, kick: 120, off: [0.88, 0.82], fly: 200, land: 140, rise: 300 }, trail: 0xbcd8ff, ghost: 0x3f74ff, bolt: 0x5a86ff, near: [0.05, 13.4],
+    back: { light: true, coil: 90, kick: 140, fly: 260, land: 170, rise: 300 }, trail: 0xbcd8ff, ghost: 0x3f74ff, bolt: 0x5a86ff, near: [0.05, 13.4],
   },
   garrick: {
     first: { clip: "Sword_Attack", go: 0.24, at: 0.42, close: 1.42, coil: 0.8, hold: 0.4, rot: -0.8 },
@@ -194,91 +194,90 @@ export function createDuel(stage, onChange, rng = Math.random) {
     quiet = false; emit();
   }
 
-  /* Home again, for the quick ones. The same push, but he is thrown out of it:
-     fast at once and slower all the way home, bent a little forward, the leg
-     that kicked straight out toward its print and the other knee up in front of
-     him. That one comes down and catches him, the one that kicked is set down in
-     front, and he sinks between them before he steps up into his stance. Each
-     foot's whole path is drawn here, as places in front of his hips and above
-     the floor, and so are his arms and his blade. */
+  /* Home again, for the quick ones, in one unhurried breath. How fast his hips
+     go is drawn once, from the push to the last of it, and where they are
+     follows from that: he takes all his speed from the leg he pushes with,
+     keeps it in the air, and lets it run out over two light steps, so that
+     nothing stops and starts again. Whichever foot stands in front in his
+     stance comes down under him, the hind one reaches back and takes his
+     weight, and neither has to move after that. His arms and his blade are left
+     behind by all this, toward the enemy, and come down last, with a flick. */
   async function dashBack(k) {
-    const f = fighters[k], { feet } = f, { sink, coil, kick, off, fly, land, rise } = SWING[k].back, s = Math.sign(home[k]);
-    const { lerp } = THREE.MathUtils, prints = feet.mark(), { push } = feet, from = push.hip.clone();
-    const a = prints[0].x * s < prints[1].x * s ? 0 : 1, b = 1 - a;   // the leg that kicks, and the one that catches him
+    const f = fighters[k], { feet } = f, { coil, kick, fly, land, rise } = SWING[k].back, s = Math.sign(home[k]);
+    const { lerp, smoothstep } = THREE.MathUtils, prints = feet.mark(), { push } = feet, from = push.hip.clone();
+    const a = prints[0].x * s < prints[1].x * s ? 0 : 1, b = 1 - a;   // the leg that pushes, and the other
     const start = prints.map((p) => p.clone()), end = feet.legs.map((l) => l.own.ball.clone().applyQuaternion(f.root.quaternion).add(V(home[k], 0, 0)));
     const stood = feet.stood.clone().applyQuaternion(f.root.quaternion).add(V(home[k], 0, 0));
-    const T1 = coil, T2 = T1 + kick, T3 = T2 + fly, T4 = T3 + land, T5 = T4 + rise;   // the push, off the floor, caught, down on both feet and as low as he goes, standing
-    const set = T1 * 0.7;   // he is down over his foot by then, and holds it a moment: the kick is the sharper for it
-    const back = b === (end[0].x * s > end[1].x * s ? 0 : 1);   // whether the leg that catches him is the one that stays behind
+    const hind = end[0].x * s > end[1].x * s ? 0 : 1, fore = 1 - hind;   // as he stands at home
+    const T1 = coil, T2 = T1 + kick, T3 = T2 + fly, T4 = T3 + land, T5 = T4 + rise;   // the push, off the floor, the first foot down, the second, standing
 
-    const caught = end[b].x - (back ? 0.16 : 0) * s, rest = caught + (back ? 0 : 0.12) * s;   // where that foot comes down, and where his hips come to a stop over it
-    const low = start[a].x + s * 0.2, up = start[a].x + s * off[0], way = rest - up, pull = 2 * (up - low) / kick * (T4 - T2) / way;
-    const stand = track([[T4 + 20, 0], [T4 + rise * 0.6, 0.8], [T5, 1]]);
-    const hipX = (t) => {
-      if (t < T1) return lerp(from.x, low, easeInOutQuad(Math.min(1, t / set)));
-      if (t < T2) return lerp(low, up, ((t - T1) / kick) ** 2);
-      return up + way * (1 - (1 - Math.min(1, (t - T2) / (T4 - T2))) ** pull) + (stood.x - rest) * stand(t);
-    };
-    const ahead = (t, by) => [t, hipX(t) - s * by];
-    const hipY = track([[0, from.y], [set, from.y - sink], [T1, from.y - sink], [T2, off[1]], [T2 + fly * 0.5, off[1] + 0.07], [T3, off[1] + 0.02], [T4 - 10, off[1] - 0.08], [T4 + 40, off[1] - 0.075], [T4 + rise * 0.75, stood.y + 0.012], [T5, stood.y]]);
-    const lean = track([[0, 0], [T1, 0.08], [T2, -0.06], [T2 + 60, 0.16], [T3, 0.14], [T4 - 20, -0.02], [T4 + rise * 0.4, 0.06], [T5, 0]]);
-    const risen = track([[T1, 0], [T2, 0.45], [T3, 0.8], [T4, 1]]);   // out of his bow, into the stance
-    const paths = [];
-    paths[a] = {   // straight from the push, swinging up before him as he flies, and set down in front of him
-      x: track([[0, start[a].x], [T2, start[a].x], ahead(T2 + 50, 0.96), ahead(T2 + fly * 0.5, 0.92), ahead(T3, 0.86), ahead(T4 - 40, 0.5), ahead(T4 + 50, 0.44), ...(back ? [] : [ahead(T4 + rise * 0.5, 0.08)]), [T5 - 50, end[a].x], [T5, end[a].x]]),
-      y: track([[0, start[a].y], [T2, start[a].y], [T2 + fly * 0.5, 0.6], [T3, 0.42], [T4 - 40, end[a].y], [T4 + 50, end[a].y], [T4 + rise * 0.5, end[a].y + (back ? 0.02 : 0.1)], [T5 - 50, end[a].y], [T5, end[a].y]]),
-      tip: track([[0, 0], [T2, 0], [T2 + fly * 0.5, -1.15], [T3, -0.9], [T4 - 40, -0.12], [T4, 0], [T4 + 50, 0], [T4 + rise * 0.5, back ? 0.1 : 0.4], [T5 - 50, 0]]),   // square to the shin all the way, and down on its heel
-      like: track([[T2, 0], [T2 + 80, 1]]),
-    };
-    paths[b] = {   // forward, with the knee up, then back under him to catch him
-      x: track([[0, start[b].x], ahead(T1, -0.5), ahead(T2, 0.15), ahead(T2 + fly * 0.5, 0.27), [T3, caught], [T4, caught], [T5 - 50, end[b].x], [T5, end[b].x]]),
-      y: track([[0, start[b].y], [T1, 0.14], [T2, 0.32], [T2 + fly * 0.5, 0.42], [T3, end[b].y], [T4, end[b].y], [T4 + rise * 0.4, end[b].y + (back ? 0.03 : 0)], [T5 - 50, end[b].y], [T5, end[b].y]]),
-      tip: track([[0, 0], [T1, 0.5], [T2, 0.4], [T2 + fly * 0.5, 0.3], [T3, 0.3], [T3 + 70, 0], [T4, 0], [T4 + rise * 0.4, back ? 0.25 : 0], [T5 - 50, 0]]),
-      like: track([[0, 0], [T2, 1]]),
-    };
-    const knee = track([[0, 0], [T1, 1.5], [T4, 1.5], [T5, 0]]);
-    /* his arms balance him and never stop moving: the empty one reaches out
-       before him, then folds and is a fist in front of his chest when he
-       lands. The other is drawn back and bent, with the blade level past his
-       hip. When he is caught the point dips, and then it swings up */
-    const hold = track([[T1 * 0.5, 0], [T2 + 20, 1], [T4 + 50, 1], [T5, 0]]);
+    const pace = track([[0, 0], [T1 * 0.6, -0.04], [T1, 0.08], [T2, 1], [T3, 0.86], [T4, 0.3], [T4 + rise * 0.4, -0.035], [T5, 0]]), gone = [0];
+    for (let t = 1; t <= T5 + 1; t++) gone.push(gone[t - 1] + pace(t - 0.5));
+    const hipX = (t) => { const i = Math.min(Math.floor(t), Math.floor(T5)); return from.x + (stood.x - from.x) * lerp(gone[i], gone[i + 1], t - i) / gone[Math.floor(T5) + 1]; };
+    const hipY = track([[0, from.y], [T1 * 0.7, from.y - 0.02], [T2, 0.88], [T2 + fly * 0.5, 1.01], [T3, 0.95], [T4 + 30, 0.86], [T5, stood.y]]);
+    const lean = track([[0, 0], [T2 - 40, 0.06], [T2 + fly * 0.4, 0.16], [T4 + 20, -0.05], [T5, 0]]);   // his shoulders follow late, and go on a little when his feet have stopped
+    const risen = track([[T1 * 0.5, 0], [T3, 1]]);   // out of his bow, into the stance
+
+    const ahead = (t, by) => [t, hipX(t) - s * by], paths = [];
+    const down = [0, 0], held = [0, 0];   // when each foot comes down, and when it left
+    down[fore] = a === fore ? T4 : T3; down[hind] = a === hind ? T4 : T3 + land * 0.4;
+    held[a] = T2; held[b] = T1 * 0.5;
+    const skid = 0.12 * s;   // the front one brushes back over the floor a little
+    [a, b].forEach((i) => {
+      const [on, off] = [down[i], held[i]], slides = i === fore && a !== fore ? skid : 0;
+      const way = i === a ? [ahead(T2 + fly * 0.45, 0.66), ahead(T3, i === hind ? 0.42 : 0.5), ...(i === hind ? [ahead(lerp(T3, T4, 0.5), 0.02)] : [])]
+        : i === fore ? [ahead(T2, -0.2), ahead(T2 + fly * 0.5, 0.08)] : [ahead(T2, -0.34), ahead(T3, -0.4)];
+      const high = i === a ? [[T2 + fly * 0.45, 0.27], [T3, 0.2], ...(i === hind ? [[lerp(T3, T4, 0.6), 0.12]] : [])]
+        : [[T2, 0.2], [T2 + fly * 0.4, i === fore ? 0.36 : 0.32]];
+      paths[i] = {
+        x: track([[0, start[i].x], [off, start[i].x], ...way, [on, end[i].x - slides], ...(slides ? [[on + land * 0.9, end[i].x]] : []), [T5, end[i].x]]),
+        y: track([[0, start[i].y], [off, start[i].y], ...high, [on, end[i].y], [T5, end[i].y]]),
+        tip: track(i === a ? [[off - 50, 0], [off + 10, 0.25], [T2 + fly * 0.5, -0.2], [T3, -0.1], [on - 30, i === hind ? 0.5 : 0.1], [on + 110, 0]] : [[0, 0], [T1, 0.35], [T2 + fly * 0.3, 0.5], [on, 0.4], [on + 110, 0]]),
+        like: track([[off, 0], [off + 120, 1]]),
+      };
+    });
+    const knee = track([[0, 0], [T2, 1.2], [T4, 1.2], [T5, 0]]);
+
+    const hold = track([[0, 0], [T2 + 50, 1], [T4 + rise * 0.3, 1], [T5, 0]]);
     const pose = tracks([
-      [T2 + 20, { twist: -0.1, l: { upper: [0.2, -0.2, 1], fore: [0, 0.05, 1], thumb: [-0.5, 1, 0] }, r: { upper: [0.45, -0.45, -0.9], fore: [0.12, -1, -0.1], blade: [0.12, -0.05, 1], edge: [0, -1, 0] } }],
-      [T3 - 30, { twist: -0.3, l: { upper: [0.28, -0.5, 0.85], fore: [-0.1, 0.35, 1], thumb: [-0.5, 1, -0.2] }, r: { upper: [0.45, -0.3, -1], fore: [0.12, -1, -0.3], blade: [0.12, -0.2, 1], edge: [0, -1, 0] } }],
-      [T3 + 30, { twist: -0.2, l: { upper: [0.3, -0.7, 0.8], fore: [-0.12, 0.7, 0.85], thumb: [-0.6, 0.6, -0.5] }, r: { upper: [0.4, -0.55, -0.9], fore: [0.12, -1, -0.2], blade: [0.12, -0.16, 1], edge: [0, -1, 0] } }],
-      [T4, { twist: 0.06, l: { upper: [0.32, -0.95, 0.75], fore: [-0.15, 1, 0.45], thumb: [-0.6, 0.1, -1] }, r: { upper: [0.35, -1, -0.8], fore: [0.12, -1, 0.05], blade: [0.12, 0.24, 1], edge: [0, -1, 0.2] } }],
-      [T4 + rise * 0.35, { twist: 0, l: { upper: [0.32, -1, 0.6], fore: [-0.1, 0.8, 0.7], thumb: [-0.6, 0.2, -0.8] }, r: { upper: [0.35, -1, -0.6], fore: [0.12, -1, 0.15], blade: [0.12, 0.14, 1], edge: [0, -1, 0.1] } }],
+      [T1, { twist: 0, l: { upper: [0.4, -0.9, 0.5], fore: [0.1, -0.5, 1], thumb: [-0.6, 0.8, 0] }, r: { upper: [0.4, -1, 0.1], fore: [0.2, -0.8, 0.6], blade: [0.12, -0.5, 1], edge: [0, -1, -0.4] } }],
+      [T2 + fly * 0.35, { twist: -0.24, l: { upper: [0.5, -0.65, 0.6], fore: [0.15, -0.12, 1], thumb: [-0.6, 0.8, 0] }, r: { upper: [0.5, -1, 0.2], fore: [0.25, -0.35, 1], blade: [0.2, 0.25, 1], edge: [0, -1, 0.2] } }],
+      [T3 + 20, { twist: -0.2, l: { upper: [0.5, -0.8, 0.35], fore: [0.18, -0.35, 1], thumb: [-0.6, 0.8, 0] }, r: { upper: [0.5, -1, 0.1], fore: [0.3, -0.15, 1], blade: [0.25, 0.75, 1], edge: [0, -1, 0.7] } }],
+      [T4, { twist: -0.04, l: { upper: [0.4, -1, 0.05], fore: [0.15, -0.8, 0.7], thumb: [-0.6, 0.6, 0.3] }, r: { upper: [0.5, -1, -0.05], fore: [0.3, -0.45, 0.9], blade: [0.28, 0.5, 1], edge: [0, -1, 0.4] } }],
+      [T4 + rise * 0.4, { twist: 0.03, l: { upper: [0.3, -1, -0.12], fore: [0.12, -1, 0.35], thumb: [-0.6, 0.4, 0.6] }, r: { upper: [0.4, -1, -0.15], fore: [0.25, -1, 0.3], blade: [0.2, -0.62, 1], edge: [0, -1, -0.5] } }],
     ]);
 
-    const turned = T1 + kick * 0.5;   // out of the blow by then. Any sooner and he would spin out of his cape
-    f.play("NinjaJump_Land", { fade: turned / 1000, from: 0.1, speed: 0.12 });
+    const blow = f.now, out = T2 + 80;   // he unwinds from the blow into the leap, slow at first
+    f.play("NinjaJump_Land", { fade: out / 1000, from: 0.1, speed: 0.12 });
     const bent = f.now;
     push.like = [0, 0];
     const once = [
       [0, () => { f.root.position.x = home[k]; }],
-      [T1, () => { stage.move(SHOTS.wide, 420); f.idle(0); }],
+      [T1 * 0.5, () => { stage.move(SHOTS.wide, T5 - T1); f.idle(0); }],
       [T2, () => {
-        fx.puff(start[a].x, 0, -s, 24);
-        fx.streak(start[a].x, lerp(up, home[k], 0.85), SWING[k].trail);
-        fx.burst(V(start[a].x, 0.04, start[a].z), V(-s, 0, 0), { n: 18, flash: false });   // steel on stone
-        stage.shake(0.6);
-        haunt(f, fly + land, 5, SWING[k].ghost, 0.6);
+        fx.puff(start[a].x, 0, -s, 20);
+        fx.streak(start[a].x, lerp(hipX(T2), home[k], 0.85), SWING[k].trail);
+        haunt(f, fly + land * 0.5, 4, SWING[k].ghost, 0.6);
       }],
-      [T3, () => { stage.shake(0.25); fx.puff(end[b].x, end[b].z, -s, 5); }],
-      [T4, () => { stage.shake(0.3); fx.puff(end[a].x, end[a].z, s, 8); }],
-    ];
+      [down[fore], () => fx.puff(end[fore].x, end[fore].z, s, 5)],
+      [down[hind], () => fx.puff(end[hind].x, end[hind].z, s, 8)],
+      [T4 - 10, () => fx.trail(f, SWING[k].trail, 0.4)],
+      [T4 + rise * 0.45, () => fx.endTrail()],
+    ].sort((x, y) => x[0] - y[0]);
     await tween(T5, (all) => {
       const t = all * T5;
       while (once.length && t >= once[0][0]) once.shift()[1]();
-      push.hip.set(hipX(t), hipY(t), lerp(from.z, stood.z, all));
-      push.lean = lean(t); push.knee = knee(t); f.pose = { on: hold(t), ...pose(t) };
+      push.hip.set(hipX(t), hipY(t), lerp(from.z, stood.z, easeInOutQuad(all)));
+      push.lean = lean(t); push.knee = knee(t); push.on = 1 - smoothstep(t, T5 - rise * 0.5, T5); f.pose = { on: hold(t), ...pose(t) };
       paths.forEach((p, i) => {
         push.like[i] = p.like(t); push.tip[i] = p.tip(t);
         prints[i].set(p.x(t), p.y(t), lerp(start[i].z, end[i].z, push.like[i]));
       });
-      if (t >= T1) { const k = Math.min(1, t / turned); f.now.setEffectiveWeight(k * risen(t)); bent.setEffectiveWeight(k * (1 - risen(t))); }
+      const k = smoothstep(t, 0, out), up = f.now === bent ? 0 : risen(t);
+      blow.setEffectiveWeight(1 - k); bent.setEffectiveWeight(k * (1 - up));
+      if (f.now !== bent) f.now.setEffectiveWeight(k * up);
     });
-    bent.stop();
+    bent.stop(); blow.stop();
     feet.push = null;
   }
 

@@ -143,7 +143,7 @@ export class Fighter {
     this.chin = W.chin ?? 0;
     this.bow = this.bowTo = 0;       // and how much lower than usual he then holds it
     this.pose = { on: 0 };           // where his arms go instead of where the clip has them; see hold()
-    this.held = [];
+    this.held = []; this.went = new Map();
     this.aside = W.brace.turn ?? 0;  // or, before a critical blow, how far toward us
     this.idle(0);
     this.mixer.update(0.4);
@@ -349,6 +349,7 @@ export class Fighter {
      twist is how far his shoulders turn to his left, radians */
   hold() {
     const { on } = this.pose;
+    if (!on || on > 0.999) this.went.clear();
     if (!on) return;
     const { rig } = this, basis = (x, y) => new THREE.Quaternion().setFromRotationMatrix(shape.makeBasis(x, y, x.clone().cross(y)));
     for (const [n, by] of [["spine_02", this.pose.twist], ["neck_01", -this.pose.twist]]) {   // his face stays on the enemy
@@ -377,7 +378,12 @@ export class Fighter {
         this.held.push([b, b.quaternion.clone()]);
         rig.updateMatrixWorld(true);
         qp.setFromRotationMatrix(shape.copy(rig.matrixWorld).invert().multiply(b.parent.matrixWorld));
-        b.quaternion.slerp(qp.invert().multiply(to[i]), on);
+        // the turn from where the clip has it. Which way round is shorter can change on the way there, and then the arm would jump, so it goes on the way it set out
+        const go = b.quaternion.clone().invert().multiply(qp.invert()).multiply(to[i]), was = this.went.get(b);
+        if (was ? was.dot(go) < 0 : go.w < 0) go.set(-go.x, -go.y, -go.z, -go.w);
+        this.went.set(b, go);
+        const l = Math.hypot(go.x, go.y, go.z);
+        if (l > 1e-6) b.quaternion.multiply(turn.setFromAxisAngle(face.set(go.x, go.y, go.z).divideScalar(l), 2 * Math.atan2(l, go.w) * on));
       });
     }
   }

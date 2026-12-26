@@ -119,9 +119,10 @@ export class Feet {
      its print when that is moved, so a whole step can be drawn with them. like
      says how far each foot is turned the way it is in his stance by then, and
      knee, from 0 up, how much his knees point ahead of him whatever the clip
-     does with them, as they have to once a leg swings high. */
+     does with them, as they have to once a leg swings high. on goes down to 0
+     to hand him back to the clip little by little. */
   mark() {
-    this.push = { hip: V(0, 0, 0).setFromMatrixPosition(this.pelvis.matrixWorld), lean: 0, aloft: true, hold: [1, 1], lift: [0, 0], tip: [0, 0], like: null, knee: 0 };
+    this.push = { hip: V(0, 0, 0).setFromMatrixPosition(this.pelvis.matrixWorld), lean: 0, aloft: true, hold: [1, 1], lift: [0, 0], tip: [0, 0], like: null, knee: 0, on: 1 };
     return this.legs.map((l) => this.note(l, l.print));
   }
 
@@ -175,12 +176,18 @@ export class Feet {
       root.localToWorld(to.copy(own.ball)).add(drift).y += push.lift[i];
       here.copy(over(own.ankle));
       to.copy(print.ball);
-      over(ankle.lerpVectors(own.ankle, print.ankle, push.like ? still : 1)).sub(h).clampLength(0, (h.distanceTo(k) + k.distanceTo(a)) * 0.995).add(h);
+      over(ankle.lerpVectors(own.ankle, print.ankle, push.like ? still : 1)).sub(h);
+      const whole = h.distanceTo(k) + k.distanceTo(a), far = to.length() / whole;
+      // a knee that comes out straight all at once is seen to snap, so the last of the way is given out slowly
+      if (push.like && far > 0.92) to.setLength(whole * (0.995 - 0.075 * Math.exp((0.92 - far) / 0.075)));
+      to.clampLength(0, whole * 0.995).add(h);
       to.lerpVectors(here, to, hold);
       turns[2].slerpQuaternions(own.foot, print.foot, still).premultiply(turn);
       turns[3].slerpQuaternions(own.toe, print.toe, still).premultiply(turn);
       this.fold(l, push.knee);
+      if (push.on < 1) l.joints.forEach((b, i) => b.quaternion.slerp(l.was[i], 1 - push.on));
     });
+    if (push.on < 1) { rig.position.lerp(here.set(0, this.stand, 0), 1 - push.on); this.pelvis.quaternion.slerp(this.upright, 1 - push.on); }
     root.updateMatrixWorld(true);
   }
 
