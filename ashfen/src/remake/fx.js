@@ -19,7 +19,9 @@ const NOISE = `
   float noise(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f);
     return mix(mix(hash(i),hash(i+vec2(1,0)),f.x), mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x), f.y); }`;
 
-export function createFx(depth, flames) {
+/* flames: where the candles are. weather: ash, embers and mist, which are
+   laid out for the hall and not for anywhere else */
+export function createFx(depth, flames, { weather = true } = {}) {
   const scene = new THREE.Scene();
   const time = { value: 0 };
   const mat = (o) => new THREE.ShaderMaterial({ transparent: true, depthTest: false, depthWrite: false, blending: THREE.AdditiveBlending, ...o, uniforms: { ...depth, uTime: time, ...o.uniforms } });
@@ -32,9 +34,12 @@ export function createFx(depth, flames) {
     return g;
   };
   const put = (g, m) => { const o = new THREE.Mesh(g, m); o.frustumCulled = false; scene.add(o); return o; };
+  /* the line a fight is fought along. Dust and the lines of a dash are given
+     as if that were the x axis; this puts them where it is */
+  const frame = { value: new THREE.Matrix4() };
 
   /* flames: a teardrop that leans and licks, and a wide faint glow */
-  put(quad(flames.length, { aPos: [flames.flatMap((f) => [f.x, f.y, f.z]), 3], aSeed: [flames.map((_, i) => i * 1.7), 1] }), mat({
+  if (flames.length) put(quad(flames.length, { aPos: [flames.flatMap((f) => [f.x, f.y, f.z]), 3], aSeed: [flames.map((_, i) => i * 1.7), 1] }), mat({
     vertexShader: `attribute vec3 aPos; attribute float aSeed; varying vec2 vUv; varying float vZ, vS;
       void main(){ vUv = uv; vS = aSeed; vec4 mv = viewMatrix*vec4(aPos + vec3(0.,.035,0.),1.); vZ = -mv.z - .1; mv.xy += position.xy*vec2(.5,.5); gl_Position = projectionMatrix*mv; }`,
     fragmentShader: `precision highp float; varying vec2 vUv; varying float vS; uniform float uTime; ${SOFT} ${NOISE}
@@ -50,7 +55,7 @@ export function createFx(depth, flames) {
   /* ash and embers share one drift: down and across for ash, up for embers */
   const rnd = seeded(2), N = 520, seeds = [], kinds = [];
   for (let i = 0; i < N; i++) { seeds.push(rnd(), rnd(), rnd()); kinds.push(i < 130 ? 1 : 0); }
-  put(quad(N, { aSeed: [seeds, 3], aKind: [kinds, 1] }), mat({
+  if (weather) put(quad(N, { aSeed: [seeds, 3], aKind: [kinds, 1] }), mat({
     blending: THREE.NormalBlending,
     vertexShader: `attribute vec3 aSeed; attribute float aKind; uniform float uTime; varying vec2 vUv; varying float vZ, vK, vA;
       void main(){ vUv = uv; vK = aKind; vec3 box = vec3(20.,7.5,13.); float s = .6+aSeed.x*.8;
@@ -68,7 +73,7 @@ export function createFx(depth, flames) {
 
   /* mist lying on the floor and between the piers */
   const cards = [[0, 0.55, -4.0, 22, 2.3, 0.34], [2, 0.42, -2.3, 20, 1.5, 0.17], [-1, 0.36, 2.2, 22, 1.3, 0.13], [4, 1.6, -7.5, 30, 5, 0.3]];
-  for (const [x, y, z, w, h, a] of cards) {
+  for (const [x, y, z, w, h, a] of weather ? cards : []) {
     const m = put(new THREE.PlaneGeometry(w, h), mat({
       blending: THREE.NormalBlending, uniforms: { uA: { value: a }, uO: { value: z } },
       vertexShader: `varying vec2 vUv; varying float vZ; void main(){ vUv = uv; vec4 mv = modelViewMatrix*vec4(position,1.); vZ = -mv.z; gl_Position = projectionMatrix*mv; }`,
@@ -183,12 +188,12 @@ export function createFx(depth, flames) {
 
   /* the lines a dash draws in the air: they race ahead with it, then their
      tails catch up */
-  const LINES = 30, lineU = { uCol: { value: new THREE.Color() }, uK: { value: 1 }, uFrom: { value: 0 }, uTo: { value: 0 } };
+  const LINES = 30, lineU = { uFrame: frame, uCol: { value: new THREE.Color() }, uK: { value: 1 }, uFrom: { value: 0 }, uTo: { value: 0 } };
   const lines = put(quad(LINES, { aAt: [Array.from({ length: LINES }, () => [0.12 + rnd() * 1.75, (rnd() - 0.5) * 1.1, rnd()]).flat(), 3] }), mat({
     uniforms: lineU, side: THREE.DoubleSide,
-    vertexShader: `attribute vec3 aAt; uniform float uK, uFrom, uTo; varying vec2 vUv; varying float vZ, vA; void main(){ vUv = uv; float s = aAt.z;
+    vertexShader: `attribute vec3 aAt; uniform mat4 uFrame; uniform float uK, uFrom, uTo; varying vec2 vUv; varying float vZ, vA; void main(){ vUv = uv; float s = aAt.z;
       float head = 1.-pow(1.-min(1.,uK*2.6+s*.2),3.), tail = smoothstep(.12+s*.25,1.,uK); float x = mix(uFrom,uTo,mix(min(tail,head),head,uv.x)*(1.05+s*.25)-.12*s);
-      vec4 mv = viewMatrix*vec4(x, aAt.x, aAt.y, 1.); mv.y += position.y*mix(.006,.03,s*s); vZ = -mv.z; vA = (1.-uK)*mix(.2,.75,s*s); gl_Position = projectionMatrix*mv; }`,
+      vec4 mv = viewMatrix*uFrame*vec4(x, aAt.x, aAt.y, 1.); mv.y += position.y*mix(.006,.03,s*s); vZ = -mv.z; vA = (1.-uK)*mix(.2,.75,s*s); gl_Position = projectionMatrix*mv; }`,
     fragmentShader: `precision highp float; varying vec2 vUv; varying float vA; uniform vec3 uCol; ${SOFT}
       void main(){ gl_FragColor = vec4(uCol*vA*vUv.x*smoothstep(0.,.5,1.-abs(vUv.y-.5)*2.)*clear(.1),1.); }`,
   }));
@@ -243,7 +248,7 @@ export function createFx(depth, flames) {
   };
 
   return {
-    scene,
+    scene, frame: frame.value,
     /* leaves an image of the figure where it now stands */
     ghost(fighter, color, life = 0.3, bright = 1) {
       const set = (ghosts[fighter.key] ??= haunt(fighter)), g = set.reduce((a, b) => (b.life < a.life ? b : a));
@@ -264,6 +269,7 @@ export function createFx(depth, flames) {
         n--;
         d.p.set(x + (Math.random() - 0.5) * 0.25, 0.05 + Math.random() * 0.08, z + (Math.random() - 0.5) * 0.4);
         d.v.set(way * (0.6 + Math.random() * 1.9) + (Math.random() - 0.5) * 1.6, 0.25 + Math.random() * 0.7, (Math.random() - 0.5) * 1.2);
+        d.p.applyMatrix4(frame.value); { const l = d.v.length(); d.v.transformDirection(frame.value).multiplyScalar(l); }
         d.life = d.max = 0.4 + Math.random() * 0.45; d.size = 0.22 + Math.random() * 0.3;
       }
     },
@@ -303,8 +309,9 @@ export function createFx(depth, flames) {
         } else { fading -= dt * 5; trailU.uGain.value *= Math.max(0, 1 - dt * 9); if (fading <= 0) trail.visible = false; }
         ribbon.attributes.position.needsUpdate = true;
       }
+      const floor = frame.value.elements[13];
       sp.forEach((s, i) => {
-        if (s.life > 0) { s.life -= dt; s.v.y -= 9 * dt; s.v.multiplyScalar(1 - 1.6 * dt); s.p.addScaledVector(s.v, dt); if (s.p.y < 0.02) { s.p.y = 0.02; s.v.y *= -0.4; } }
+        if (s.life > 0) { s.life -= dt; s.v.y -= 9 * dt; s.v.multiplyScalar(1 - 1.6 * dt); s.p.addScaledVector(s.v, dt); if (s.p.y < floor + 0.02) { s.p.y = floor + 0.02; s.v.y *= -0.4; } }
         sa.set([s.p.x, s.p.y, s.p.z], i * 3); B.copy(s.p).addScaledVector(s.v, -0.035); sb.set([B.x, B.y, B.z], i * 3); sl[i] = Math.max(0, s.life / s.max);
       });
       for (const k of ["aA", "aB", "aL"]) sg.attributes[k].needsUpdate = true;

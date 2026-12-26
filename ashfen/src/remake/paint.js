@@ -173,6 +173,59 @@ const GRADE = `
     gl_FragColor = vec4(c*uFade, 1.);
   }`;
 
+/* pass 2's material, put over the whole scene: which way each point faces,
+   how far off it is, and which piece of what it belongs to */
+export function pieces() {
+  const U = (v) => ({ value: v });
+  const figMat = new THREE.ShaderMaterial({
+    vertexShader: `#include <common>
+      #include <skinning_pars_vertex>
+      attribute float part;
+      uniform vec3 uGone;
+      varying vec3 vN; varying float vZ, vSide; varying vec2 vU; flat varying float vPart;
+      void main(){ vU = uv; vPart = part;
+        #include <beginnormal_vertex>
+        #include <skinbase_vertex>
+        #include <skinnormal_vertex>
+        #include <defaultnormal_vertex>
+        vN = transformedNormal;
+        #include <begin_vertex>
+        #include <skinning_vertex>
+        #include <project_vertex>
+        vZ = -mvPosition.z;
+        vSide = dot((inverse(viewMatrix)*mvPosition).xz, uGone.xy) - uGone.z; }`,
+    fragmentShader: `varying vec3 vN; varying float vZ, vSide; varying vec2 vU; flat varying float vPart; uniform vec3 uFacing; uniform sampler2D uCut, uCrease; uniform float uHasCut, uHasCrease, uId, uFocus, uHair;
+      void main(){ if (vSide > 0.) discard;
+        if (uHasCut > .5 && texture2D(uCut, vU).a < .5) discard;
+        vec3 n = normalize(vN) * (gl_FrontFacing ? 1. : -1.);
+        if (uHasCrease > .5) {
+          vec3 fold = texture2D(uCrease, vU).rgb*2. - 1.;
+          float aside = (viewMatrix*vec4(uFacing, 0.)).x, right = smoothstep(.10, .26, aside);     // looking to the right of the screen. Square on, the left is drawn
+          fold.x *= mix(1., vU.x > .5 ? right : 1. - right, step(0., fold.z));
+          fold.x *= 1. - step(0., fold.z)*(1. - smoothstep(.5, .95, fold.z))*smoothstep(.28, .45, abs(aside));     // a nose has a true edge there by now
+          vec2 across = vec2(dFdx(vU.x), dFdy(vU.x)), up = vec2(dFdx(vU.y), dFdy(vU.y));      // which way the map lies on the screen
+          n = normalize(n + vec3(across/max(length(across), 1e-9)*fold.x + up/max(length(up), 1e-9)*fold.y, 0.)*2.);
+        }
+        gl_FragColor = vec4(n.xy, vZ - uFocus, uId > 0. ? 1. + mod(uId*37. + vPart*11., 509.) + uHair : uId); }`,
+    uniforms: { uCut: U(null), uHasCut: U(0), uCrease: U(null), uHasCrease: U(0), uFacing: U(new THREE.Vector3()), uId: U(0), uFocus: U(5), uHair: U(0), uGone: U(new THREE.Vector3(0, 0, 1)) }, side: THREE.DoubleSide,
+  });
+  // torn cloth keeps its tears in this pass too, and every mesh its own number: above zero for a figure's, below for the rest
+  const here = figMat.uniforms.uGone.value;
+  figMat.onBeforeRender = (r, s, c, g, obj) => {
+    const cut = obj.material.alphaTest > 0 ? obj.material.map : null;
+    figMat.uniforms.uCut.value = cut;
+    figMat.uniforms.uHasCut.value = cut ? 1 : 0;
+    figMat.uniforms.uCrease.value = obj.material.userData.crease || null;
+    figMat.uniforms.uHasCrease.value = obj.material.userData.crease ? 1 : 0;
+    if (obj.material.userData.facing) figMat.uniforms.uFacing.value.copy(obj.material.userData.facing);
+    figMat.uniforms.uId.value = obj.userData.figure ? 1 + (obj.id % 500) : -1 - (obj.id % 1000);
+    figMat.uniforms.uHair.value = obj.material.defines?.INK_KIND !== 3 ? 0 : obj.material.userData.loose ? 0.75 : 0.5;   // and hair a part more, to be told apart
+    figMat.uniforms.uGone.value = obj.material.userData.gone?.value ?? here;   // what has been lifted out of the picture has no lines either: see uGone in view/inked/gouache.js
+    figMat.uniformsNeedUpdate = true;
+  };
+  return figMat;
+}
+
 export function createPainter(renderer, { quality = 1 } = {}) {
   const half = { type: THREE.HalfFloatType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false };
   const rtScene = new THREE.WebGLRenderTarget(4, 4, { ...half, depthBuffer: true, samples: quality > 0 ? 4 : 0 });
@@ -198,47 +251,7 @@ export function createPainter(renderer, { quality = 1 } = {}) {
     uTexel: U(new THREE.Vector2()), uTime: U(0), uPx: inkShared.uPx, uExposure: U(1.25), uFade: U(1), uHit: U(0), uAspect: U(1.7),
   });
 
-  const figMat = new THREE.ShaderMaterial({
-    vertexShader: `#include <common>
-      #include <skinning_pars_vertex>
-      attribute float part;
-      varying vec3 vN; varying float vZ; varying vec2 vU; flat varying float vPart;
-      void main(){ vU = uv; vPart = part;
-        #include <beginnormal_vertex>
-        #include <skinbase_vertex>
-        #include <skinnormal_vertex>
-        #include <defaultnormal_vertex>
-        vN = transformedNormal;
-        #include <begin_vertex>
-        #include <skinning_vertex>
-        #include <project_vertex>
-        vZ = -mvPosition.z; }`,
-    fragmentShader: `varying vec3 vN; varying float vZ; varying vec2 vU; flat varying float vPart; uniform vec3 uFacing; uniform sampler2D uCut, uCrease; uniform float uHasCut, uHasCrease, uId, uFocus, uHair;
-      void main(){ if (uHasCut > .5 && texture2D(uCut, vU).a < .5) discard;
-        vec3 n = normalize(vN) * (gl_FrontFacing ? 1. : -1.);
-        if (uHasCrease > .5) {
-          vec3 fold = texture2D(uCrease, vU).rgb*2. - 1.;
-          float aside = (viewMatrix*vec4(uFacing, 0.)).x, right = smoothstep(.10, .26, aside);     // looking to the right of the screen. Square on, the left is drawn
-          fold.x *= mix(1., vU.x > .5 ? right : 1. - right, step(0., fold.z));
-          fold.x *= 1. - step(0., fold.z)*(1. - smoothstep(.5, .95, fold.z))*smoothstep(.28, .45, abs(aside));     // a nose has a true edge there by now
-          vec2 across = vec2(dFdx(vU.x), dFdy(vU.x)), up = vec2(dFdx(vU.y), dFdy(vU.y));      // which way the map lies on the screen
-          n = normalize(n + vec3(across/max(length(across), 1e-9)*fold.x + up/max(length(up), 1e-9)*fold.y, 0.)*2.);
-        }
-        gl_FragColor = vec4(n.xy, vZ - uFocus, uId > 0. ? 1. + mod(uId*37. + vPart*11., 509.) + uHair : uId); }`,
-    uniforms: { uCut: U(null), uHasCut: U(0), uCrease: U(null), uHasCrease: U(0), uFacing: U(new THREE.Vector3()), uId: U(0), uFocus: U(5), uHair: U(0) }, side: THREE.DoubleSide,
-  });
-  // torn cloth keeps its tears in this pass too, and every mesh its own number: above zero for a figure's, below for the rest
-  figMat.onBeforeRender = (r, s, c, g, obj) => {
-    const cut = obj.material.alphaTest > 0 ? obj.material.map : null;
-    figMat.uniforms.uCut.value = cut;
-    figMat.uniforms.uHasCut.value = cut ? 1 : 0;
-    figMat.uniforms.uCrease.value = obj.material.userData.crease || null;
-    figMat.uniforms.uHasCrease.value = obj.material.userData.crease ? 1 : 0;
-    if (obj.material.userData.facing) figMat.uniforms.uFacing.value.copy(obj.material.userData.facing);
-    figMat.uniforms.uId.value = obj.userData.figure ? 1 + (obj.id % 500) : -1 - (obj.id % 1000);
-    figMat.uniforms.uHair.value = obj.material.defines?.INK_KIND !== 3 ? 0 : obj.material.userData.loose ? 0.75 : 0.5;   // and hair a part more, to be told apart
-    figMat.uniformsNeedUpdate = true;
-  };
+  const figMat = pieces();
 
   const draw = (mat, target) => { quad.material = mat; renderer.setRenderTarget(target); renderer.render(quadScene, quadCam); };
 

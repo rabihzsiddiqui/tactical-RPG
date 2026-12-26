@@ -296,7 +296,7 @@ export class Fighter {
 
   flash(r, g, b) { for (const m of this.mats) m.userData.flash.value.setRGB(r, g, b); }
 
-  settle() { this.poise(); for (const c of this.cloths) { this.windward(c); c.settle(); } }
+  settle() { this.poise(); for (const c of this.cloths) { this.windward(c); c.floor = this.root.position.y; c.settle(); } }
 
   step(dt) {
     this.feet.undo();
@@ -311,7 +311,7 @@ export class Fighter {
     this.gaze();
     this.hold();
     this.poise();
-    for (const c of this.cloths) { this.windward(c); c.step(dt); }
+    for (const c of this.cloths) { this.windward(c); c.floor = this.root.position.y; c.step(dt); }
   }
   windward(c) { c.blow.set(-Math.sin(this.root.rotation.y), 0, -Math.cos(this.root.rotation.y)).applyAxisAngle(UP, 0.35 * Math.sign(this.root.rotation.y)); }
 

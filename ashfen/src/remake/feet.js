@@ -86,15 +86,17 @@ export class Feet {
     });
   }
 
-  /* the height of the lowest of some points on a bone */
-  low(bone, points) { let y = Infinity; for (const p of points) y = Math.min(y, t.copy(p).applyMatrix4(bone.matrixWorld).y); return y; }
+  /* the floor is wherever his root stands, so he can be put on a hill */
+  get floor() { return this.rig.parent.position.y; }
+  /* the height of the lowest of some points on a bone, off the floor */
+  low(bone, points) { let y = Infinity; for (const p of points) y = Math.min(y, t.copy(p).applyMatrix4(bone.matrixWorld).y); return y - this.floor; }
   lowest() { return Math.min(...this.legs.map(({ joints, heel, toes }) => Math.min(this.low(joints[2], heel), this.low(joints[3], toes)))); }
 
   /* takes the pose he is in, his stance, as standing on the floor */
   level() {
     const { rig } = this;
     rig.position.y = 0; rig.parent.updateMatrixWorld(true);
-    rig.position.y = this.stand = rig.parent.position.y - this.lowest(); rig.parent.updateMatrixWorld(true);
+    rig.position.y = this.stand = -this.lowest(); rig.parent.updateMatrixWorld(true);
     for (const l of this.legs) rig.parent.worldToLocal(this.note(l, l.own));
     rig.parent.worldToLocal(this.stood.setFromMatrixPosition(this.pelvis.matrixWorld));
   }
@@ -153,7 +155,7 @@ export class Feet {
   settle() {
     const { rig } = this;
     // some clips hold him a few fingers' breadth up. Let him down, unless he is really leaving the ground, or has fallen on it
-    const { smoothstep } = THREE.MathUtils, over = Math.max(0, this.lowest()), hip = this.legs[0].joints[0].matrixWorld.elements[13];
+    const { smoothstep } = THREE.MathUtils, over = Math.max(0, this.lowest()), hip = this.legs[0].joints[0].matrixWorld.elements[13] - this.floor;
     const down = Math.min(this.stand, over * (1 - smoothstep(over, 0.07, 0.2)) * smoothstep(hip, 0.25, 0.5));
     if (down > 0) { rig.position.y -= down; rig.parent.updateMatrixWorld(true); }
   }
@@ -225,7 +227,7 @@ export class Feet {
     this.read(l);
 
     // the toes first, as far as they go, and the leg takes up what is left
-    const tall = rig.scale.y, floor = (-rig.matrixWorld.elements[13] - lift) / tall;
+    const tall = rig.scale.y, floor = (this.floor - rig.matrixWorld.elements[13] - lift) / tall;
     side.copy(l.across).applyQuaternion(turns[3]);
     const clear = (by) => { turn.setFromAxisAngle(side, by).multiply(turns[3]); let y = Infinity; for (const p of toes) y = Math.min(y, t.copy(p).applyQuaternion(turn).y); return y + at[3].y - floor; };
     if (clear(0) < 0) {
@@ -243,7 +245,7 @@ export class Feet {
   /* turns the hand until the lowest point of what it holds is clear */
   tilt(least) {
     if (Math.min(...this.arms.map(([o, points]) => this.low(o, points))) >= least) return false;
-    const { hand, rig } = this, points = [], [h] = this.legs[0].at, floor = (CLEAR - rig.matrixWorld.elements[13]) / rig.scale.y;
+    const { hand, rig } = this, points = [], [h] = this.legs[0].at, floor = (CLEAR + this.floor - rig.matrixWorld.elements[13]) / rig.scale.y;
     toRig.copy(rig.matrixWorld).invert();
     h.setFromMatrixPosition(m.multiplyMatrices(toRig, hand.matrixWorld));
     const now = Q().setFromRotationMatrix(m), arm = Q().setFromRotationMatrix(m.multiplyMatrices(toRig, hand.parent.matrixWorld));

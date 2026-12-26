@@ -32,6 +32,7 @@ export class Cloth {
   constructor({ rest, bones, capsules, material, back = null, quick = false, low = false, closed = false, wind = 1, scale = 1 }) {
     this.rows = rest.length; this.cols = rest[0].length;
     this.capsules = capsules.map(([A, B, r, ext = 0]) => ({ A, B, r: r * scale, ext, a: new THREE.Vector3(), b: new THREE.Vector3() }));
+    this.rest = rest; this.scale = scale; this.floor = 0;   // the height of the ground it may not sink into
     this.wind = wind; this.quick = quick; this.low = low; this.carried = quick ? 0.98 : back ? 0.62 : 0.9; this.time = 0; this.left = 0;
     this.rush = 0;   // the wind of his own dash, 0 to 1. It dies down over half a second, so a cape still flies while he holds the blow
     /* which way it blows. The figure sets this to come from in front of it,
@@ -54,7 +55,7 @@ export class Cloth {
     this.links = [];
     const link = (r1, c1, r2, c2, k) => {
       const i = r1 * this.cols + c1, j = r2 * this.cols + c2;
-      this.links.push([i * 3, j * 3, rest[r1][c1].distanceTo(rest[r2][c2]) * scale, k]);
+      this.links.push([i * 3, j * 3, rest[r1][c1].distanceTo(rest[r2][c2]) * scale, k, i, j]);
     };
     // how long the thread above each point is, and how far that leaves the point from its pin
     this.hang = new Float32Array(n); this.far = new Float32Array(n);
@@ -85,6 +86,17 @@ export class Cloth {
     this.mesh.frustumCulled = false;
     this.mesh.castShadow = true;
     this.mesh.receiveShadow = true;
+  }
+
+  /* cuts the sheet for a wearer of other proportions: how wide and how tall
+     he is against the way he was made, and how thick. Can be called every
+     frame while he changes. The pins are on his bones, and move by themselves */
+  tailor(wide, tall, thick) {
+    const { cols, scale } = this, flat = this.rest.flat(), span = (i, j) => Math.hypot((flat[i].x - flat[j].x) * wide, (flat[i].y - flat[j].y) * tall, (flat[i].z - flat[j].z) * wide) * scale;
+    for (const l of this.links) l[2] = span(l[4], l[5]);
+    for (let i = cols; i < flat.length; i++) { this.hang[i] = span(i, i - cols); this.far[i] = this.far[i - cols] + this.hang[i]; }
+    for (const k of this.capsules) { k.made ??= k.r; k.r = k.made * thick; }
+    if (this.back) for (const k of this.back) { k.made ??= k.gap; k.gap = k.made * thick; }
   }
 
   /* drops the sheet from its pins as they stand now, straight down, and
@@ -185,7 +197,7 @@ export class Cloth {
         this.taut();
         this.lean();
       }
-      for (let i = cols * 3 + 1; i < pos.length; i += 3) if (pos[i] < 0.03) pos[i] = 0.03;
+      for (let i = cols * 3 + 1; i < pos.length; i += 3) if (pos[i] < this.floor + 0.03) pos[i] = this.floor + 0.03;
     }
   }
 
