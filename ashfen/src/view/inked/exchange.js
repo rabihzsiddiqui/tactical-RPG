@@ -184,8 +184,8 @@ export function createExchange({ fx, isEnabled, ground, onHit }) {
       const A = polar(orbit.pos.clone().multiplyScalar(TILE), orbit.target.clone().multiplyScalar(TILE));
       let roll = 0;
       if (mix > 0) {
-        /* on a narrow screen, step back until both of them fit */
-        const back = Math.max(1, 1.62 / camera.aspect), B = polar(shot.pos.clone().sub(shot.at).multiplyScalar(lerp(1, back, 1 - smoothstep(shot.at.distanceTo(shot.pos), 3, 1.5))).add(shot.at), shot.at);
+        /* on a narrow screen, step back until both of them fit, but not from a face */
+        const back = Math.max(1, 1.62 / camera.aspect), B = polar(shot.pos.clone().sub(shot.at).multiplyScalar(lerp(1, back, smoothstep(shot.at.distanceTo(shot.pos), 1.5, 3))).add(shot.at), shot.at);
         const turn = THREE.MathUtils.euclideanModulo(B.yaw - A.yaw + Math.PI, Math.PI * 2) - Math.PI;
         A.at.lerp(B.at, mix); A.dist = Math.exp(lerp(Math.log(A.dist), Math.log(B.dist), mix));
         // nose down for most of the way, and level only at the last
