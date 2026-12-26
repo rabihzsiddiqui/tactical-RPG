@@ -219,10 +219,10 @@ export function buildBoard() {
   const on = add(place(new THREE.PlaneGeometry(MW + FAR * 2, FAR), { at: [0, -0.01, -MH / 2 - FAR / 2], turn: [-Math.PI / 2, 0, 0] }), night, { cast: false });
   on.renderOrder = 1;                             // over the glow of the mountain
   board.add(skyline);
-  board.userData.recede = (near) => {
+  board.userData.recede = (near, yaw) => {
     const over = THREE.MathUtils.smoothstep(near, 0.2, 0.6);
     night.opacity = over; night.depthWrite = over === 1; on.visible = over > 0; skyline.visible = over < 1;
-    woods.scale.y = 1 - 0.98 * THREE.MathUtils.smoothstep(near, 0.3, 0.85);       // at their true size they would stand before the moon
+    woods.scale.y = 1 - (yaw ? 0.5 : 0.98) * THREE.MathUtils.smoothstep(near, 0.3, 0.85);       // at their true size they would stand before the moon, and hide the hills from whoever looks west or east
   };
   return board;
 }

@@ -140,13 +140,16 @@ export function createExchange({ fx, isEnabled, ground, onHit }) {
       return { mid: out.copy(pair.mid), yaw: Math.atan2(pair.toward.x, pair.toward.z), flip: pair.way.dot(pair.x) > 0 !== (pair.src.view.key === "kaelen") };
     },
     shake() {},                // the blows see to their own
-    /* The keep lies open to the south, and to the east of it is open ground,
-       so the camera comes down on one of those two sides, whichever looks
-       across the fight and not along it. mirror: whether that puts the
-       attacker on the right */
+    /* which side the camera comes down on: one that looks across the fight
+       and not along it. If they stand east and west of each other that is the
+       south, for the keep lies open there. If they stand north and south of
+       each other it is whichever has the player on the left, so coming at an
+       enemy from below is seen against the west, and from above against the
+       east. mirror: whether that puts the attacker on the right */
     side(src, tgt) {
-      const along = Math.abs(tgt.x - src.x) >= Math.abs(tgt.y - src.y);
-      return { toward: along ? V(0, 0, 1) : V(1, 0, 0), mirror: along ? tgt.x < src.x : tgt.y > src.y };
+      if (Math.abs(tgt.x - src.x) >= Math.abs(tgt.y - src.y)) return { toward: V(0, 0, 1), mirror: tgt.x < src.x };
+      const mirror = tgt.team === "player", below = mirror ? tgt.y > src.y : src.y > tgt.y;
+      return { toward: V(below ? 1 : -1, 0, 0), mirror };
     },
     /* src walks, tgt waits for him. led is his pace if he is walking already.
        If he has come to stand beside him before this, he stays where he is */

@@ -14,6 +14,7 @@ import { inkShared } from "../../remake/ink.js";
 import { createKeep } from "../../remake/keep.js";
 import { LIFE, TILE, land } from "./figure.js";
 import { wash } from "./gouache.js";
+import { createHorizon } from "./horizon.js";
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const { lerp, smoothstep } = THREE.MathUtils;
@@ -148,12 +149,13 @@ export function createNight(scene, hall) {
   const pools = POOLS.map(({ color = 0xff9440 }) => { const l = new THREE.PointLight(color, 0, 1, FADE); scene.add(l); return l; });
 
   const far = new THREE.Group(), backdrop = createBackdrop(far);
+  createHorizon(far);
   // painted first, whatever else is in the picture, and never in front of any of it
   for (const o of far.children) Object.assign(o.material, { transparent: false, depthTest: false, blending: o.material.map ? THREE.CustomBlending : THREE.NoBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor });
   far.traverse((o) => { o.frustumCulled = false; });
   scene.add(far);
 
-  const dir = V(0, 0, 0), spin = new THREE.Quaternion(), UP = V(0, 1, 0);
+  const dir = V(0, 0, 0), low = V(0, 0, 0), spin = new THREE.Quaternion(), UP = V(0, 1, 0);
   const cast = (light, wide, reach) => {
     const c = light.shadow.camera;
     if (Math.abs(c.right - wide) > 0.01) { Object.assign(c, { left: -wide, right: wide, top: wide, bottom: -wide, near: 1, far: reach * 2 }); c.updateProjectionMatrix(); }
@@ -166,7 +168,9 @@ export function createNight(scene, hall) {
        much of the ground needs shadows */
     set({ near, mid, yaw, flip = false, wide, time }) {
       spin.setFromAxisAngle(UP, yaw);
-      dir.lerpVectors(MOON_HIGH, MOON_LOW, near).normalize().applyQuaternion(spin);
+      // the moon keeps to the north, on whichever side of it is behind the two of them
+      low.copy(MOON_LOW); if (yaw < 0) low.x = -low.x;
+      dir.lerpVectors(MOON_HIGH, low, near).normalize();
       inkShared.uMoonDir.value.copy(dir);
       cast(moon, wide, 60);
       moon.target.position.copy(mid); moon.position.copy(mid).addScaledVector(dir, 60);
@@ -177,7 +181,7 @@ export function createNight(scene, hall) {
       key.target.position.set(-0.2, 0.9, 0).applyQuaternion(spin).add(mid);
       key.position.set(flip ? -4.6 : 4.6, 4.7, 6.6).applyQuaternion(spin).add(mid);
       fill.intensity = 1.5 * (1 - near);
-      fill.target.position.copy(mid); fill.position.set(5, 7, 9).applyQuaternion(spin).add(mid);
+      fill.target.position.copy(mid); fill.position.set(5, 7, 9).applyQuaternion(spin.setFromAxisAngle(UP, yaw * near)).add(mid);
 
       const size = land.s / LIFE;
       hall.group.scale.set(1, lerp(LOW, 1, near), 1).divideScalar(REAL);
@@ -192,7 +196,7 @@ export function createNight(scene, hall) {
 
       scene.fog.density = 0.021 * near;
       far.visible = near > 0.02;
-      far.position.copy(mid); far.quaternion.copy(spin);
+      far.position.copy(mid);
       backdrop.step(time);
     },
     dispose() { far.removeFromParent(); scene.fog = null; },

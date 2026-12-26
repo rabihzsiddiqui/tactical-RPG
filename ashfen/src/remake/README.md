@@ -31,6 +31,7 @@ if it cannot keep up.
 | `armour.js` | plate, helm, sword and axe, built from code and moulded to the body |
 | `fullplate.js` | Kaelen's harness and circlet, after his character sheet |
 | `face.js` | his head, sculpted from solid forms after the sheet, once for each expression in `MOODS`. Only colour is painted on it; its lines come from `paint.js` |
+| `bearing.js` | which way a bone is turned in the world, without the figure's stretch getting into it |
 | `feet.js` | keeps boots and weapons on the floor and out of it, whatever the clip does, and holds a foot on its print while someone kicks off it |
 | `hair.js` | collar-length hair: each lock is grown from the scalp, then sways and streams as a small chain |
 | `cloth.js` | capes and coat skirts |

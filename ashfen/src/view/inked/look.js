@@ -8,6 +8,7 @@
      skyline.js      the city and the mountain north of it, in small
      shapes.js       what those two put their pieces together with
      night.js        the keep on it, the moon, the candles, the far towers
+     horizon.js      what is painted to the west and the east of them
      gouache.js      the paint it is made of
      figure.js       a unit, one of the bodies from src/remake
      proportions.js  chibi and real, and every build between
@@ -61,7 +62,7 @@ const TINT = { move: [0x2f5cae, 0.5], attack: [0xa02430, 0.5], heal: [0x3f8456, 
    toward us. at: what it is pointed at, across and up. Kaelen has his back
    half to us and looks along the picture, his eyes very slightly down */
 const PORTRAIT = {
-  kaelen: { turn: 2.5, look: 1.12, chin: -0.15, from: [0, 0.02, 1.25], at: [0, 0.035] },
+  kaelen: { turn: 2.38, look: 0.99, chin: -0.15, from: [0, 0.02, 1.25], at: [0, 0.035] },
   garrick: { turn: 0.62, from: [0.1, 0.09, 1.6], at: [0.02, 0.1] },
 };
 const PACE = 2.9;             // tiles a second over the map. His steps do not keep up with that, see walk() in figure.js
@@ -75,7 +76,7 @@ export function createLook({ renderer, scene, isEnabled }) {
   const night = createNight(scene, hall);
 
   const paper = createPaper(renderer);
-  const fx = createFx(paper.depth, hall.flames);
+  const fx = createFx(paper.depth, hall.flames, { gone: wash.uGone });
   const ground = (x, y) => (inB(x, y) ? lvlH(x, y) : 0);      // how high a tile lies
   const { director, attacks } = createExchange({ fx, isEnabled, ground, onHit: (v) => { paper.sheet.uHit.value = v; } });
   const view = { w: 640, h: 420, dw: 640, dh: 420 }, middle = new THREE.Vector3(), head = new THREE.Vector3(), cast = [];
@@ -93,7 +94,7 @@ export function createLook({ renderer, scene, isEnabled }) {
     wash.uTime.value = time; wash.uClose.value = near;
     fx.hall.matrixAutoUpdate = false; fx.hall.matrix.copy(hall.group.matrixWorld); fx.hall.matrixWorldNeedsUpdate = true;
     fx.wick.value = land.s / LIFE; fx.air.visible = near > 0.5;
-    board.userData.recede(near);                   // what is far off makes way for the painted backdrop, which comes up behind it
+    board.userData.recede(near, where.yaw);        // what is far off makes way for the painted backdrop, which comes up behind it
   };
   lay();
 

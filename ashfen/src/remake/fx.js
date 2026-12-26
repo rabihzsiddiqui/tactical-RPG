@@ -21,8 +21,10 @@ const NOISE = `
     return mix(mix(hash(i),hash(i+vec2(1,0)),f.x), mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x), f.y); }`;
 
 /* flames: where the candles are. weather: ash, embers and mist, which are
-   laid out for the hall and not for anywhere else */
-export function createFx(depth, flames, { weather = true } = {}) {
+   laid out for the hall and not for anywhere else. gone: the ground a fight
+   is looked at across, as uGone in view/inked/gouache.js, where no flame is
+   drawn either */
+export function createFx(depth, flames, { weather = true, gone = { value: new THREE.Vector3(0, 0, 1) } } = {}) {
   const scene = new THREE.Scene();
   const time = { value: 0 };
   const mat = (o) => new THREE.ShaderMaterial({ transparent: true, depthTest: false, depthWrite: false, blending: THREE.AdditiveBlending, ...o, uniforms: { ...depth, uTime: time, ...o.uniforms } });
@@ -45,9 +47,10 @@ export function createFx(depth, flames, { weather = true } = {}) {
 
   /* flames: a teardrop that leans and licks, and a wide faint glow */
   if (flames.length) put(quad(flames.length, { aPos: [flames.flatMap((f) => [f.x, f.y, f.z]), 3], aSeed: [flames.map((_, i) => i * 1.7), 1] }), mat({
-    uniforms: { uWick: wick },
-    vertexShader: `attribute vec3 aPos; attribute float aSeed; uniform float uWick; varying vec2 vUv; varying float vZ, vS;
-      void main(){ vUv = uv; vS = aSeed; vec4 mv = modelViewMatrix*vec4(aPos + vec3(0.,.035,0.),1.); vZ = -mv.z - .1; mv.xy += position.xy*vec2(.5,.5)*uWick; gl_Position = projectionMatrix*mv; }`,
+    uniforms: { uWick: wick, uGone: gone },
+    vertexShader: `attribute vec3 aPos; attribute float aSeed; uniform float uWick; uniform vec3 uGone; varying vec2 vUv; varying float vZ, vS;
+      void main(){ vUv = uv; vS = aSeed; vec4 mv = modelViewMatrix*vec4(aPos + vec3(0.,.035,0.),1.); vZ = -mv.z - .1; mv.xy += position.xy*vec2(.5,.5)*uWick; gl_Position = projectionMatrix*mv;
+        if (dot((modelMatrix*vec4(aPos,1.)).xz, uGone.xy) > uGone.z) gl_Position = vec4(2.,2.,2.,1.); }`,
     fragmentShader: `precision highp float; varying vec2 vUv; varying float vS; uniform float uTime; ${SOFT} ${NOISE}
       void main(){ vec2 p = (vUv-.5)*.5; float t = uTime*5.+vS*9.;
         float fl = .82+.18*noise(vec2(t,vS)); p.x += (noise(vec2(t*.6,vS+3.))-.5)*.035*smoothstep(-.02,.08,p.y);
