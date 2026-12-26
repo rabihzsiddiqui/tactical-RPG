@@ -106,7 +106,8 @@ export default function BattleHud({ cut, units }) {
     el.style.transition = "none";
     el.style.transform = "none";
     const to = el.getBoundingClientRect();
-    el.style.transform = `translate(${from.left - to.left}px, ${from.top - to.top}px) `
+    const px = el.offsetWidth ? to.width / el.offsetWidth : 1;   // on a stretched sheet (HudLayer.jsx) one of its px is more than one on the screen
+    el.style.transform = `translate(${(from.left - to.left) / px}px, ${(from.top - to.top) / px}px) `
       + `scale(${from.width / to.width}, ${from.height / to.height})`;
     el.getBoundingClientRect(); // commit the start before the transition is set
     el.style.transition = `transform ${MORPH_MS}ms cubic-bezier(.22,.85,.32,1)`;

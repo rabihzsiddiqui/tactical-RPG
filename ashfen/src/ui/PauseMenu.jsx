@@ -37,7 +37,10 @@ import { Slider } from "./primitives.jsx";
    In the full window (`full`, see FieldHud.jsx) it takes in what stood
    beside the map: the field log gets a command and a panel of its own,
    which opens in the same place as Options, and Options gets a switch for
-   the weapon triangle. */
+   the weapon triangle and the size of the HUD. The menu grows with that
+   too, so its row is the one nearest the middle of the panel, which moves
+   least under the pointer. Resolution is left out there: the inked look
+   picks its own. */
 
 const OPEN_MS = 180;      // scrim fade and panel slide on the way in
 const CLOSE_MS = 140;     // the same in reverse on the way out, a touch quicker
@@ -246,7 +249,7 @@ function Stat({ k, v, className = "" }) {
 export default function PauseMenu({
   onClosed, keysRef, helpOpen, api, g, cam, setCam, RES,
   onToggleCinematics, onToggleOutlines, musicOn, onToggleMusic, track, onSetTrack, onHelp,
-  musicVol, onSetMusicVol, sfxVol, onSetSfxVol, full, triangle, onToggleTriangle,
+  musicVol, onSetMusicVol, sfxVol, onSetSfxVol, full, triangle, onToggleTriangle, hudSize, hudScale, onHudSize,
 }) {
   const rootRef = useRef(null);
   const [view, setView] = useState("main");     // "main" shows status, "options" and "log" swap it out
@@ -363,7 +366,7 @@ export default function PauseMenu({
     measure();
     window.addEventListener("resize", measure);
     return () => window.removeEventListener("resize", measure);
-  }, [cur, view]);
+  }, [cur, view, hudScale]);
 
   const groupProps = (group) => ({
     "data-pm-group": group, onFocus: onFocusIn(group), onPointerMove: onPointer, onPointerDown: onPointer,
@@ -417,8 +420,10 @@ export default function PauseMenu({
             <Heading>Options</Heading>
             <Rule />
             <GroupLabel>Display</GroupLabel>
-            <Opt id="res" lit={lit("opts", "res")} label="Resolution" value={RES[cam.res].label}
-              on={() => { playActionSelect(); setCam((c) => ({ ...c, res: (c.res + 1) % RES.length })); }} />
+            {full ? <Opt id="tri" lit={lit("opts", "tri")} label="Weapon triangle" value={onOff(triangle)} valueOn={triangle}
+              on={() => { playActionSelect(); onToggleTriangle(); }} />
+              : <Opt id="res" lit={lit("opts", "res")} label="Resolution" value={RES[cam.res].label}
+                on={() => { playActionSelect(); setCam((c) => ({ ...c, res: (c.res + 1) % RES.length })); }} />}
             <div className="flex">
               {/* the attack cut-in. Off plays every strike from the orbit
                   camera, exactly as it did before the camera director existed. */}
@@ -431,8 +436,8 @@ export default function PauseMenu({
                 value={onOff(cam.outlines)} valueOn={cam.outlines}
                 on={() => { playActionSelect(); onToggleOutlines(); }} />
             </div>
-            {full && <Opt id="tri" lit={lit("opts", "tri")} label="Weapon triangle" value={onOff(triangle)} valueOn={triangle}
-              on={() => { playActionSelect(); onToggleTriangle(); }} />}
+            {full && <Opt id="hud" lit={lit("opts", "hud")} label="HUD size" value={hudSize} valueOn
+              on={() => { playActionSelect(); onHudSize(); }} />}
             <GroupLabel>Sound</GroupLabel>
             <div className="flex">
               <Opt id="music" half lit={lit("opts", "music")} label="Music" value={onOff(musicOn)} valueOn={musicOn}

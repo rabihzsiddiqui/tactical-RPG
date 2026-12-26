@@ -198,8 +198,8 @@ function Controls({ full }) {
         <Term k="Menu">
           The button in the top right corner of the map. Holds Resume, End turn, auto battle
           {full ? ", this manual and the field log, which lists what has happened so far" : " and this manual"}. Its
-          Options hold the graphics resolution, the attack cinematics,
-          outlines, {full && "the weapon triangle, "}music on and off, the track, and both volumes.
+          Options hold {full ? "the weapon triangle, the size of the HUD" : "the graphics resolution"}, the attack
+          cinematics, outlines, music on and off, the track, and both volumes.
         </Term>
         <Term k="Zoom">
           The plus and minus in the bottom right corner of the map step the camera in and out, a
@@ -536,7 +536,7 @@ export default function HelpOverlay({ onClose, startTab = "basics", full = false
       <div className="flex flex-col" style={{
         background: C.parch, color: C.ink, border: "2px solid " + C.ink,
         boxShadow: "4px 4px 0 rgba(0,0,0,0.5)",
-        width: "min(560px, 100%)", maxHeight: "min(88vh, 720px)",
+        width: "min(560px, 100%)", maxHeight: "min(calc(var(--win-h, 100vh) * 0.88), 720px)",
         fontFamily: SERIF, animation: "popIn .16s ease-out",
       }}>
         {/* header: title, tabs, and a close affordance that stays put while
