@@ -211,11 +211,17 @@ export function buildBoard() {
   board.add(woods);
   add(join(loose), paint.prop);
 
-  /* past the cliff. For a fight, seen from down here, the land goes on instead, as far as the painted backdrop */
-  const skyline = buildSkyline(), on = add(place(new THREE.PlaneGeometry(MW + FAR * 2, FAR), { at: [0, -0.01, -MH / 2 - FAR / 2], turn: [-Math.PI / 2, 0, 0] }), paint.ground, { cast: false });
+  /* past the cliff. A fight is seen from down here, and for that the land goes on instead, as far as the
+     painted backdrop. It comes up out of the dark over the valley, which itself stays where it is: anything
+     that moved out there would be seen to */
+  const skyline = buildSkyline(), night = gouache("ground");
+  night.transparent = true;
+  const on = add(place(new THREE.PlaneGeometry(MW + FAR * 2, FAR), { at: [0, -0.01, -MH / 2 - FAR / 2], turn: [-Math.PI / 2, 0, 0] }), night, { cast: false });
+  on.renderOrder = 1;                             // over the glow of the mountain
   board.add(skyline);
   board.userData.recede = (near) => {
-    skyline.userData.lay(near); on.visible = !skyline.visible;
+    const over = THREE.MathUtils.smoothstep(near, 0.2, 0.6);
+    night.opacity = over; night.depthWrite = over === 1; on.visible = over > 0; skyline.visible = over < 1;
     woods.scale.y = 1 - 0.98 * THREE.MathUtils.smoothstep(near, 0.3, 0.85);       // at their true size they would stand before the moon
   };
   return board;

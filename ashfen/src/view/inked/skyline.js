@@ -166,13 +166,6 @@ export function buildSkyline() {
   const sea = new THREE.Mesh(place(new THREE.PlaneGeometry(150, 60), { at: [0, 0, -CLIFF - 30], turn: [-Math.PI / 2, 0, 0] }), mist());
   group.add(sea, city);
   group.position.y = -DEEP;
-
-  /* on the way down to a fight all of it comes up level with the land and
-     lies flat, and is gone before the painted ones can be seen: in, 0 to 1 */
-  group.userData.lay = (down) => {
-    const s = 1 - 0.98 * smoothstep(down, 0.25, 0.7);
-    group.visible = down < 0.7; group.scale.y = s; group.position.y = -DEEP * s;
-  };
   return group;
 }
 
