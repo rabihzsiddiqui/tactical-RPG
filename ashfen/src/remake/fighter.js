@@ -345,11 +345,19 @@ export class Fighter {
   /* puts his arms into a pose of their own, as far as pose.on says, from 0 to
      1. For each arm the pose has the ways its upper arm and its forearm point,
      and for the empty hand the way its thumb does, for the other the way the
-     blade does and its edge. All of them are [out to that side, up, ahead]. */
+     blade does and its edge. All of them are [out to that side, up, ahead].
+     twist is how far his shoulders turn to his left, radians */
   hold() {
     const { on } = this.pose;
     if (!on) return;
     const { rig } = this, basis = (x, y) => new THREE.Quaternion().setFromRotationMatrix(shape.makeBasis(x, y, x.clone().cross(y)));
+    for (const [n, by] of [["spine_02", this.pose.twist], ["neck_01", -this.pose.twist]]) {   // his face stays on the enemy
+      const b = this.bones[n];
+      this.held.push([b, b.quaternion.clone()]);
+      rig.updateMatrixWorld(true);
+      qp.setFromRotationMatrix(shape.copy(rig.matrixWorld).invert().multiply(b.parent.matrixWorld));
+      b.quaternion.premultiply(qp).premultiply(turn.setFromAxisAngle(UP, by * on)).premultiply(qp.invert());
+    }
     for (const s of ["l", "r"]) {
       const p = this.pose[s];
       const way = ([out, up, ahead]) => new THREE.Vector3(s === "l" ? out : -out, up, ahead).divide(rig.scale).normalize();   // as the rig has it before it is stretched

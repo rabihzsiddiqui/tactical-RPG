@@ -19,3 +19,12 @@ export function track(keys) {
     return Y[i] * (2 * k3 - 3 * k2 + 1) + M[i] * h * (k3 - 2 * k2 + k) + Y[i + 1] * (3 * k2 - 2 * k3) + M[i + 1] * h * (k3 - k2);
   };
 }
+
+/* the same for a whole pose at a time. The values are lists or sets of
+   numbers, however deep, all of one shape */
+export function tracks(keys) {
+  const [[, first]] = keys;
+  if (typeof first === "number") return track(keys);
+  const parts = Object.keys(first).map((k) => [k, tracks(keys.map(([t, pose]) => [t, pose[k]]))]);
+  return (t) => { const pose = Array.isArray(first) ? [] : {}; for (const [k, at] of parts) pose[k] = at(t); return pose; };
+}
