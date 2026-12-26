@@ -3,9 +3,10 @@
 One battle, Kaelen against Garrick, drawn in a dark fantasy style: inked figures
 over a painted backdrop, moonlight behind and candlelight in front.
 
-It is a second page beside the game. Nothing in the game imports from this
-folder, and `src/core` is used exactly as it stands, so the odds, damage and
-order of blows are the real ones.
+It is a second page beside the game. `src/core` is used exactly as it stands, so
+the odds, damage and order of blows are the real ones. The game imports from this
+folder in one place only: the test battle at `/?duel` borrows the two fighters,
+see `src/view/inked`.
 
 ```sh
 cd ashfen

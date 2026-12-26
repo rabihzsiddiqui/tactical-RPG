@@ -96,9 +96,13 @@ export const RES = [
   { label: "native", h: 0 },
 ];
 
-export function newGame() {
+/* `duel` keeps only the two leaders, Kaelen and Garrick, on the tiles they
+   start from: the test battle for the inked look, at /?duel. The rest of
+   ROSTER is left out of this one game and not changed. */
+export function newGame({ duel = false } = {}) {
+  const units = ROSTER.map(makeUnit);
   return {
-    units: ROSTER.map(makeUnit),
+    units: duel ? units.filter((u) => u.lord || u.boss) : units,
     turn: 1, phase: "player", status: "playing",
     sel: null, danger: false, inspect: null, forecast: null,
     /* auto battle: while true the player's units act on their own, one at
@@ -123,8 +127,13 @@ export function newGame() {
 
 /* mounts the three.js scene into `mount`, wires input and the game flow,
    and returns a cleanup function. `menuRef`, `forecastRef` and `apiRef` are
-   React refs so the frame loop and the api object stay live across renders. */
-export function mountScene({ mount, menuRef, forecastRef, g, camRef, setCam, setFloats, tick, apiRef }) {
+   React refs so the frame loop and the api object stay live across renders.
+
+   `createLook` is the inked look's, from inked/look.js, or nothing for the
+   voxel look this file draws itself. With it, `look` stands in for the
+   terrain, the units' bodies, the camera's cut-in, the blows, the sky and
+   the post pass; what the game does is the same either way. */
+export function mountScene({ mount, menuRef, forecastRef, g, camRef, setCam, setFloats, tick, apiRef, createLook }) {
   /* ---- renderer ---- */
   const renderer = new THREE.WebGLRenderer({ antialias: false });
   renderer.setPixelRatio(1);
@@ -194,6 +203,11 @@ export function mountScene({ mount, menuRef, forecastRef, g, camRef, setCam, set
   bounce.position.set(...LIGHTS.bounce.pos);
   scene.add(bounce);
 
+  /* the inked look, and what the board's own things hang from: the scene
+     itself, or the look's table, which is scaled up from tiles to metres */
+  const look = createLook?.({ renderer, scene, isEnabled: () => camRef.current.cinematics !== false });
+  const world = look ? look.table : scene;
+
   /* ---- world ---- */
   /* the haze uniforms every solid shares: the terrain, the props and the
      units. Water and the overlays stay clear of it. */
@@ -201,7 +215,7 @@ export function mountScene({ mount, menuRef, forecastRef, g, camRef, setCam, set
   const ground = new THREE.Mesh(buildTerrain(), tileFog(new THREE.MeshLambertMaterial({ vertexColors: true }), haze));
   ground.receiveShadow = true;
   ground.castShadow = true;
-  scene.add(ground);
+  if (!look) scene.add(ground);
 
   /* the water. WATER_FRAG places its foam by reading the shore field, a
      distance-to-land texture over the map, so uOrigin/uSize are what turn
@@ -230,7 +244,7 @@ export function mountScene({ mount, menuRef, forecastRef, g, camRef, setCam, set
 
   for (let y = 0; y < MH; y++) {
     for (let x = 0; x < MW; x++) {
-      const t = cell(x, y);
+      const t = look ? {} : cell(x, y); // the look has its own of all these
       if (t.water) {
         const wp = new THREE.Mesh(waterGeo, waterMat);
         wp.rotation.x = -Math.PI / 2;
@@ -270,7 +284,7 @@ export function mountScene({ mount, menuRef, forecastRef, g, camRef, setCam, set
         p.rotation.x = -Math.PI / 2;
         p.position.set(x - CX, lvlH(x, y) + 0.01, y - CZ);
         p.userData.tile = { x, y };
-        scene.add(p);
+        world.add(p);
         pickables.push(p);
       }
     }
@@ -282,17 +296,17 @@ export function mountScene({ mount, menuRef, forecastRef, g, camRef, setCam, set
     uniforms: { uTime: { value: 0 }, uColor: { value: new THREE.Color(hex) } },
     transparent: true, depthWrite: false,
   }));
-  const matMove = mkTileMat(0x5ea8ff);
-  const matAtk = mkTileMat(0xff6b60);
-  const matHeal = mkTileMat(0x5fc25a);
-  const matThreat = mkTileMat(0xd8484f);
+  const matMove = look ? look.tint("move") : mkTileMat(0x5ea8ff);
+  const matAtk = look ? look.tint("attack") : mkTileMat(0xff6b60);
+  const matHeal = look ? look.tint("heal") : mkTileMat(0x5fc25a);
+  const matThreat = look ? look.tint("threat") : mkTileMat(0xd8484f);
   const hlGeo = new THREE.PlaneGeometry(0.99, 0.99);
   const pool = [];
   for (let i = 0; i < MW * MH * 2; i++) {
     const m = new THREE.Mesh(hlGeo, matMove);
     m.rotation.x = -Math.PI / 2;
     m.visible = false;
-    scene.add(noOutline(m));
+    world.add(noOutline(m));
     pool.push(m);
   }
   let poolUsed = 0;
@@ -315,7 +329,7 @@ export function mountScene({ mount, menuRef, forecastRef, g, camRef, setCam, set
   const ring = new THREE.Mesh(new THREE.PlaneGeometry(1.25, 1.25), ringMat);
   ring.rotation.x = -Math.PI / 2;
   ring.visible = false;
-  scene.add(noOutline(ring));
+  world.add(noOutline(ring));
 
   /* blue "hasn't acted yet" ring, one per unit, shown/hidden by
      syncUnitVisuals, distinct from the single reused gold selection ring */
@@ -331,14 +345,14 @@ export function mountScene({ mount, menuRef, forecastRef, g, camRef, setCam, set
 
   /* ---- unit views ---- */
   for (const u of g.units) {
-    const v = buildUnitMesh(u.pal, u.weaponKey, u.cls);
+    const v = look ? look.figure(u) : buildUnitMesh(u.pal, u.weaponKey, u.cls);
     v.root.position.set(u.x - CX, lvlH(u.x, u.y), u.y - CZ);
     /* everyone starts facing south, toward the camera. Yaw 0 is south and
        Math.PI is north, the same mapping the "face" event uses below.
        Enemies used to spawn at Math.PI, which pointed them off the top of
        the board, away from the company they are there to fight. */
     v.root.rotation.y = 0;
-    scene.add(v.root);
+    world.add(v.root);
     u.view = v;
     u.anim = { state: "idle", phase: Math.random() * 6.28, targetYaw: v.root.rotation.y, walk: null, offset: new THREE.Vector3() };
     /* 0..1, how much of this unit the cut-in is letting you see. Only the
@@ -367,13 +381,14 @@ export function mountScene({ mount, menuRef, forecastRef, g, camRef, setCam, set
     /* green for the company, red for whoever is shooting at it, so a
        glance at the board tells you whose bar is whose */
     const hpBar = buildHealthBar(u.team === "player" ? 0x5fc25a : 0xd94f45);
-    scene.add(hpBar.group);
+    if (look) hpBar.group.traverse((o) => o.layers.set(look.barLayer));
+    world.add(hpBar.group);
     u.view.hpBar = hpBar;
 
     const readyRing = new THREE.Mesh(new THREE.PlaneGeometry(1.05, 1.05), readyRingMat);
     readyRing.rotation.x = -Math.PI / 2;
     readyRing.visible = false;
-    scene.add(noOutline(readyRing));
+    world.add(noOutline(readyRing));
     u.view.readyRing = readyRing;
   }
 
@@ -381,7 +396,7 @@ export function mountScene({ mount, menuRef, forecastRef, g, camRef, setCam, set
      see wind.js. Created here, after the board and the units, because it
      patches materials already in the scene, on top of the haze. The sun
      sets the angle cloud shadows fall at. */
-  const wind = createWind({ scene, sun });
+  const wind = look ? null : createWind({ scene, sun });
 
   /* ---- post ---- */
   /* the depth texture feeds the outlines in POST_FRAG. It is the same 24
@@ -410,7 +425,7 @@ export function mountScene({ mount, menuRef, forecastRef, g, camRef, setCam, set
   /* the grass and canopies sway in the colour pass, so they sway here too.
      Otherwise the depth edges would follow the blades and the creases
      would stay where the blades were. */
-  wind.sway(normalMat);
+  wind?.sway(normalMat);
   const sunDir = sun.position.clone().normalize();
   let lastOutlines = false;
   const postScene = new THREE.Scene();
@@ -446,6 +461,7 @@ export function mountScene({ mount, menuRef, forecastRef, g, camRef, setCam, set
     const r = mount.getBoundingClientRect();
     VW = Math.max(240, Math.floor(r.width));
     VH = Math.max(220, Math.floor(r.height));
+    if (look) { look.size(VW, VH); return; }
     renderer.setSize(VW, VH, false);
     applyRes();
   }
@@ -459,15 +475,15 @@ export function mountScene({ mount, menuRef, forecastRef, g, camRef, setCam, set
      from the cam state into `orbit` every tick and hands it over, and the
      director either passes it straight through or blends it toward the
      attack cut-in. See playEvents for when a cut-in starts. */
-  const director = createDirector({ isEnabled: () => camRef.current.cinematics !== false, scene });
+  const director = look ? look.director : createDirector({ isEnabled: () => camRef.current.cinematics !== false, scene });
 
   /* ---- attack beats and their effects ----
      one beat per weapon type, see attacks.js. The player adds its two
      projectile meshes to the scene once and reuses them. effects.js owns
      the trail, burst, flare and motes the same way; frame() steps them
      after animUnit so they see this frame's poses. */
-  const effects = createEffects({ scene });
-  const attacks = createAttackPlayer({ scene, director, effects });
+  const effects = look ? null : createEffects({ scene });
+  const attacks = look ? look.attacks : createAttackPlayer({ scene, director, effects });
   const orbit = { pos: new THREE.Vector3(), target: new THREE.Vector3(0, 0.4, 0), fov: 30 };
 
   /* ---- screen projection ---- */
@@ -475,6 +491,7 @@ export function mountScene({ mount, menuRef, forecastRef, g, camRef, setCam, set
   // `out` lets the frame loop project without allocating
   function project(u, lift, out = { x: 0, y: 0 }) {
     tmp.set(u.view.root.position.x, u.view.root.position.y + (lift ?? 1.0), u.view.root.position.z);
+    if (look) tmp.multiplyScalar(look.scale);
     tmp.project(camera);
     out.x = ((tmp.x + 1) / 2) * VW;
     out.y = ((-tmp.y + 1) / 2) * VH;
@@ -501,6 +518,8 @@ export function mountScene({ mount, menuRef, forecastRef, g, camRef, setCam, set
       return;
     }
 
+    /* the poses below are for a voxel body's parts. A figure is posed by
+       its own clips, in look.frame, so here it has none that count */
     if (a.state === "walk" && a.walk) {
       a.phase += dt * 9.5;
       const s = Math.sin(a.phase);
@@ -513,7 +532,7 @@ export function mountScene({ mount, menuRef, forecastRef, g, camRef, setCam, set
       p.body.position.y = Math.abs(Math.cos(a.phase)) * 0.035;
 
       const W = a.walk;
-      W.t += dt * 3.6;
+      W.t += dt * (look ? look.pace : 3.6);
       const k = Math.min(1, W.t);
       const h0 = lvlH(W.from.x, W.from.y), h1 = lvlH(W.to.x, W.to.y);
       /* a step up or down onto a hill gets a small hop over it. The
@@ -580,7 +599,7 @@ export function mountScene({ mount, menuRef, forecastRef, g, camRef, setCam, set
     let d = a.targetYaw - root.rotation.y;
     while (d > Math.PI) d -= Math.PI * 2;
     while (d < -Math.PI) d += Math.PI * 2;
-    root.rotation.y += d * Math.min(1, dt * 12);
+    root.rotation.y += d * Math.min(1, dt * (look ? 7 : 12));
 
     /* the bar is a billboard: it copies the camera's rotation so its face
        is always square to the lens, then slides down its own local y,
@@ -638,6 +657,7 @@ export function mountScene({ mount, menuRef, forecastRef, g, camRef, setCam, set
   }
 
   async function die(u) {
+    if (look) return sleep(700); // the blow has already felled him, and he stays where he lies
     await tween(420, (k) => {
       u.view.root.position.y = lvlH(u.x, u.y) - k * 0.5;
       u.view.mats.forEach((m) => (m.opacity = 1 - k));
@@ -670,6 +690,8 @@ export function mountScene({ mount, menuRef, forecastRef, g, camRef, setCam, set
         claim(x, y, matMove, 0.035);
       }
     } else if (s.mode === "target" || s.mode === "targetHeal") {
+      const from = g.forecast?.from; // the tile he will walk to first, see engageAttack
+      if (from) claim(from.x, from.y, matMove, 0.035);
       for (const id of s.targets) {
         const t = g.units.find((z) => z.id === id);
         if (t) claim(t.x, t.y, s.mode === "target" ? matAtk : matHeal, 0.04);
@@ -866,6 +888,7 @@ export function mountScene({ mount, menuRef, forecastRef, g, camRef, setCam, set
         const src = g.units.find((z) => z.id === events[i].srcId);
         const tgt = g.units.find((z) => z.id === events[i].tgtId);
         if (src && tgt && src !== tgt) { faceToward(src, tgt); faceToward(tgt, src); }
+        look?.attacks.begin();
       }
       if (end > i && director.enabled) {
         const first = events[i];
@@ -946,24 +969,26 @@ export function mountScene({ mount, menuRef, forecastRef, g, camRef, setCam, set
            onImpact at the frame of contact, so the feedback below lands
            on the hit rather than after the whole motion */
         await attacks.play(src, tgt, {
-          hit: e.hit, crit,
+          hit: e.hit, crit, dead: e.hit && e.hpAfter <= 0,
           onImpact: () => {
             if (!e.hit) {
               floater(tgt, "miss", "miss");
               playMiss();
-              nudge(tgt, ddx / dl, ddz / dl, 0.16, 260);
+              if (!look) nudge(tgt, ddx / dl, ddz / dl, 0.16, 260);
             } else {
               tgt.hp = e.hpAfter;
-              flash(tgt, crit);
+              if (!look) flash(tgt, crit);
               floater(tgt, e.dmg + (crit ? "!" : ""), crit ? "crit" : "hit");
               /* impact, in the order the eye reads it: the scene holds on
                  the frame of contact, then the screen jolts and the target
                  recoils together. Shake scales with weapon might, so an
                  axe lands harder than a sword and a staff not at all. It
                  follows the cinematics toggle because it is camera motion. */
-              hitStop(crit ? 120 : 70);
-              if (director.enabled) director.shake(mt * 0.005 * (crit ? 1.8 : 1), 120 + mt * 14);
-              nudge(tgt, ddx / dl, ddz / dl, crit ? 0.22 : 0.12, 220);
+              if (!look) { // the look's blows hold, shake and stagger on their own
+                hitStop(crit ? 120 : 70);
+                if (director.enabled) director.shake(mt * 0.005 * (crit ? 1.8 : 1), 120 + mt * 14);
+                nudge(tgt, ddx / dl, ddz / dl, crit ? 0.22 : 0.12, 220);
+              }
               // crit always gets its own sound, even on a killing or 0-damage
               // blow. finalHit is for a *non-crit* kill specifically; a
               // crit that also kills still gets Death.wav right after, from
@@ -1130,6 +1155,17 @@ export function mountScene({ mount, menuRef, forecastRef, g, camRef, setCam, set
      in range, and skip straight past "move here, then choose Attack/Heal" */
   async function engageAttack(u, tile, target) {
     playActionSelect();
+    /* in the inked look the walk belongs to the attack: the forecast opens
+       on the tile he would strike from, and he sets out once it is
+       confirmed, so that the walk runs straight into the camera's fall */
+    if (look) {
+      g.sel.mode = "target";
+      g.sel.targets = [target.id];
+      g.forecast = { attackerId: u.id, targetId: target.id, from: tile };
+      paintSel();
+      tick();
+      return;
+    }
     const nu = await moveUnitTo(u, tile.x, tile.y);
     setReady(nu);
     g.sel.mode = "target";
@@ -1172,13 +1208,17 @@ export function mountScene({ mount, menuRef, forecastRef, g, camRef, setCam, set
      and a panel cleared in finishGlue came back for those and went again */
   async function doAttack(targetId) {
     playActionSelect();
-    const attackerId = g.sel.id;
+    const attackerId = g.sel.id, from = g.forecast?.from;
     g.forecast = null;
     g.inspect = null;
     releaseAll();
     ring.visible = false;
     busy = true;
     tick();
+    if (from) { // see engageAttack
+      const u = g.units.find((z) => z.id === attackerId);
+      if (u.x !== from.x || u.y !== from.y) { await moveUnitTo(u, from.x, from.y); busy = true; }
+    }
     await applyResolve(resolveAttack(coreState(), attackerId, targetId, Math.random));
     busy = false;
     finishGlue();
@@ -1558,7 +1598,7 @@ export function mountScene({ mount, menuRef, forecastRef, g, camRef, setCam, set
      without playing a strike or resolving anything. Holds, with the board
      locked, until called again, then puts the facing back. Vite drops the
      block from the build. */
-  if (import.meta.env.DEV) {
+  if (import.meta.env.DEV && !look) {
     let held = null;    // { src, tgt, yaw, tyaw, blocked } while the shot holds, null when released
     let moving = false; // a press during the fly in or out is ignored
     apiRef.current.refCutIn = async () => {
@@ -1604,7 +1644,7 @@ export function mountScene({ mount, menuRef, forecastRef, g, camRef, setCam, set
      sun decides which ridge faces are lit; the lowland takes the board's
      haze colour and wind, and the river runs on out of the map on the
      board's water material. */
-  const sky = createSky({ scene, sun, haze, wind, water: waterMat });
+  const sky = look ? null : createSky({ scene, sun, haze, wind, water: waterMat });
 
   /* ---- loop ---- */
   let raf = 0, prevT = performance.now();
@@ -1678,7 +1718,8 @@ export function mountScene({ mount, menuRef, forecastRef, g, camRef, setCam, set
       cv.style.cursor = pannable ? "grab" : "";
     }
     orbit.fov = o.fov;
-    director.apply(camera, orbit, dt * 1000);
+    if (look) look.aim(camera, orbit, dt * 1000);
+    else director.apply(camera, orbit, dt * 1000);
     updateTileFog(haze, camera.position.distanceTo(director.target), director.mix);
 
     const t = now / 1000;
@@ -1689,7 +1730,7 @@ export function mountScene({ mount, menuRef, forecastRef, g, camRef, setCam, set
     ringMat.uniforms.uTime.value = t;
     readyRingMat.uniforms.uTime.value = t;
     waterMat.uniforms.uTime.value = t;
-    wind.update(t);
+    wind?.update(t);
     /* posterisation eases off during a cut-in. POST_FRAG quantises the
        frame to uLevels steps and skips the step entirely at 63 and above.
        At grid distance the banding is the look; at cut-in distance it
@@ -1703,7 +1744,7 @@ export function mountScene({ mount, menuRef, forecastRef, g, camRef, setCam, set
 
     g.units.forEach((u) => animUnit(u, animDt));
     g.units.forEach((u) => u.view.haze.value.copy(u.view.root.position));
-    effects.update(animDt * 1000, camera);
+    effects?.update(animDt * 1000, camera);
 
     if (g.sel) {
       const u = g.units.find((z) => z.id === g.sel.id);
@@ -1738,6 +1779,8 @@ export function mountScene({ mount, menuRef, forecastRef, g, camRef, setCam, set
         el.style.top = clamp(top, E, VH - h - E) + "px";
       }
     }
+
+    if (look) { look.frame(camera, g.units, animDt, dt * 1000, o.outlines !== false); return; }
 
     sky.follow(camera, o.post);
     if (o.post) {
@@ -1781,7 +1824,8 @@ export function mountScene({ mount, menuRef, forecastRef, g, camRef, setCam, set
   }
   syncUnitVisuals();
   /* last, for the same seeded-draw reason as the sky: see portrait.js */
-  renderPortraits(renderer, g.units);
+  if (look) { look.portraits(g.units); look.warm(camera); }
+  else renderPortraits(renderer, g.units);
   raf = requestAnimationFrame(frame);
 
   return () => {
@@ -1796,6 +1840,7 @@ export function mountScene({ mount, menuRef, forecastRef, g, camRef, setCam, set
     cv.removeEventListener("wheel", onWheel);
     rt.dispose();
     normalRT.dispose();
+    look?.dispose();
     renderer.dispose();
     if (cv.parentNode) cv.parentNode.removeChild(cv);
   };

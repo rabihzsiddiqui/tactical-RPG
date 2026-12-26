@@ -10,7 +10,10 @@ import { Btn } from "./primitives.jsx";
    Title and level are separate lines on purpose: the game is the big name,
    Ashfen Pass is the map it currently ships with, and more levels are
    planned under the same title. */
-export default function TitleCard({ onBegin, onHelp }) {
+/* `loading` is how much of the board is ready, 0 to 1, while Begin has to
+   wait for it, below 0 if it could not be loaded, and null otherwise. Only
+   the inked test battle, /?duel, has anything to wait for. */
+export default function TitleCard({ onBegin, onHelp, loading = null }) {
   return (
     <div className="fixed inset-0 flex items-center justify-center"
       style={{ zIndex: 60, background: C.table }}>
@@ -28,7 +31,11 @@ export default function TitleCard({ onBegin, onHelp }) {
           LEVEL &middot; {LEVEL_NAME.toUpperCase()}
         </div>
         <div className="flex flex-wrap items-center justify-center gap-2">
-          <Btn strong on={onBegin}>Begin</Btn>
+          {loading === null
+            ? <Btn strong on={onBegin}>Begin</Btn>
+            : <span role="status" style={{ fontFamily: SERIF, fontSize: 13, color: C.parchDim, padding: "6px 12px" }}>
+                {loading < 0 ? "Could not load the battle. Reload to try again." : `Preparing ${Math.round(loading * 100)}%`}
+              </span>}
           {/* offered before the first click on purpose: someone who has never
               played a grid tactics game should be able to read the rules
               without first committing to a battle they can't yet follow */}

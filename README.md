@@ -69,6 +69,22 @@ against the live scene. Tests live beside the modules they cover, in
 battle scene so far. It reuses `src/core` and changes nothing in the original.
 See `ashfen/src/remake/README.md`.
 
+### The two-unit test battle
+
+`/?duel` plays the real game, on the real map, with only Kaelen and Garrick on
+it, in the remake's style: painted map, chibi units, and a camera that comes
+down to them while they grow to their real proportions for the blows.
+
+```sh
+cd ashfen
+npm run dev     # then open http://localhost:5173/?duel
+```
+
+The drawing of it is in `ashfen/src/view/inked`, which `src/view/scene.js` uses
+in place of its own meshes, camera moves and post pass. `look.js` lists what each
+file there does. Without `?duel` none of it loads and the full roster plays as
+before.
+
 ## Renaming the game
 
 `GAME_TITLE` in `ashfen/src/ui/meta.js` feeds the title card and the manual.

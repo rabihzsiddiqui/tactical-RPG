@@ -79,6 +79,9 @@ export function portraitOf(u) {
   return cache.get(keyOf(u)) || null;
 }
 
+/* keeps a portrait made elsewhere: the inked look draws its own */
+export const keepPortrait = (u, url) => cache.set(keyOf(u), url);
+
 /* renders every unit in `units` that has no portrait yet. scene.js calls
    this once, last thing before its loop starts: three draws Math.random
    for every uuid, and building these any earlier would move the seeded

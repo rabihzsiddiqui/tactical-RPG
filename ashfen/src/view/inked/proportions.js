@@ -1,0 +1,161 @@
+/* one body, two builds. On the map a unit is a chibi: a big head on a short
+   thick body. In the 1 to 1 scene it has its real proportions. There is only
+   ever one model, and to() sets how far it is from the one build to the
+   other, so the change can be stopped anywhere and never swaps anything.
+
+   What changes, each blended between its two ends:
+     the rig's stretch   how tall and how wide the whole body is. Everything
+                         in Fighter is already made to be stretched
+     bulk                each bone's flesh, scaled about its own joint and not
+                         handed down to the next, by way of the bind matrices.
+                         Plates ride one bone each, so they swell with it
+     the head            its size, which Fighter keeps apart from the body's
+     the features        eyes opened up and the jaw drawn in, by moving points
+                         of the face the way a caricature would
+     cloth               cut to the body by Cloth.tailor()
+     the feet            how high he has to stand for his soles to touch */
+
+import * as THREE from "three";
+
+/* the chibi of each unit. The real build is whatever fighter.js made.
+   scale: the rig's stretch. head: its size. neck: how far the head sits off
+   the shoulders, against the real neck. bulk: per bone, [across, along].
+   weapon: how thick and how long. chin: how high he looks, up toward whoever
+   is looking down at the board. cloth: thickness of the body under the cape */
+const CHIBI = {
+  kaelen: {
+    scale: [1.6, 0.9, 1.6], head: 3.45, neck: 1.5, weapon: [3.4, 1.55], chin: 0.4, cloth: 1.15,
+    bulk: { upperarm: [1.2, 1.05], lowerarm: [1.3, 1.05], hand: [1.6, 1.5], thigh: [1.2, 1], calf: [1.3, 1], foot: [1.35, 1.3], ball: [1.35, 1.3] },
+    eyes: 1,
+  },
+  garrick: {
+    scale: [1.86, 0.99, 1.86], head: 2.9, neck: 1.5, weapon: [2.4, 1.35], chin: 0.4, cloth: 1.2,
+    bulk: { upperarm: [1.2, 1.05], lowerarm: [1.3, 1.05], hand: [1.5, 1.4], thigh: [1.2, 1], calf: [1.3, 1], foot: [1.35, 1.3], ball: [1.35, 1.3] },
+    eyes: 0,
+  },
+};
+
+const { lerp } = THREE.MathUtils;
+const ONE = [1, 1];
+/* the row of a bone in a unit's bulk table. Fingers go with the hand */
+const bulkOf = (C, b) => C.bulk[/^(thumb|index|middle|ring|pinky)_/.test(b.name) ? "hand" : b.name.replace("_leaf", "").replace(/_[lr]$/, "")];
+const STOPS = [0, 0.2, 0.4, 0.6, 0.8, 1]; // builds at which the feet are measured
+const m4 = new THREE.Matrix4();
+
+/* where a point of the face goes in the chibi, in millimetres from the head
+   bone, the measure face.js is written in: x to his left, y up, z forward */
+function caricature(p) {
+  const [x, y, z] = p, a = Math.abs(x), out = [x, y, z];
+  if (z > 30) {
+    const r = Math.hypot((a - 41) / 37, (y - 97) / 27);
+    if (r < 1) {
+      const k = (1 - r * r) ** 2;
+      out[0] = Math.sign(x) * (41 + (a - 41) * (1 + 0.16 * k));
+      out[1] = 97 + (y - 97) * (1 + 1.25 * k) - 3 * k;
+    }
+  }
+  if (y < 64) out[1] += (64 - y) * 0.24;                       // a short jaw
+  out[0] *= 1 + 0.07 * Math.exp(-(((y - 40) / 42) ** 2));      // and full cheeks
+  return out;
+}
+
+export class Proportions {
+  constructor(fighter) {
+    const C = (this.chibi = CHIBI[fighter.key]);
+    this.f = fighter;
+    this.real = { scale: fighter.rig.scale.toArray(), head: fighter.head, chin: fighter.chin };
+    const { bones, feet, weapon } = fighter;
+
+    // every skeleton on the rig, with the bind matrices it was made with
+    const skeletons = new Set();
+    fighter.rig.traverse((o) => { if (o.isSkinnedMesh) skeletons.add(o.skeleton); });
+    this.binds = [...skeletons].flatMap((s) => s.bones.map((b, i) => ({
+      to: s.boneInverses[i], from: s.boneInverses[i].clone(), bulk: bulkOf(C, b),
+    }))).filter((b) => b.bulk);
+    // and what hangs from a joint moves out as the flesh above it grows
+    this.joints = Object.values(bones).filter((b) => bulkOf(C, b.parent)).map((b) => ({ b, at: b.position.clone(), bulk: bulkOf(C, b.parent) }));
+
+    this.neck = { bone: bones.Head, at: bones.Head.position.clone() };
+    this.weapon = { at: weapon.position.clone() };
+    this.soles = feet.legs.map((l) => ({ heel: l.heel.map((p) => p.clone()), toes: l.toes.map((p) => p.clone()) }));
+    this.features = C.eyes ? this.warp() : [];
+    this.k = 1;
+    this.stops = STOPS.map((k) => this.measure(k));
+    this.to(1);
+  }
+
+  /* both sets of points for everything that rides the head alone, hair apart */
+  warp() {
+    const head = this.f.bones.Head, out = [];
+    this.f.rig.traverse((o) => {
+      if (!o.isSkinnedMesh || o.material.userData.loose) return;
+      const { position, skinIndex, skinWeight } = o.geometry.attributes, at = o.skeleton.bones.indexOf(head);
+      for (let i = 0; i < position.count; i += 97) if (skinIndex.getX(i) !== at || skinWeight.getX(i) < 0.99) return;
+      const from = position.array.slice(), to = from.slice(), p = new THREE.Vector3(), centre = p.clone().setFromMatrixPosition(o.skeleton.boneInverses[at].clone().invert());
+      for (let i = 0; i < position.count; i++) {
+        p.fromArray(from, i * 3).sub(centre).multiplyScalar(1000);
+        p.fromArray(caricature(p.toArray())).multiplyScalar(0.001).add(centre).toArray(to, i * 3);
+      }
+      out.push({ mesh: o, attr: position, from: to, to: from });
+    });
+    return out;
+  }
+
+  /* how he stands on the floor at one build: his soles, his hips and the
+     places of his feet. Feet.level() finds them from the pose he is in */
+  measure(k) {
+    const { f } = this, { feet } = f;
+    this.shape(k);
+    feet.undo();
+    feet.level();
+    f.poise();
+    return { k, stand: feet.stand, stood: feet.stood.clone(), own: feet.legs.map(({ own }) => ({ ball: own.ball.clone(), ankle: own.ankle.clone() })) };
+  }
+
+  /* 0 is the chibi, 1 the real build */
+  to(k) {
+    this.shape(k);
+    const { feet } = this.f, i = Math.min(this.stops.length - 2, Math.max(0, this.stops.findIndex((s) => s.k >= k) - 1)), a = this.stops[i], b = this.stops[i + 1], t = (k - a.k) / (b.k - a.k);
+    feet.stand = lerp(a.stand, b.stand, t);
+    feet.stood.lerpVectors(a.stood, b.stood, t);
+    feet.legs.forEach((l, n) => { l.own.ball.lerpVectors(a.own[n].ball, b.own[n].ball, t); l.own.ankle.lerpVectors(a.own[n].ankle, b.own[n].ankle, t); });
+  }
+
+  shape(k) {
+    const { f, chibi: C, real: R } = this;
+    this.k = k;
+    f.rig.scale.set(...C.scale.map((s, i) => lerp(s, R.scale[i], k)));
+    f.head = lerp(C.head, R.head, k);
+    f.chin = lerp(C.chin, R.chin, k);
+    this.neck.bone.position.copy(this.neck.at).multiplyScalar(lerp(C.neck, 1, k));
+    for (const b of this.binds) {
+      const w = lerp(b.bulk[0], 1, k), l = lerp(b.bulk[1], 1, k);
+      b.to.multiplyMatrices(m4.makeScale(w, l, w), b.from);
+    }
+    for (const { b, at, bulk } of this.joints) {
+      const w = lerp(bulk[0], 1, k), l = lerp(bulk[1], 1, k);
+      b.position.set(at.x * w, at.y * l, at.z * w);
+    }
+    // the fist grows about the wrist, so what is in it moves out with it
+    const [w, l] = (C.bulk.hand ?? ONE).map((s) => lerp(s, 1, k));
+    f.weapon.position.copy(this.weapon.at).multiply({ x: w, y: l, z: w });
+    const thick = lerp(C.weapon[0], 1, k);
+    f.weapon.scale.set(thick, lerp(C.weapon[1], 1, k), thick);
+    f.feet.legs.forEach((leg, n) => {
+      for (const [part, bone] of [["heel", "foot"], ["toes", "ball"]]) {
+        const [fw, fl] = (C.bulk[bone] ?? ONE).map((s) => lerp(s, 1, k));
+        leg[part].forEach((p, i) => p.copy(this.soles[n][part][i]).multiply({ x: fw, y: fl, z: fw }));
+      }
+    });
+    const [sx, sy] = [f.rig.scale.x / R.scale[0], f.rig.scale.y / R.scale[1]];
+    for (const c of f.cloths) c.tailor?.(sx, sy, lerp(C.cloth, 1, k));
+    // only the face he is wearing, until he is done changing
+    const done = k <= 0 || k >= 1;
+    for (const { mesh, attr, from, to } of this.features) {
+      if (!done && !mesh.visible) continue;
+      const a = attr.array;
+      for (let i = 0; i < a.length; i++) a[i] = from[i] + (to[i] - from[i]) * k;
+      attr.needsUpdate = true;
+    }
+  }
+}

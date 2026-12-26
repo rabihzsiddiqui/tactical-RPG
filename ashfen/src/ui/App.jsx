@@ -35,6 +35,10 @@ const CINEMATICS_KEY = "tactical-rpg-cinematics";
 /* the post pass outlines. Persisted the same way: off is also the cheaper
    setting, and a phone that needs it should not lose it on relaunch. */
 const OUTLINES_KEY = "tactical-rpg-outlines";
+/* /?duel is the test battle for the inked look: Kaelen against Garrick and
+   nobody else, on the same map, drawn by view/inked. Without it the game is
+   what it always was, and none of that code is fetched. */
+const DUEL = typeof location !== "undefined" && new URLSearchParams(location.search).has("duel");
 /* the camera a fresh board opens on. Pitch and yaw never change now; a
    drag pans instead (see the pan section in scene.js). The dev
    reference-pose key snaps back to it. */
@@ -53,7 +57,7 @@ export default function App() {
   const forecastRef = useRef(null);
   const apiRef = useRef({});
   const gs = useRef(null);
-  if (!gs.current) gs.current = newGame();
+  if (!gs.current) gs.current = newGame({ duel: DUEL });
   const g = gs.current;
 
   const [, tick] = useReducer((n) => n + 1, 0);
@@ -89,11 +93,24 @@ export default function App() {
      can start the track the instant it's pressed */
   useEffect(() => { preloadAudio(); }, []);
 
+  /* the inked look, once its figures are made; `loaded` is how far along
+     that is, for the title card. False while it is not wanted. */
+  const [look, setLook] = useState(DUEL ? null : false);
+  const [loaded, setLoaded] = useState(0);
+  useEffect(() => {
+    if (!DUEL) return;
+    let gone = false;
+    import("../view/inked/look.js")
+      .then(async (m) => { await m.loadLook(gs.current.units, (k) => !gone && setLoaded(k)); if (!gone) setLook(m); })
+      .catch((e) => { console.error(e); if (!gone) setLoaded(-1); });
+    return () => { gone = true; };
+  }, []);
+
   useEffect(() => {
     const mount = mountRef.current;
-    if (!mount) return;
-    return mountScene({ mount, menuRef, forecastRef, g, camRef, setCam, setFloats, tick, apiRef });
-  }, [resetKey]);
+    if (!mount || look === null) return;
+    return mountScene({ mount, menuRef, forecastRef, g, camRef, setCam, setFloats, tick, apiRef, createLook: look ? look.createLook : undefined });
+  }, [resetKey, look]);
 
   /* every way into and out of the manual routes through these two, so the
      overlay's sounds are decided in one place: HelpPage.wav on the way in,
@@ -166,7 +183,7 @@ export default function App() {
      a restarted run sounds exactly like a fresh one. */
   function restart() {
     playActionSelect();
-    gs.current = newGame();
+    gs.current = newGame({ duel: DUEL });
     gs.current.banner = { text: "Player Phase", side: "player", n: 0 };
     setFloats([]);
     setResetKey((k) => k + 1);
@@ -246,7 +263,9 @@ export default function App() {
         const a = g.units.find((u) => u.id === g.forecast.attackerId);
         const d = g.units.find((u) => u.id === g.forecast.targetId);
         if (!a || !d) return null;
-        return g.forecast.heal ? { a, d, heal: healAmount(a, d) } : { a, d, f: forecastOf(a, d) };
+        if (g.forecast.heal) return { a, d, heal: healAmount(a, d) };
+        // `from` is the tile he will strike from, when he has yet to walk there
+        return { a, d, f: forecastOf(g.forecast.from ? { ...a, ...g.forecast.from } : a, d) };
       })()
     : null;
   /* the unit panel's unit, while the map is the thing being looked at: not
@@ -307,7 +326,7 @@ export default function App() {
         ${ZOOM_CSS}
       `}</style>
 
-      {!began && <TitleCard onBegin={onBegin} onHelp={() => openHelp()} />}
+      {!began && <TitleCard onBegin={onBegin} onHelp={() => openHelp()} loading={look === null ? loaded : null} />}
       {help && <HelpOverlay startTab={help} onClose={closeHelp} />}
 
       <div className="mx-auto" style={{ maxWidth: "min(100%, 1440px)" }}>
