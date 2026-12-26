@@ -20,7 +20,7 @@ import { inkShared } from "./ink.js";
 
 const VERT = `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }`;
 
-/* the backdrop's brush. Needs tScene, tFig, uTexel, uPx and how wide it is, BRUSH */
+/* the backdrop's brush. Needs tScene, tFig, uTexel, uPx, how wide it is, BRUSH, and how far one of its hairs is from the next, HAIR */
 export const BRUSHED = `
   vec3 brushed(){
     vec3 best = texture2D(tScene, vUv).rgb; float low = 1e9;
@@ -28,7 +28,7 @@ export const BRUSHED = `
       vec2 s = vec2(q==0||q==3 ? 1. : -1., q<2 ? 1. : -1.);
       vec3 m = vec3(0.), v = vec3(0.); float n = 0.;
       for (int j=0; j<=BRUSH; j++) for (int i=0; i<=BRUSH; i++) {
-        vec2 uv = vUv + vec2(float(i), float(j))*s*uTexel*uPx*1.15;
+        vec2 uv = vUv + vec2(float(i), float(j))*s*uTexel*uPx*HAIR;
         // never drag a figure's colour out into the backdrop
         float w = 1. - step(.5, texture2D(tFig, uv).w);
         vec3 c = min(texture2D(tScene, uv).rgb, vec3(6.));
@@ -246,7 +246,7 @@ export function createPainter(renderer, { quality = 1 } = {}) {
   const pass = (frag, uniforms, defines = {}) => new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: frag, uniforms, defines, depthTest: false, depthWrite: false });
   const U = (v) => ({ value: v });
 
-  const paint = pass(PAINT, { tScene: U(rtScene.texture), tFig: U(rtFig.texture), uTexel: U(new THREE.Vector2()), uPx: inkShared.uPx, uInk: U(0.97), uSpan: U(0.003) }, { BRUSH: quality > 0 ? 4 : 3 });
+  const paint = pass(PAINT, { tScene: U(rtScene.texture), tFig: U(rtFig.texture), uTexel: U(new THREE.Vector2()), uPx: inkShared.uPx, uInk: U(0.97), uSpan: U(0.003) }, { BRUSH: quality > 0 ? 4 : 3, HAIR: 1.15 });
   const bright = pass(BRIGHT, { tIn: U(rtPaint.texture) });
   const blur = pass(BLUR, { tIn: U(null), uDir: U(new THREE.Vector2()) });
   const grade = pass(GRADE, {

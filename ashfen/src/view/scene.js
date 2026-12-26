@@ -145,7 +145,7 @@ export function mountScene({ mount, menuRef, forecastRef, hudRef, g, camRef, set
   const cv = renderer.domElement;
   Object.assign(cv.style, {
     width: "100%", height: "100%", display: "block",
-    imageRendering: "pixelated", touchAction: "none",
+    imageRendering: createLook ? "auto" : "pixelated", touchAction: "none",
   });
 
   const scene = new THREE.Scene();
@@ -303,7 +303,7 @@ export function mountScene({ mount, menuRef, forecastRef, hudRef, g, camRef, set
   const matHeal = look ? look.tint("heal") : mkTileMat(0x5fc25a);
   const matThreat = look ? look.tint("threat") : mkTileMat(0xd8484f);
   const cut = look ? 24 : 1;       // in the inked look they lie on slopes and steps, see laid() there
-  const hlGeo = new THREE.PlaneGeometry(0.99, 0.99, cut, cut);
+  const hlGeo = new THREE.PlaneGeometry(0.99, 0.99, cut, cut), hlFlat = look ? new THREE.PlaneGeometry(0.99, 0.99) : hlGeo;
   const pool = [];
   for (let i = 0; i < MW * MH * 2; i++) {
     const m = new THREE.Mesh(hlGeo, matMove);
@@ -319,6 +319,7 @@ export function mountScene({ mount, menuRef, forecastRef, hudRef, g, camRef, set
     if (!m) return;
     m.visible = true;
     m.material = mat;
+    m.geometry = look?.flat(x, y) ? hlFlat : hlGeo;
     m.position.set(x - CX, lvlH(x, y) + (lift || 0.03) * lie, y - CZ);
   };
   const releaseAll = () => {
@@ -1623,6 +1624,14 @@ export function mountScene({ mount, menuRef, forecastRef, hudRef, g, camRef, set
     // the map's zoom buttons; they voice themselves, see ZoomButtons.jsx
     zoomBy,
     zoomRange,
+    /* "Optimize first", see rehearse() in inked/look.js. The board takes no
+       orders meanwhile, and if something is going on there it waits for that */
+    optimize: look && (async () => {
+      while (busy || director.active) { if (!cv.isConnected) return; await sleep(200); }
+      busy = away = true;
+      try { await look.rehearse(camera, orbit, g.units, camRef.current); }
+      finally { busy = away = false; prevT = performance.now(); runAuto(); }
+    }),
   };
 
   /* dev builds only: the reference cut-in, a fixed shot for judging the look
@@ -1682,7 +1691,7 @@ export function mountScene({ mount, menuRef, forecastRef, hudRef, g, camRef, set
   const sky = look ? null : createSky({ scene, sun, haze, wind, water: waterMat });
 
   /* ---- loop ---- */
-  let raf = 0, prevT = performance.now();
+  let raf = 0, prevT = performance.now(), away = false, idle = 0;      // away: the inked look is drawing out of sight, so nothing may move
   let couldPan = null; // whether the cursor last showed a drag could pan
   /* the orbit distance at which BOARD exactly fills the frame.
 
@@ -1716,6 +1725,7 @@ export function mountScene({ mount, menuRef, forecastRef, hudRef, g, camRef, set
 
   function frame(now) {
     raf = requestAnimationFrame(frame);
+    if (away) return;
     const dt = Math.min(0.05, (now - prevT) / 1000);
     prevT = now;
     const o = camRef.current;
@@ -1816,7 +1826,10 @@ export function mountScene({ mount, menuRef, forecastRef, hudRef, g, camRef, set
       }
     }
 
-    if (look) { look.frame(camera, g.units, animDt, dt * 1000, o.outlines !== false); return; }
+    if (look) {
+      if (g.banner.n >= 0 || idle++ < 3) look.frame(camera, g.units, animDt, dt * 1000, o);      // behind the title card there is nothing to see
+      return;
+    }
 
     sky.follow(camera, o.post);
     if (o.post) {

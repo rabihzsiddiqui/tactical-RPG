@@ -5,7 +5,9 @@
    fit. Limbs push it out as capsules.
 
    Runs on a fixed step whatever the frame rate, or a slow machine would
-   get softer cloth than a fast one. */
+   get softer cloth than a fast one. That is a few hundred thousand threads a
+   second for every sheet, so what runs for each thread or point is written out
+   in plain numbers, without a vector or an array made for it. */
 
 import * as THREE from "three";
 import { bearing } from "./bearing.js";
@@ -14,7 +16,8 @@ const STEP = 1 / 90, ITER = 5, FEW = 3, DRAG = 0.962, GRAVITY = -9.8;
 const TOP = 3.2 * STEP;   // the fastest a thread may travel, metres a step: heavy cloth, not silk
 
 const turn = new THREE.Quaternion();
-const a = new THREE.Vector3(), b = new THREE.Vector3(), p = new THREE.Vector3(), d = new THREE.Vector3();
+const a = new THREE.Vector3(), d = new THREE.Vector3();
+const { sqrt, sin, min, max, abs } = Math;
 
 export class Cloth {
   /* rest: rows of Vector3, in the figure's own space in its bind pose; row
@@ -55,11 +58,9 @@ export class Cloth {
       if (r === 0) this.pins.push({ holds: (Array.isArray(bones[c]) ? bones[c] : [[bones[c], 1]]).map(([bone, k]) => ({ bone, k, local: bone.worldToLocal(v.clone()) })), world: new THREE.Vector3() });
     }));
     this.old.set(this.pos);
-    this.links = [];
-    const link = (r1, c1, r2, c2, k) => {
-      const i = r1 * this.cols + c1, j = r2 * this.cols + c2;
-      this.links.push([i * 3, j * 3, rest[r1][c1].distanceTo(rest[r2][c2]) * scale, k, i, j]);
-    };
+    /* the threads: which two points each joins, how long it is and how stiff */
+    const from = [], to = [], long = [], stiff = [];
+    const link = (r1, c1, r2, c2, k) => { from.push(r1 * this.cols + c1); to.push(r2 * this.cols + c2); long.push(rest[r1][c1].distanceTo(rest[r2][c2]) * scale); stiff.push(k); };
     // how long the thread above each point is, and how far that leaves the point from its pin
     this.hang = new Float32Array(n); this.far = new Float32Array(n);
     for (let r = 1; r < this.rows; r++) for (let c = 0; c < this.cols; c++) {
@@ -74,9 +75,11 @@ export class Cloth {
       if (r + 2 < this.rows) link(r, c, r + 2, c, 0.25);
       if (c + 2 < this.cols) link(r, c, r, c + 2, 0.25);
     }
+    this.links = { from: Uint16Array.from(from), to: Uint16Array.from(to), long: Float64Array.from(long), stiff: Float64Array.from(stiff) };
     const g = new THREE.BufferGeometry();
     this.attr = new THREE.BufferAttribute(new Float32Array(n * 3), 3);
     g.setAttribute("position", this.attr);
+    g.setAttribute("normal", new THREE.BufferAttribute(new Float32Array(n * 3), 3));
     const uv = [], idx = [];
     for (let r = 0; r < this.rows; r++) for (let c = 0; c < this.cols; c++) uv.push(c / (this.cols - 1), 1 - r / (this.rows - 1));
     for (let r = 0; r + 1 < this.rows; r++) for (let c = 0; c + 1 < this.cols; c++) {
@@ -96,7 +99,8 @@ export class Cloth {
      frame while he changes. The pins are on his bones, and move by themselves */
   tailor(wide, tall, thick) {
     const { cols, scale } = this, flat = this.rest.flat(), span = (i, j) => Math.hypot((flat[i].x - flat[j].x) * wide, (flat[i].y - flat[j].y) * tall, (flat[i].z - flat[j].z) * wide) * scale;
-    for (const l of this.links) l[2] = span(l[4], l[5]);
+    const { from, to, long } = this.links;
+    for (let l = 0; l < long.length; l++) long[l] = span(from[l], to[l]);
     for (let i = cols; i < flat.length; i++) { this.hang[i] = span(i, i - cols); this.far[i] = this.far[i - cols] + this.hang[i]; }
     for (const k of this.capsules) { k.made ??= k.r; k.r = k.made * thick; }
     if (this.back) for (const k of this.back) { k.made ??= k.gap; k.gap = k.made * thick; }
@@ -147,60 +151,54 @@ export class Cloth {
   }
 
   substep() {
-    const { pos, old, cols } = this;
+    const { pos, old, cols, links: { from, to, long, stiff }, pins, back, low, floor } = this, n = pos.length, first = cols * 3;
     this.time += STEP;
-    const t = this.time, g = GRAVITY * (this.low ? 2.5 : this.back ? 1.7 : 1) * STEP * STEP;   // a cape is lined, and falls like it
-    const gust = (0.55 + 0.45 * Math.sin(t * 0.9) * Math.sin(t * 0.37 + 1)) * this.wind * 1.5 * STEP * STEP;
-    const rush = this.rush * 26 * STEP * STEP;
-    for (let i = cols * 3; i < pos.length; i += 3) {
-      const wob = Math.sin(t * 2.3 + pos[i] * 5 + pos[i + 1] * 3);
+    const t = this.time, g = GRAVITY * (low ? 2.5 : back ? 1.7 : 1) * STEP * STEP;   // a cape is lined, and falls like it
+    const gust = (0.55 + 0.45 * sin(t * 0.9) * sin(t * 0.37 + 1)) * this.wind * 1.5 * STEP * STEP;
+    const rush = this.rush * 26 * STEP * STEP, bx = this.blow.x, bz = this.blow.z;
+    const lx = back ? this.level.x : 0, lz = back ? this.level.z : 0, gx = back ? this.go.x : 0, gz = back ? this.go.z : 0;
+    for (let i = first; i < n; i += 3) {
+      const wob = sin(t * 2.3 + pos[i] * 5 + pos[i + 1] * 3);
       let vx = pos[i] - old[i], vy = pos[i + 1] - old[i + 1], vz = pos[i + 2] - old[i + 2];
-      const slow = DRAG * Math.min(1, TOP / (Math.hypot(vx, vy, vz) || 1));
+      const slow = DRAG * min(1, TOP / (sqrt(vx * vx + vy * vy + vz * vz) || 1));
       vx *= slow; vy *= slow; vz *= slow;
-      if (this.back) {   // when he pulls up short his cape does not run on into his back: the air between holds it off
-        const into = (this.go.x - vx) * this.level.x + (this.go.z - vz) * this.level.z;
-        if (into > 0) { vx += this.level.x * into * 0.3; vz += this.level.z * into * 0.3; }
+      if (back) {   // when he pulls up short his cape does not run on into his back: the air between holds it off
+        const into = (gx - vx) * lx + (gz - vz) * lz;
+        if (into > 0) { vx += lx * into * 0.3; vz += lz * into * 0.3; }
       }
       old[i] = pos[i]; old[i + 1] = pos[i + 1]; old[i + 2] = pos[i + 2];
       const f = gust * (1.6 + wob * 1.3) + rush * (1 + wob * 0.25), s = gust * wob * 0.9 + rush * wob * 0.2;
-      pos[i] += vx + f * this.blow.x + s * this.blow.z;
+      pos[i] += vx + f * bx + s * bz;
       pos[i + 1] += vy + g;
-      pos[i + 2] += vz + f * this.blow.z - s * this.blow.x;
+      pos[i + 2] += vz + f * bz - s * bx;
     }
     for (let it = this.ease ? ITER - FEW : 0; it < ITER; it++) {
-      for (let c = 0; c < cols; c++) { const w = this.pins[c].world, i = c * 3; pos[i] = w.x; pos[i + 1] = w.y; pos[i + 2] = w.z; }
-      for (const [i, j, len, k] of this.links) {
-        const dx = pos[j] - pos[i], dy = pos[j + 1] - pos[i + 1], dz = pos[j + 2] - pos[i + 2];
-        const dist = Math.hypot(dx, dy, dz) || 1e-6;
-        const f = ((dist - len) / dist) * 0.5 * k;
+      for (let c = 0; c < cols; c++) { const w = pins[c].world, i = c * 3; pos[i] = w.x; pos[i + 1] = w.y; pos[i + 2] = w.z; }
+      for (let l = 0; l < from.length; l++) {
+        const i = from[l] * 3, j = to[l] * 3, dx = pos[j] - pos[i], dy = pos[j + 1] - pos[i + 1], dz = pos[j + 2] - pos[i + 2];
+        const dist = sqrt(dx * dx + dy * dy + dz * dz) || 1e-6, f = ((dist - long[l]) / dist) * 0.5 * stiff[l];
         pos[i] += dx * f; pos[i + 1] += dy * f; pos[i + 2] += dz * f;
         pos[j] -= dx * f; pos[j + 1] -= dy * f; pos[j + 2] -= dz * f;
       }
-      if (this.low) for (let i = cols * 3; i < pos.length; i += 3) {
-        const over = pos[i + 1] - this.pins[(i / 3) % cols].world.y;
+      if (low) for (let i = first; i < n; i += 3) {
+        const over = pos[i + 1] - pins[(i / 3) % cols].world.y;
         if (over > 0) this.shove(i, 0, -over, 0);
       }
-      for (const k of this.capsules) {
-        d.subVectors(k.b, k.a);
-        const ll = d.lengthSq() || 1e-6;
-        for (let i = cols * 3; i < pos.length; i += 3) {
-          p.set(pos[i], pos[i + 1], pos[i + 2]);
-          a.subVectors(p, k.a);
-          const u = Math.min(1, Math.max(0, a.dot(d) / ll));
-          b.copy(k.a).addScaledVector(d, u);
-          a.subVectors(p, b);
-          const m = a.length();
-          if (m < k.r) {
-            a.multiplyScalar(k.r / (m || 1e-6)).add(b);
-            this.shove(i, a.x - pos[i], a.y - pos[i + 1], a.z - pos[i + 2]);
-          }
+      for (const { a: A, b: B, r } of this.capsules) {
+        const ax = A.x, ay = A.y, az = A.z, dx = B.x - ax, dy = B.y - ay, dz = B.z - az, ll = dx * dx + dy * dy + dz * dz || 1e-6;
+        for (let i = first; i < n; i += 3) {
+          const px = pos[i] - ax, py = pos[i + 1] - ay, pz = pos[i + 2] - az, u = min(1, max(0, (px * dx + py * dy + pz * dz) / ll));
+          const x = px - dx * u, y = py - dy * u, z = pz - dz * u, m = x * x + y * y + z * z;
+          if (m >= r * r) continue;
+          const by = r / (sqrt(m) || 1e-6) - 1;
+          this.shove(i, x * by, y * by, z * by);
         }
       }
-      if (this.back) {
+      if (back) {
         this.taut();
         this.lean();
       }
-      for (let i = cols * 3 + 1; i < pos.length; i += 3) if (pos[i] < this.floor + 0.03) pos[i] = this.floor + 0.03;
+      for (let i = first + 1; i < n; i += 3) if (pos[i] < floor + 0.03) pos[i] = floor + 0.03;
     }
   }
 
@@ -208,9 +206,9 @@ export class Cloth {
      pushed must not count as speed, or he would kick his own cape into the
      air, and it must not go on pressing in, or it would crawl up his back */
   shove(i, x, y, z) {
-    const { pos, old } = this, l = Math.hypot(x, y, z) || 1e-6;
+    const { pos, old } = this, ll = x * x + y * y + z * z || 1e-12;
     pos[i] += x; pos[i + 1] += y; pos[i + 2] += z;
-    const v = ((pos[i] - old[i]) * x + (pos[i + 1] - old[i + 1]) * y + (pos[i + 2] - old[i + 2]) * z) / (l * l);
+    const v = ((pos[i] - old[i]) * x + (pos[i + 1] - old[i + 1]) * y + (pos[i + 2] - old[i + 2]) * z) / ll;
     old[i] += x * v; old[i + 1] += y * v; old[i + 2] += z * v;
   }
 
@@ -218,38 +216,40 @@ export class Cloth {
      lets the top ones grow under the weight of all the rest, so each point is
      also brought to within reach of the one above, and of its pin */
   taut() {
-    const { pos, cols, hang, far } = this;
-    for (let k = cols; k < hang.length; k++) for (const [o, most] of [[(k % cols) * 3, far[k] * 1.01], [(k - cols) * 3, hang[k] * 1.04]]) {
-      const i = k * 3, dx = pos[i] - pos[o], dy = pos[i + 1] - pos[o + 1], dz = pos[i + 2] - pos[o + 2], len = Math.hypot(dx, dy, dz);
-      if (len <= most) continue;
-      const f = most / len;
-      pos[i] = pos[o] + dx * f; pos[i + 1] = pos[o + 1] + dy * f; pos[i + 2] = pos[o + 2] + dz * f;
-    }
+    const { cols, hang, far } = this;
+    for (let k = cols; k < hang.length; k++) { this.reach(k * 3, (k % cols) * 3, far[k] * 1.01); this.reach(k * 3, (k - cols) * 3, hang[k] * 1.04); }
+  }
+  reach(i, o, most) {
+    const { pos } = this, dx = pos[i] - pos[o], dy = pos[i + 1] - pos[o + 1], dz = pos[i + 2] - pos[o + 2], ll = dx * dx + dy * dy + dz * dz;
+    if (ll <= most * most) return;
+    const f = most / sqrt(ll);
+    pos[i] = pos[o] + dx * f; pos[i + 1] = pos[o + 1] + dy * f; pos[i + 2] = pos[o + 2] + dz * f;
   }
 
   /* lays the sheet on his back: each point is measured off the nearest place
      on his spine, straight out from it */
   lean() {
-    const { pos, cols, back, level } = this;
+    const { pos, cols, back, level, pins, far, flare } = this;
     for (let i = cols * 3; i < pos.length; i += 3) {
-      p.set(pos[i], pos[i + 1], pos[i + 2]);
+      const px = pos[i], py = pos[i + 1], pz = pos[i + 2];
       let near = Infinity, k = 0, t = 0;
       for (let q = 0; q + 1 < back.length; q++) {
-        d.subVectors(back[q + 1].at, back[q].at);
-        const u = Math.min(1, Math.max(0, a.subVectors(p, back[q].at).dot(d) / d.lengthSq())), m = a.addScaledVector(d, -u).lengthSq();
+        const A = back[q].at, B = back[q + 1].at, dx = B.x - A.x, dy = B.y - A.y, dz = B.z - A.z, x = px - A.x, y = py - A.y, z = pz - A.z;
+        const u = min(1, max(0, (x * dx + y * dy + z * dz) / (dx * dx + dy * dy + dz * dz))), ex = x - dx * u, ey = y - dy * u, ez = z - dz * u, m = ex * ex + ey * ey + ez * ez;
         if (m < near) { near = m; k = q; t = u; }
       }
-      const A = back[k], B = back[k + 1];
-      b.lerpVectors(A.n, B.n, t);
-      if (k === 0 && t === 0) b.lerp(level, Math.min(1, Math.max(0, (A.at.y - p.y) / 0.15)));
-      b.normalize();
-      const u = Math.abs(((i / 3) % cols) / (cols - 1) * 2 - 1);
-      const want = A.gap + (B.gap - A.gap) * t - Math.max(0, u - 0.55) * 0.3     // the edges may wrap a little round the sides
-        + (k === 0 && t === 0 ? this.flare * Math.max(0, A.at.y - p.y) : 0);
-      const s = a.lerpVectors(A.at, B.at, t).sub(p).dot(b) + want;
-      if (s > 0) this.shove(i, b.x * s, b.y * s, b.z * s);
+      const A = back[k], B = back[k + 1], end = k === 0 && t === 0;
+      let nx = A.n.x + (B.n.x - A.n.x) * t, ny = A.n.y + (B.n.y - A.n.y) * t, nz = A.n.z + (B.n.z - A.n.z) * t;
+      if (end) { const by = min(1, max(0, (A.at.y - py) / 0.15)); nx += (level.x - nx) * by; ny += (level.y - ny) * by; nz += (level.z - nz) * by; }
+      const l = sqrt(nx * nx + ny * ny + nz * nz) || 1;
+      nx /= l; ny /= l; nz /= l;
+      const c = (i / 3) % cols, u = abs(c / (cols - 1) * 2 - 1);
+      const want = A.gap + (B.gap - A.gap) * t - max(0, u - 0.55) * 0.3     // the edges may wrap a little round the sides
+        + (end ? flare * max(0, A.at.y - py) : 0);
+      const s = (A.at.x + (B.at.x - A.at.x) * t - px) * nx + (A.at.y + (B.at.y - A.at.y) * t - py) * ny + (A.at.z + (B.at.z - A.at.z) * t - pz) * nz + want;
+      if (s > 0) this.shove(i, nx * s, ny * s, nz * s);
       // and however he drops or spins, it streams out behind him and not up over his head
-      const over = pos[i + 1] - (this.pins[(i / 3) % cols].world.y - 0.12 * this.far[i / 3]);
+      const over = pos[i + 1] - (pins[c].world.y - 0.12 * far[i / 3]);
       if (over > 0) this.shove(i, 0, -over, 0);
     }
   }
@@ -290,6 +290,24 @@ export class Cloth {
       }
     }
     this.attr.needsUpdate = true;
-    this.mesh.geometry.computeVertexNormals();
+    this.shade();
+  }
+
+  /* the normals: each point's is the sum of those of the triangles round it, the large ones counting for more */
+  shade() {
+    const { rows, cols } = this, at = this.attr.array, N = this.mesh.geometry.attributes.normal, out = N.array.fill(0);
+    const face = (i, j, k) => {
+      const ax = at[k] - at[j], ay = at[k + 1] - at[j + 1], az = at[k + 2] - at[j + 2], bx = at[i] - at[j], by = at[i + 1] - at[j + 1], bz = at[i + 2] - at[j + 2];
+      const x = ay * bz - az * by, y = az * bx - ax * bz, z = ax * by - ay * bx;
+      out[i] += x; out[i + 1] += y; out[i + 2] += z;
+      out[j] += x; out[j + 1] += y; out[j + 2] += z;
+      out[k] += x; out[k + 1] += y; out[k + 2] += z;
+    };
+    for (let r = 0; r + 1 < rows; r++) for (let c = 0; c + 1 < cols; c++) {
+      const i = (r * cols + c) * 3, below = i + cols * 3;
+      face(i, below, i + 3); face(i + 3, below, below + 3);
+    }
+    for (let i = 0; i < out.length; i += 3) { const l = sqrt(out[i] * out[i] + out[i + 1] * out[i + 1] + out[i + 2] * out[i + 2]) || 1; out[i] /= l; out[i + 1] /= l; out[i + 2] /= l; }
+    N.needsUpdate = true;
   }
 }

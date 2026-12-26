@@ -15,6 +15,7 @@ import { createKeep } from "../../remake/keep.js";
 import { LIFE, TILE, land } from "./figure.js";
 import { wash } from "./gouache.js";
 import { createHorizon } from "./horizon.js";
+import { fuse } from "./shapes.js";
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const { lerp, smoothstep } = THREE.MathUtils;
@@ -130,13 +131,22 @@ export async function buildHall() {
   for (const f of keep.flames) if (here(f.x)) flames.push(lit.copy(f).setZ(f.z + 5.3).applyMatrix4(bays.matrix).clone());
   group.add(bays);
 
+  const masses = [], thicket = [];
   group.traverse((o) => {
     if (!o.isMesh) return;
     if (o !== paved) for (const m of [o.material].flat()) steps(m);
     if (!o.material.transparent) o.layers.enable(INK_LAYER);
+    o.renderOrder = -3;            // after the figures and before the ground, so that little is painted that will be painted over
+    // all but the banners, which stir in the wind each in its own way
+    if (o.material === thorns.material) thicket.push(o); else if (!o.isInstancedMesh && !(o.material.alphaTest > 0)) masses.push(o);
   });
+  /* the thorns are finer than a dot of the screen on the map, so they are only drawn in a fight */
+  const fine = new THREE.Group();
+  group.add(fine);
+  fuse(thicket.filter((o) => o !== thorns), fine); fine.add(thorns);
+  fuse(masses, group);
   group.position.set(KEEP.x - CX - HOME / REAL, cell(KEEP.x, KEEP.y).h, KEEP.y - CZ);
-  return { group, flames, step: keep.step };
+  return { group, fine, flames, step: keep.step };
 }
 
 /* where the light of the candles comes from, in the hall, how strong it is,
@@ -156,7 +166,6 @@ export function createNight(scene, hall) {
 
   const moon = new THREE.DirectionalLight(0x86b4d8, 1.1);
   moon.castShadow = true;
-  moon.shadow.mapSize.set(4096, 4096);
   moon.shadow.bias = -0.0006; moon.shadow.normalBias = 0.03;
   scene.add(moon, moon.target);
 
@@ -165,10 +174,8 @@ export function createNight(scene, hall) {
      little of its colour from fill instead, which the ground does not take */
   const key = new THREE.SpotLight(0xffb066, 0, 26, 0.62, 0.55, 1.75);
   key.castShadow = true;
-  key.shadow.mapSize.set(2048, 2048);
   key.shadow.camera.near = 2; key.shadow.camera.far = 20;
   key.shadow.bias = -0.0006; key.shadow.normalBias = 0.025;
-  key.shadow.needsUpdate = true;       // once at the least, whatever set() says
   scene.add(key, key.target);
   const fill = new THREE.DirectionalLight(0xffdcb4, 0);
   scene.add(fill, fill.target);
@@ -182,6 +189,12 @@ export function createNight(scene, hall) {
   far.traverse((o) => { o.frustumCulled = false; });
   scene.add(far);
 
+  const sharpen = ({ shadow }, px) => {
+    if (shadow.mapSize.x === px) return;
+    shadow.mapSize.set(px, px);
+    shadow.map?.dispose(); shadow.map = null;
+    shadow.needsUpdate = true;         // once at the least, whatever set() says
+  };
   const dir = V(0, 0, 0), low = V(0, 0, 0), spin = new THREE.Quaternion(), UP = V(0, 1, 0);
   const cast = (light, wide, reach) => {
     const c = light.shadow.camera;
@@ -189,6 +202,8 @@ export function createNight(scene, hall) {
   };
 
   return {
+    /* how wide the shadow maps are, a row of FINISH */
+    finish(row) { sharpen(moon, row.moon); sharpen(key, row.lamp); },
     /* near: 0 over the map, 1 in the hall. mid: the point between the two who
        fight. yaw: which way round it the camera looks from. flip: whether
        Kaelen is on the right, for the lamp shines in his face. wide: how
@@ -213,6 +228,7 @@ export function createNight(scene, hall) {
       const size = land.s / LIFE;
       hall.group.scale.set(1, lerp(LOW, 1, near), 1).divideScalar(REAL);
       hall.group.position.y = cell(KEEP.x, KEEP.y).h / land.s;      // its floor stays as high as it was while it grows
+      hall.fine.visible = near > 0;
       hall.group.updateWorldMatrix(true, true);
       pools.forEach((l, i) => {
         const { at, power, map, reach = 7.5 } = POOLS[i];

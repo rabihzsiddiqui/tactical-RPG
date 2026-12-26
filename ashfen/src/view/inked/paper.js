@@ -4,7 +4,9 @@
      2  the same again as shapes only, by pieces() in remake/paint.js: which
         way each point faces, how far off, and which piece of what it is
      3  ink, drawn round what 2 shows, over 1. In the 1 to 1 scene whatever
-        is behind the figures is gone over with a brush first
+        is behind the figures is gone over with a brush first, on a sheet
+        half the size, for a brush is much too broad to show the difference
+        and has a great many hairs
      4  brushwork: flames, dust, trails and the rest, tested against 1's depth
      5  while the camera falls or rises: everything smeared along the way it
         went past the lens
@@ -39,13 +41,12 @@ const NOISE = `
 const INK = `
   precision highp float;
   varying vec2 vUv;
-  uniform sampler2D tScene, tFig;
+  uniform sampler2D tScene, tFig, tBrushed;
   uniform vec2 uTexel; uniform float uPx, uSpan, uClose;
   ${NOISE}
   bool loose(vec4 f){ return f.w > .5 && fract(f.w) > .6; }     // hair, which has no outline
   bool before(vec4 f, vec4 o){ return loose(f) != loose(o) && (loose(f) ? f.z - o.z : o.z - f.z) > .012; }
   vec3 facing(vec4 f){ return vec3(f.xy, sqrt(max(0., 1.-dot(f.xy,f.xy)))); }
-  ${BRUSHED}
   // on the map a unit is a hand high, and has to be told from the night at a glance: its darks are opened up and its colour made strong
   vec3 held(vec3 x){ vec3 up = pow(min(x, 1.)*.80, vec3(.80)); up = max(mix(vec3(dot(up, vec3(.3,.59,.11))), up, 1.35), 0.); return mix(up, x, smoothstep(.1, .9, uClose)); }
   void main(){
@@ -93,7 +94,7 @@ const INK = `
     }
     vec3 col = texture2D(tScene, vUv).rgb;
     if (fig) col = held(col);
-    else if (uClose > .02 && !wisps) col = mix(col, brushed(), smoothstep(0., .5, uClose));
+    else if (uClose > .02 && !wisps) col = mix(col, texture2D(tBrushed, vUv).rgb, smoothstep(0., .5, uClose));
     if (fill.w > 3.5) col = mix(col, fill.rgb/fill.w, .8*uClose);
     vec3 ink = vec3(.010,.006,.014);
     // a brush pen, going dry here and there
@@ -104,6 +105,11 @@ const INK = `
     gl_FragColor = vec4(col, 1.);
   }`;
 
+const BACKDROP = `
+  precision highp float; varying vec2 vUv; uniform sampler2D tScene, tFig; uniform vec2 uTexel; uniform float uPx;
+  ${BRUSHED}
+  void main(){ gl_FragColor = vec4(brushed(), 1.); }`;
+
 /* what the shutter sees while the camera falls. Every point of the picture
    is put back where it was a frame ago, from its depth, the camera then and
    the size of the land then, and the picture is drawn out along the way
@@ -112,7 +118,7 @@ const INK = `
    smeared with themselves, or they would leave ghosts on the ground */
 const SMEAR = `
   precision highp float; varying vec2 vUv;
-  uniform sampler2D tIn, tDepth, tFig; uniform mat4 uBack, uThen; uniform vec3 uAt; uniform float uGrown, uShut, uAspect;
+  uniform sampler2D tIn, tDepth, tFig; uniform mat4 uBack, uThen; uniform vec3 uAt; uniform float uGrown, uShut, uAspect, uTaps;
   float hash(vec2 p){ p = fract(p*vec2(123.34, 456.21)); p += dot(p, p+45.32); return fract(p.x*p.y); }
   void main(){
     float z = texture2D(tDepth, vUv).x;
@@ -125,8 +131,8 @@ const SMEAR = `
     float len = length(went*vec2(uAspect, 1.));
     if (len > .42) went *= .42/len;
     vec3 sum = vec3(0.); float n = 0., jit = hash(gl_FragCoord.xy) - .5;
-    for (int i=0; i<22; i++) {
-      vec2 uv = vUv + went*((float(i) + jit + .5)/22. - .5);
+    for (float i=0.; i<uTaps; i++) {
+      vec2 uv = vUv + went*((i + jit + .5)/uTaps - .5);
       if (uv.x < 0. || uv.y < 0. || uv.x > 1. || uv.y > 1.) continue;
       bool f = texture2D(tFig, uv).w > .5;
       float w = f == fig ? 1. : fig ? .35 : .04;
@@ -177,7 +183,7 @@ export function createPaper(renderer) {
   const rtScene = new THREE.WebGLRenderTarget(4, 4, { ...half, depthBuffer: true, samples: 4 });
   rtScene.depthTexture = new THREE.DepthTexture(4, 4, THREE.UnsignedIntType);
   const rtFig = new THREE.WebGLRenderTarget(4, 4, { ...half, depthBuffer: true, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
-  const rtInk = new THREE.WebGLRenderTarget(4, 4, half), rtSmear = new THREE.WebGLRenderTarget(4, 4, half);
+  const rtBrushed = new THREE.WebGLRenderTarget(4, 4, half), rtInk = new THREE.WebGLRenderTarget(4, 4, half), rtSmear = new THREE.WebGLRenderTarget(4, 4, half);
   const blooms = [0, 1, 2].map(() => [new THREE.WebGLRenderTarget(4, 4, half), new THREE.WebGLRenderTarget(4, 4, half)]);
 
   const quadCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
@@ -188,19 +194,40 @@ export function createPaper(renderer) {
   const U = (v) => ({ value: v });
   const pass = (frag, uniforms, defines = {}) => new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: frag, uniforms, defines, depthTest: false, depthWrite: false });
   const texel = U(new THREE.Vector2()), close = U(0);
-  const ink = pass(INK, { tScene: U(rtScene.texture), tFig: U(rtFig.texture), uTexel: texel, uPx: inkShared.uPx, uSpan: U(0.003), uClose: close }, { BRUSH: 4 });
-  const smear = pass(SMEAR, { tIn: U(rtInk.texture), tDepth: U(rtScene.depthTexture), tFig: U(rtFig.texture), uBack: U(new THREE.Matrix4()), uThen: U(new THREE.Matrix4()), uAt: U(new THREE.Vector3()), uGrown: U(1), uShut: U(0), uAspect: U(1.7) });
+  const ink = pass(INK, { tScene: U(rtScene.texture), tFig: U(rtFig.texture), uTexel: texel, uPx: inkShared.uPx, uSpan: U(0.003), uClose: close, tBrushed: U(rtBrushed.texture) });
+  /* the brush reaches as far however many hairs it has */
+  const REACH = 4.6, brushes = {};
+  const brushOf = (hairs) => (brushes[hairs] ??= pass(BACKDROP, { tScene: U(rtScene.texture), tFig: U(rtFig.texture), uTexel: texel, uPx: inkShared.uPx }, { BRUSH: hairs, HAIR: (REACH / hairs).toFixed(2) }));
+  let brush = null, wanted = null;
+  const smear = pass(SMEAR, { tIn: U(rtInk.texture), tDepth: U(rtScene.depthTexture), tFig: U(rtFig.texture), uBack: U(new THREE.Matrix4()), uThen: U(new THREE.Matrix4()), uAt: U(new THREE.Vector3()), uGrown: U(1), uShut: U(0), uAspect: U(1.7), uTaps: U(22) });
   const bright = pass(BRIGHT, { tIn: U(null) }), blur = pass(BLUR, { tIn: U(null), uDir: U(new THREE.Vector2()) });
   const sheet = pass(SHEET, { tIn: U(null), tB0: U(blooms[0][0].texture), tB1: U(blooms[1][0].texture), tB2: U(blooms[2][0].texture), uTexel: texel, uPx: inkShared.uPx, uAspect: U(1.7), uHit: U(0), uClose: close, uPlain: U(0), uTime: U(0) });
+  const rtAway = new THREE.WebGLRenderTarget(4, 4, { depthBuffer: false }), pixel = new Uint8Array(4);
   const then = { view: new THREE.Matrix4(), s: 1, moving: false };       // the camera and the land a frame ago
   const shapes = pieces();
   const draw = (mat, target) => { quad.material = mat; renderer.setRenderTarget(target); renderer.render(quadScene, quadCam); };
 
   return {
+    away: false,             // draws where nobody sees it, and waits until it is done
     sheet: sheet.uniforms,
     depth: { tDepth: U(rtScene.depthTexture), uRes: U(new THREE.Vector2()), uNear: U(0.1), uFar: U(100) },
+    /* how finely it is all drawn, a row of FINISH. A brush that has not been
+       used yet takes a while to make, so the old one goes on until it is
+       done, which is what the answer waits for */
+    async finish({ samples, hairs, taps }) {
+      if (rtScene.samples !== samples) { rtScene.samples = samples; rtScene.dispose(); }
+      smear.uniforms.uTaps.value = taps;
+      const next = (wanted = brushOf(hairs));
+      if (!brush) { brush = next; return; }
+      quad.material = next; renderer.setRenderTarget(rtBrushed);
+      const made = renderer.compileAsync(quadScene, quadCam);
+      renderer.setRenderTarget(null);
+      await made;
+      if (next === wanted) brush = next;
+    },
     size(w, h) {
-      for (const t of [rtScene, rtFig, rtInk, rtSmear]) t.setSize(w, h);
+      for (const t of [rtScene, rtFig, rtInk, rtSmear, rtAway]) t.setSize(w, h);
+      rtBrushed.setSize(w >> 1, h >> 1);
       blooms.forEach((b, i) => b.forEach((t) => t.setSize(Math.max(2, w >> (i + 2)), Math.max(2, h >> (i + 2)))));
       texel.value.set(1 / w, 1 / h);
       sheet.uniforms.uAspect.value = smear.uniforms.uAspect.value = w / h;
@@ -209,8 +236,9 @@ export function createPaper(renderer) {
     },
     /* dist: how far the camera is from what it looks at. near: 0 over the
        map, 1 in the 1 to 1 scene. shut: how many frames long the shutter is
-       open, or 0 for no smear. plain: without the glow and the dark edge */
-    render(scene, fxScene, camera, { dist, near, lines = true, shut = 0, plain = false, time = 0 }) {
+       open, or 0 for no smear. plain: without the glow and the dark edge.
+       bars: whether there are any to be seen */
+    render(scene, fxScene, camera, { dist, near, lines = true, shut = 0, plain = false, bars = false, time = 0 }) {
       this.depth.uNear.value = camera.near; this.depth.uFar.value = camera.far;
       shapes.uniforms.uFocus.value = dist;
       close.value = near;
@@ -221,7 +249,7 @@ export function createPaper(renderer) {
       camera.layers.set(0); camera.layers.enable(NO_OUTLINE_LAYER);      // washes on the tiles, which take no lines
       renderer.setRenderTarget(rtScene);
       renderer.render(scene, camera);
-      renderer.shadowMap.autoUpdate = false;
+      renderer.shadowMap.autoUpdate = scene.matrixWorldAutoUpdate = false;      // both are done, and hold for the rest of the frame
 
       renderer.setRenderTarget(rtFig);
       if (lines) {
@@ -230,6 +258,7 @@ export function createPaper(renderer) {
         renderer.render(scene, camera);
         scene.overrideMaterial = null;
       } else renderer.clear();
+      if (near > 0.02) draw(brush, rtBrushed);
       draw(ink, rtInk);
 
       renderer.autoClear = false;
@@ -245,11 +274,9 @@ export function createPaper(renderer) {
       }
       then.view.copy(now); then.s = land.s; then.moving = shut > 0;
 
-      renderer.setRenderTarget(out);
-      camera.layers.set(BAR_LAYER);
-      renderer.render(scene, camera);
+      if (bars) { renderer.setRenderTarget(out); camera.layers.set(BAR_LAYER); renderer.render(scene, camera); }
       camera.layers.set(0);
-      renderer.autoClear = true;
+      renderer.autoClear = scene.matrixWorldAutoUpdate = true;
 
       let src = out;
       blooms.forEach(([a, b], i) => {
@@ -264,10 +291,11 @@ export function createPaper(renderer) {
         src = a;
       });
       sheet.uniforms.tIn.value = out.texture; sheet.uniforms.uPlain.value = plain ? 1 : 0; sheet.uniforms.uTime.value = time;
-      draw(sheet, null);
+      draw(sheet, this.away ? rtAway : null);
+      if (this.away) renderer.readRenderTargetPixels(rtAway, 0, 0, 1, 1, pixel);
 
       renderer.shadowMap.autoUpdate = auto; renderer.autoClear = clear; renderer.setClearColor(back, alpha);
     },
-    dispose() { [rtScene, rtFig, rtInk, rtSmear, ...blooms.flat()].forEach((t) => t.dispose()); [ink, smear, bright, blur, sheet, shapes].forEach((m) => m.dispose()); },
+    dispose() { [rtScene, rtFig, rtBrushed, rtInk, rtSmear, rtAway, ...blooms.flat()].forEach((t) => t.dispose()); [...Object.values(brushes), ink, smear, bright, blur, sheet, shapes].forEach((m) => m.dispose()); },
   };
 }

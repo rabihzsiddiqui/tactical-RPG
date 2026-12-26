@@ -109,11 +109,13 @@ export function gouache(kind = "prop", o = {}) {
     });
     sh.vertexShader = sh.vertexShader
       .replace("#include <common>", `#include <common>
-        varying vec3 vT; varying vec2 vGone; uniform float uTime; uniform vec4 uLand;`)
+        varying vec3 vT; varying vec2 vGone; uniform float uTime; uniform vec4 uLand;
+        #ifdef WASH_SWAY
+          attribute vec4 stir;       // the way a leaf goes and how far, and when: see the bushes in board.js
+        #endif`)
       .replace("#include <begin_vertex>", `#include <begin_vertex>
         #ifdef WASH_SWAY
-        { vec2 at = (modelMatrix*vec4(0.,0.,0.,1.)).xz; float w = position.y*position.y*.10;
-          transformed.x += w*(sin(uTime*1.7 + at.x*.9 + position.x*5.) + .6*sin(uTime*.6 + at.y)); }
+        transformed.xz += stir.xy*(sin(uTime*1.7 + stir.z) + .6*sin(uTime*.6 + stir.w));
         #endif`)
       .replace("#include <project_vertex>", `#include <project_vertex>
         // back to tiles, whatever the mesh's own place on the board

@@ -66,6 +66,12 @@ export function climb(from, to) {
 const GAPS = { "5,0": 0.19, "7,0": -0.22 };
 export const aside = (a, b) => (a.x === b.x ? GAPS[`${a.x},${Math.min(a.y, b.y)}`] ?? 0 : 0);
 
+/* whether a whole tile lies level, so that a wash on it can be one flat piece */
+export function flat(x, y) {
+  for (let j = 0; j <= 8; j++) for (let i = 0; i <= 8; i++) if (Math.abs(cloth(x - CX - 0.5 + i / 8, y - CZ - 0.5 + j / 8) - cloth(x - CX, y - CZ)) > 1e-3) return false;
+  return true;
+}
+
 /* the cloth as a picture, for shaders to lay the washes and the rings with */
 const FINE = 24;
 export const relief = { value: null };

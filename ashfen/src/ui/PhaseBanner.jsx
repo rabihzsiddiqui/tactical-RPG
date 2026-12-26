@@ -20,6 +20,7 @@ const EXIT_DELAY_MS = PHASE_BANNER_MS - EXIT_MS;
 const VH = "var(--view-h, 430px)";
 const BAND_H = `clamp(52px, calc(${VH} * 0.12), 80px)`;
 const FONT = `clamp(21px, calc(${VH} * 0.05), 32px)`;
+const FONT_FULL = `clamp(14px, calc(${VH} * 0.033), 20px)`;   // in the full window, where the words were too large for the ribbon
 const RULE = `clamp(2px, calc(${VH} * 0.0045), 3px)`;
 /* caps want air between them. The tracking is added after the last letter
    too, which would sit the word a hair left of centre, so it is taken back
@@ -53,7 +54,7 @@ const SCRIM_ANIM =
   `scrimIn ${ENTER_MS}ms ease-out forwards, `
   + `scrimOut ${EXIT_MS}ms ease-in ${EXIT_DELAY_MS}ms forwards`;
 
-export default function PhaseBanner({ side, text, top }) {
+export default function PhaseBanner({ side, text, top, full }) {
   const bg = side === "player" ? "rgba(47,93,140,0.92)" : "rgba(157,47,51,0.92)";
 
   return (
@@ -88,7 +89,7 @@ export default function PhaseBanner({ side, text, top }) {
             <span className="absolute" style={{ left: "9%", right: "9%", top: "11%", height: RULE, background: C.gold, opacity: 0.85 }} />
             <span className="absolute" style={{ left: "9%", right: "9%", bottom: "11%", height: RULE, background: C.gold, opacity: 0.85 }} />
             <span style={{
-              fontFamily: DISPLAY, fontWeight: 600, fontSize: FONT, textTransform: "uppercase",
+              fontFamily: DISPLAY, fontWeight: 600, fontSize: full ? FONT_FULL : FONT, textTransform: "uppercase",
               letterSpacing: TRACK, marginRight: `-${TRACK}`, color: C.parch, lineHeight: 1,
             }}>{text}</span>
           </div>

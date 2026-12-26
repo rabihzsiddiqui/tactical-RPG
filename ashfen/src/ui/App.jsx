@@ -42,6 +42,11 @@ const OUTLINES_KEY = "tactical-rpg-outlines";
 const TRIANGLE_KEY = "tactical-rpg-triangle";
 /* how large the HUD is in the full window, one of HUD_SIZES by name */
 const HUD_SIZE_KEY = "tactical-rpg-hud-size";
+/* how finely the inked look is drawn, one of GRAPHICS, and whether it is
+   optimized before every visit. See view/inked/finish.js and look.js */
+const GRAPHICS_KEY = "tactical-rpg-graphics";
+const GRAPHICS = ["Auto", "High", "Medium", "Low"];
+const OPTIMIZE_KEY = "tactical-rpg-optimize";
 /* /?duel is the test battle for the inked look: Kaelen against Garrick and
    nobody else, on the same map, drawn by view/inked. Without it the game is
    what it always was, and none of that code is fetched. */
@@ -77,6 +82,7 @@ export default function App() {
     ...CAM_HOME, res: RES.length - 1, post: true, levels: 32,
     cinematics: typeof localStorage === "undefined" || localStorage.getItem(CINEMATICS_KEY) !== "0",
     outlines: typeof localStorage === "undefined" || localStorage.getItem(OUTLINES_KEY) !== "0",
+    graphics: GRAPHICS.find((name) => typeof localStorage !== "undefined" && name === localStorage.getItem(GRAPHICS_KEY)) ?? GRAPHICS[0],
   }));
   const camRef = useRef(cam);
   camRef.current = cam;
@@ -85,6 +91,10 @@ export default function App() {
     () => typeof localStorage !== "undefined" && localStorage.getItem(ONBOARD_KEY) === "1"
   );
   const [began, setBegan] = useState(false);
+  /* whether to optimize first every time, and how far along it is today */
+  const [optimizeOn, setOptimizeOn] = useState(() => typeof localStorage !== "undefined" && localStorage.getItem(OPTIMIZE_KEY) === "1");
+  const [optimized, setOptimized] = useState("no");     // or "busy", or "done"
+  const [asked, setAsked] = useState(false);            // by the button on the title card, which then says how it went
   const [bannerCleared, setBannerCleared] = useState(false);
   const [paused, setPaused] = useState(false);
   const [musicOn, setMusicOn] = useState(true);
@@ -252,6 +262,24 @@ export default function App() {
     localStorage.setItem(OUTLINES_KEY, on ? "1" : "0");
     setCam((c) => ({ ...c, outlines: on }));
   }
+  function nextGraphics() {
+    const name = GRAPHICS[(GRAPHICS.indexOf(cam.graphics) + 1) % GRAPHICS.length];
+    localStorage.setItem(GRAPHICS_KEY, name);
+    setCam((c) => ({ ...c, graphics: name }));
+  }
+  async function optimize() {
+    if (optimized !== "no") return;
+    setOptimized("busy");
+    try { await apiRef.current.optimize(); } catch (e) { console.error(e); }
+    setOptimized("done");
+  }
+  /* the button on the title card and the switch in Options: whoever wants
+     it once is taken to want it every time, until it is switched off */
+  function setOptimizing(on) {
+    localStorage.setItem(OPTIMIZE_KEY, on ? "1" : "0");
+    setOptimizeOn(on);
+    if (on) optimize();
+  }
   function nextHudSize() {
     const i = (hudSize + 1) % HUD_SIZES.length;
     localStorage.setItem(HUD_SIZE_KEY, HUD_SIZES[i][0]);
@@ -278,10 +306,11 @@ export default function App() {
      first interaction of the session, before any canvas tap has forced a
      re-render), so this can't route through the api object the way the
      in-game buttons do. */
-  function onBegin() {
+  async function onBegin() {
+    unlockAudio();
+    if (FULL && optimizeOn) await optimize();
     g.banner = { text: "Player Phase", side: "player", n: g.banner.n + 1 };
     tick();
-    unlockAudio();
     setBegan(true);
     // the onboarding card is a full opaque overlay above the banner
     // (z-index 40 vs 25), so hold it off until the banner's actually cleared,
@@ -371,7 +400,8 @@ export default function App() {
       `}</style>
 
       <HudLayer on={FULL} scale={hud} above>
-        {!began && <TitleCard onBegin={onBegin} onHelp={() => openHelp()} loading={look === null ? loaded : null} />}
+        {!began && <TitleCard onBegin={onBegin} onHelp={() => openHelp()} loading={look === null ? loaded : null}
+          optimize={FULL ? { state: optimized, always: optimizeOn && !asked, on: () => { playActionSelect(); setAsked(true); setOptimizing(true); } } : null} />}
         {help && <HelpOverlay startTab={help} onClose={closeHelp} full={FULL} />}
       </HudLayer>
 
@@ -454,7 +484,7 @@ export default function App() {
               {/* phase banner */}
               {g.banner.n >= 0 && (
                 <PhaseBanner key={g.banner.n} side={g.banner.side} text={g.banner.text}
-                  top="calc(var(--view-h) * 0.44)" />
+                  top="calc(var(--view-h) * 0.44)" full={FULL} />
               )}
 
               {/* level up, see LevelUp.jsx */}
@@ -480,6 +510,7 @@ export default function App() {
                   onToggleOutlines={toggleOutlines}
                   full={FULL} triangle={triangle} onToggleTriangle={toggleTriangle}
                   hudSize={HUD_SIZES[hudSize][0]} hudScale={hud} onHudSize={nextHudSize}
+                  onGraphics={nextGraphics} optimizeOn={optimizeOn} optimizing={optimized === "busy"} onOptimize={() => setOptimizing(!optimizeOn)}
                   musicOn={musicOn} onToggleMusic={toggleMusic}
                   track={track} onSetTrack={chooseTrack}
                   onHelp={() => openHelp()}

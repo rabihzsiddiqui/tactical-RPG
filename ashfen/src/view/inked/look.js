@@ -18,6 +18,7 @@
      exchange.js     the walk up, the camera's way down and back, the blows
      moves.js        the swordplay
      paper.js        ink lines, motion blur, paper grain, the passes of a frame
+     finish.js       how finely all of it is drawn
 
    scene.js counts in tiles and the figures are made in metres. The board
    and all scene.js puts on it hang in groups scaled up as `land` says, by
@@ -33,11 +34,12 @@ import { createExchange } from "./exchange.js";
 import { Figure, LIFE, TILE, land } from "./figure.js";
 import { keepPortrait } from "../portrait.js";
 import { preloadCritical } from "../audio.js";
+import { Finish } from "./finish.js";
 import { wash } from "./gouache.js";
 import { ready } from "./light.js";
 import { buildHall, createNight } from "./night.js";
 import { createPaper, BAR_LAYER } from "./paper.js";
-import { DRAPE, aside, climb, drape, rise } from "./relief.js";
+import { DRAPE, aside, climb, drape, flat, rise } from "./relief.js";
 
 /* what takes long to make is made once, and used again after a restart */
 let kit = null, board = null, hall = null;
@@ -71,7 +73,6 @@ const PORTRAIT = {
   garrick: { turn: 0.62, from: [0.1, 0.09, 1.6], at: [0.02, 0.1] },
 };
 const PACE = 2.9;             // tiles a second over the map. His steps do not keep up with that, see walk() in figure.js
-const WIDEST = 2048;          // the most pixels across that it is painted in: as fine in the full window of a laptop as it was in the smaller frame
 const SHUTTER_MS = 80;        // how long the shutter is open while the camera falls
 
 export function createLook({ renderer, scene, isEnabled }) {
@@ -80,11 +81,11 @@ export function createLook({ renderer, scene, isEnabled }) {
   scene.remove(...scene.children.filter((o) => o.isLight));
   const night = createNight(scene, hall);
 
-  const paper = createPaper(renderer);
+  const paper = createPaper(renderer), finish = new Finish();
   const fx = createFx(paper.depth, hall.flames, { gone: wash.uGone });
   const { director, attacks } = createExchange({ fx, isEnabled, onHit: (v) => { paper.sheet.uHit.value = v; } });
   const view = { w: 640, h: 420, dw: 640, dh: 420 }, middle = new THREE.Vector3(), head = new THREE.Vector3(), cast = [];
-  let time = 0, scale = 1, slow = 0, frames = 0;
+  let time = 0, row = null;
 
   /* the land as it lies now, and all that stands on it */
   const lay = () => {
@@ -122,12 +123,21 @@ export function createLook({ renderer, scene, isEnabled }) {
         gl_FragColor = vec4(mix(uColor, uColor*1.9+.05, rim*.7), in1*mix(uAlpha*brush, .85, rim)); }`,
   }));
 
-  return {
+  /* everything the way FINISH has it */
+  const refine = (to = finish.now) => { row = to; night.finish(row); look.size(view.w, view.h); return paper.finish(row); };
+  /* everything that only shows in the middle of a blow, out at once or away again */
+  const bare = (on) => {
+    if (on) fx.ready(cast.map((f) => f.fighter)); else fx.calm();
+    for (const { fighter: f } of cast) if (on) for (const o of f.faces) o.visible = true; else f.mood("calm");
+  };
+  const breathe = () => new Promise((r) => setTimeout(r));
+
+  const look = {
     table, director, attacks, barLayer: BAR_LAYER, pace: PACE,
     leave: (at, foe) => (climb(at, foe) ? 0.08 : 0.35),        // how far along the last step to a fight the camera's fall begins. at is the tile he steps onto; if it is lower or higher than the enemy's he has less far to go from there
     over: (v, lift, out) => { land.place(v.root.position, out).y += lift * TILE; },    // a point so many tiles above a unit's feet, in the scene
     tint: (name) => wetMat(TINT[name]),
-    laid,
+    laid, flat,
     /* where he is on his way over the edge between two tiles, k from 0 to 1: how high, and how far to the right of the straight line */
     way(from, to, k, out) {
       const off = aside(from, to) * Math.sin(Math.PI * k);
@@ -145,15 +155,16 @@ export function createLook({ renderer, scene, isEnabled }) {
     },
 
     size(w, h) {
-      const dpr = Math.min(window.devicePixelRatio || 1, 2) * Math.min(1, WIDEST / (w * Math.min(window.devicePixelRatio || 1, 2))) * scale;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2, row.widest / w) * row.scale;
       Object.assign(view, { w, h, dw: Math.round(w * dpr), dh: Math.round(h * dpr) });
       renderer.setSize(view.dw, view.dh, false);
       paper.size(view.dw, view.dh);
     },
     aim(camera, orbit, dtMs) { camera.aspect = view.w / view.h; director.apply(camera, orbit, dtMs, view); },
 
-    /* dt is the animation's time, which stands still in a hit stop */
-    frame(camera, units, dt, dtMs, lines) {
+    /* dt is the animation's time, which stands still in a hit stop. graphics: "Auto", or a row of FINISH by name */
+    frame(camera, units, dt, dtMs, { outlines: lines, graphics = "Auto" }) {
+      if (!paper.away && (finish.choose(graphics) || finish.count(dtMs, director.mix === 0 || director.mix === 1))) refine();
       time += dtMs / 1000;
       const { mix } = director, near = smoothstep(mix, 0.1, 0.95), dist = camera.position.distanceTo(director.target);
       lay();
@@ -170,11 +181,7 @@ export function createLook({ renderer, scene, isEnabled }) {
       director.between(wash.uGone.value);
       light(near, director.scene(middle), Math.exp(lerp(Math.log(26), Math.log(11), near)));
       for (const f of cast) f.fighter.hair?.draw(2 * camera.position.distanceTo(f.fighter.point("Head", head)) * Math.tan(camera.fov * Math.PI / 360) / view.dh);
-      /* draw smaller on a machine that cannot keep up, but not in the middle of a fall. It goes by how many
-         frames were slow, not how slow: one long wait while something is made says nothing about the rest */
-      if (dtMs > 24) slow++;
-      if (++frames >= 50 && (mix === 0 || mix === 1)) { if (slow > frames * 0.6 && scale > 0.5) { scale *= 0.8; this.size(view.w, view.h); } slow = frames = 0; }
-      paper.render(scene, fx.scene, camera, { dist, near, lines, time, shut: mix > 0 && mix < 1 ? SHUTTER_MS / Math.max(dtMs, 1) : 0 });
+      paper.render(scene, fx.scene, camera, { dist, near, lines: lines !== false, time, bars: table.visible, shut: mix > 0 && mix < 1 ? SHUTTER_MS / Math.max(dtMs, 1) : 0 });
     },
 
     /* the faces on the panels: the same figures at their real proportions,
@@ -184,7 +191,7 @@ export function createLook({ renderer, scene, isEnabled }) {
       const px = 224, lens = new THREE.PerspectiveCamera(16, 1, 0.1, 60), wall = new THREE.Mesh(new THREE.SphereGeometry(30), new THREE.MeshBasicMaterial({ side: THREE.BackSide }));
       board.visible = table.visible = false;
       scene.add(wall);
-      renderer.setSize(px, px, false); paper.size(px, px);
+      paper.finish({ ...row, samples: 4 }); renderer.setSize(px, px, false); paper.size(px, px);
       for (const u of units) {
         const v = u.view, f = v.fighter, side = u.team === "player" ? 1 : -1, P = PORTRAIT[u.lord ? "kaelen" : "garrick"];
         for (const o of cast) o.group.visible = o === v;
@@ -204,17 +211,60 @@ export function createLook({ renderer, scene, isEnabled }) {
       wall.removeFromParent(); wall.geometry.dispose(); wall.material.dispose();
       for (const o of cast) o.group.visible = true;
       board.visible = table.visible = true;
-      this.size(view.w, view.h);
+      refine();
     },
 
-    /* everything that only shows in a fight, drawn once out of sight, or the first blow would stutter while it is made */
+    /* everything there is, drawn once out of sight, or the game would stand still for a moment when it is first needed:
+       what only shows in a fight, the smear of the camera's fall, and the washes over the tiles */
     warm(camera) {
+      const hidden = [];
+      table.traverse((o) => { if (!o.visible) hidden.push(o); });
+      for (const o of hidden) o.visible = true;
       for (const f of cast) f.detail(true);
-      fx.ready(cast.map((f) => f.fighter));
-      for (const f of cast) for (const o of f.fighter.faces) o.visible = true;
-      paper.render(scene, fx.scene, camera, { dist: 30, near: 1 });
-      fx.calm();
-      for (const f of cast) { f.fighter.mood("calm"); f.detail(false); }
+      bare(true);
+      for (let i = 0; i < 2; i++) paper.render(scene, fx.scene, camera, { dist: 30, near: 1, shut: 1, bars: true });      // it takes two for a smear
+      bare(false);
+      for (const f of cast) f.detail(false);
+      for (const o of hidden) o.visible = false;
+    },
+
+    /* "Optimize first". Goes down to a fight from each side before there is one, where nobody sees it, so that the
+       machine has been through all of it once, and then tries how fine a picture it can keep up with */
+    async rehearse(camera, orbit, units, options) {
+      const [a, b] = ["player", "enemy"].map((team) => units.find((u) => u.team === team && u.hp > 0));
+      if (!a || !b) return;
+      const was = [a, b].map((u) => [u, u.view.root.position.clone(), u.view.root.rotation.y, u.anim.state]);
+      const picture = () => { director.apply(camera, orbit, 0, view); look.frame(camera, units, 1 / 60, 17, options); };
+      paper.away = true;
+      try {
+        for (const [x, y] of [[0, 1], [0, -1], [-1, 0]]) {
+          const src = { ...a, x: b.x + x, y: b.y + y };
+          for (const k of [0.2, 0.5, 0.8, 1]) {
+            director.pose(src, b, k);
+            if (k < 0.5) for (const v of [a.view, b.view]) { v.place(); v.fighter.settle(); }
+            if (k === 1) bare(true);
+            picture();
+            await breathe();
+          }
+          bare(false);
+        }
+        await finish.measure(async (to) => {
+          await refine(to);
+          const took = [], begin = performance.now();
+          while (took.length < 5 || (took.length < 12 && performance.now() - begin < 500)) {
+            const t = performance.now();
+            picture();
+            took.push(performance.now() - t);
+            await breathe();
+          }
+          return took.slice(2).sort((p, q) => p - q)[(took.length - 2) >> 1];      // the first two are still getting ready
+        });
+      } finally {
+        paper.away = false;
+        director.pose();
+        for (const [u, at, turn, state] of was) { u.view.root.position.copy(at); u.view.root.rotation.y = turn; u.anim.state = state; u.view.reset(); }
+        refine();
+      }
     },
 
     dispose() {
@@ -223,4 +273,6 @@ export function createLook({ renderer, scene, isEnabled }) {
       land.spread(1); night.dispose(); paper.dispose();
     },
   };
+  refine();
+  return look;
 }

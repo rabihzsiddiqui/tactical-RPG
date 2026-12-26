@@ -39,8 +39,9 @@ import { Slider } from "./primitives.jsx";
    which opens in the same place as Options, and Options gets a switch for
    the weapon triangle and the size of the HUD. The menu grows with that
    too, so its row is the one nearest the middle of the panel, which moves
-   least under the pointer. Resolution is left out there: the inked look
-   picks its own. */
+   least under the pointer. Resolution makes way there for the inked look's
+   own settings: how fine its graphics are, and whether it is optimized
+   before the battle. */
 
 const OPEN_MS = 180;      // scrim fade and panel slide on the way in
 const CLOSE_MS = 140;     // the same in reverse on the way out, a touch quicker
@@ -250,6 +251,7 @@ export default function PauseMenu({
   onClosed, keysRef, helpOpen, api, g, cam, setCam, RES,
   onToggleCinematics, onToggleOutlines, musicOn, onToggleMusic, track, onSetTrack, onHelp,
   musicVol, onSetMusicVol, sfxVol, onSetSfxVol, full, triangle, onToggleTriangle, hudSize, hudScale, onHudSize,
+  onGraphics, optimizeOn, optimizing, onOptimize,
 }) {
   const rootRef = useRef(null);
   const [view, setView] = useState("main");     // "main" shows status, "options" and "log" swap it out
@@ -438,6 +440,11 @@ export default function PauseMenu({
             </div>
             {full && <Opt id="hud" lit={lit("opts", "hud")} label="HUD size" value={hudSize} valueOn
               on={() => { playActionSelect(); onHudSize(); }} />}
+            {full && <Opt id="gfx" lit={lit("opts", "gfx")} label="Graphics" value={cam.graphics} valueOn
+              on={() => { playActionSelect(); onGraphics(); }} />}
+            {/* before the battle, every time, and now if it has not been done yet */}
+            {full && <Opt id="tune" lit={lit("opts", "tune")} label="Optimize first" value={optimizing ? "Optimizing" : onOff(optimizeOn)} valueOn={optimizeOn}
+              on={optimizing ? undefined : () => { playActionSelect(); onOptimize(); }} />}
             <GroupLabel>Sound</GroupLabel>
             <div className="flex">
               <Opt id="music" half lit={lit("opts", "music")} label="Music" value={onOff(musicOn)} valueOn={musicOn}

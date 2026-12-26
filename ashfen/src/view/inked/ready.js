@@ -1,6 +1,8 @@
 /* what a unit does when it is picked on the map: the weapon goes up, high
-   over his shoulder, and comes down into a guard that he holds, on bent
-   knees and ready to go, until he is sent off or let go of again.
+   over his shoulder, on round behind it, and comes down into a guard, on bent
+   knees and ready to go, until he is sent off or let go of again. It is all
+   one movement and never comes to a stop: in the guard the point of the
+   weapon goes on drawing slow rings in the air.
 
    The body is a clip of its own, "Ready", made as the idles in idle.js are.
    The arms are posed on top of it by Fighter.hold(), so that the weapon goes
@@ -12,7 +14,7 @@ import * as THREE from "three";
 import { tracks } from "../../remake/track.js";
 import { mapClip } from "./idle.js";
 
-const UP_IN = 0.16, DOWN_IN = 0.34, CUT_IN = 0.12;   // seconds for the arms to go over to this from the clip, to go back, and to go back when a blow will not wait
+const UP_IN = 0.32, DOWN_IN = 0.34, CUT_IN = 0.12;   // seconds for the arms to go over to this from the clip, to go back, and to go back when a blow will not wait
 const { smoothstep } = THREE.MathUtils;
 const wave = (s, late = 0) => Math.sin((s - late) * Math.PI * 2);
 
@@ -20,8 +22,8 @@ const wave = (s, late = 0) => Math.sin((s - late) * Math.PI * 2);
    pose for hold()]; the last is the guard. The map is seen from high in the
    south, and a blade that points at the lens is hardly seen at all, so there
    are two sets: toward is for when he faces us, across for every other way.
-   sway: how far his forearms and the weapon's point move with each breath
-   while he holds it, and breath how long one takes, in seconds */
+   ring: how wide the rings are that he draws in the guard, against the length
+   of the weapon, and round how long one takes, in seconds */
 const LEFT = { low: { upper: [0.4, -1, 0], fore: [0.15, -0.7, 0.7], thumb: [-0.6, 0.6, 0.3] }, up: { upper: [0.5, -1, 0.1], fore: [-0.05, -0.2, 1], thumb: [-0.6, 0.8, 0] } };
 const sweep = { twist: 0, l: LEFT.low, r: { upper: [0.6, -1, -0.2], fore: [0.5, -0.8, 0.5], blade: [0.5, -0.3, 1], edge: [0.3, -1, 0] } };
 export const READY = {
@@ -36,25 +38,29 @@ export const READY = {
     },
     toward: [
       [0, sweep],
-      [0.3, { twist: -0.15, l: LEFT.up, r: { upper: [0.9, 0.6, 0.1], fore: [0.3, 1, 0.3], blade: [0.35, 1, -0.2], edge: [0.5, 0.1, 1] } }],
-      [0.55, { twist: -0.15, l: LEFT.up, r: { upper: [0.9, 0.6, 0.1], fore: [0.3, 1, 0.3], blade: [0.35, 1, -0.2], edge: [0.5, 0.1, 1] } }],
-      [0.95, { twist: -0.1, l: LEFT.up, r: { upper: [1, -0.35, 0], fore: [0.5, 0.6, 0.8], blade: [0.5, 1, 0.1], edge: [0.4, -0.1, 1] } }],
+      [0.42, { twist: -0.15, l: LEFT.up, r: { upper: [0.9, 0.6, 0.1], fore: [0.3, 1, 0.3], blade: [0.35, 1, -0.2], edge: [0.5, 0.1, 1] } }],
+      [0.8, { twist: -0.2, l: LEFT.up, r: { upper: [0.95, 0.4, 0], fore: [0.35, 1, 0.25], blade: [0.65, 0.95, -0.7], edge: [0.5, 0.2, 1] } }],
+      [1.4, { twist: -0.1, l: LEFT.up, r: { upper: [1, -0.35, 0], fore: [0.5, 0.6, 0.8], blade: [0.5, 1, 0.1], edge: [0.4, -0.1, 1] } }],
     ],
     across: [
       [0, sweep],
-      [0.3, { twist: -0.05, l: LEFT.up, r: { upper: [1, 0.35, 0.7], fore: [0.35, 0.85, 0.75], blade: [0.2, 0.95, 0.8], edge: [0.2, -0.5, 1] } }],
-      [0.55, { twist: -0.05, l: LEFT.up, r: { upper: [1, 0.35, 0.7], fore: [0.35, 0.85, 0.75], blade: [0.2, 0.95, 0.8], edge: [0.2, -0.5, 1] } }],
-      [0.95, { twist: 0, l: LEFT.up, r: { upper: [1, -0.45, 0.6], fore: [0.35, 0.15, 1], blade: [0.12, 0.7, 1], edge: [0.1, -0.9, 0.8] } }],
+      [0.42, { twist: -0.05, l: LEFT.up, r: { upper: [1, 0.35, 0.7], fore: [0.35, 0.85, 0.75], blade: [0.2, 0.95, 0.8], edge: [0.2, -0.5, 1] } }],
+      [0.8, { twist: -0.12, l: LEFT.up, r: { upper: [1, 0.2, 0.6], fore: [0.4, 0.9, 0.6], blade: [0.1, 1, 0.25], edge: [0.2, -0.4, 1] } }],
+      [1.4, { twist: 0, l: LEFT.up, r: { upper: [1, -0.45, 0.6], fore: [0.35, 0.15, 1], blade: [0.12, 0.7, 1], edge: [0.1, -0.9, 0.8] } }],
     ],
-    sway: 0.05, breath: 2.4,
+    ring: 0.24, round: 2.4,
   },
 };
 READY.garrick = READY.kaelen;
 
 const mix = (a, b, k) => (typeof a === "number" ? THREE.MathUtils.lerp(a, b, k) : Array.isArray(a) ? a.map((x, i) => mix(x, b[i], k)) : Object.fromEntries(Object.keys(a).map((n) => [n, mix(a[n], b[n], k)])));
-/* his arms in the guard, breathing */
-const breathe = (pose, by) => ({ ...pose, l: { ...pose.l, fore: lift(pose.l.fore, by) }, r: { ...pose.r, fore: lift(pose.r.fore, by), blade: tip(pose.r.blade, by * 1.4) } });
-const lift = ([out, up, ahead], by) => [out, up + by, ahead], tip = ([out, up, ahead], by) => [out, up, ahead - by];
+/* his arms with the ring laid over them, s of the way round it and so wide. The wrist leads, his forearm and
+   then his elbow come after it in smaller ones, and the other arm goes the other way to keep the balance */
+const by = ([out, up, ahead], x, y, z) => [out + x, up + y, ahead + z];
+const circle = ({ twist, l, r }, s, wide) => {
+  const at = (late, size) => [wide * size * wave(s + 0.25, late), wide * size * wave(s, late)], [a, b] = at(0, 1), [c, d] = at(0.1, 0.45), [e, f] = at(0.2, 0.3);
+  return { twist: twist - f * 0.5, l: { ...l, upper: by(l.upper, 0, -f, 0), fore: by(l.fore, 0, -d, e) }, r: { ...r, upper: by(r.upper, 0, f, e), fore: by(r.fore, c, d, 0), blade: by(r.blade, a, 0, b) } };
+};
 
 export class Ready {
   constructor(fighter) {
@@ -74,7 +80,8 @@ export class Ready {
     this.on = THREE.MathUtils.clamp(this.on + (picked ? dt / UP_IN : -dt / (rush ? CUT_IN : DOWN_IN)), 0, 1);
     this.t += dt;
     if (!this.on) { this.f.pose = { on: 0 }; return; }
-    const { sway, breath } = this.row, held = Math.max(0, this.t - this.last), pose = mix(this.across(this.t), this.toward(this.t), smoothstep(Math.cos(yaw), 0.3, 0.9));
-    this.f.pose = { ...breathe(pose, sway * wave(held / breath) * smoothstep(held, 0, 0.5)), on: smoothstep(this.on, 0, 1) };
+    const { ring, round } = this.row, { t, last } = this, pose = mix(this.across(this.t), this.toward(this.t), smoothstep(Math.cos(yaw), 0.3, 0.9));
+    // the ring begins while the weapon is still on its way down, and goes the same way it does, so that the one runs over into the other
+    this.f.pose = { ...circle(pose, (t - last) / round, ring * smoothstep(t, last * 0.4, last)), on: smoothstep(this.on, 0, 1) };
   }
 }

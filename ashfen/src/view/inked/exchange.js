@@ -133,6 +133,20 @@ export function createExchange({ fx, isEnabled, onHit }) {
     if (who & 2) set(D, off(foe) * TILE, far);
   };
 
+  /* the two who fight, where each of them is to stand, and which way the camera looks. src has yet to come up */
+  const meet = (src, tgt) => {
+    const A = src.view, D = tgt.view, foe = D.root.position.clone(), { toward } = director.side(src, tgt);
+    const via = V(src.x - tgt.x, 0, src.y - tgt.y).add(foe); via.y = rise(via.x, via.z);
+    const way = foe.clone().sub(via).setY(0).normalize(), slope = climb(src, tgt), above = foe.y > via.y;
+    const at = slope ? (above ? foe : via).clone().addScaledVector(way, above ? -slope : slope) : foe;
+    pair = { both: [A, D], src, tgt, foe, via, way, at, slope, near: slope ? -WIDER / 2 : -GAP, far: slope ? WIDER / 2 : 0, x: V(toward.z, 0, -toward.x), toward, mid: at.clone().multiplyScalar(TILE).addScaledVector(way, slope ? 0 : -GAP / 2).setY((foe.y + (slope ? via.y : foe.y)) / 2 * TILE) };
+    struck = new Set();
+    land.spread(1, at);
+    src.anim.state = tgt.anim.state = "led";       // from here on scene.js leaves them where they are
+    if (slope) { A.build.tilt = (foe.y - via.y) * TILE / WIDER; D.build.tilt = -A.build.tilt; }      // they look each other in the eye
+    return pair;
+  };
+
   /* the moment before the first blow. If that is a critical, its buildup begins here */
   const breath = () => { if (coming[0]?.crit) playCritCharge(SETTLE_MS / 1000 + RISE); return tween(SETTLE_MS, () => {}); };
 
@@ -169,15 +183,7 @@ export function createExchange({ fx, isEnabled, onHit }) {
     /* src walks, tgt waits for him. led is his pace if he is walking already.
        If he has come to stand beside him before this, he stays where he is */
     async flyIn(src, tgt) {
-      const A = src.view, D = tgt.view, foe = D.root.position.clone(), { toward } = director.side(src, tgt);
-      const via = V(src.x - tgt.x, 0, src.y - tgt.y).add(foe); via.y = rise(via.x, via.z);
-      const from = A.root.position.clone(), way = foe.clone().sub(via).setY(0).normalize(), slope = climb(src, tgt), above = foe.y > via.y;
-      const at = slope ? (above ? foe : via).clone().addScaledVector(way, above ? -slope : slope) : foe;
-      pair = { both: [A, D], src, tgt, foe, via, way, at, near: slope ? -WIDER / 2 : -GAP, far: slope ? WIDER / 2 : 0, x: V(toward.z, 0, -toward.x), toward, mid: at.clone().multiplyScalar(TILE).addScaledVector(way, slope ? 0 : -GAP / 2).setY((foe.y + (slope ? via.y : foe.y)) / 2 * TILE) };
-      struck = new Set();
-      land.spread(1, at);
-      src.anim.state = tgt.anim.state = "led";       // from here on scene.js leaves them where they are
-      if (slope) { A.build.tilt = (foe.y - via.y) * TILE / WIDER; D.build.tilt = -A.build.tilt; }      // they look each other in the eye
+      const A = src.view, from = A.root.position.clone(), { way, via, at, slope } = meet(src, tgt);
       if (!A.led && from.distanceTo(via) < 0.02) {
         src.anim.targetYaw = Math.atan2(way.x, way.z);
         cut(framed("wide", way));
@@ -215,6 +221,16 @@ export function createExchange({ fx, isEnabled, onHit }) {
       A.root.position.copy(via); D.root.position.copy(foe); src.anim.state = tgt.anim.state = "idle";
       A.build.tilt = D.build.tilt = 0;
       mix = 0; pair = null; land.spread(1);
+    },
+    /* a fight between the two of them as it is k of the way down to it, for
+       look.js to draw before there has been one. Nothing is played. Without
+       them there is none any more, and look.js puts them back */
+    pose(src, tgt, k) {
+      if (!src) { for (const v of pair.both) v.build.tilt = 0; mix = 0; pair = null; land.spread(1); return; }
+      const { both: [A, D], way } = pair?.src === src ? pair : meet(src, tgt);
+      mix = k; land.spread(LIFE ** mix); build(k); stand();
+      A.root.rotation.y = Math.atan2(way.x, way.z); D.root.rotation.y = A.root.rotation.y + Math.PI;
+      cut(framed("wide", way));
     },
     /* orbit is where scene.js has the camera over the board, in tiles */
     apply(camera, orbit, dtMs, h) {

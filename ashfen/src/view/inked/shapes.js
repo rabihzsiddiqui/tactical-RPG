@@ -1,7 +1,7 @@
 /* what the pieces of the board are put together with */
 
 import * as THREE from "three";
-import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import { mergeGeometries, mergeVertices } from "three/addons/utils/BufferGeometryUtils.js";
 
 /* gives every point of a geometry one colour, or one each from a function */
 export function dye(geo, color) {
@@ -20,3 +20,38 @@ export const join = (parts) => {
   g.computeVertexNormals();
   return g;
 };
+
+/* Many still meshes put together into as few as there are paints among them.
+   Every mesh is a call of its own to the graphics card, once for the picture,
+   once for its lines and once for each shadow, and a ruin of three hundred
+   stones took longer to ask for than to draw. They are taken out from
+   wherever they hang and come back in the space of root, by what they are
+   painted with and whether they throw a shadow. The paint must not go by a
+   mesh's own place. apart: for the pieces of a figure, which have a line
+   between them; pieces() in remake/paint.js tells them apart by this number */
+export function fuse(meshes, root, { apart = false } = {}) {
+  const kinds = new Map(), back = new THREE.Matrix4();
+  root.updateWorldMatrix(true, true);
+  back.copy(root.matrixWorld).invert();
+  for (const o of meshes) {
+    const g = new THREE.BufferGeometry();
+    for (const [k, a] of Object.entries(o.geometry.attributes)) {      // some of them are packed into small whole numbers
+      const plain = new Float32Array(a.count * a.itemSize);
+      for (let i = 0; i < a.count; i++) for (let c = 0; c < a.itemSize; c++) plain[i * a.itemSize + c] = a.getComponent(i, c);
+      g.setAttribute(k, new THREE.BufferAttribute(plain, a.itemSize));
+    }
+    g.setIndex(o.geometry.index ? Array.from(o.geometry.index.array) : null);
+    g.applyMatrix4(new THREE.Matrix4().multiplyMatrices(back, o.matrixWorld));
+    if (apart) g.setAttribute("part", new THREE.BufferAttribute(new Float32Array(g.attributes.position.count).fill(1 + meshes.indexOf(o)), 1));
+    const key = [o.material.uuid, o.castShadow, o.receiveShadow, Object.keys(g.attributes).sort()].join();
+    if (!kinds.has(key)) kinds.set(key, { like: o, parts: [] });
+    kinds.get(key).parts.push(g.index ? g : mergeVertices(g));
+  }
+  for (const o of meshes) o.removeFromParent();
+  return [...kinds.values()].map(({ like, parts }) => {
+    const m = new THREE.Mesh(mergeGeometries(parts), like.material);
+    m.castShadow = like.castShadow; m.receiveShadow = like.receiveShadow; m.layers.mask = like.layers.mask; m.renderOrder = like.renderOrder; m.frustumCulled = like.frustumCulled; Object.assign(m.userData, like.userData);
+    root.add(m);
+    return m;
+  });
+}

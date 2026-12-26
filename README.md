@@ -83,6 +83,11 @@ cd ashfen
 npm run dev     # then open http://localhost:5173/?duel
 ```
 
+It has a Graphics setting in the menu's Options (Auto, High, Medium or Low). Auto
+steps down by itself when frames are missed. "Optimize first", on the title card
+and in Options, draws a fight once out of sight and picks the level this device
+keeps up with; see `rehearse()` in `src/view/inked/look.js` and `finish.js`.
+
 The drawing of it is in `ashfen/src/view/inked`, which `src/view/scene.js` uses
 in place of its own meshes, camera moves and post pass. `look.js` lists what each
 file there does. Without `?duel` none of it loads and the full roster plays as

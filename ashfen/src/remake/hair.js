@@ -21,9 +21,9 @@ import { flare, moulded } from "./armour.js";
 
 const SKULL = { c: new THREE.Vector3(0, 1.721, -0.015), r: new THREE.Vector3(0.081, 0.084, 0.101) };
 const V = (x, y, z) => new THREE.Vector3(x, y, z), a = V(), b = V();
-const { sin, cos, min, max, pow, abs, hypot, round, PI } = Math;
+const { sin, cos, min, max, pow, abs, hypot, sqrt, round, PI } = Math;
 const mix = (a, b, t) => a + (b - a) * t;
-const eased = (from, to, v) => THREE.MathUtils.smoothstep(min(1, max(0, (v - from) / (to - from))), 0, 1);
+const eased = (from, to, v) => { const t = min(1, max(0, (v - from) / (to - from))); return t * t * (3 - 2 * t); };
 const outward = (p) => p.clone().sub(SKULL.c).divide(SKULL.r).divide(SKULL.r).normalize();
 /* how far p is out from the skull's middle, 1 being on its surface */
 const depth = (p, fat) => p.clone().sub(SKULL.c).divide(SKULL.r.clone().addScalar(fat)).length();
@@ -70,7 +70,8 @@ function reach(p) {
 
 /* hair that is tucked back over the ear: how far forward it may be at the
    height y, given how far forward it was over the brow */
-const behind = (y, brow) => mix(brow, -0.062, pow(min(1, max(0, (1.8 - y) / 0.095)), 1.4));
+const TUCKED = -0.062;      // how far back it is once it is all the way behind it
+const behind = (y, brow) => mix(brow, TUCKED, pow(min(1, max(0, (1.8 - y) / 0.095)), 1.4));
 
 /* grows one lock until its tip is down at the height `end`. layer: how far
    out toward that outline it lies. lift: how much it stands up at the root,
@@ -245,9 +246,12 @@ export function cap(mat) {
 const HANG = [[0.05, 0.6, 0.9], [0.05, 0.6, 0.1], [0.4, 0.85, 0.85], [0.45, 0.9, 0.5]];
 const STEP = 1 / 90, KEEP = 0.9;   // seconds a step, and how much of its speed a point has left after one
 const UP = new THREE.Vector3(0, 1, 0), tipped = new THREE.Quaternion(), level = new THREE.Quaternion(), between = new THREE.Quaternion();
-/* the same as depth() for a head with 6 mm of hair on it, and without making anything new, since it is asked thousands of times a frame */
-const within = (p) => hypot((p.x - SKULL.c.x) / (SKULL.r.x + 0.006), (p.y - SKULL.c.y) / (SKULL.r.y + 0.006), (p.z - SKULL.c.z) / (SKULL.r.z + 0.006));
-const along = new THREE.Vector3(), n = new THREE.Vector3(), across = new THREE.Vector3(), out = new THREE.Vector3();
+const along = new THREE.Vector3(), n = new THREE.Vector3(), out = new THREE.Vector3();
+/* the point that is being moved, and the same one in the head's own space. There are ten thousand of them, a few
+   times each in a frame, so all that is done to them is written out in plain numbers, with nothing new made for it */
+const at = new Float64Array(3), own = new Float64Array(3);
+const through = (e, p, q) => { const x = p[0], y = p[1], z = p[2]; q[0] = e[0] * x + e[4] * y + e[8] * z + e[12]; q[1] = e[1] * x + e[5] * y + e[9] * z + e[13]; q[2] = e[2] * x + e[6] * y + e[10] * z + e[14]; };
+const FAT = { x: SKULL.r.x + 0.006, y: SKULL.r.y + 0.006, z: SKULL.r.z + 0.006 };     // the head, with 6 mm of hair on it
 
 /* works like a Cloth: step(), settle(), blow, and a mesh to put in the scene.
    Only its drawing waits, for draw(), until the camera is where it will be */
@@ -265,6 +269,17 @@ export class Hair {
     this.now = new THREE.Matrix4(); this.back = new THREE.Matrix4();
     this.turns = HANG.map(() => Array.from({ length: M }, () => new THREE.Matrix4()));
     this.to = new Float32Array(count * 3); this.pos = new Float32Array(count * 3); this.old = new Float32Array(count * 3);
+    /* what is the same at every step, for each joint: the way it was grown on from the one above, how much
+       of the wind it feels and how late, and how hard it is drawn back to its place. Less than 0 is fast to his head */
+    this.on = new Float64Array(count * 3); this.bend = new Float64Array(count); this.late = new Float64Array(count); this.pull = new Float64Array(count).fill(-1);
+    this.long = new Float64Array(count);      // and how far it is from the one above. That goes by his size
+    this.locks.forEach(({ path, hold }, k) => {
+      for (let i = 1; i <= N; i++) {
+        const j = k * M + i, u = (i / N - hold) / (1 - hold);
+        this.on.set([path[i].x - path[i - 1].x, path[i].y - path[i - 1].y, path[i].z - path[i - 1].z], j * 3);
+        if (u > 0) { this.bend[j] = pow(u, 1.6); this.late[j] = u * 2.6; this.pull[j] = mix(0.42, 0.05, pow(u, 0.7)); }
+      }
+    });
     // how wide a lock is along its length: soon full, then running out to a long point
     this.taper = Array.from({ length: M }, (_, i) => { const u = i / N; return max(0.05, mix(0.5, 1, eased(0, 0.2, u)) * (1 - pow(max(0, u - 0.3) / 0.7, 1.5))); });
     this.whole = this.head = this.cut(1, 1, 1, 1);
@@ -317,84 +332,93 @@ export class Hair {
     along.set(0, 0, 1).applyQuaternion(tipped);
     level.setFromAxisAngle(UP, Math.atan2(along.x, along.z));
     this.turns.forEach((row, k) => row.forEach((m, i) => m.makeRotationFromQuaternion(between.slerpQuaternions(tipped, level, eased(...HANG[k], i / N) * HANG[k][2]))));
+    const { on, long, size } = this;
     for (const L of this.head.of) {
       const { path, hang, brow, dip } = locks[L], turns = this.turns[hang];
       let j = L * (N + 1) * 3;
       a.copy(path[0]).applyMatrix4(D);
+      at[0] = a.x; at[1] = a.y; at[2] = a.z;
       for (let i = 0; i <= N; i++, j += 3) {
-        if (i) { a.addScaledVector(b.subVectors(path[i], path[i - 1]).applyMatrix4(turns[i]), this.size); this.clear(a, brow, dip); }
-        to[j] = a.x; to[j + 1] = a.y; to[j + 2] = a.z;
+        if (i) {
+          const e = turns[i].elements, x = on[j], y = on[j + 1], z = on[j + 2];
+          at[0] += (e[0] * x + e[4] * y + e[8] * z) * size; at[1] += (e[1] * x + e[5] * y + e[9] * z) * size; at[2] += (e[2] * x + e[6] * y + e[10] * z) * size;
+          this.clear(brow, dip);
+        }
+        to[j] = at[0]; to[j + 1] = at[1]; to[j + 2] = at[2];
       }
       // where the ear turns a lock back, it turns in a curve
       if (brow !== null) for (let pass = 0; pass < 4; pass++) for (let c = j - N * 3; c < j - 3; c++) to[c] = (to[c - 3] + 2 * to[c] + to[c + 3]) / 4;
+      for (let i = N; i > 0; i--) { j -= 3; const x = to[j] - to[j - 3], y = to[j + 1] - to[j - 2], z = to[j + 2] - to[j - 1]; long[j / 3] = sqrt(x * x + y * y + z * z); }
     }
   }
 
-  /* moves p out of the head, if it is in it. And the ear holds back what is
-     tucked behind it, or all of it would swing forward when he bows */
-  clear(p, brow = null, dip = 0) {
-    n.copy(p).applyMatrix4(this.back);
-    const k = within(n);
-    if (k < 1) p.sub(out).divideScalar(mix(1, k, eased(SKULL.c.y - 0.05, SKULL.c.y - 0.02, n.y))).add(out);
-    if (brow === null) return;
-    const past = n.z - behind(n.y - dip, brow), held = 0.6 * eased(1.745, 1.7, n.y) * eased(1.58, 1.64, n.y);
-    if (past > 0 && held > 0) { n.z -= past * held; p.copy(n).applyMatrix4(this.now); }
+  /* moves the point out of the head, if it is in it. And the ear holds back
+     what is tucked behind it, or all of it would swing forward when he bows */
+  clear(brow, dip) {
+    through(this.back.elements, at, own);
+    const x = (own[0] - SKULL.c.x) / FAT.x, y = (own[1] - SKULL.c.y) / FAT.y, z = (own[2] - SKULL.c.z) / FAT.z, kk = x * x + y * y + z * z;
+    if (kk < 1) {
+      const by = mix(1, sqrt(kk), eased(SKULL.c.y - 0.05, SKULL.c.y - 0.02, own[1]));
+      at[0] = (at[0] - out.x) / by + out.x; at[1] = (at[1] - out.y) / by + out.y; at[2] = (at[2] - out.z) / by + out.z;
+    }
+    if (brow === null || own[1] >= 1.745 || own[1] <= 1.58 || own[2] <= min(brow, TUCKED)) return;
+    const past = own[2] - behind(own[1] - dip, brow), held = 0.6 * eased(1.745, 1.7, own[1]) * eased(1.58, 1.64, own[1]);
+    if (past > 0 && held > 0) { own[2] -= past * held; through(this.now.elements, own, at); }
   }
 
   /* what hangs down the side of his face is never blown into his cheek, and
      goes over the outside of his ear. x: where it hangs in still air */
-  skim(p, side, x) {
-    n.copy(p).applyMatrix4(this.back);
-    const least = max(abs(x), mix(0, 0.089, eased(-0.012, -0.034, n.z) * eased(1.625, 1.65, n.y) * eased(1.735, 1.712, n.y)));
-    if (n.x * side < least) { n.x = least * side; p.copy(n).applyMatrix4(this.now); }
+  skim(side, x) {
+    through(this.back.elements, at, own);
+    const least = max(abs(x), mix(0, 0.089, eased(-0.012, -0.034, own[2]) * eased(1.625, 1.65, own[1]) * eased(1.735, 1.712, own[1])));
+    if (own[0] * side < least) { own[0] = least * side; through(this.now.elements, own, at); }
   }
 
   /* and what hangs over the collar stays on the outside of it, however he
      bows. Else it would go down inside and come out through the cloth */
-  rest(p) {
-    n.copy(p).applyMatrix4(this.unbody);
-    const { z } = this.collar, [up, off] = beyond(n, this.collar), near = eased(1.2, 1, up) * eased(0.05, 0.02, n.z), gap = 0.012 * near - off;
+  rest() {
+    through(this.unbody.elements, at, own);
+    if (own[2] >= 0.05) return;
+    const { z } = this.collar, [up, off] = beyond(n.set(own[0], own[1], own[2]), this.collar), near = eased(1.2, 1, up) * eased(0.05, 0.02, n.z), gap = 0.012 * near - off;
     if (near <= 0 || gap <= 0) return;
     const r = hypot(n.x, n.z - z), more = 1 + gap * near / max(0.03, r);
-    n.x *= more; n.z = z + (n.z - z) * more;
-    p.copy(n).applyMatrix4(this.body);
+    own[0] *= more; own[2] = z + (n.z - z) * more;
+    through(this.body.elements, own, at);
   }
 
   settle() { this.gust = this.gustTo; this.readBones(); this.pos.set(this.to); this.old.set(this.to); this.was = null; for (let i = 0; i < 40; i++) this.substep(); this.draw(); }
 
   substep() {
-    const { pos, old, to, locks } = this;
+    const { pos, old, to, locks, bend, late, pull, long, posed, size } = this, bx = this.blow.x, bz = this.blow.z;
     this.time += STEP;
-    const t = this.time, breath = 0.5 + 0.5 * sin(t * 0.9) * sin(t * 0.37 + 1), wild = this.gust;
+    const t = this.time, breath = 0.5 + 0.5 * sin(t * 0.9) * sin(t * 0.37 + 1), wild = this.gust, tame = 1 - wild;
+    const beat = t * mix(1.7, 13, wild), swing = t * mix(1.1, 9, wild), wide = mix(0.016, 0.025, wild);
     for (const L of this.head.of) {
-      const k = L * (N + 1) * 3;
-      const { lee, over, brow, dip, hold, cheek, path } = locks[L];   // the wind would press what hangs over his brow into it, so that only stirs from side to side
+      const first = L * (N + 1), k = first * 3;
+      const { lee, over, brow, dip, cheek, path } = locks[L];   // the wind would press what hangs over his brow into it, so that only stirs from side to side
       pos[k] = to[k]; pos[k + 1] = to[k + 1]; pos[k + 2] = to[k + 2];
       // gusts travel across the head, so neighbours bend together
-      const phase = to[k] * 9 + to[k + 1] * 7 + to[k + 2] * 9;
+      const phase = to[k] * 9 + to[k + 1] * 7 + to[k + 2] * 9, aside = wide * mix(0.06, 1, lee) * sin(swing + phase * 1.7);
       for (let i = 1; i <= N; i++) {
-        const j = k + i * 3, h = j - 3, u = (i / N - hold) / (1 - hold);
-        if (!(u > 0)) { for (let c = j; c < j + 3; c++) pos[c] = old[c] = to[c]; continue; }
-        const bend = this.posed ? 0 : pow(u, 1.6) * this.size;
-        const wave = sin(t * mix(1.7, 13, wild) - u * 2.6 + phase), lean = ((0.01 + 0.04 * breath + 0.016 * wave) * (1 - wild) + (0.26 + 0.04 * wave) * wild) * lee;
-        const up = ((0.008 * breath + 0.006 * wave) * (1 - wild) + (0.13 + 0.04 * wave) * wild) * lee, aside = mix(0.016, 0.025, wild) * mix(0.06, 1, lee) * sin(t * mix(1.1, 9, wild) + phase * 1.7);
-        const pull = mix(0.42, 0.05, pow(u, 0.7));
+        const g = first + i, j = g * 3, h = j - 3, by = pull[g];
+        if (by < 0) { for (let c = j; c < j + 3; c++) pos[c] = old[c] = to[c]; continue; }
+        const far = posed ? 0 : bend[g] * size, wave = sin(beat - late[g] + phase);
+        const lean = ((0.01 + 0.04 * breath + 0.016 * wave) * tame + (0.26 + 0.04 * wave) * wild) * lee, up = ((0.008 * breath + 0.006 * wave) * tame + (0.13 + 0.04 * wave) * wild) * lee;
         let x = pos[j] + (pos[j] - old[j]) * KEEP, y = pos[j + 1] + (pos[j + 1] - old[j + 1]) * KEEP, z = pos[j + 2] + (pos[j + 2] - old[j + 2]) * KEEP;
         old[j] = pos[j]; old[j + 1] = pos[j + 1]; old[j + 2] = pos[j + 2];
-        x += (to[j] + (this.blow.x * lean + this.blow.z * aside) * bend - x) * pull;
-        y += (to[j + 1] + up * bend - y) * pull;
-        z += (to[j + 2] + (this.blow.z * lean - this.blow.x * aside) * bend - z) * pull;
+        x += (to[j] + (bx * lean + bz * aside) * far - x) * by;
+        y += (to[j + 1] + up * far - y) * by;
+        z += (to[j + 2] + (bz * lean - bx * aside) * far - z) * by;
         // as long as it was grown, measured from the joint above
-        const len = hypot(to[j] - to[h], to[j + 1] - to[h + 1], to[j + 2] - to[h + 2]);
-        const dx = x - pos[h], dy = y - pos[h + 1], dz = z - pos[h + 2], f = len / (hypot(dx, dy, dz) || 1e-6);
-        a.set(pos[h] + dx * f, pos[h + 1] + dy * f, pos[h + 2] + dz * f);
-        this.clear(a, brow, dip);
-        if (cheek) this.skim(a, cheek, path[i].x);
-        if (over && i > N / 2) this.rest(a);
-        pos[j] = a.x; pos[j + 1] = a.y; pos[j + 2] = a.z;
+        const dx = x - pos[h], dy = y - pos[h + 1], dz = z - pos[h + 2], f = long[g] / (sqrt(dx * dx + dy * dy + dz * dz) || 1e-6);
+        at[0] = pos[h] + dx * f; at[1] = pos[h + 1] + dy * f; at[2] = pos[h + 2] + dz * f;
+        this.clear(brow, dip);
+        if (cheek) this.skim(cheek, path[i].x);
+        if (over && i > N / 2) this.rest();
+        pos[j] = at[0]; pos[j + 1] = at[1]; pos[j + 2] = at[2];
       }
       // it bends along its whole length, and never in a zigzag where one joint has been pushed aside and the next has not
-      for (let i = 1; i < N; i++) for (let j = k + i * 3, c = j; c < j + 3; c++) pos[c] = mix(pos[c], to[c] + (pos[c - 3] - to[c - 3] + pos[c + 3] - to[c + 3]) / 2, 0.6);
+      for (let c = k + 3; c < k + N * 3; c++) pos[c] = mix(pos[c], to[c] + (pos[c - 3] - to[c - 3] + pos[c + 3] - to[c + 3]) / 2, 0.6);
     }
   }
 
@@ -421,25 +445,33 @@ export class Hair {
      its own like a shard of glass. pixel: how wide one is where he stands. A
      tip finer than that would break up into a row of dots. */
   draw(pixel = 0) {
-    const { pos } = this, { of, rows, cols, wide, shape } = this.head, P = shape.attributes.position, Q = shape.attributes.normal;
+    const { pos, size, taper } = this, { of, rows, cols, wide, shape } = this.head, P = shape.attributes.position, Q = shape.attributes.normal, p = P.array, q = Q.array, { x: ox, y: oy, z: oz } = out;
     let v = 0;
-    of.forEach((k) => {
+    for (const k of of) {
       const base = k * (N + 1), l = this.locks[k];
       for (let i = 0; i <= N; i += rows) {
         const j = (base + i) * 3, h = (base + max(0, i - 1)) * 3, m = (base + min(N, i + 1)) * 3;
-        along.set(pos[m] - pos[h], pos[m + 1] - pos[h + 1], pos[m + 2] - pos[h + 2]).normalize();
-        a.set(pos[j] - out.x, pos[j + 1] - out.y, pos[j + 2] - out.z).normalize();
-        n.copy(a).addScaledVector(along, -a.dot(along)).normalize().applyAxisAngle(along, l.twist * i / N);
-        across.crossVectors(along, n);
-        const w = this.posed && l.ear ? 0 : max(l.wide * wide * this.taper[i] * this.size, pixel * 0.8);
-        for (let q = 0; q <= ACROSS; q += cols, v++) {
-          const s = (q / ACROSS) * 2 - 1, hump = (1 - s * s) * w * 0.32;
-          P.array[v * 3] = pos[j] + across.x * s * w + n.x * hump; P.array[v * 3 + 1] = pos[j + 1] + across.y * s * w + n.y * hump; P.array[v * 3 + 2] = pos[j + 2] + across.z * s * w + n.z * hump;
-          b.copy(n).addScaledVector(across, s * 0.6).normalize().multiplyScalar(0.45).addScaledVector(a, 0.55).normalize();
-          Q.array[v * 3] = b.x; Q.array[v * 3 + 1] = b.y; Q.array[v * 3 + 2] = b.z;
+        // d: along the lock. a: out from the head. n: its face, which is as much of a as is square to d, turned round it
+        let dx = pos[m] - pos[h], dy = pos[m + 1] - pos[h + 1], dz = pos[m + 2] - pos[h + 2], f = 1 / (sqrt(dx * dx + dy * dy + dz * dz) || 1);
+        dx *= f; dy *= f; dz *= f;
+        let ax = pos[j] - ox, ay = pos[j + 1] - oy, az = pos[j + 2] - oz;
+        f = 1 / (sqrt(ax * ax + ay * ay + az * az) || 1); ax *= f; ay *= f; az *= f;
+        f = ax * dx + ay * dy + az * dz;
+        let nx = ax - dx * f, ny = ay - dy * f, nz = az - dz * f;
+        f = 1 / (sqrt(nx * nx + ny * ny + nz * nz) || 1); nx *= f; ny *= f; nz *= f;
+        const sx = dy * nz - dz * ny, sy = dz * nx - dx * nz, sz = dx * ny - dy * nx, by = l.twist * i / N, C = cos(by), S = sin(by);
+        const cx = sx * C - nx * S, cy = sy * C - ny * S, cz = sz * C - nz * S;     // across it
+        nx = nx * C + sx * S; ny = ny * C + sy * S; nz = nz * C + sz * S;
+        const w = this.posed && l.ear ? 0 : max(l.wide * wide * taper[i] * size, pixel * 0.8);
+        for (let g = 0; g <= ACROSS; g += cols, v += 3) {
+          const s = (g / ACROSS) * 2 - 1, hump = (1 - s * s) * w * 0.32;
+          p[v] = pos[j] + cx * s * w + nx * hump; p[v + 1] = pos[j + 1] + cy * s * w + ny * hump; p[v + 2] = pos[j + 2] + cz * s * w + nz * hump;
+          const e = 0.45 / sqrt(1 + s * s * 0.36);       // n and the way across are square to each other
+          const bx = (nx + cx * s * 0.6) * e + ax * 0.55, bY = (ny + cy * s * 0.6) * e + ay * 0.55, bz = (nz + cz * s * 0.6) * e + az * 0.55, u = 1 / (sqrt(bx * bx + bY * bY + bz * bz) || 1);
+          q[v] = bx * u; q[v + 1] = bY * u; q[v + 2] = bz * u;
         }
       }
-    });
+    }
     P.needsUpdate = Q.needsUpdate = true;
   }
 }

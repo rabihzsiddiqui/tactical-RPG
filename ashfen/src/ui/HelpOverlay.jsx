@@ -198,7 +198,7 @@ function Controls({ full }) {
         <Term k="Menu">
           The button in the top right corner of the map. Holds Resume, End turn, auto battle
           {full ? ", this manual and the field log, which lists what has happened so far" : " and this manual"}. Its
-          Options hold {full ? "the weapon triangle, the size of the HUD" : "the graphics resolution"}, the attack
+          Options hold {full ? "the weapon triangle, the size of the HUD, how fine the graphics are, whether to optimize first" : "the graphics resolution"}, the attack
           cinematics, outlines, music on and off, the track, and both volumes.
         </Term>
         <Term k="Zoom">

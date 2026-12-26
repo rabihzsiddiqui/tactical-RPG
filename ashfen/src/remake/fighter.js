@@ -429,7 +429,7 @@ export class Fighter {
       ["upperarm", "lowerarm", "hand"].forEach((n, i) => {
         const b = this.bones[`${n}_${s}`];
         this.held.push([b, b.quaternion.clone()]);
-        rig.updateMatrixWorld(true);
+        b.parent.updateWorldMatrix(true, false);
         qp.setFromRotationMatrix(shape.copy(rig.matrixWorld).invert().multiply(b.parent.matrixWorld));
         // the turn from where the clip has it. Which way round is shorter can change on the way there, and then the arm would jump, so it goes on the way it set out
         const go = b.quaternion.clone().invert().multiply(qp.invert()).multiply(to[i]), was = this.went.get(b);

@@ -12,6 +12,7 @@ import { lighten } from "./light.js";
 import { Proportions } from "./proportions.js";
 import { Ready } from "./ready.js";
 import { tread } from "./relief.js";
+import { fuse } from "./shapes.js";
 
 const { clamp } = THREE.MathUtils;
 
@@ -51,7 +52,11 @@ export class Figure {
     this.ready = new Ready(this.fighter);
     this.fighter.feet.under = under;
     this.picked = false;           // whether he is the one the player has selected
+    // his weapon is made of twenty pieces that never move against each other
+    const { blade } = this.fighter, still = (of, but) => { const out = []; const look = (o) => { if (o === but) return; if (o.isMesh && !o.isSkinnedMesh) out.push(o); o.children.forEach(look); }; look(of); return out; };
+    fuse(still(blade), blade, { apart: true }); fuse(still(blade.parent, blade), blade.parent, { apart: true });
     this.wear = lighten(this.fighter);
+    this.fighter.group.traverse((o) => { if (o.isMesh) o.renderOrder -= 5; });     // painted before what is behind him, which then need not be painted there
     this.root = new THREE.Group(); // the marker, in tiles
     this.group = this.fighter.group;
     this.shift = new THREE.Vector3();
