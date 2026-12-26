@@ -29,6 +29,7 @@ import { buildBoard } from "./board.js";
 import { createExchange } from "./exchange.js";
 import { Figure, LIFE, TILE, land } from "./figure.js";
 import { keepPortrait } from "../portrait.js";
+import { preloadCritical } from "../audio.js";
 import { wash } from "./gouache.js";
 import { ready } from "./light.js";
 import { buildHall, createNight } from "./night.js";
@@ -41,6 +42,7 @@ const { lerp, smoothstep } = THREE.MathUtils;
 const keyOf = (u) => (u.lord ? "kaelen" : "garrick");
 
 export async function loadLook(units, onProgress = () => {}) {
+  preloadCritical();
   kit ??= await loadWardrobe((p) => onProgress(p * 0.5));
   await ready;
   const breathe = () => new Promise((r) => setTimeout(r));      // let the loading line be drawn between one long job and the next

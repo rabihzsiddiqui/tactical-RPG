@@ -9,7 +9,7 @@ import { forecastOf } from "../core/combat.js";
 import { RISE } from "./fighter.js";
 import { track, tracks } from "./track.js";
 import { tween, hitStop, resetTweens, easeOutCubic, easeOutQuart, easeInOutQuad } from "../view/anim.js";
-import { playAttackHit, playCritHit, playMiss, playNoDamage, playDeath, playFinalHit, playVictory, playDefeat, playPlayerPhase, playEnemyPhase, playZoomIn } from "../view/audio.js";
+import { playAttackHit, playCritHit, playMiss, playNoDamage, playDeath, playFinalHit, playVictory, playDefeat, playPlayerPhase, playEnemyPhase, playCritCharge, playCritLightning } from "../view/audio.js";
 
 /* the two tiles of Ashfen Pass they stand on, a flat stretch of the road,
    so terrain favours neither */
@@ -178,12 +178,13 @@ export function createDuel(stage, onChange, rng = Math.random) {
     const shot = ([x, y, z], [ax, ay], fov, roll) => ({ pos: [h.x + s * x, h.y + y, h.z + z], at: [h.x + s * ax, h.y + ay, h.z], fov, roll: roll * s });
     A.gather(); A.step(0);
     A.point("Head", h);
-    playZoomIn();
+    playCritCharge();
     quiet = true; emit();
     stage.cut(shot([1.5, -0.2, 1.3], [0.08, -0.08], 31, -0.1));
     stage.move(shot([1.4, -0.12, 1.2], [0.08, -0.03], 27, -0.07), RISE * 1000);
     await wait(RISE * 1000);
     A.glare();
+    playCritLightning();
     fx.lightning(A.point("Head", h).clone().setY(h.y + 0.07), SWING[a].bolt, GLARE / 1000 + 0.2, s);   // it is still at its height when the picture cuts away
     const [heel, tip] = A.reach.map((p) => A.blade.localToWorld(new THREE.Vector3(...p)));
     fx.glint(heel, tip, 0.2, SWING[a].trail, 1);

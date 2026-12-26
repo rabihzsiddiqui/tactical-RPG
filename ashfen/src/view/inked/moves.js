@@ -18,7 +18,7 @@ import * as THREE from "three";
 import { RISE } from "../../remake/fighter.js";
 import { track, tracks } from "../../remake/track.js";
 import { tween, hitStop, easeOutCubic, easeOutQuart, easeInOutQuad } from "../anim.js";
-import { playZoomIn } from "../audio.js";
+import { playCritCharge, playCritLightning } from "../audio.js";
 import { land } from "./figure.js";
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -212,11 +212,12 @@ async function closeUp({ fx, cam }, line, A) {
   const shot = ([x, y, z], [ax, ay], fov, roll) => ({ pos: at(x, y, z), at: at(ax, ay), fov, roll: roll * right });
   f.gather(); f.step(0);
   f.point("Head", h);
-  playZoomIn();
+  playCritCharge();
   cam.cut(shot([1.5, -0.2, 1.3], [0.08, -0.08], 31, -0.1));
   cam.move(shot([1.4, -0.12, 1.2], [0.08, -0.03], 27, -0.07), RISE * 1000);
   await wait(RISE * 1000);
   f.glare();
+  playCritLightning();
   fx.lightning(f.point("Head", h).clone().setY(h.y + 0.07), S.bolt, GLARE / 1000 + 0.2, right);
   const [heel, tip] = f.reach.map((p) => f.blade.localToWorld(V(...p)));
   fx.glint(heel, tip, 0.2, S.trail, 1);

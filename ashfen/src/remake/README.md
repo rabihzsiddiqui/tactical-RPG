@@ -36,5 +36,6 @@ if it cannot keep up.
 | `cloth.js` | capes and coat skirts |
 | `ornament.js` | the gilt scrollwork on armour, cloth, floor and HUD |
 | `keep.js`, `backdrop.js`, `fx.js` | the ruined keep, the sky and city, flames, sparks, afterimages and lightning |
+| `../../tools/lightning.js` | makes the two sounds of a critical's close-up, the charge and the lightning strike. Run it again if the timing of `closeUp()` changes |
 
 Models and animation are credited in `public/remake/CREDITS.md`.
