@@ -310,12 +310,13 @@ export function mountScene({ mount, menuRef, forecastRef, g, camRef, setCam, set
     pool.push(m);
   }
   let poolUsed = 0;
+  const lie = look ? 0.25 : 1;      // how far off the ground washes and rings lie, against how far they do under the first figures: these have low feet, which would be covered
   const claim = (x, y, mat, lift) => {
     const m = pool[poolUsed++];
     if (!m) return;
     m.visible = true;
     m.material = mat;
-    m.position.set(x - CX, lvlH(x, y) + (lift || 0.03), y - CZ);
+    m.position.set(x - CX, lvlH(x, y) + (lift || 0.03) * lie, y - CZ);
   };
   const releaseAll = () => {
     pool.forEach((m) => (m.visible = false));
@@ -621,7 +622,7 @@ export function mountScene({ mount, menuRef, forecastRef, g, camRef, setCam, set
     bar.quaternion.copy(camera.quaternion);
     bar.translateY(-0.34);
     u.view.hpBar.fill.scale.x = Math.max(0.001, HP_BAR_W * (u.hp / u.maxHp));
-    u.view.readyRing.position.set(root.position.x, lvlH(u.x, u.y) + 0.05, root.position.z);
+    u.view.readyRing.position.set(root.position.x, lvlH(u.x, u.y) + 0.05 * lie, root.position.z);
     if (g.tutorial && u.lord) {
       const pulse = 1 + Math.sin(performance.now() / 260) * 0.22;
       u.view.readyRing.scale.setScalar(pulse);
@@ -708,7 +709,7 @@ export function mountScene({ mount, menuRef, forecastRef, g, camRef, setCam, set
       }
     }
     ring.visible = true;
-    ring.position.set(u.x - CX, lvlH(u.x, u.y) + 0.05, u.y - CZ);
+    ring.position.set(u.x - CX, lvlH(u.x, u.y) + 0.05 * lie, u.y - CZ);
   }
 
   function validTargets(u) {
@@ -1775,7 +1776,7 @@ export function mountScene({ mount, menuRef, forecastRef, g, camRef, setCam, set
     if (g.sel) {
       const u = g.units.find((z) => z.id === g.sel.id);
       if (u && ring.visible) {
-        ring.position.set(u.view.root.position.x, u.view.root.position.y + 0.05, u.view.root.position.z);
+        ring.position.set(u.view.root.position.x, u.view.root.position.y + 0.05 * lie, u.view.root.position.z);
       }
       if (menuRef.current && g.sel.mode === "action") {
         const el = menuRef.current, w = el.offsetWidth, h = el.offsetHeight, E = PANEL_EDGE;

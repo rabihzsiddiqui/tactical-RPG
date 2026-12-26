@@ -140,6 +140,7 @@ export function createNight(scene, hall) {
   key.shadow.mapSize.set(2048, 2048);
   key.shadow.camera.near = 2; key.shadow.camera.far = 20;
   key.shadow.bias = -0.0006; key.shadow.normalBias = 0.025;
+  key.shadow.needsUpdate = true;       // once at the least, whatever set() says
   scene.add(key, key.target);
   const fill = new THREE.DirectionalLight(0xffdcb4, 0);
   scene.add(fill, fill.target);
@@ -172,6 +173,7 @@ export function createNight(scene, hall) {
       moon.intensity = lerp(1.5, 1.1, near);
 
       key.intensity = 330 * smoothstep(near, 0.3, 1);
+      key.shadow.autoUpdate = near > 0;              // out on the map, so there is no shadow of it to draw
       key.target.position.set(-0.2, 0.9, 0).applyQuaternion(spin).add(mid);
       key.position.set(flip ? -4.6 : 4.6, 4.7, 6.6).applyQuaternion(spin).add(mid);
       fill.intensity = 1.5 * (1 - near);

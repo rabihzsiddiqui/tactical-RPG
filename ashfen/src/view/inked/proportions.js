@@ -20,22 +20,22 @@ import * as THREE from "three";
 /* the chibi of each unit. The real build is whatever fighter.js made.
    scale: the rig's stretch. head: its size. neck: how far the head sits off
    the shoulders, against the real neck. bulk: per bone, [across, along].
-   weapon: how thick and how long. chin: how high he looks, up toward whoever
-   is looking down at the board. cloth: thickness of the body under the cape */
+   weapon: how thick and how long. chin: how high he looks while he faces
+   whoever is looking down at the board; see regard(). cloth: thickness of the body under the cape */
 const CHIBI = {
   kaelen: {
     scale: [1.6, 0.9, 1.6], head: 3, neck: 1.45, weapon: [2.4, 0.95], chin: 0.4, cloth: 1.15,
-    bulk: { upperarm: [1.2, 1.05], lowerarm: [1.3, 1.05], hand: [1.6, 1.5], thigh: [1.2, 1], calf: [1.3, 1], foot: [1.35, 1.3], ball: [1.35, 1.3] },
+    bulk: { upperarm: [1.2, 1.05], lowerarm: [1.3, 1.05], hand: [1.6, 1.5], thigh: [1.2, 1], calf: [1.2, 1], foot: [0.84, 0.8], ball: [0.84, 0.8] },
     eyes: 1,
   },
   garrick: {
     scale: [1.86, 0.99, 1.86], head: 2.55, neck: 1.45, weapon: [1.75, 0.98], chin: 0.4, cloth: 1.2,
-    bulk: { upperarm: [1.2, 1.05], lowerarm: [1.3, 1.05], hand: [1.5, 1.4], thigh: [1.2, 1], calf: [1.3, 1], foot: [1.35, 1.3], ball: [1.35, 1.3] },
+    bulk: { upperarm: [1.2, 1.05], lowerarm: [1.3, 1.05], hand: [1.5, 1.4], thigh: [1.2, 1], calf: [1.2, 1], foot: [0.84, 0.8], ball: [0.84, 0.8] },
     eyes: 0,
   },
 };
 
-const { lerp } = THREE.MathUtils;
+const { lerp, smoothstep } = THREE.MathUtils;
 const ONE = [1, 1];
 /* the row of a bone in a unit's bulk table. Fingers go with the hand */
 const bulkOf = (C, b) => C.bulk[/^(thumb|index|middle|ring|pinky)_/.test(b.name) ? "hand" : b.name.replace("_leaf", "").replace(/_[lr]$/, "")];
@@ -121,12 +121,17 @@ export class Proportions {
     feet.legs.forEach((l, n) => { l.own.ball.lerpVectors(a.own[n].ball, b.own[n].ball, t); l.own.ankle.lerpVectors(a.own[n].ankle, b.own[n].ankle, t); });
   }
 
+  /* on the map he looks up at us when he is turned to us, and straight ahead
+     when he is not, or he would look over the head of whoever is beside him */
+  regard(yaw) {
+    this.f.chin = lerp(this.chibi.chin * smoothstep(Math.cos(yaw), 0.4, 0.95), this.real.chin, this.k);
+  }
+
   shape(k) {
     const { f, chibi: C, real: R } = this;
     this.k = k;
     f.rig.scale.set(...C.scale.map((s, i) => lerp(s, R.scale[i], k)));
     f.head = lerp(C.head, R.head, k);
-    f.chin = lerp(C.chin, R.chin, k);
     this.neck.bone.position.copy(this.neck.at).multiplyScalar(lerp(C.neck, 1, k));
     for (const b of this.binds) {
       const w = lerp(b.bulk[0], 1, k), l = lerp(b.bulk[1], 1, k);

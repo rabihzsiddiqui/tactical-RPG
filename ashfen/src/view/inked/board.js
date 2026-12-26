@@ -1,7 +1,7 @@
 /* Ashfen Pass for the inked look: the same map from core/map.js, tile for
    tile and height for height, built again out of rock, turf and conifers,
-   with some country round it to stand in. The keep, and the night over it
-   all, are in night.js.
+   with some country round it to stand in. What lies north of it is in
+   skyline.js, and the keep and the night over it all are in night.js.
 
    Everything here is in tiles, centred like the board scene.js knows, in a
    group that look.js scales up to metres. Whatever stands between the
@@ -9,11 +9,12 @@
    see WASH_STANDS in gouache.js. */
 
 import * as THREE from "three";
-import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { MW, MH, CX, CZ, cell, inB } from "../../core/map.js";
 import { INK_LAYER } from "../../remake/fighter.js";
 import { seeded } from "../../remake/ornament.js";
 import { gouache } from "./gouache.js";
+import { dye, join, place } from "./shapes.js";
+import { buildSkyline, cleared } from "./skyline.js";
 
 const WATER = -0.1, BED = -0.35, FAR = 34;     // how far the country goes on past the map
 const RIVER = 4;                               // the row it runs along, in and out of the map
@@ -31,22 +32,6 @@ function wander(x, y, z, by) {
   const s = (a, b, c) => Math.sin(x * a + y * b + z * c);
   return [by * (0.6 * s(9.1, 5.3, 2.7) + 0.4 * s(21.7, -13.1, 17.3)), by * (0.6 * s(3.1, 7.9, 8.3) + 0.4 * s(-18.3, 11.7, 23.9))];
 }
-
-/* gives every point of a geometry one colour, or one each from a function */
-function dye(geo, color) {
-  const n = geo.attributes.position.count, a = new Float32Array(n * 3), c = new THREE.Color();
-  for (let i = 0; i < n; i++) { c.set(typeof color === "function" ? color(i) : color); c.toArray(a, i * 3); }
-  geo.setAttribute("color", new THREE.BufferAttribute(a, 3));
-  return geo;
-}
-const place = (geo, { at = [0, 0, 0], turn = [0, 0, 0], size = 1 }) =>
-  geo.applyMatrix4(new THREE.Matrix4().compose(V(...at), new THREE.Quaternion().setFromEuler(new THREE.Euler(...turn)), Array.isArray(size) ? V(...size) : V(size, size, size)));
-/* one geometry, flat faced, from many of them */
-const join = (parts) => {
-  const g = mergeGeometries(parts.map((p) => { const o = p.index ? p.toNonIndexed() : p; o.deleteAttribute("uv"); o.deleteAttribute("normal"); return o; }));
-  g.computeVertexNormals();
-  return g;
-};
 
 /* ---- the lie of the land ---- */
 
@@ -217,11 +202,13 @@ export function buildBoard() {
     const X = (Math.cos(a) / q) * w, Z = (Math.sin(a) / q) * h;
     if (Math.abs(Z - (RIVER - CZ)) < 0.9 || (Z > 0 && r < 7 && Math.abs(X) < 9 && rnd() < 0.8)) continue;     // the camera looks in over this side
     if (Math.sin(X * 0.55 + 1) + Math.sin(Z * 0.6 + X * 0.2) < -0.25 + (r < 3 ? 0.9 : 0)) { if (rnd() < 0.16) loose.push(place(rock(rnd, 0.08 + rnd() * 0.22), { at: [X, 0, Z], turn: [0, rnd() * 6, 0] })); continue; }
-    spots[k % 3].push(new THREE.Matrix4().compose(V(X, 0, Z), new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), rnd() * 6), V(1, 1, 1).multiplyScalar(0.7 + rnd() * 0.6)));
+    const spot = new THREE.Matrix4().compose(V(X, 0, Z), new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), rnd() * 6), V(1, 1, 1).multiplyScalar(0.7 + rnd() * 0.6));
+    if (!cleared(X, Z)) spots[k % 3].push(spot);
   }
   kinds.forEach((g, i) => { const m = new THREE.InstancedMesh(g, paint.prop, spots[i].length); spots[i].forEach((s, k) => m.setMatrixAt(k, s)); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.layers.enable(INK_LAYER); near.add(m); });
   board.add(near);
   board.userData.woods = near;       // look.js lays them flat for a fight: at their true size they would stand before the moon
   add(join(loose), paint.prop);
+  board.add((board.userData.skyline = buildSkyline()));
   return board;
 }
