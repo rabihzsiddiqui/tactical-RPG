@@ -88,6 +88,9 @@ steps down by itself when frames are missed. "Optimize first", on the title card
 and in Options, draws a fight once out of sight and picks the level this device
 keeps up with; see `rehearse()` in `src/view/inked/look.js` and `finish.js`.
 
+Begin opens it fullscreen where the browser allows that. The Fullscreen switch in
+Options turns that off, and the choice is remembered; see `src/ui/fullscreen.js`.
+
 The drawing of it is in `ashfen/src/view/inked`, which `src/view/scene.js` uses
 in place of its own meshes, camera moves and post pass. `look.js` lists what each
 file there does. Without `?duel` none of it loads and the full roster plays as

@@ -40,8 +40,8 @@ import { Slider } from "./primitives.jsx";
    the weapon triangle and the size of the HUD. The menu grows with that
    too, so its row is the one nearest the middle of the panel, which moves
    least under the pointer. Resolution makes way there for the inked look's
-   own settings: how fine its graphics are, and whether it is optimized
-   before the battle. */
+   own settings: how fine its graphics are, whether it is optimized before
+   the battle, and whether it has the whole screen. */
 
 const OPEN_MS = 180;      // scrim fade and panel slide on the way in
 const CLOSE_MS = 140;     // the same in reverse on the way out, a touch quicker
@@ -251,7 +251,7 @@ export default function PauseMenu({
   onClosed, keysRef, helpOpen, api, g, cam, setCam, RES,
   onToggleCinematics, onToggleOutlines, musicOn, onToggleMusic, track, onSetTrack, onHelp,
   musicVol, onSetMusicVol, sfxVol, onSetSfxVol, full, triangle, onToggleTriangle, hudSize, hudScale, onHudSize,
-  onGraphics, optimizeOn, optimizing, onOptimize,
+  canFill, filled, onFullscreen, onGraphics, optimizeOn, optimizing, onOptimize,
 }) {
   const rootRef = useRef(null);
   const [view, setView] = useState("main");     // "main" shows status, "options" and "log" swap it out
@@ -422,6 +422,8 @@ export default function PauseMenu({
             <Heading>Options</Heading>
             <Rule />
             <GroupLabel>Display</GroupLabel>
+            {full && canFill && <Opt id="fill" lit={lit("opts", "fill")} label="Fullscreen" value={onOff(filled)} valueOn={filled}
+              on={() => { playActionSelect(); onFullscreen(); }} />}
             {full ? <Opt id="tri" lit={lit("opts", "tri")} label="Weapon triangle" value={onOff(triangle)} valueOn={triangle}
               on={() => { playActionSelect(); onToggleTriangle(); }} />
               : <Opt id="res" lit={lit("opts", "res")} label="Resolution" value={RES[cam.res].label}

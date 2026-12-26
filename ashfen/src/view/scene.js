@@ -1625,12 +1625,13 @@ export function mountScene({ mount, menuRef, forecastRef, hudRef, g, camRef, set
     zoomBy,
     zoomRange,
     /* "Optimize first", see rehearse() in inked/look.js. The board takes no
-       orders meanwhile, and if something is going on there it waits for that */
-    optimize: look && (async () => {
+       orders meanwhile, and if something is going on there it waits for that.
+       size: how large the map is going to be, if that is not what it is now */
+    optimize: look && (async (size) => {
       while (busy || director.active) { if (!cv.isConnected) return; await sleep(200); }
       busy = away = true;
-      try { await look.rehearse(camera, orbit, g.units, camRef.current); }
-      finally { busy = away = false; prevT = performance.now(); runAuto(); }
+      try { await look.rehearse(camera, orbit, g.units, camRef.current, size); }
+      finally { resize(); busy = away = false; prevT = performance.now(); runAuto(); }
     }),
   };
 

@@ -28,6 +28,7 @@ import HudLayer, { useHudScale, HUD_SIZES, HUD_MEDIUM, HUD_LAYER_CSS } from "./H
 import FieldHud, { FIELD_HUD_CSS } from "./FieldHud.jsx";
 import WeaponTriangle, { TRIANGLE_CSS } from "./WeaponTriangle.jsx";
 import { hintFor } from "./hint.js";
+import { CAN_FILL, fill, screenSize, useFilled } from "./fullscreen.js";
 
 const ONBOARD_KEY = "tactical-rpg-onboarded";
 /* the attack cut-in is on unless the player has switched it off. Persisted,
@@ -47,6 +48,8 @@ const HUD_SIZE_KEY = "tactical-rpg-hud-size";
 const GRAPHICS_KEY = "tactical-rpg-graphics";
 const GRAPHICS = ["Auto", "High", "Medium", "Low"];
 const OPTIMIZE_KEY = "tactical-rpg-optimize";
+/* whether the full window's game takes the whole screen on Begin. It does unless that was switched off */
+const FULLSCREEN_KEY = "tactical-rpg-fullscreen";
 /* /?duel is the test battle for the inked look: Kaelen against Garrick and
    nobody else, on the same map, drawn by view/inked. Without it the game is
    what it always was, and none of that code is fetched. */
@@ -94,6 +97,8 @@ export default function App() {
   /* whether to optimize first every time, and how far along it is today */
   const [optimizeOn, setOptimizeOn] = useState(() => typeof localStorage !== "undefined" && localStorage.getItem(OPTIMIZE_KEY) === "1");
   const [optimized, setOptimized] = useState("no");     // or "busy", or "done"
+  const filled = useFilled();
+  const starting = useRef(false);
   const [asked, setAsked] = useState(false);            // by the button on the title card, which then says how it went
   const [bannerCleared, setBannerCleared] = useState(false);
   const [paused, setPaused] = useState(false);
@@ -270,8 +275,15 @@ export default function App() {
   async function optimize() {
     if (optimized !== "no") return;
     setOptimized("busy");
-    try { await apiRef.current.optimize(); } catch (e) { console.error(e); }
+    // for the size it will be played at
+    const size = !began && fills() ? screenSize() : undefined;
+    try { await apiRef.current.optimize(size); } catch (e) { console.error(e); }
     setOptimized("done");
+  }
+  const fills = () => FULL && CAN_FILL && localStorage.getItem(FULLSCREEN_KEY) !== "0";
+  function toggleFullscreen() {
+    localStorage.setItem(FULLSCREEN_KEY, filled ? "0" : "1");
+    fill(!filled);
   }
   /* the button on the title card and the switch in Options: whoever wants
      it once is taken to want it every time, until it is switched off */
@@ -307,7 +319,10 @@ export default function App() {
      re-render), so this can't route through the api object the way the
      in-game buttons do. */
   async function onBegin() {
+    if (starting.current) return;
+    starting.current = true;
     unlockAudio();
+    if (fills()) await fill(true);
     if (FULL && optimizeOn) await optimize();
     g.banner = { text: "Player Phase", side: "player", n: g.banner.n + 1 };
     tick();
@@ -510,6 +525,7 @@ export default function App() {
                   onToggleOutlines={toggleOutlines}
                   full={FULL} triangle={triangle} onToggleTriangle={toggleTriangle}
                   hudSize={HUD_SIZES[hudSize][0]} hudScale={hud} onHudSize={nextHudSize}
+                  canFill={CAN_FILL} filled={filled} onFullscreen={toggleFullscreen}
                   onGraphics={nextGraphics} optimizeOn={optimizeOn} optimizing={optimized === "busy"} onOptimize={() => setOptimizing(!optimizeOn)}
                   musicOn={musicOn} onToggleMusic={toggleMusic}
                   track={track} onSetTrack={chooseTrack}

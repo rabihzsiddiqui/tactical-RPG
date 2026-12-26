@@ -157,7 +157,7 @@ export function createLook({ renderer, scene, isEnabled }) {
     size(w, h) {
       const dpr = Math.min(window.devicePixelRatio || 1, 2, row.widest / w) * row.scale;
       Object.assign(view, { w, h, dw: Math.round(w * dpr), dh: Math.round(h * dpr) });
-      renderer.setSize(view.dw, view.dh, false);
+      if (!paper.away) renderer.setSize(view.dw, view.dh, false);      // that wipes the canvas, and what is on it may be in sight
       paper.size(view.dw, view.dh);
     },
     aim(camera, orbit, dtMs) { camera.aspect = view.w / view.h; director.apply(camera, orbit, dtMs, view); },
@@ -230,12 +230,13 @@ export function createLook({ renderer, scene, isEnabled }) {
 
     /* "Optimize first". Goes down to a fight from each side before there is one, where nobody sees it, so that the
        machine has been through all of it once, and then tries how fine a picture it can keep up with */
-    async rehearse(camera, orbit, units, options) {
+    async rehearse(camera, orbit, units, options, size = view) {
       const [a, b] = ["player", "enemy"].map((team) => units.find((u) => u.team === team && u.hp > 0));
       if (!a || !b) return;
       const was = [a, b].map((u) => [u, u.view.root.position.clone(), u.view.root.rotation.y, u.anim.state]);
-      const picture = () => { director.apply(camera, orbit, 0, view); look.frame(camera, units, 1 / 60, 17, options); };
+      const picture = () => { look.aim(camera, orbit, 0); look.frame(camera, units, 1 / 60, 17, options); };
       paper.away = true;
+      look.size(size.w, size.h);
       try {
         for (const [x, y] of [[0, 1], [0, -1], [-1, 0]]) {
           const src = { ...a, x: b.x + x, y: b.y + y };
