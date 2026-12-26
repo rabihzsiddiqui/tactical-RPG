@@ -63,7 +63,21 @@ const MUSIC_TRACKS = {
 // its label there, uppercased by the menu's own styling.
 export const MUSIC_TRACK_NAMES = Object.keys(MUSIC_TRACKS);
 // the track a fresh session and every restart begin on
-export const DEFAULT_MUSIC_TRACK = "raven";
+export let DEFAULT_MUSIC_TRACK = "raven";
+
+/* the remake (/?duel and /remake.html) has Rabih's remix in conquest's place
+   and begins on it. Each calls this once as it loads, before anything reads
+   the default. The original game never does, so it keeps its own conquest
+   and starts on raven.
+   The remix plays 0:00-2:53 once, then loops 0:21-2:53: 76 bars at 120 beats
+   a minute, from a chord back to the same chord in the same phrase. The last
+   0.17s before the loop's end is faded into what comes before its start, so
+   the seam is in the file, and these two times have to move with it. It has a
+   file name of its own because the service worker keeps an .mp3 for good. */
+export function setRemakeMusic() {
+  MUSIC_TRACKS.conquest = { url: "/audio/conquest-remix.mp3", loopStart: 21.02, loopEnd: 173.008 };
+  DEFAULT_MUSIC_TRACK = musicTrack = "conquest";
+}
 // seconds the music takes to rise from silence when a run starts, so raven's
 // first hit (about 0.45s in) doesn't land at full level on the Begin click
 const MUSIC_FADE_IN_S = 2;

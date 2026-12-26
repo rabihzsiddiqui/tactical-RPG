@@ -4,7 +4,7 @@ import { useRef, useEffect, useReducer, useState, useCallback } from "react";
 import { mountScene, newGame, RES } from "../view/scene.js";
 import {
   unlockAudio, preloadAudio, setMusicEnabled, setMusicTrack, restartAudio, playHelpOpen, playHelp,
-  setMusicVolume, setSfxVolume, DEFAULT_MUSIC_VOLUME, DEFAULT_SFX_VOLUME, DEFAULT_MUSIC_TRACK,
+  setMusicVolume, setSfxVolume, setRemakeMusic, DEFAULT_MUSIC_VOLUME, DEFAULT_SFX_VOLUME, DEFAULT_MUSIC_TRACK,
   playActionSelect, playMenu, playDrag,
 } from "../view/audio.js";
 import { forecastOf, healAmount } from "../core/combat.js";
@@ -54,6 +54,7 @@ const FULLSCREEN_KEY = "tactical-rpg-fullscreen";
    nobody else, on the same map, drawn by view/inked. Without it the game is
    what it always was, and none of that code is fetched. */
 const DUEL = typeof location !== "undefined" && new URLSearchParams(location.search).has("duel");
+if (DUEL) setRemakeMusic();
 /* the test battle's map has the whole window, with FieldHud.jsx over it in
    place of the header, the cards and the row of buttons. The original game
    keeps its frame. */

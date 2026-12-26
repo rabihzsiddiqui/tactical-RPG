@@ -6,10 +6,12 @@ import { createRoot } from "react-dom/client";
 import "../index.css";
 import "./remake.css";
 import { WEAPONS } from "../core/data.js";
-import { unlockAudio, preloadAudio, preloadCritical, playActionSelect } from "../view/audio.js";
+import { unlockAudio, preloadAudio, preloadCritical, playActionSelect, setRemakeMusic } from "../view/audio.js";
 import { createStage } from "./stage.js";
 import { createDuel, SHOTS } from "./duel.js";
 import { scroll } from "./ornament.js";
+
+setRemakeMusic();
 
 /* the gilt frame round a portrait: a double rule with a scroll grown out
    of each corner, drawn by the hand that did the armour */
