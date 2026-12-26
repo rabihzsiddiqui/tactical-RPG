@@ -128,12 +128,14 @@ export function newGame({ duel = false } = {}) {
 /* mounts the three.js scene into `mount`, wires input and the game flow,
    and returns a cleanup function. `menuRef`, `forecastRef` and `apiRef` are
    React refs so the frame loop and the api object stay live across renders.
+   `hudRef` holds how far the html over the map is stretched (HudLayer.jsx),
+   1 where it is not: every point and size handed to it is divided by that.
 
    `createLook` is the inked look's, from inked/look.js, or nothing for the
    voxel look this file draws itself. With it, `look` stands in for the
    terrain, the units' bodies, the camera's cut-in, the blows, the sky and
    the post pass; what the game does is the same either way. */
-export function mountScene({ mount, menuRef, forecastRef, g, camRef, setCam, setFloats, tick, apiRef, createLook }) {
+export function mountScene({ mount, menuRef, forecastRef, hudRef, g, camRef, setCam, setFloats, tick, apiRef, createLook }) {
   /* ---- renderer ---- */
   const renderer = new THREE.WebGLRenderer({ antialias: false });
   renderer.setPixelRatio(1);
@@ -489,13 +491,13 @@ export function mountScene({ mount, menuRef, forecastRef, g, camRef, setCam, set
 
   /* ---- screen projection ---- */
   const tmp = new THREE.Vector3();
-  // `out` lets the frame loop project without allocating
+  // `out` lets the frame loop project without allocating. In the html's px, see hudRef
   function project(u, lift, out = { x: 0, y: 0 }) {
     if (look) look.over(u.view, lift ?? 1.0, tmp);
     else tmp.set(u.view.root.position.x, u.view.root.position.y + (lift ?? 1.0), u.view.root.position.z);
     tmp.project(camera);
-    out.x = ((tmp.x + 1) / 2) * VW;
-    out.y = ((-tmp.y + 1) / 2) * VH;
+    out.x = ((tmp.x + 1) / 2) * VW / hudRef.current;
+    out.y = ((-tmp.y + 1) / 2) * VH / hudRef.current;
     return out;
   }
   const pt = { x: 0, y: 0 }; // scratch point for placing the action menu and the forecast in frame()
@@ -1773,6 +1775,7 @@ export function mountScene({ mount, menuRef, forecastRef, g, camRef, setCam, set
     g.units.forEach((u) => u.view.haze.value.copy(u.view.root.position));
     effects?.update(animDt * 1000, camera);
 
+    const HW = VW / hudRef.current, HH = VH / hudRef.current;   // the map's size in the html's px
     if (g.sel) {
       const u = g.units.find((z) => z.id === g.sel.id);
       if (u && ring.visible) {
@@ -1782,9 +1785,9 @@ export function mountScene({ mount, menuRef, forecastRef, g, camRef, setCam, set
         const el = menuRef.current, w = el.offsetWidth, h = el.offsetHeight, E = PANEL_EDGE;
         project(u, 1.15, pt);
         const right = pt.x + MENU_BESIDE;
-        const x = right + w <= VW - PANEL_RIGHT_CLEAR ? right : pt.x - MENU_BESIDE - w;
-        el.style.left = clamp(x, E, VW - w - PANEL_RIGHT_CLEAR) + "px";
-        el.style.top = clamp(pt.y - MENU_RISE, E, VH - h - E) + "px";
+        const x = right + w <= HW - PANEL_RIGHT_CLEAR ? right : pt.x - MENU_BESIDE - w;
+        el.style.left = clamp(x, E, HW - w - PANEL_RIGHT_CLEAR) + "px";
+        el.style.top = clamp(pt.y - MENU_RISE, E, HH - h - E) + "px";
       }
     }
     /* the forecast, centred over its enemy, above the pair when it fits
@@ -1800,10 +1803,10 @@ export function mountScene({ mount, menuRef, forecastRef, g, camRef, setCam, set
         const footY = Math.max(project(a, -0.45, pt).y, project(d, -0.45, pt).y);
         const above = headY - FORECAST_GAP - h, below = footY + FORECAST_GAP;
         const top = above >= E ? above
-          : below + h <= VH - E ? below
-          : headY > VH - footY ? above : below;
-        el.style.left = clamp(cx - w / 2, E, VW - w - PANEL_RIGHT_CLEAR) + "px";
-        el.style.top = clamp(top, E, VH - h - E) + "px";
+          : below + h <= HH - E ? below
+          : headY > HH - footY ? above : below;
+        el.style.left = clamp(cx - w / 2, E, HW - w - PANEL_RIGHT_CLEAR) + "px";
+        el.style.top = clamp(top, E, HH - h - E) + "px";
       }
     }
 

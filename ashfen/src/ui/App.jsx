@@ -24,6 +24,7 @@ import TitleCard from "./TitleCard.jsx";
 import PhaseBanner from "./PhaseBanner.jsx";
 import PauseMenu, { MenuButton, MENU_CSS } from "./PauseMenu.jsx";
 import HelpOverlay from "./HelpOverlay.jsx";
+import HudLayer, { useHudScale, HUD_SIZES, HUD_MEDIUM, HUD_LAYER_CSS } from "./HudLayer.jsx";
 import FieldHud, { FIELD_HUD_CSS } from "./FieldHud.jsx";
 import WeaponTriangle, { TRIANGLE_CSS } from "./WeaponTriangle.jsx";
 import { hintFor } from "./hint.js";
@@ -39,6 +40,8 @@ const CINEMATICS_KEY = "tactical-rpg-cinematics";
 const OUTLINES_KEY = "tactical-rpg-outlines";
 /* whether the weapon triangle stands on the map, in the full window */
 const TRIANGLE_KEY = "tactical-rpg-triangle";
+/* how large the HUD is in the full window, one of HUD_SIZES by name */
+const HUD_SIZE_KEY = "tactical-rpg-hud-size";
 /* /?duel is the test battle for the inked look: Kaelen against Garrick and
    nobody else, on the same map, drawn by view/inked. Without it the game is
    what it always was, and none of that code is fetched. */
@@ -97,6 +100,14 @@ export default function App() {
   /* the weapon triangle on the map, and whether its detail is open */
   const [triangle, setTriangle] = useState(() => typeof localStorage === "undefined" || localStorage.getItem(TRIANGLE_KEY) !== "0");
   const [triOpen, setTriOpen] = useState(false);
+  /* how large the HUD is: the setting, and what it comes to in this window */
+  const [hudSize, setHudSize] = useState(() => {
+    const i = typeof localStorage === "undefined" ? -1 : HUD_SIZES.findIndex(([name]) => name === localStorage.getItem(HUD_SIZE_KEY));
+    return i < 0 ? HUD_MEDIUM : i;
+  });
+  const hud = useHudScale(hudSize);
+  const hudRef = useRef(1);
+  hudRef.current = FULL ? hud : 1;
   /* the open menu's key handler, see the keydown effect below */
   const menuKeys = useRef(null);
 
@@ -120,7 +131,7 @@ export default function App() {
   useEffect(() => {
     const mount = mountRef.current;
     if (!mount || look === null) return;
-    return mountScene({ mount, menuRef, forecastRef, g, camRef, setCam, setFloats, tick, apiRef, createLook: look ? look.createLook : undefined });
+    return mountScene({ mount, menuRef, forecastRef, hudRef, g, camRef, setCam, setFloats, tick, apiRef, createLook: look ? look.createLook : undefined });
   }, [resetKey, look]);
 
   /* every way into and out of the manual routes through these two, so the
@@ -241,6 +252,11 @@ export default function App() {
     localStorage.setItem(OUTLINES_KEY, on ? "1" : "0");
     setCam((c) => ({ ...c, outlines: on }));
   }
+  function nextHudSize() {
+    const i = (hudSize + 1) % HUD_SIZES.length;
+    localStorage.setItem(HUD_SIZE_KEY, HUD_SIZES[i][0]);
+    setHudSize(i);
+  }
   function toggleTriangle() {
     localStorage.setItem(TRIANGLE_KEY, triangle ? "0" : "1");
     setTriangle(!triangle);
@@ -351,11 +367,13 @@ export default function App() {
         ${LEVEL_UP_CSS}
         ${END_CSS}
         ${ZOOM_CSS}
-        ${FULL ? TRIANGLE_CSS + FIELD_HUD_CSS : ""}
+        ${FULL ? HUD_LAYER_CSS + TRIANGLE_CSS + FIELD_HUD_CSS : ""}
       `}</style>
 
-      {!began && <TitleCard onBegin={onBegin} onHelp={() => openHelp()} loading={look === null ? loaded : null} />}
-      {help && <HelpOverlay startTab={help} onClose={closeHelp} full={FULL} />}
+      <HudLayer on={FULL} scale={hud} above>
+        {!began && <TitleCard onBegin={onBegin} onHelp={() => openHelp()} loading={look === null ? loaded : null} />}
+        {help && <HelpOverlay startTab={help} onClose={closeHelp} full={FULL} />}
+      </HudLayer>
 
       <div className="mx-auto" style={{ maxWidth: FULL ? "none" : "min(100%, 1440px)" }}>
         {!FULL && <div className="flex items-end justify-between flex-wrap gap-2 mb-2">
@@ -399,74 +417,77 @@ export default function App() {
               {hint}
             </div>}
 
-            {FULL && <FieldHud g={g} hint={hint} nudge={nudge} off={hudOff} onDanger={api.toggleDanger} onAuto={api.toggleAuto} />}
-            {FULL && triangle && (
-              <WeaponTriangle eye={fc ? fc.a : hudUnit || selUnit} foe={fc ? fc.d : null} lord={g.units.find((u) => u.lord)} units={g.units}
-                open={triOpen} off={hudOff} onToggle={flipTriangle} onManual={() => openHelp("combat")} />
-            )}
+            <HudLayer on={FULL} scale={hud}>
+              {FULL && <FieldHud g={g} hint={hint} nudge={nudge} off={hudOff} onDanger={api.toggleDanger} onAuto={api.toggleAuto} />}
+              {FULL && triangle && (
+                <WeaponTriangle eye={fc ? fc.a : hudUnit || selUnit} foe={fc ? fc.d : null} lord={g.units.find((u) => u.lord)} units={g.units}
+                  open={triOpen} off={hudOff} onToggle={flipTriangle} onManual={() => openHelp("combat")} />
+              )}
 
-            {bannerCleared && !onboarded && (
-              <OnboardingCard onDismiss={dismissOnboarding} onFullGuide={openFullGuide} />
-            )}
+              {bannerCleared && !onboarded && (
+                <OnboardingCard onDismiss={dismissOnboarding} onFullGuide={openFullGuide} />
+              )}
 
-            {/* damage and heal numbers, see Floaters.jsx */}
-            <Floaters floats={floats} />
+              {/* damage and heal numbers, see Floaters.jsx */}
+              <Floaters floats={floats} />
 
-            <ActionMenu menuRef={menuRef} sel={sel} selUnit={selUnit} api={api} />
+              <ActionMenu menuRef={menuRef} sel={sel} selUnit={selUnit} api={api} />
 
-            {/* battle forecast, over the enemy it is about (scene.js places
-                it), and the battle HUD's starting box on Attack. See Forecast.jsx */}
-            <Forecast fc={fc} boxRef={forecastRef} into={!!g.cutIn} walks={!!g.forecast?.from}
-              onAttack={api.confirmAttack} onHeal={api.confirmHeal} onCancel={api.cancelForecast} />
+              {/* battle forecast, over the enemy it is about (scene.js places
+                  it), and the battle HUD's starting box on Attack. See Forecast.jsx */}
+              <Forecast fc={fc} boxRef={forecastRef} into={!!g.cutIn} walks={!!g.forecast?.from}
+                onAttack={api.confirmAttack} onHeal={api.confirmHeal} onCancel={api.cancelForecast} />
 
-            {/* battle HUD: sits along the bottom edge of the canvas for the
-                length of a cut-in. Above the damage numbers, below the
-                forecast and the level-up card, which can pop mid-exchange */}
-            {g.cutIn && (
-              <div className="absolute flex items-end justify-center"
-                style={{ top: 0, left: 0, right: 0, height: "var(--view-h)", paddingBottom: "calc(8px + var(--in-b, 0px))", zIndex: 20, pointerEvents: "none" }}>
-                <BattleHud cut={g.cutIn} units={g.units} />
-              </div>
-            )}
+              {/* battle HUD: sits along the bottom edge of the canvas for the
+                  length of a cut-in. Above the damage numbers, below the
+                  forecast and the level-up card, which can pop mid-exchange */}
+              {g.cutIn && (
+                <div className="absolute flex items-end justify-center"
+                  style={{ top: 0, left: 0, right: 0, height: "var(--view-h)", paddingBottom: "calc(8px + var(--in-b, 0px))", zIndex: 20, pointerEvents: "none" }}>
+                  <BattleHud cut={g.cutIn} units={g.units} />
+                </div>
+              )}
 
-            {/* unit panel, top left, level with the Menu button, see UnitHud.jsx */}
-            <UnitHud u={hudUnit} />
+              {/* unit panel, top left, level with the Menu button, see UnitHud.jsx */}
+              <UnitHud u={hudUnit} />
 
-            {/* phase banner */}
-            {g.banner.n >= 0 && (
-              <PhaseBanner key={g.banner.n} side={g.banner.side} text={g.banner.text}
-                top="calc(var(--view-h) * 0.44)" />
-            )}
+              {/* phase banner */}
+              {g.banner.n >= 0 && (
+                <PhaseBanner key={g.banner.n} side={g.banner.side} text={g.banner.text}
+                  top="calc(var(--view-h) * 0.44)" />
+              )}
 
-            {/* level up, see LevelUp.jsx */}
-            <LevelUp lv={g.levelUp} units={g.units} />
+              {/* level up, see LevelUp.jsx */}
+              <LevelUp lv={g.levelUp} units={g.units} />
 
-            {/* end screen, see EndScreen.jsx */}
-            {g.status !== "playing" && <EndScreen g={g} onRestart={restart} />}
+              {/* end screen, see EndScreen.jsx */}
+              {g.status !== "playing" && <EndScreen g={g} onRestart={restart} />}
 
-            {/* the menu, over the map: its button in the top-right corner and
-                the overlay itself at zIndex 50, above everything else on the
-                map and below the title card and the manual. See PauseMenu.jsx.
-                Gated on status==="playing" so it can't get stuck open (or
-                reachable) behind the end screen. */}
-            {began && g.status === "playing" && !paused && <MenuButton on={openMenu} />}
-            {/* zoom, bottom right. Not through a cut-in, which the director
-                frames on its own and the battle HUD spans; see ZoomButtons.jsx */}
-            {began && g.status === "playing" && !paused && !g.cutIn && <ZoomButtons api={api} zoom={cam.zoom} />}
-            {paused && g.status === "playing" && (
-              <PauseMenu
-                onClosed={closeMenu} keysRef={menuKeys} helpOpen={!!help}
-                api={api} g={g} cam={cam} setCam={setCam} RES={RES}
-                onToggleCinematics={toggleCinematics}
-                onToggleOutlines={toggleOutlines}
-                full={FULL} triangle={triangle} onToggleTriangle={toggleTriangle}
-                musicOn={musicOn} onToggleMusic={toggleMusic}
-                track={track} onSetTrack={chooseTrack}
-                onHelp={() => openHelp()}
-                musicVol={musicVol} onSetMusicVol={changeMusicVol}
-                sfxVol={sfxVol} onSetSfxVol={changeSfxVol}
-              />
-            )}
+              {/* the menu, over the map: its button in the top-right corner and
+                  the overlay itself at zIndex 50, above everything else on the
+                  map and below the title card and the manual. See PauseMenu.jsx.
+                  Gated on status==="playing" so it can't get stuck open (or
+                  reachable) behind the end screen. */}
+              {began && g.status === "playing" && !paused && <MenuButton on={openMenu} />}
+              {/* zoom, bottom right. Not through a cut-in, which the director
+                  frames on its own and the battle HUD spans; see ZoomButtons.jsx */}
+              {began && g.status === "playing" && !paused && !g.cutIn && <ZoomButtons api={api} zoom={cam.zoom} />}
+              {paused && g.status === "playing" && (
+                <PauseMenu
+                  onClosed={closeMenu} keysRef={menuKeys} helpOpen={!!help}
+                  api={api} g={g} cam={cam} setCam={setCam} RES={RES}
+                  onToggleCinematics={toggleCinematics}
+                  onToggleOutlines={toggleOutlines}
+                  full={FULL} triangle={triangle} onToggleTriangle={toggleTriangle}
+                  hudSize={HUD_SIZES[hudSize][0]} hudScale={hud} onHudSize={nextHudSize}
+                  musicOn={musicOn} onToggleMusic={toggleMusic}
+                  track={track} onSetTrack={chooseTrack}
+                  onHelp={() => openHelp()}
+                  musicVol={musicVol} onSetMusicVol={changeMusicVol}
+                  sfxVol={sfxVol} onSetSfxVol={changeSfxVol}
+                />
+              )}
+            </HudLayer>
 
             {/* the under-map row: the threat range, auto battle and the
                 manual, each one tap from the board. End turn and the

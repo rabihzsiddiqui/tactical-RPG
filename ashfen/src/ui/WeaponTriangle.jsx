@@ -38,9 +38,9 @@ const ORDER = ["sword", "axe", "lance"];
 
 const SMALL = { fontFamily: SERIF, fontSize: 9, letterSpacing: "0.14em", textTransform: "uppercase", color: C.rule };
 
-/* added to App.jsx's style block. --tri is the emblem's width, which grows
-   with the window (FIELD_HUD_CSS). The panel stands on the emblem, or
-   beside it in a short window, and scrolls sooner than leave the window. */
+/* added to App.jsx's style block. --tri is the emblem's width
+   (HudLayer.jsx). The panel stands on the emblem, or beside it and over
+   the unit panel where the view is too low for both, and scrolls sooner than leave the window. */
 export const TRIANGLE_CSS = `
   .wtri { position: absolute; left: calc(${INSET}px + var(--in-l, 0px)); bottom: calc(${INSET}px + var(--in-b, 0px)); z-index: 18;
     transition: opacity ${FADE_MS}ms ease-out; }
@@ -59,7 +59,9 @@ export const TRIANGLE_CSS = `
     outline: 1px solid ${rgba(C.gold, 0.7)}; outline-offset: -4px;
     animation: wtriIn ${FADE_MS}ms ease-out; }
   @keyframes wtriIn { from { opacity: 0; transform: translateY(6px); } }
-  @media (max-height: 520px) {
+  @container hud (max-height: 540px) {
+    .wtri.open { z-index: 20; }
+    .hud:has(.wtri-more) .fhud-hint { left: calc(var(--tri) + ${WIDTH + INSET * 3}px); }
     .wtri-more { left: calc(100% + 8px); bottom: 0; max-height: calc(var(--view-h) - ${INSET * 2}px - var(--in-t, 0px) - var(--in-b, 0px)); }
   }
   .wtri-link { padding: 0; background: none; border: none; border-bottom: 1px solid ${rgba(C.gold, 0.6)}; cursor: pointer;
@@ -127,7 +129,7 @@ function Emblem({ eye, foe }) {
 function Versus({ from }) {
   const side = { display: "flex", alignItems: "center", gap: 6, fontSize: 14, color: C.parch };
   return (
-    <div className="grid items-center" style={{ gridTemplateColumns: "1fr auto 1fr", columnGap: 8, lineHeight: "24px", fontFamily: SERIF }}>
+    <div className="grid items-center" style={{ gridTemplateColumns: "1fr auto 1fr", columnGap: 8, lineHeight: "22px", fontFamily: SERIF }}>
       <span style={side}><WeaponIcon type={from} size={14} color={C.gold} />{NAMES[from]}</span>
       <span style={{ ...SMALL, letterSpacing: "0.12em" }}>beats</span>
       <span style={{ ...side, justifyContent: "flex-end" }}>{NAMES[BEATS[from]]}<WeaponIcon type={BEATS[from]} size={14} color={C.gold} /></span>
@@ -137,7 +139,7 @@ function Versus({ from }) {
 
 function Worth({ k, dmg, hit, color }) {
   return (
-    <div className="flex items-baseline justify-between" style={{ fontFamily: SERIF, fontSize: 13, lineHeight: "20px", color: C.parchDim }}>
+    <div className="flex items-baseline justify-between" style={{ fontFamily: SERIF, fontSize: 13, lineHeight: "18px", color: C.parchDim }}>
       <span>{k}</span>
       <span style={{ color }}>{dmg} damage, {hit} hit</span>
     </div>
@@ -170,18 +172,14 @@ function Detail({ who, units, onManual, onClose }) {
       <Rule faint />
       <div style={{ fontFamily: SERIF, fontSize: 13, lineHeight: "20px", color: C.parchDim }}>
         <div style={{ color: C.parch }}>{who.name}, {wep(who).name}</div>
-        {!inside ? <div>Outside the triangle: no edge either way.</div>
+        {!inside ? <div>Bows, tomes and staves stand outside the triangle.</div>
           : !strong && !weak ? <div>No edge either way against anyone here.</div>
             : <>
                 {strong && <div>Has the edge on {strong}</div>}
                 {weak && <div>At a loss against {weak}</div>}
               </>}
       </div>
-      <Rule faint />
-      <p style={{ margin: "0 0 9px", fontFamily: SERIF, fontSize: 12, lineHeight: "17px", color: C.rule }}>
-        Bows, tomes and staves stand outside it. Tomes strike Res and ignore terrain cover.
-      </p>
-      <button className="wtri-link" onClick={onManual}>How combat works</button>
+      <button className="wtri-link" style={{ marginTop: 8 }} onClick={onManual}>How combat works</button>
     </div>
   );
 }

@@ -27,11 +27,10 @@ const COLUMN = 76;     // px, the Menu button and the switches under it
 /* added to App.jsx's style block after the other panels', since it moves
    some of them: .full is on the root when the map has the window. --in-*
    are what the device keeps for itself at each edge, 0 on most, and --tri
-   is the weapon triangle's width, which the hint keeps clear of. */
+   is the weapon triangle's width, which the hint keeps clear of. Those and
+   the scale of it all come from the sheet it lies on, HudLayer.jsx. */
 export const FIELD_HUD_CSS = `
-  .ashfen.full { --view-h: 100vh; --tri: clamp(96px, calc(var(--view-h) * 0.145), 132px);
-    --in-t: env(safe-area-inset-top, 0px); --in-r: env(safe-area-inset-right, 0px);
-    --in-b: env(safe-area-inset-bottom, 0px); --in-l: env(safe-area-inset-left, 0px); }
+  .ashfen.full { --view-h: 100vh; }
   @supports (height: 100dvh) { .ashfen.full { --view-h: 100dvh; } }
   .full .pm-open { top: calc(${INSET}px + var(--in-t)); right: calc(${INSET}px + var(--in-r)); width: ${COLUMN}px; padding: 0 0 0 0.18em; }
   .full .uhud { top: calc(${INSET * 2 + PLAQUE_H}px + var(--in-t)); left: calc(${INSET}px + var(--in-l)); }
@@ -50,7 +49,7 @@ export const FIELD_HUD_CSS = `
   .fhud-hint span { padding: 7px 44px; text-align: center; text-wrap: balance; font-family: ${SERIF}; font-size: 14px; line-height: 19px;
     letter-spacing: 0.03em; text-shadow: 0 1px 2px rgba(0,0,0,0.9);
     background: radial-gradient(closest-side, rgba(${SCRIM_RGB},0.85), rgba(${SCRIM_RGB},0.6) 60%, rgba(${SCRIM_RGB},0)); }
-  @media (max-width: 599px) {
+  @container hud (max-width: 599px) {
     .fhud-hint { right: 60px; }
     .fhud-hint span { padding: 7px 14px; font-size: 13px; line-height: 17px; }
   }
@@ -83,7 +82,8 @@ export default function FieldHud({ g, hint, nudge, off, onDanger, onAuto }) {
         <RuleBtn on={onAuto} active={g.auto} title={g.auto ? "Stop auto battle" : "Let your side play itself"}>Auto</RuleBtn>
       </div>
 
-      <div className={cls("fhud-hint")} role="status">
+      {/* a forecast says what to do on its own two buttons, and can reach down this far */}
+      <div className={"fhud fhud-hint" + (off || g.forecast ? " off" : "")} role="status">
         <span style={{ color: nudge ? C.gold : C.parch, animation: nudge ? "hintPulse 1.1s ease-in-out infinite" : "none" }}>{hint}</span>
       </div>
     </>
