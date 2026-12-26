@@ -41,10 +41,7 @@ const UP = new THREE.Vector3(0, 1, 0), face = new THREE.Vector3(), aim = new THR
 const qp = new THREE.Quaternion(), qh = new THREE.Quaternion(), turn = new THREE.Quaternion();
 const shape = new THREE.Matrix4(), ONE = new THREE.Vector3(1, 1, 1), spot = new THREE.Vector3(), size = new THREE.Vector3();
 
-/* the clips that carry a blade at an enemy; see whet(). Not Dash_Cut, the
-   level slice: that one goes all the way round him with the edge in front
-   from windup to finish, and turned to the enemy before and after the cut,
-   the blade bent the wrong way */
+/* the clips that carry an axe at an enemy; see whet() */
 const BLOWS = ["Sword_Regular_A", "Sword_Regular_C", "Sword_Attack", "Sword_Block"];
 
 /* the same angle as a, by whole turns, as close as it comes to b */
@@ -140,10 +137,11 @@ export class Fighter {
     this.clips.Brace = brace(this.clips.Stance, W.brace);
     this.now = null;
     this.restless = "Stance";
-    this.twists = kit.twists ??= Object.fromEntries(BLOWS.map((n) => [n, this.whet(n)]));
+    this.twists = this.turns ? Object.fromEntries(BLOWS.map((n) => [n, this.whet(n)])) : {};
     this.twist = this.twistWas = 0;
     this.lift = 1;                   // how far the head is raised out of the clip's pose
     this.chin = W.chin ?? 0;
+    this.look = null;                // a way to look other than where he is turned, radians
     this.bow = this.bowTo = 0;       // and how much lower than usual he then holds it
     this.pose = { on: 0 };           // where his arms go instead of where the clip has them; see hold()
     this.held = []; this.went = new Map();
@@ -223,9 +221,17 @@ export class Fighter {
      not on from the forearm. The knuckles are toward y, and the edge goes with
      them: the clips were made to lead with the knuckles. lean tips the head of
      it forward, the way a hilt lies across the palm; edge is which side of the
-     model is the sharp one; at is where on the grip he holds it. */
-  arm(weapon, { lean = 0.4, edge = 1, at = 0 }) {
+     model is the sharp one; at is where on the grip he holds it.
+
+     A sword stays like that whatever he does: edge on the side of his
+     knuckles, away from him, and the curve sweeping back over his hand. It
+     never rolls in his grip, so where the edge should look elsewhere it is
+     the arm that has to move. turns is for a round haft, which may; see
+     whet(). */
+  arm(weapon, { lean = 0.4, edge = 1, at = 0, turns = false }) {
     this.weapon = weapon;
+    this.edge = edge;
+    this.turns = turns;
     this.blade = weapon.getObjectByName("blade");
     const along = new THREE.Vector3(0, Math.sin(lean), Math.cos(lean)), sharp = new THREE.Vector3(0, Math.cos(lean), -Math.sin(lean)).multiplyScalar(edge);
     weapon.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3().crossVectors(along, sharp), along, sharp));
@@ -234,12 +240,12 @@ export class Fighter {
     this.bones.hand_r.add(weapon);
   }
 
-  /* The curve of a sabre bends away from its edge, so whichever way the edge
-     faces, the curve faces the other. The stock swings lead with the edge at
-     the moment they land, but wind up and follow through with it turned back
-     on the swordsman. This works out, for each sixtieth of a second of a
-     clip, how far to turn the blade about its own length so that the edge
-     faces the enemy, or during the cut itself, faces where it is going. Runs once, before the figure is placed, when the enemy is at +z. */
+  /* The stock swings lead with the knuckles at the moment they land, but wind
+     up and follow through with them turned back on the swordsman. An axe has
+     a round haft, so it can turn in the hand. This works out, for each
+     sixtieth of a second of a clip, how far, so that the edge faces the
+     enemy, or during the cut itself, faces where it is going. Runs once,
+     before the figure is placed, when the enemy is at +z. */
   whet(name) {
     const clip = this.clips[name], act = this.mixer.clipAction(clip), n = Math.ceil(clip.duration * 60) + 1, frames = [];
     act.play();
@@ -258,7 +264,7 @@ export class Fighter {
       const to = new THREE.Vector3(0, 0, 1 - fast).addScaledVector(go.normalize(), fast);
       to.addScaledVector(y, -to.dot(y));   // what is left is short when the blade points straight at the mark, and counts for less
       const l = to.length();
-      return [to.dot(x) * l, to.dot(z) * l + 0.12];   // and then the edge stays under the knuckles
+      return [to.dot(x) * l * this.edge, to.dot(z) * l * this.edge + 0.12];   // and then the edge stays under the knuckles
     });
     let last = 0;
     return want.map((_, i) => {
@@ -340,7 +346,8 @@ export class Fighter {
     h.parent.getWorldQuaternion(qp);
     qh.copy(qp).multiply(h.quaternion);
     face.set(0, 0, 1).applyQuaternion(qh);
-    aim.set(Math.sin(this.root.rotation.y), this.chin - this.bow, Math.cos(this.root.rotation.y) + 0.22 + (this.now.getClip() === this.clips.Brace ? this.aside : 0)).normalize();
+    if (this.look !== null) aim.set(Math.sin(this.look), this.chin, Math.cos(this.look)).normalize();
+    else aim.set(Math.sin(this.root.rotation.y), this.chin - this.bow, Math.cos(this.root.rotation.y) + 0.22 + (this.now.getClip() === this.clips.Brace ? this.aside : 0)).normalize();
     turn.setFromUnitVectors(face, aim).slerp(still, 1 - this.lift * 0.85);
     h.quaternion.copy(qp.invert().multiply(turn.multiply(qh)));
   }
@@ -575,7 +582,7 @@ const WARDROBE = {
         bones: Array(23).fill(bones.pelvis), capsules: limbs(bones, 1.15), wind: 0.6, scale: 1.14,
         material: ink({ kind: "cloth", map: brocade({ field: "#33090d", field2: "#120406", h: 512, torn: 8, sides: false, sprigs: false, seed: 31 }), alphaTest: 0.5, lining: 0x140708 }),
       }));
-      f.arm(greatAxe({ steel: edge, trim: brass, haft, gildMat: ink({ kind: "metal", color: 0x8f8a8c, gild: chasing({ big: 0.2, rim: 4 }), gilt: 0x8a5a2c, gloss: 1.2 }) }), { edge: -1 });
+      f.arm(greatAxe({ steel: edge, trim: brass, haft, gildMat: ink({ kind: "metal", color: 0x8f8a8c, gild: chasing({ big: 0.2, rim: 4 }), gilt: 0x8a5a2c, gloss: 1.2 }) }), { edge: -1, turns: true });
       f.reach = [[0, 0.45, 0], [0, 0.95, 0]];
     },
   },

@@ -116,7 +116,8 @@ function grow({ s, out, back, collar, layer = 0.85, end, lift, rise = 0, sweep =
 
 /* every lock on his head: { path, wide, twist, tint, lee: how much of the wind it gets, over: whether it hangs over the collar,
    brow: if it is tucked behind the ear, how far forward it may be above, hold: how much of it, from the root, is fast to his head,
-   hang: its row of HANG, cheek: which side of his face it hangs down, if it starts out lying on the skin there } */
+   hang: its row of HANG, cheek: which side of his face it hangs down, if it starts out lying on the skin there,
+   ear: whether it is one of those that hang over his right ear } */
 function style(seed, collar, face) {
   const rnd = seeded(seed), locks = [], any = (a, b) => a + rnd() * (b - a);
   /* locks gather into points: each follows the one that leads its bunch, more
@@ -128,7 +129,8 @@ function style(seed, collar, face) {
     if (o.bunch) { if (o.bunch === 1) lead = path; else path.forEach((p, i) => p.lerp(lead[i], 0.85 * pow(i / N, 1.3))); }
     const [up, off] = beyond(path[N], collar), over = up < 0.85 && off > 0.012;
     locks.push({ path, over, wide: o.wide, brow: o.path || o.tuck === false ? null : o.frame ?? 0.06, dip: o.dip, hold: o.hold ?? 0, cheek: o.cheek ?? 0,
-      hang: o.hang ?? (o.cheek ? 3 : o.path ? 1 : o.tuck !== false && path[0].z > 0 ? 2 : 0), lee: o.lee ?? (o.path ? 0 : o.tuck === false ? 0.3 : 1), twist: o.twist ?? any(-0.35, 0.35), tint: rnd() * 3 });
+      hang: o.hang ?? (o.cheek ? 3 : o.path ? 1 : o.tuck !== false && path[0].z > 0 ? 2 : 0), lee: o.lee ?? (o.path ? 0 : o.tuck === false ? 0.3 : 1),
+      ear: (o.tuck === false || !!o.cheek) && path[N / 2].x < 0 && path[N / 2].z < (o.cheek ? -0.01 : 0), twist: o.twist ?? any(-0.35, 0.35), tint: rnd() * 3 });
   };
   for (const s of [1, -1]) {
     // lowest, from above the ear round to the nape: close to the neck and into the collar
@@ -255,6 +257,7 @@ export class Hair {
     this.blow = new THREE.Vector3(0, 0, -1);
     this.gust = 0; this.gustTo = 0;   // 0 the air of the ruin, 1 a gale from below, as a critical blow gathers
     this.time = 0; this.left = 0;
+    this.tucked = false;   // his right ear bare, for his portrait: the hair over it is put away behind it
     this.locks = style(seed, collar, face);
     const M = N + 1, count = this.locks.length * M;
     this.bind = bone.matrixWorld.clone().invert();
@@ -428,7 +431,7 @@ export class Hair {
         a.set(pos[j] - out.x, pos[j + 1] - out.y, pos[j + 2] - out.z).normalize();
         n.copy(a).addScaledVector(along, -a.dot(along)).normalize().applyAxisAngle(along, l.twist * i / N);
         across.crossVectors(along, n);
-        const w = max(l.wide * wide * this.taper[i] * this.size, pixel * 0.8);
+        const w = this.tucked && l.ear ? 0 : max(l.wide * wide * this.taper[i] * this.size, pixel * 0.8);
         for (let q = 0; q <= ACROSS; q += cols, v++) {
           const s = (q / ACROSS) * 2 - 1, hump = (1 - s * s) * w * 0.32;
           P.array[v * 3] = pos[j] + across.x * s * w + n.x * hump; P.array[v * 3 + 1] = pos[j + 1] + across.y * s * w + n.y * hump; P.array[v * 3 + 2] = pos[j + 2] + across.z * s * w + n.z * hump;

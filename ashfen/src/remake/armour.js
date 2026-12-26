@@ -291,7 +291,7 @@ export function fur({ rows = 5, n = 46, r0 = 0.1, r1 = 0.235, y = 1.5, drop = 0.
    The blade is a lens in section and curves back away from its edge. */
 export function shamshir({ steel, trim, grip }) {
   const g = new THREE.Group(), blade = new THREE.Group();
-  blade.name = "blade";   // turns about its own length in the hilt; see whet() in fighter.js
+  blade.name = "blade";
   g.add(blade);
   const LEN = 0.92, BEND = 0.17;
   const f = (side) => (u, v) => {
@@ -322,7 +322,7 @@ export function shamshir({ steel, trim, grip }) {
    spike. Same axes as the sword: grip at the origin, head along +y. */
 export function greatAxe({ steel, trim, haft, gildMat }) {
   const g = new THREE.Group(), whole = new THREE.Group();
-  g.name = "blade";   // the haft is round, so the whole axe turns in the hand
+  g.name = "blade";   // the haft is round, so the whole axe turns in the hand; see whet() in fighter.js
   whole.add(g);
   const bit = (s, scale) => {
     const shape = new THREE.Shape();
