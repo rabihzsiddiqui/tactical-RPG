@@ -8,6 +8,7 @@
    out to the zoom that just frames the board from the current angle. The
    wheel and the pinch clamp to the same range. */
 
+import { useEffect, useReducer } from "react";
 import { playDrag } from "../view/audio.js";
 import { C, rgba } from "./theme.js";
 
@@ -42,6 +43,12 @@ function Glyph({ plus }) {
 
 /* `zoom` is only here so the buttons redraw when it changes */
 export default function ZoomButtons({ api, zoom }) {
+  /* and a new window size moves the range's far end */
+  const [, redraw] = useReducer((n) => n + 1, 0);
+  useEffect(() => {
+    window.addEventListener("resize", redraw);
+    return () => window.removeEventListener("resize", redraw);
+  }, []);
   const range = api.zoomRange?.();
   if (!range) return null;
   const z = Math.min(zoom, range.max);

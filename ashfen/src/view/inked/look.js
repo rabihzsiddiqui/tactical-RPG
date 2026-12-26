@@ -56,6 +56,7 @@ export async function loadLook(units, onProgress = () => {}) {
 /* washes over the tiles a unit can reach and the ones it can strike */
 const TINT = { move: [0x2f5cae, 0.5], attack: [0xa02430, 0.5], heal: [0x3f8456, 0.5], threat: [0x7c2038, 0.4] };
 const PACE = 2.9;             // tiles a second over the map. His steps do not keep up with that, see walk() in figure.js
+const WIDEST = 2048;          // the most pixels across that it is painted in: as fine in the full window of a laptop as it was in the smaller frame
 const SHUTTER_MS = 80;        // how long the shutter is open while the camera falls
 
 export function createLook({ renderer, scene, isEnabled }) {
@@ -118,7 +119,7 @@ export function createLook({ renderer, scene, isEnabled }) {
     },
 
     size(w, h) {
-      const dpr = Math.min(window.devicePixelRatio || 1, 2) * Math.min(1, 1600 / (w * Math.min(window.devicePixelRatio || 1, 2))) * scale;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2) * Math.min(1, WIDEST / (w * Math.min(window.devicePixelRatio || 1, 2))) * scale;
       Object.assign(view, { w, h, dw: Math.round(w * dpr), dh: Math.round(h * dpr) });
       renderer.setSize(view.dw, view.dh, false);
       paper.size(view.dw, view.dh);
