@@ -1228,6 +1228,7 @@ export function mountScene({ mount, menuRef, forecastRef, hudRef, g, camRef, set
   async function doAttack(targetId) {
     playActionSelect();
     const attackerId = g.sel.id, from = g.forecast?.from;
+    if (look) setReady(null);      // there he lowers his weapon as he sets out, and it stays down when he is back
     g.forecast = null;
     g.inspect = null;
     releaseAll();

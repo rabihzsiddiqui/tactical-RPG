@@ -11,6 +11,7 @@
      horizon.js      what is painted to the west and the east of them
      gouache.js      the paint it is made of
      figure.js       a unit, one of the bodies from src/remake
+     ready.js        the stance a unit takes when it is selected
      proportions.js  chibi and real, and every build between
      light.js        how little of it is drawn on the map
      exchange.js     the walk up, the camera's way down and back, the blows
@@ -143,6 +144,7 @@ export function createLook({ renderer, scene, isEnabled }) {
       for (const u of units) {
         const v = u.view, { state } = u.anim;
         if (state !== "led") v.led = state === "walk" ? PACE * TILE : 0;
+        v.picked = state === "ready" && mix === 0;
         v.walk(v.led);
         if (dt > 0) v.step(dt); else v.place();
       }

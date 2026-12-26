@@ -10,6 +10,7 @@ import * as THREE from "three";
 import { Fighter } from "../../remake/fighter.js";
 import { lighten } from "./light.js";
 import { Proportions } from "./proportions.js";
+import { Ready } from "./ready.js";
 
 const { clamp } = THREE.MathUtils;
 
@@ -42,6 +43,8 @@ export class Figure {
     this.fighter = new Fighter(kit, key);
     this.build = new Proportions(this.fighter);
     this.build.to(0);
+    this.ready = new Ready(this.fighter);
+    this.picked = false;           // whether he is the one the player has selected
     this.wear = lighten(this.fighter);
     this.root = new THREE.Group(); // the marker, in tiles
     this.group = this.fighter.group;
@@ -64,7 +67,8 @@ export class Figure {
     const { fighter: f } = this;
     f.feet.push = null; f.pose = { on: 0 }; f.flash(0, 0, 0);
     f.mixer.stopAllAction(); f.now = null; f.restless = "Stance";
-    this.gait = "idle"; this.busy = this.fallen = false; this.led = 0; this.shift.set(0, 0, 0);
+    this.gait = "idle"; this.busy = this.fallen = this.picked = false; this.led = 0; this.shift.set(0, 0, 0);
+    this.ready.reset();
     this.grow(0);
     f.idle(0); f.mixer.update(0.4);
     this.place();
@@ -91,10 +95,12 @@ export class Figure {
      as far as still looks like walking */
   walk(speed) {
     const gait = speed > 0 ? "walk" : "idle", quick = clamp(speed / this.stride, 0.55, BRISK), { fighter: f } = this;
+    const stand = this.picked && gait === "idle" && !this.busy ? "Ready" : "Stance", settled = f.restless === stand;
+    f.restless = stand;
     if (this.busy || this.fallen) return;
-    if (gait !== this.gait) {
+    if (gait !== this.gait || (gait === "idle" && !settled)) {
       this.gait = gait;
-      if (speed > 0) f.play("Walk_Loop", { loop: true, speed: quick, fade: 0.2 }); else f.idle(0.4);
+      if (speed > 0) f.play("Walk_Loop", { loop: true, speed: quick, fade: 0.2 }); else f.idle(this.picked ? 0.22 : 0.4);
     } else if (speed > 0) f.now.timeScale = quick;
   }
 
@@ -102,6 +108,7 @@ export class Figure {
     this.place();
     this.carry(dt);
     this.build.regard(this.root.rotation.y);
+    this.ready.step(dt, this.picked && this.gait === "idle" && !this.busy, this.busy, this.root.rotation.y);
     this.fighter.step(dt);
   }
 

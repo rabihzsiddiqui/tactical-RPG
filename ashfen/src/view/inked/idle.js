@@ -51,28 +51,45 @@ const reader = (clip) => {
   return (name, time) => { const [r, end] = read[name] ?? []; return r ? Array.from(r.evaluate(Math.min(time, end))) : null; };
 };
 
+/* a row like those above, drawn over its stock idle. For each track of the
+   fight's stance it gives back that track's values on the map; the sword arm
+   keeps to the grip it has in the fight */
+const ARM = new Set(["upperarm_r", "lowerarm_r", "hand_r"]);
+function draw(fighter, M, long, times) {
+  const under = fighter.kit.clips[M.from], stock = reader(under), real = reader(fighter.clips.Stance), aside = Q().setFromAxisAngle(new THREE.Vector3(0, 0, 1), M.turn), q = Q();
+  const moves = times.map((t) => { const s = ((t - AT) / long + 1) % 1; return { hips: M.hips(s), add: Object.fromEntries(Object.entries(M.add(s)).map(([b, v]) => [b, turnBy(...v)])) }; });
+  return ({ name }) => {
+    const [bone, what] = name.split("."), out = [];
+    times.forEach((t, i) => {
+      const v = ARM.has(bone) ? real(name, 0) : stock(name, (t / long) * under.duration) ?? real(name, 0);
+      if (what === "position" && bone === "pelvis") moves[i].hips.forEach((d, a) => { v[a] += d; });
+      if (what === "quaternion") {
+        q.fromArray(v);
+        if (bone === "pelvis") q.premultiply(aside);
+        if (moves[i].add[bone]) q.multiply(moves[i].add[bone]);
+        q.toArray(v);
+        if (i && v.reduce((a, x, k) => a + x * out[out.length - 4 + k], 0) < 0) v.forEach((x, k) => { v[k] = -x; });
+      }
+      out.push(...v);
+    });
+    return out;
+  };
+}
+const ticks = (long) => { const n = Math.round(long * FPS); return Array.from({ length: n + 1 }, (_, i) => (i / n) * long); };
+
+/* another way of standing that is only ever seen on the map, as a clip of its own */
+export function mapClip(fighter, name, M) {
+  const long = fighter.clips.Stance.duration * M.rounds, times = ticks(long), values = draw(fighter, M, long, times);
+  fighter.clips[name] = new THREE.AnimationClip(name, long, fighter.clips.Stance.tracks.map((was) => new was.constructor(was.name, times, values(was))));
+}
+
 export class Idle {
   /* takes the place of the fighter's own stance, which is what it is at 1 */
   constructor(fighter) {
-    const M = MAP[fighter.key], fight = fighter.clips.Stance, under = fighter.kit.clips[M.from], long = fight.duration * M.rounds, n = Math.round(long * FPS), times = Array.from({ length: n + 1 }, (_, i) => (i / n) * long);
-    const real = reader(fight), stock = reader(under), arm = new Set(["upperarm_r", "lowerarm_r", "hand_r"]), aside = Q().setFromAxisAngle(new THREE.Vector3(0, 0, 1), M.turn), q = Q();
-    const moves = times.map((t) => { const s = ((t - AT) / long + 1) % 1; return { hips: M.hips(s), add: Object.fromEntries(Object.entries(M.add(s)).map(([b, v]) => [b, turnBy(...v)])) }; });
+    const M = MAP[fighter.key], fight = fighter.clips.Stance, long = fight.duration * M.rounds, times = ticks(long), real = reader(fight), map = draw(fighter, M, long, times);
     this.parts = [];
     const tracks = fight.tracks.map((was) => {
-      const [bone, what] = was.name.split("."), size = was.getValueSize(), one = [], other = [];
-      times.forEach((t, i) => {
-        one.push(...real(was.name, t % fight.duration || (t && fight.duration)));
-        const v = arm.has(bone) ? real(was.name, 0) : stock(was.name, ((t / long) * under.duration)) ?? real(was.name, 0);
-        if (what === "position" && bone === "pelvis") moves[i].hips.forEach((d, a) => { v[a] += d; });
-        if (what === "quaternion") {
-          q.fromArray(v);
-          if (bone === "pelvis") q.premultiply(aside);
-          if (moves[i].add[bone]) q.multiply(moves[i].add[bone]);
-          q.toArray(v);
-          if (i && v.reduce((a, x, k) => a + x * other[other.length - 4 + k], 0) < 0) v.forEach((x, k) => { v[k] = -x; });
-        }
-        other.push(...v);
-      });
+      const what = was.name.split(".")[1], one = times.flatMap((t) => real(was.name, t % fight.duration || (t && fight.duration))), other = map(was);
       // the shorter way round from the one to the other
       if (what === "quaternion") for (let i = 0; i < one.length; i += 4) if (one[i] * other[i] + one[i + 1] * other[i + 1] + one[i + 2] * other[i + 2] + one[i + 3] * other[i + 3] < 0) for (let k = i; k < i + 4; k++) other[k] = -other[k];
       const track = new was.constructor(was.name, times, one);
