@@ -2,7 +2,9 @@
    walking the camera falls out of the sky to the two of them. On the way
    down the land spreads out to its true size, both change from chibi to
    real proportions, and he goes on walking, over the real ground, until he
-   stands in front of him. Then the blows, and the same again backward.
+   stands in front of him. If he stood beside him to begin with there is no
+   walk, and the camera comes down on the two of them as they are. Then the
+   blows, and the same again backward.
    scene.js asks for two things here, a director and an attack player, and
    these answer to the same names as the ones in camera.js and attacks.js,
    so it plays core's events just as it always did and does not know what it
@@ -111,6 +113,14 @@ export function createExchange({ fx, isEnabled, ground, onHit }) {
 
   const build = (k) => { for (const v of pair.both) if (!v.fallen) v.grow(k); };
 
+  /* keeps the attacker in place while the land spreads or closes up under
+     him: a tile away on the board, GAP metres in the fight, where the ground
+     is as high as the enemy's */
+  const stand = () => {
+    const { src, foe, via, way } = pair;
+    src.view.root.position.copy(foe).addScaledVector(way, -lerp(foe.distanceTo(via) * TILE, GAP, mix) / (TILE * land.s)).setY(lerp(via.y, foe.y, mix));
+  };
+
   const director = {
     get enabled() { return isEnabled(); },
     get active() { return mix > 0; },
@@ -138,15 +148,25 @@ export function createExchange({ fx, isEnabled, ground, onHit }) {
       const along = Math.abs(tgt.x - src.x) >= Math.abs(tgt.y - src.y);
       return { toward: along ? V(0, 0, 1) : V(1, 0, 0), mirror: along ? tgt.x < src.x : tgt.y > src.y };
     },
-    /* src walks, tgt waits for him. led is his pace if he is walking already */
+    /* src walks, tgt waits for him. led is his pace if he is walking already.
+       If he has come to stand beside him before this, he stays where he is */
     async flyIn(src, tgt) {
       const A = src.view, D = tgt.view, foe = D.root.position.clone(), { toward } = director.side(src, tgt);
       const via = V(src.x - tgt.x, 0, src.y - tgt.y).add(foe).setY(ground(src.x, src.y));
-      const walk = approach(A.root.position.clone(), via, foe, A.led, A.stride), way = foe.clone().sub(via).setY(0).normalize();
+      const from = A.root.position.clone(), way = foe.clone().sub(via).setY(0).normalize();
       pair = { both: [A, D], src, foe, via, way, x: V(toward.z, 0, -toward.x), toward, mid: foe.clone().multiplyScalar(TILE).addScaledVector(way, -GAP / 2) };
       struck = new Set();
       land.spread(1, foe);
       src.anim.state = "led";
+      if (!A.led && from.distanceTo(via) < 0.02) {
+        src.anim.targetYaw = Math.atan2(way.x, way.z);
+        cut(framed("wide", way));
+        await tween(FALL_MS, (k) => { mix = plunge(k); land.spread(LIFE ** mix); build(smoothstep(k, 0.18, 0.95)); stand(); });
+        shake = Math.max(shake, 0.45);
+        await tween(SETTLE_MS, () => {});
+        return;
+      }
+      const walk = approach(from, via, foe, A.led, A.stride);
       const last = walk.ms - FALL_MS;
       let landed = false;
       cut(framed("meet", way));
@@ -163,14 +183,12 @@ export function createExchange({ fx, isEnabled, ground, onHit }) {
       await tween(SETTLE_MS, () => {});
     },
     async flyOut() {
-      const { src, foe, via, way } = pair, A = src.view, from = A.root.position.clone(), far = foe.distanceTo(via), at = V(0, 0, 0);
+      const { src, via } = pair, A = src.view;
       await tween(RISE_MS, (k) => {
         mix = 1 - plunge(k);
         land.spread(LIFE ** mix);
         build(1 - smoothstep(k, 0.05, 0.82));
-        // back to the middle of his tile, by as much as the land has closed up
-        const d = lerp(far * TILE, GAP, mix) / (TILE * land.s);
-        A.root.position.copy(at.copy(foe).addScaledVector(way, -d)).setY(lerp(via.y, from.y, mix));
+        stand();
       });
       build(0);
       A.root.position.copy(via); src.anim.state = "idle";

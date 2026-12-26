@@ -141,6 +141,7 @@ export class Fighter {
     this.twist = this.twistWas = 0;
     this.lift = 1;                   // how far the head is raised out of the clip's pose
     this.chin = W.chin ?? 0;
+    this.look = null;                // a way to look other than where he is turned, radians
     this.bow = this.bowTo = 0;       // and how much lower than usual he then holds it
     this.pose = { on: 0 };           // where his arms go instead of where the clip has them; see hold()
     this.held = []; this.went = new Map();
@@ -345,7 +346,8 @@ export class Fighter {
     h.parent.getWorldQuaternion(qp);
     qh.copy(qp).multiply(h.quaternion);
     face.set(0, 0, 1).applyQuaternion(qh);
-    aim.set(Math.sin(this.root.rotation.y), this.chin - this.bow, Math.cos(this.root.rotation.y) + 0.22 + (this.now.getClip() === this.clips.Brace ? this.aside : 0)).normalize();
+    if (this.look !== null) aim.set(Math.sin(this.look), this.chin, Math.cos(this.look)).normalize();
+    else aim.set(Math.sin(this.root.rotation.y), this.chin - this.bow, Math.cos(this.root.rotation.y) + 0.22 + (this.now.getClip() === this.clips.Brace ? this.aside : 0)).normalize();
     turn.setFromUnitVectors(face, aim).slerp(still, 1 - this.lift * 0.85);
     h.quaternion.copy(qp.invert().multiply(turn.multiply(qh)));
   }
