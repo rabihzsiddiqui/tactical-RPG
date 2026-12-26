@@ -8,6 +8,7 @@
 
 import * as THREE from "three";
 import { Fighter } from "../../remake/fighter.js";
+import { lighten } from "./light.js";
 import { Proportions } from "./proportions.js";
 
 const { clamp } = THREE.MathUtils;
@@ -31,6 +32,7 @@ export const land = {
 const STRIDE = { kaelen: 0.98, garrick: 1.21 };   // metres a second the walk covers as it was made, on their legs
 const BRISK = 1.9;                                // and how much quicker than that it may go before it stops looking like walking
 const WIND = 3;                                   // the most wind walking may blow through his cape and hair, in metres a second
+const CLOSE = 0.3;                                // how far along from chibi to real he is when he takes on all his detail: halfway down, in the thick of the blur
 const go = new THREE.Vector3();
 
 export class Figure {
@@ -39,6 +41,8 @@ export class Figure {
     this.stride = STRIDE[key];
     this.fighter = new Fighter(kit, key);
     this.build = new Proportions(this.fighter);
+    this.build.to(0);
+    this.wear = lighten(this.fighter);
     this.root = new THREE.Group(); // the marker, in tiles
     this.group = this.fighter.group;
     this.shift = new THREE.Vector3();
@@ -61,10 +65,19 @@ export class Figure {
     f.feet.push = null; f.pose = { on: 0 }; f.flash(0, 0, 0);
     f.mixer.stopAllAction(); f.now = null; f.restless = "Stance";
     this.gait = "idle"; this.busy = this.fallen = false; this.led = 0; this.shift.set(0, 0, 0);
-    this.build.to(0);
+    this.grow(0);
     f.idle(0); f.mixer.update(0.4);
     this.place();
     f.settle();
+  }
+
+  /* 0 is the chibi, 1 the real build */
+  grow(k) { this.build.to(k); this.detail(k > CLOSE); }
+
+  /* everything he is made of, or as much as shows from over the map */
+  detail(all) {
+    for (const [mesh, light, whole] of this.wear) mesh.geometry = all ? whole : light;
+    for (const c of this.fighter.cloths) if (c.thin) c.thin(!all); else c.ease = !all;
   }
 
   place() {
@@ -88,6 +101,7 @@ export class Figure {
   step(dt) {
     this.place();
     this.carry(dt);
+    this.build.regard(this.root.rotation.y);
     this.fighter.step(dt);
   }
 

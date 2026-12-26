@@ -5,10 +5,13 @@
    and asks here for each instead.
 
      board.js        the map
+     skyline.js      the city and the mountain north of it, in small
+     shapes.js       what those two put their pieces together with
      night.js        the keep on it, the moon, the candles, the far towers
      gouache.js      the paint it is made of
      figure.js       a unit, one of the bodies from src/remake
      proportions.js  chibi and real, and every build between
+     light.js        how little of it is drawn on the map
      exchange.js     the walk up, the camera's way down and back, the blows
      moves.js        the swordplay
      paper.js        ink lines, motion blur, paper grain, the passes of a frame
@@ -27,6 +30,7 @@ import { createExchange } from "./exchange.js";
 import { Figure, LIFE, TILE, land } from "./figure.js";
 import { keepPortrait } from "../portrait.js";
 import { wash } from "./gouache.js";
+import { ready } from "./light.js";
 import { buildHall, createNight } from "./night.js";
 import { createPaper, BAR_LAYER } from "./paper.js";
 
@@ -38,6 +42,7 @@ const keyOf = (u) => (u.lord ? "kaelen" : "garrick");
 
 export async function loadLook(units, onProgress = () => {}) {
   kit ??= await loadWardrobe((p) => onProgress(p * 0.5));
+  await ready;
   const breathe = () => new Promise((r) => setTimeout(r));      // let the loading line be drawn between one long job and the next
   let done = 0;
   for (const u of units) { await breathe(); figures[keyOf(u)] ??= new Figure(kit, keyOf(u)); onProgress(0.5 + 0.4 * (++done / units.length)); }
@@ -78,7 +83,9 @@ export function createLook({ renderer, scene, isEnabled }) {
     wash.uTime.value = time; wash.uClose.value = near;
     fx.hall.matrixAutoUpdate = false; fx.hall.matrix.copy(hall.group.matrixWorld); fx.hall.matrixWorldNeedsUpdate = true;
     fx.wick.value = land.s / LIFE; fx.air.visible = near > 0.5;
-    board.userData.woods.scale.y = 1 - 0.98 * smoothstep(near, 0.3, 0.85);
+    const { woods, skyline } = board.userData;     // both make way for the painted ones, which come up behind them
+    woods.scale.y = skyline.scale.y = 1 - 0.98 * smoothstep(near, 0.3, 0.85);
+    skyline.visible = near < 0.85;
   };
   lay();
 
@@ -153,9 +160,9 @@ export function createLook({ renderer, scene, isEnabled }) {
       for (const u of units) {
         const v = u.view, f = v.fighter, side = u.team === "player" ? 1 : -1;
         for (const o of cast) o.group.visible = o === v;
-        v.build.to(1); f.root.position.set(0, 0, 0); f.root.rotation.y = 0.62 * side; f.lift = 1; f.settle(); f.step(0.001);
+        v.grow(1); f.root.position.set(0, 0, 0); f.root.rotation.y = 0.62 * side; f.lift = 1; f.settle(); f.step(0.001);
         f.point("Head", head);
-        lens.position.set(head.x + 0.1 * side, head.y + 0.09, head.z + (u.lord ? 1.75 : 2.7)); lens.lookAt(head.x + 0.02 * side, head.y + (u.lord ? 0.03 : 0.08), head.z); lens.updateMatrixWorld();
+        lens.position.set(head.x + 0.1 * side, head.y + 0.09, head.z + (u.lord ? 1.08 : 1.6)); lens.lookAt(head.x + 0.02 * side, head.y + (u.lord ? 0.07 : 0.1), head.z); lens.updateMatrixWorld();
         wall.material.color.set(u.team === "player" ? 0x1c2436 : 0x361a20); wall.position.copy(head);
         light(1, { mid: head.clone().setY(head.y - 1.5), yaw: 0 }, 3);
         f.hair?.draw(2 * lens.position.distanceTo(head) * Math.tan(lens.fov * Math.PI / 360) / px);
@@ -171,11 +178,12 @@ export function createLook({ renderer, scene, isEnabled }) {
 
     /* everything that only shows in a fight, drawn once out of sight, or the first blow would stutter while it is made */
     warm(camera) {
+      for (const f of cast) f.detail(true);
       fx.ready(cast.map((f) => f.fighter));
       for (const f of cast) for (const o of f.fighter.faces) o.visible = true;
       paper.render(scene, fx.scene, camera, { dist: 30, near: 1 });
       fx.calm();
-      for (const f of cast) f.fighter.mood("calm");
+      for (const f of cast) { f.fighter.mood("calm"); f.detail(false); }
     },
 
     dispose() {

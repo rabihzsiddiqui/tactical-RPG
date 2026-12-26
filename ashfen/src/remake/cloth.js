@@ -9,7 +9,7 @@
 
 import * as THREE from "three";
 
-const STEP = 1 / 90, ITER = 5, DRAG = 0.962, GRAVITY = -9.8;
+const STEP = 1 / 90, ITER = 5, FEW = 3, DRAG = 0.962, GRAVITY = -9.8;
 const TOP = 3.2 * STEP;   // the fastest a thread may travel, metres a step: heavy cloth, not silk
 
 const turn = new THREE.Quaternion();
@@ -33,6 +33,7 @@ export class Cloth {
     this.rows = rest.length; this.cols = rest[0].length;
     this.capsules = capsules.map(([A, B, r, ext = 0]) => ({ A, B, r: r * scale, ext, a: new THREE.Vector3(), b: new THREE.Vector3() }));
     this.rest = rest; this.scale = scale; this.floor = 0;   // the height of the ground it may not sink into
+    this.ease = false;   // for when he is seen from far off: fewer rounds of pulling the threads to length, which leaves them a little looser
     this.wind = wind; this.quick = quick; this.low = low; this.carried = quick ? 0.98 : back ? 0.62 : 0.9; this.time = 0; this.left = 0;
     this.rush = 0;   // the wind of his own dash, 0 to 1. It dies down over half a second, so a cape still flies while he holds the blow
     /* which way it blows. The figure sets this to come from in front of it,
@@ -164,7 +165,7 @@ export class Cloth {
       pos[i + 1] += vy + g;
       pos[i + 2] += vz + f * this.blow.z - s * this.blow.x;
     }
-    for (let it = 0; it < ITER; it++) {
+    for (let it = this.ease ? ITER - FEW : 0; it < ITER; it++) {
       for (let c = 0; c < cols; c++) { const w = this.pins[c].world, i = c * 3; pos[i] = w.x; pos[i + 1] = w.y; pos[i + 2] = w.z; }
       for (const [i, j, len, k] of this.links) {
         const dx = pos[j] - pos[i], dy = pos[j + 1] - pos[i + 1], dz = pos[j + 2] - pos[i + 2];

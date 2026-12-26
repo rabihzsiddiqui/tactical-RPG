@@ -109,7 +109,7 @@ export function createExchange({ fx, isEnabled, ground, onHit }) {
     hit: onHit,
   };
 
-  const build = (k) => { for (const v of pair.both) if (!v.fallen) v.build.to(k); };
+  const build = (k) => { for (const v of pair.both) if (!v.fallen) v.grow(k); };
 
   const director = {
     get enabled() { return isEnabled(); },
@@ -219,7 +219,10 @@ export function createExchange({ fx, isEnabled, ground, onHit }) {
       async play(src, tgt, { hit, crit, dead, onImpact }) {
         const again = struck.has(src.id);
         struck.add(src.id);
+        const both = [src.view, tgt.view];
+        for (const v of both) v.detail(true);       // with the cinematics off it is fought up on the map
         await strike({ fx, cam }, src.view, tgt.view, { hit, crit, dead, again, onImpact });
+        if (!pair) for (const v of both) v.detail(false);
       },
     },
   };
