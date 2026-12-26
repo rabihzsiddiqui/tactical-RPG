@@ -1,35 +1,40 @@
-/* the paint the board is made of: flat, chalky, opaque. Every surface has
-   one colour in the light and one in the shade, with a hard edge between
-   them, and that edge is the only modelling there is. Inside either tone
-   the brush leaves dabs a shade darker or lighter, cut hard too.
+/* the paint the board is made of: flat, chalky, opaque. It is night, so a
+   surface has one colour in the shade and one under the moon, with a hard
+   edge between them, and round a flame a few rings of amber, cut as hard.
+   Inside any of those the brush leaves dabs a shade darker or lighter.
 
-   It rides on MeshLambertMaterial for the lights and the shadow map, and
-   throws the smooth result away: all it keeps is whether the sun arrived.
+   It rides on MeshLambertMaterial for the lights and the shadow maps, and
+   throws the smooth result away: all it keeps is whether the moon arrived
+   and how much of the fire did. A cold light is the moon and a warm one is
+   fire, which is how it tells them apart. A pale one is there for the
+   figures only, see night.js, and is passed over.
 
    kinds:  prop    the mesh's own vertex colours
            wall    the same, with strata
            ground  painted per tile from a map of the level
            water   the river
-   Positions are in tiles, since the board is built in tiles and scaled up. */
+   Positions are in tiles, however large the land lies at the moment: see
+   land in figure.js. */
 
 import * as THREE from "three";
 import { MW, MH, CX, CZ, cell, inB } from "../../core/map.js";
-import { TILE } from "./figure.js";
+import { land } from "./figure.js";
 
 /* muted jewel tones over chalk, as they should look on the screen */
 export const INKS = {
-  shade: 0x8379a6,         // what the shade multiplies a colour by: violet, never grey
-  sun: 0xfff3dd,           // and the light: a low warm sun
-  haze: 0xc3aeb4,          // distance
-  grass: [0x7f8a63, 0x67754f, 0x9ba072],      // a colour, its darker dab, its lighter one
-  burnt: [0x8a7566, 0x725f56, 0xa58e79],      // north of the river, under the volcano
-  path: [0xb9a27c, 0x9f8866, 0xd2bf99],
-  wood: [0x5f6b50, 0x4e5a46, 0x77805c],
-  hill: [0x90926a, 0x7a7d5a, 0xaaa87c],
-  stone: [0x958c9b, 0x7f7689, 0xada4ae],
-  flags: [0xa79eab, 0x91879a, 0xbfb6bd],
-  water: [0x456a7a, 0x34566a, 0x5f8791],
-  foam: 0xdcdcd0,
+  shade: 0x2f3650,         // what the shade multiplies a colour by: plum blue, never grey
+  moon: 0x5f7499,          // and the moonlight
+  ember: 0xffb35c,         // and firelight
+  haze: 0x141a2c,          // distance
+  grass: [0x71836a, 0x596c5a, 0x8f9c7b],      // a colour, its darker dab, its lighter one
+  burnt: [0x7d6b6c, 0x65575f, 0x9a8482],      // north of the river, under the volcano
+  path: [0xb3a18a, 0x958470, 0xcdbd9f],
+  wood: [0x526460, 0x435350, 0x6b7c6d],
+  hill: [0x858876, 0x6d7164, 0xa3a48c],
+  stone: [0x8d8697, 0x756f84, 0xaaa3b0],
+  flags: [0xa39ca9, 0x8a8396, 0xc0b8c0],
+  water: [0x3f5f70, 0x2d4859, 0x5b7f8c],
+  foam: 0xc9d2d2,
 };
 
 const KIND = { prop: 0, wall: 1, ground: 2, water: 3 };
@@ -39,11 +44,13 @@ const lin = (hex) => new THREE.Color(hex);
 /* shared by all of them, and moved by look.js */
 export const wash = {
   uShade: { value: lin(INKS.shade) },
-  uSunCol: { value: lin(INKS.sun) },
+  uMoonlit: { value: lin(INKS.moon) },
+  uEmber: { value: lin(INKS.ember) },
   uHaze: { value: lin(INKS.haze) },
   uClose: { value: 0 },    // 0 over the map, 1 in the 1 to 1 scene
   uGone: { value: new THREE.Vector3(0, 0, 1) },    // what stands farther along the ground than z, going the way of (x, y), is left out: the camera's side of a fight. In metres
   uTime: { value: 0 },
+  uLand: { value: land.lay(new THREE.Vector4()) },
 };
 
 /* which paint each tile takes, one texel a tile */
@@ -101,7 +108,7 @@ export function gouache(kind = "prop", o = {}) {
     });
     sh.vertexShader = sh.vertexShader
       .replace("#include <common>", `#include <common>
-        varying vec3 vT; uniform float uTime;`)
+        varying vec3 vT; varying vec2 vGone; uniform float uTime; uniform vec4 uLand;`)
       .replace("#include <begin_vertex>", `#include <begin_vertex>
         #ifdef WASH_SWAY
         { vec2 at = (modelMatrix*vec4(0.,0.,0.,1.)).xz; float w = position.y*position.y*.10;
@@ -113,11 +120,17 @@ export function gouache(kind = "prop", o = {}) {
           #ifdef USE_INSTANCING
             at = instanceMatrix*at;
           #endif
-          vT = (modelMatrix*at).xyz / ${TILE.toFixed(4)}; }`);
+          at = modelMatrix*at; vGone = at.xz;
+          vT = (at.xyz - uLand.xyz)/uLand.w; }`);
     sh.fragmentShader = sh.fragmentShader
+      .replace("#include <lights_lambert_pars_fragment>", THREE.ShaderChunk.lights_lambert_pars_fragment.replace("reflectedLight.directDiffuse +=", `
+        if (directLight.color.b > directLight.color.r) gMoon += irradiance;
+        else if (directLight.color.g < directLight.color.r*.6) gFire += irradiance;
+        reflectedLight.directDiffuse +=`))
       .replace("#include <common>", `#include <common>
-        varying vec3 vT;
-        uniform vec3 uShade, uSunCol, uHaze, uFoam, uTones[${TILES.length * 3}], uWater[3];
+        varying vec3 vT; varying vec2 vGone;
+        vec3 gMoon = vec3(0.), gFire = vec3(0.);
+        uniform vec3 uShade, uMoonlit, uEmber, uHaze, uFoam, uTones[${TILES.length * 3}], uWater[3];
         uniform float uClose, uTime; uniform vec3 uGone;
         uniform sampler2D uTiles, uShore;
         ${BRUSH}
@@ -133,7 +146,7 @@ export function gouache(kind = "prop", o = {}) {
         vec2 gP = vT.xz + gHalf;
         #ifdef WASH_STANDS
         { // what stands between the lens and the fight is lifted out of the picture
-          if (dot(vT.xz*${TILE.toFixed(4)}, uGone.xy) > uGone.z) discard; }
+          if (dot(vGone, uGone.xy) > uGone.z) discard; }
         #endif
         #if WASH_KIND == 2
         {
@@ -192,10 +205,10 @@ export function gouache(kind = "prop", o = {}) {
         diffuseColor.rgb = vec3(1.);`)
       .replace("#include <opaque_fragment>", `
         {
-          vec3 light = reflectedLight.directDiffuse*PI;
-          float l = max(light.r, max(light.g, light.b));
-          float lit = gCut(l, .52);
-          vec3 c = gWash*mix(uShade, uSunCol, lit);
+          float ragged = (gFbm(gP*3.1)-.5)*.5;
+          float fire = gFire.r*(1. + ragged) + ragged*.06;
+          vec3 c = gWash*mix(uShade, uMoonlit, gCut(gMoon.b, .30));
+          c += gWash*uEmber*(gCut(fire, .10)*.10 + gCut(fire, .42)*.20 + gCut(fire, 1.2)*.34 + gCut(fire, 3.2)*.42);
           // far country, laid in flat washes one behind the other
           vec2 over = max(abs(vT.xz) - gHalf, 0.);
           float far = length(over);

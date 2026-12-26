@@ -1,20 +1,22 @@
 /* the inked look: everything scene.js needs to play the battle as a hand
-   drawn, dark fantasy picture in the manner of 1990s animation, instead of
+   drawn, dark fantasy night in the manner of 1990s animation, instead of
    the voxel one. scene.js runs the game either way. When it is given this it
    leaves its own terrain, units, sky, camera, blows and post pass unbuilt
    and asks here for each instead.
 
      board.js        the map
+     night.js        the keep on it, the moon, the candles, the far towers
      gouache.js      the paint it is made of
      figure.js       a unit, one of the bodies from src/remake
      proportions.js  chibi and real, and every build between
-     exchange.js     the camera's way down and back, and the blows
+     exchange.js     the walk up, the camera's way down and back, the blows
      moves.js        the swordplay
-     paper.js        ink lines, paper grain, the passes of a frame
+     paper.js        ink lines, motion blur, paper grain, the passes of a frame
 
    scene.js counts in tiles and the figures are made in metres. The board
-   and all scene.js puts on it hang in groups scaled up by TILE; the figures
-   and the camera are in metres. */
+   and all scene.js puts on it hang in groups scaled up as `land` says, by
+   TILE on the map and by a good deal more in a fight; the figures and the
+   camera are in metres. */
 
 import * as THREE from "three";
 import { CX, CZ, inB, lvlH } from "../../core/map.js";
@@ -22,14 +24,16 @@ import { loadWardrobe } from "../../remake/fighter.js";
 import { createFx } from "../../remake/fx.js";
 import { buildBoard } from "./board.js";
 import { createExchange } from "./exchange.js";
-import { Figure, TILE } from "./figure.js";
+import { Figure, LIFE, TILE, land } from "./figure.js";
 import { keepPortrait } from "../portrait.js";
 import { wash } from "./gouache.js";
+import { buildHall, createNight } from "./night.js";
 import { createPaper, BAR_LAYER } from "./paper.js";
 
 /* what takes long to make is made once, and used again after a restart */
-let kit = null, board = null;
+let kit = null, board = null, hall = null;
 const figures = {};
+const { lerp, smoothstep } = THREE.MathUtils;
 const keyOf = (u) => (u.lord ? "kaelen" : "garrick");
 
 export async function loadLook(units, onProgress = () => {}) {
@@ -38,42 +42,45 @@ export async function loadLook(units, onProgress = () => {}) {
   let done = 0;
   for (const u of units) { await breathe(); figures[keyOf(u)] ??= new Figure(kit, keyOf(u)); onProgress(0.5 + 0.4 * (++done / units.length)); }
   await breathe();
-  board ??= buildBoard();
+  hall ??= await buildHall();
+  await breathe();
+  if (!board) { board = buildBoard(); board.add(hall.group); }
   onProgress(1);
 }
 
-const SUN = [6, 8, 5];
 /* washes over the tiles a unit can reach and the ones it can strike */
-const TINT = { move: [0x3f66a8, 0.52], attack: [0xa8323a, 0.5], heal: [0x4f8a5c, 0.5], threat: [0x8a2c44, 0.36] };
+const TINT = { move: [0x2f5cae, 0.5], attack: [0xa02430, 0.5], heal: [0x3f8456, 0.5], threat: [0x7c2038, 0.4] };
+const PACE = 1.45;            // tiles a second on foot over the map
+const SHUTTER_MS = 80;        // how long the shutter is open while the camera falls
 
 export function createLook({ renderer, scene, isEnabled }) {
   const table = new THREE.Group();                 // what scene.js puts on the board, in tiles
-  table.scale.setScalar(TILE); board.scale.setScalar(TILE);
   scene.add(board, table);
   scene.remove(...scene.children.filter((o) => o.isLight));
-
-  /* one sun for the shadows, and light without shadow from the other sides,
-     so that what is turned away is still in its own colour and not in ink */
-  const sun = new THREE.DirectionalLight(0xfff0d8, 2.2);
-  sun.castShadow = true;
-  sun.shadow.mapSize.set(4096, 4096);
-  sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.03;
-  scene.add(sun, sun.target);
-  for (const [x, y, z, i] of [[-6, 3, 9, 0.26], [-8, 4, -3, 0.24], [6, 2, -9, 0.22]]) { const l = new THREE.DirectionalLight(0xb9b4d8, i); l.position.set(x, y, z); scene.add(l); }
-  /* its shadows are cut hard, so their map has to be as fine as the picture.
-     In the 1 to 1 scene it only has to cover the two of them */
-  const shade = (at, wide) => {
-    const c = sun.shadow.camera, d = new THREE.Vector3(...SUN).normalize().multiplyScalar(60);
-    if (Math.abs(c.right - wide) > 0.01) { Object.assign(c, { left: -wide, right: wide, top: wide, bottom: -wide, near: 5, far: 120 }); c.updateProjectionMatrix(); }
-    sun.target.position.copy(at); sun.position.copy(at).add(d);
-  };
+  const night = createNight(scene, hall);
 
   const paper = createPaper(renderer);
-  const fx = createFx(paper.depth, [], { weather: false });
-  const ground = (x, z) => { const a = Math.round(x + CX), b = Math.round(z + CZ); return inB(a, b) ? lvlH(a, b) : 0; };
+  const fx = createFx(paper.depth, hall.flames);
+  const ground = (x, y) => (inB(x, y) ? lvlH(x, y) : 0);      // how high a tile lies
   const { director, attacks } = createExchange({ fx, isEnabled, ground, onHit: (v) => { paper.sheet.uHit.value = v; } });
-  const view = { w: 640, h: 420, dw: 640, dh: 420 }, centre = new THREE.Vector3(), head = new THREE.Vector3(), cast = [];
-  let time = 0, near = 0;
+  const view = { w: 640, h: 420, dw: 640, dh: 420 }, middle = new THREE.Vector3(), head = new THREE.Vector3(), cast = [];
+  let time = 0;
+
+  /* the land as it lies now, and all that stands on it */
+  const lay = () => {
+    const at = land.lay(wash.uLand.value);
+    for (const g of [board, table]) { g.position.set(at.x, at.y, at.z); g.scale.setScalar(at.w); }
+    board.updateMatrixWorld();
+  };
+  /* and the light on it. near: 0 over the map, 1 in a fight. wide: how many metres of it need shadows */
+  const light = (near, where, wide) => {
+    night.set({ near, ...where, wide, time });
+    wash.uTime.value = time; wash.uClose.value = near;
+    fx.hall.matrixAutoUpdate = false; fx.hall.matrix.copy(hall.group.matrixWorld); fx.hall.matrixWorldNeedsUpdate = true;
+    fx.wick.value = land.s / LIFE; fx.air.visible = near > 0.5;
+    board.userData.woods.scale.y = 1 - 0.98 * smoothstep(near, 0.3, 0.85);
+  };
+  lay();
 
   const wetMat = ([color, alpha]) => new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
@@ -89,8 +96,9 @@ export function createLook({ renderer, scene, isEnabled }) {
   });
 
   return {
-    table, director, attacks, barLayer: BAR_LAYER, scale: TILE,
-    pace: 2.3,                                     // tiles a second on foot: they have legs now, and these are their strides
+    table, director, attacks, barLayer: BAR_LAYER, pace: PACE,
+    leave: 0.72,                                   // how far along the last step to a fight the camera's fall begins
+    over: (v, lift, out) => { land.place(v.root.position, out).y += lift * TILE; },    // a point so many tiles above a unit's feet, in the scene
     tint: (name) => wetMat(TINT[name]),
 
     figure(u) {
@@ -113,18 +121,20 @@ export function createLook({ renderer, scene, isEnabled }) {
     /* dt is the animation's time, which stands still in a hit stop */
     frame(camera, units, dt, dtMs, lines) {
       time += dtMs / 1000;
-      const { mix } = director;
-      for (const u of units) { const v = u.view; v.walk(u.anim.state === "walk"); if (dt > 0) v.step(dt); }
+      const { mix } = director, near = smoothstep(mix, 0.1, 0.95), dist = camera.position.distanceTo(director.target);
+      lay();
+      for (const u of units) {
+        const v = u.view, { state } = u.anim;
+        if (state !== "led") v.led = state === "walk" ? PACE * TILE : 0;
+        v.walk(v.led);
+        if (dt > 0) v.step(dt); else v.place();
+      }
       if (dt > 0) fx.step(dt, time);
-      near = THREE.MathUtils.smoothstep(mix, 0.1, 0.95);
       paper.sheet.uHit.value = Math.max(0, paper.sheet.uHit.value - dtMs / 1000 * 2.6);
-      wash.uTime.value = time; wash.uClose.value = near;
-      const dist = camera.position.distanceTo(director.target);
       director.between(wash.uGone.value);
-      const k = near, wide = Math.exp(THREE.MathUtils.lerp(Math.log(26), Math.log(7), k));
-      shade(centre.copy(director.target).multiplyScalar(k), wide);
+      light(near, director.scene(middle), Math.exp(lerp(Math.log(26), Math.log(11), near)));
       for (const f of cast) f.fighter.hair?.draw(2 * camera.position.distanceTo(f.fighter.point("Head", head)) * Math.tan(camera.fov * Math.PI / 360) / view.dh);
-      paper.render(scene, fx.scene, camera, { dist, near, lines });
+      paper.render(scene, fx.scene, camera, { dist, near, lines, time, shut: mix > 0 && mix < 1 ? SHUTTER_MS / Math.max(dtMs, 1) : 0 });
     },
 
     /* the faces on the panels: the same figures at their real proportions,
@@ -141,10 +151,10 @@ export function createLook({ renderer, scene, isEnabled }) {
         v.build.to(1); f.root.position.set(0, 0, 0); f.root.rotation.y = 0.62 * side; f.lift = 1; f.settle(); f.step(0.001);
         f.point("Head", head);
         lens.position.set(head.x + 0.1 * side, head.y + 0.09, head.z + (u.lord ? 1.75 : 2.7)); lens.lookAt(head.x + 0.02 * side, head.y + (u.lord ? 0.03 : 0.08), head.z); lens.updateMatrixWorld();
-        wall.material.color.set(u.team === "player" ? 0x8492b0 : 0xa27a74); wall.position.copy(head);
-        shade(head, 3);
+        wall.material.color.set(u.team === "player" ? 0x1c2436 : 0x361a20); wall.position.copy(head);
+        light(1, { mid: head.clone().setY(head.y - 1.5), yaw: 0 }, 3);
         f.hair?.draw(2 * lens.position.distanceTo(head) * Math.tan(lens.fov * Math.PI / 360) / px);
-        paper.render(scene, null, lens, { dist: lens.position.distanceTo(head), near: 1 });
+        paper.render(scene, null, lens, { dist: lens.position.distanceTo(head), near: 1, plain: true });
         keepPortrait(u, renderer.domElement.toDataURL("image/jpeg", 0.92));
         v.reset();
       }
@@ -166,7 +176,7 @@ export function createLook({ renderer, scene, isEnabled }) {
     dispose() {
       for (const f of cast) { f.group.removeFromParent(); f.root.removeFromParent(); }
       board.removeFromParent();
-      paper.dispose();
+      land.spread(1); night.dispose(); paper.dispose();
     },
   };
 }

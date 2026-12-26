@@ -20,6 +20,28 @@ import { inkShared } from "./ink.js";
 
 const VERT = `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }`;
 
+/* the backdrop's brush. Needs tScene, tFig, uTexel, uPx and how wide it is, BRUSH */
+export const BRUSHED = `
+  vec3 brushed(){
+    vec3 best = texture2D(tScene, vUv).rgb; float low = 1e9;
+    for (int q=0; q<4; q++) {
+      vec2 s = vec2(q==0||q==3 ? 1. : -1., q<2 ? 1. : -1.);
+      vec3 m = vec3(0.), v = vec3(0.); float n = 0.;
+      for (int j=0; j<=BRUSH; j++) for (int i=0; i<=BRUSH; i++) {
+        vec2 uv = vUv + vec2(float(i), float(j))*s*uTexel*uPx*1.15;
+        // never drag a figure's colour out into the backdrop
+        float w = 1. - step(.5, texture2D(tFig, uv).w);
+        vec3 c = min(texture2D(tScene, uv).rgb, vec3(6.));
+        m += c*w; v += c*c*w; n += w;
+      }
+      if (n < 3.) continue;
+      m /= n; v = abs(v/n - m*m);
+      float e = (v.r+v.g+v.b) / (dot(m,m)+.004);
+      if (e < low) { low = e; best = m; }
+    }
+    return best;
+  }`;
+
 /* LINES. A pen line goes wherever one thing passes in front of another, a
    plate meets its neighbour, or a surface turns a corner. All three are
    read off the screen, so the drawing is right from any side and nothing
@@ -52,26 +74,7 @@ const PAINT = `
   float noise(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f);
     return mix(mix(hash(i),hash(i+vec2(1,0)),f.x), mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x), f.y); }
 
-  vec3 brushed(){
-    vec3 best = texture2D(tScene, vUv).rgb; float low = 1e9;
-    for (int q=0; q<4; q++) {
-      vec2 s = vec2(q==0||q==3 ? 1. : -1., q<2 ? 1. : -1.);
-      vec3 m = vec3(0.), v = vec3(0.); float n = 0.;
-      for (int j=0; j<=BRUSH; j++) for (int i=0; i<=BRUSH; i++) {
-        vec2 uv = vUv + vec2(float(i), float(j))*s*uTexel*uPx*1.15;
-        // never drag a figure's colour out into the backdrop
-        float w = 1. - step(.5, texture2D(tFig, uv).w);
-        vec3 c = min(texture2D(tScene, uv).rgb, vec3(6.));
-        m += c*w; v += c*c*w; n += w;
-      }
-      if (n < 3.) continue;
-      m /= n; v = abs(v/n - m*m);
-      float e = (v.r+v.g+v.b) / (dot(m,m)+.004);
-      if (e < low) { low = e; best = m; }
-    }
-    return best;
-  }
-
+  ${BRUSHED}
   // a head of hair has no lines of its own. Where it meets something else, the line belongs to that, and is drawn only if that is in front
   bool loose(vec4 f){ return f.w > .5 && fract(f.w) > .6; }
   bool before(vec4 f, vec4 o){ return loose(f) != loose(o) && (loose(f) ? f.z - o.z : o.z - f.z) > .012; }
@@ -126,11 +129,11 @@ const PAINT = `
     gl_FragColor = vec4(col, 1.);
   }`;
 
-const BRIGHT = `
+export const BRIGHT = `
   precision highp float; varying vec2 vUv; uniform sampler2D tIn;
   void main(){ vec3 c = min(texture2D(tIn, vUv).rgb, vec3(12.)); float l = max(c.r,max(c.g,c.b));
     gl_FragColor = vec4(c*smoothstep(.75, 1.7, l), 1.); }`;
-const BLUR = `
+export const BLUR = `
   precision highp float; varying vec2 vUv; uniform sampler2D tIn; uniform vec2 uDir;
   void main(){ vec3 c = texture2D(tIn,vUv).rgb*.227;
     c += (texture2D(tIn,vUv+uDir*1.385).rgb + texture2D(tIn,vUv-uDir*1.385).rgb)*.316;

@@ -17,7 +17,9 @@
    the live unit: each strike writes hpAfter to the target at the frame of
    contact and ticks, so the bar drains in step with the hit. The player's
    unit always sits on the left, whichever side is attacking, so blue is
-   left and red is right every time the panel appears.
+   left and red is right every time the panel appears. In the inked look
+   the camera can come down on either side of a pair, and `cut.left` names
+   the one it has on the left, so that each has their numbers under them.
 
    When the exchange comes from the forecast's Attack, the forecast hands
    over its box (morph.js) and this HUD's frame grows out of it: the panel
@@ -116,7 +118,7 @@ export default function BattleHud({ cut, units }) {
   if (!src || !tgt) return null;
   /* player on the left. When both are the same team (a heal) the caster
      takes the left. */
-  const flip = src.team !== "player" && tgt.team === "player";
+  const flip = cut.left ? cut.left === tgt.id : src.team !== "player" && tgt.team === "player";
   const left = flip ? tgt : src, right = flip ? src : tgt;
   const f = cut.f;
   const statFor = (u) => {

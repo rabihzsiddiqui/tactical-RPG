@@ -72,8 +72,10 @@ See `ashfen/src/remake/README.md`.
 ### The two-unit test battle
 
 `/?duel` plays the real game, on the real map, with only Kaelen and Garrick on
-it, in the remake's style: painted map, chibi units, and a camera that comes
-down to them while they grow to their real proportions for the blows.
+it, in the remake's style: a painted map under the moon, with the ruined keep
+from the first duel on its ridge, and chibi units. Whoever attacks walks up to
+the other. While he walks the camera falls to the two of them, the land spreads
+out to its real size and they grow to their real proportions for the blows.
 
 ```sh
 cd ashfen

@@ -1,0 +1,198 @@
+/* night on Ashfen Pass, out of the first duel: the ruined keep with its
+   arcade and its candles, the moon over the towers, and the light they all
+   give. The pieces are the very ones /remake.html is built from.
+
+   The keep is made in metres and stands on the map in small, like everything
+   else there, so when the land spreads out to its true size it comes out at
+   the size it was made, with the fight on its floor. */
+
+import * as THREE from "three";
+import { CX, CZ, cell } from "../../core/map.js";
+import { createBackdrop } from "../../remake/backdrop.js";
+import { INK_LAYER } from "../../remake/fighter.js";
+import { inkShared } from "../../remake/ink.js";
+import { createKeep } from "../../remake/keep.js";
+import { LIFE, TILE, land } from "./figure.js";
+import { wash } from "./gouache.js";
+
+const V = (x, y, z) => new THREE.Vector3(x, y, z);
+const { lerp, smoothstep } = THREE.MathUtils;
+const KEEP = { x: 6, y: 1 };                 // Garrick's tile
+const REAL = TILE * LIFE;                    // metres to a tile once the land is at its true size
+const HOME = 1.53;                           // where Garrick stands in the hall, along its length, as in the first duel
+const WEST = -7.4;                           // how far along the west end the bays there are shifted
+const LOW = 0.62;                            // how tall the ruin is on the map, against what it should be, so as not to hide the tiles behind it
+
+/* leaves out whatever of a material is on the camera's side of a fight: the
+   same as `stands` paint does, see uGone in gouache.js */
+function steps(m) {
+  if (m.userData.gone) return m;
+  const was = m.onBeforeCompile;
+  m.userData.gone = wash.uGone;
+  m.onBeforeCompile = (sh, r) => {
+    was.call(m, sh, r);
+    sh.uniforms.uGone = wash.uGone;
+    sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec2 vGone;")
+      .replace("#include <project_vertex>", `#include <project_vertex>
+        { vec4 at = vec4(transformed, 1.);
+          #ifdef USE_INSTANCING
+            at = instanceMatrix*at;
+          #endif
+          vGone = (modelMatrix*at).xz; }`);
+    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec2 vGone; uniform vec3 uGone;")
+      .replace("#include <clipping_planes_fragment>", "#include <clipping_planes_fragment>\n if (dot(vGone, uGone.xy) > uGone.z) discard;");
+  };
+  const key = m.customProgramCacheKey.bind(m);
+  m.customProgramCacheKey = () => key() + was.toString() + "steps";
+  return m;
+}
+
+export async function buildHall() {
+  const group = new THREE.Group(), keep = await createKeep(group), made = [...group.children];
+
+  /* its floor, but only on the tiles that are stone, for those are its floor here */
+  const [floor] = keep.floor, stone = floor.material.clone(), P = floor.geometry.parameters, pos = [], uv = [], idx = [];
+  group.remove(...keep.floor);
+  for (const t of [stone.map, stone.normalMap]) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.needsUpdate = true; }
+  for (const [x, y] of [[5, 1], [6, 1], [7, 1], [6, 2]]) {
+    if (!cell(x, y)) continue;
+    const X = HOME + (x - KEEP.x) * REAL, Z = (y - KEEP.y) * REAL, b = pos.length / 3, r = REAL * 0.5;
+    for (const [i, j] of [[-1, -1], [-1, 1], [1, -1], [1, 1]]) {
+      const px = X + i * r, pz = Z + j * r;
+      pos.push(px, 0.012, pz);
+      uv.push((px - floor.position.x) / P.width + 0.5, 0.5 - (pz - floor.position.z) / P.height);
+    }
+    idx.push(b, b + 1, b + 2, b + 2, b + 1, b + 3);
+  }
+  const flags = new THREE.BufferGeometry();
+  flags.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  flags.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
+  flags.setIndex(idx); flags.computeVertexNormals();
+  Object.assign(stone, { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
+  const paved = new THREE.Mesh(flags, stone);
+  paved.receiveShadow = true;
+  group.add(paved);
+
+  /* the arcade stands on the edge of the rock, so it needs something under it */
+  const masonry = made.find((o) => o.geometry.type === "BufferGeometry" || o.geometry.attributes.uv).material;
+  const footing = new THREE.Mesh(new THREE.BoxGeometry(23.7, 3.2, 1.9, 8, 1, 1), masonry);
+  { const g = footing.geometry, p = g.attributes.position; for (let i = 0; i < p.count; i++) g.attributes.uv.setXY(i, (p.getX(i) + p.getZ(i)) * 0.32, p.getY(i) * 0.32); }
+  footing.position.set(0, -1.62, -5.25);
+  footing.castShadow = footing.receiveShadow = true;
+  group.add(footing);
+
+  /* and it turns the corner: two bays of it again across the west end, for
+     whoever looks that way, with the candles that stand before them */
+  const bays = new THREE.Group(), box = new THREE.Box3(), flames = [...keep.flames], lit = V(0, 0, 0);
+  for (const o of made) {
+    if (o.isInstancedMesh) continue;
+    box.setFromObject(o);
+    if (box.min.z < -6.4 || box.max.z > (o.isMesh ? -4.2 : -2.4) || box.min.x < -11.6 || box.max.x > -3) continue;
+    const c = o.clone(); c.position.z += 5.3; bays.add(c);
+  }
+  bays.rotation.y = Math.PI / 2;
+  bays.position.set(HOME - 1.5 * REAL + 0.7, 0, WEST);
+  bays.updateMatrix();
+  /* the candles along the foot of the wall are all one mesh, so theirs is made again */
+  const drift = made.find((o) => o.isInstancedMesh && o.material.emissive.r > 0), spots = [], m = new THREE.Matrix4();
+  for (let i = 0; i < drift.count; i++) { drift.getMatrixAt(i, m); if (m.elements[12] < -3) spots.push(m.clone().premultiply(new THREE.Matrix4().makeTranslation(0, 0, 5.3))); }
+  const candles = new THREE.InstancedMesh(drift.geometry, drift.material, spots.length);
+  spots.forEach((s, i) => candles.setMatrixAt(i, s));
+  bays.add(candles);
+  for (const f of keep.flames) if (f.x < -3) flames.push(lit.copy(f).setZ(f.z + 5.3).applyMatrix4(bays.matrix).clone());
+  group.add(bays);
+
+  group.traverse((o) => {
+    if (!o.isMesh) return;
+    if (o !== paved) for (const m of [o.material].flat()) steps(m);
+    if (!o.material.transparent) o.layers.enable(INK_LAYER);
+  });
+  group.position.set(KEEP.x - CX - HOME / REAL, cell(KEEP.x, KEEP.y).h, KEEP.y - CZ);
+  return { group, flames, step: keep.step };
+}
+
+/* where the light of the candles comes from, in the hall, how strong it is,
+   and how many times that on the map, where it has to be seen from far off.
+   The red one is the mountain's, and the last is for the west end */
+const POOLS = [
+  { at: [-1.65, 0.75, -3.7], power: 9, map: 3 }, { at: [-5.2, 0.8, -3.5], power: 9, map: 3 }, { at: [2.35, 1.5, -3.2], power: 11, map: 3 }, { at: [-3.55, 1.9, -3.1], power: 8, map: 3 },
+  { at: [7.5, 1.6, -6.4], power: 24, map: 0.6, color: 0xff4a18 },
+  { at: [-8.2, 2.6, -1.4], power: 48, map: 0, reach: 13 },
+];
+const FADE = 1.9;
+const MOON_HIGH = V(-0.5, 0.95, -0.62).normalize(), MOON_LOW = V(-0.5, 0.45, -0.8).normalize();   // over the map, and over the fight
+
+export function createNight(scene, hall) {
+  scene.fog = new THREE.FogExp2(0x14100f, 0);
+  scene.add(new THREE.HemisphereLight(0x32465c, 0x2a1410, 0.75));
+
+  const moon = new THREE.DirectionalLight(0x86b4d8, 1.1);
+  moon.castShadow = true;
+  moon.shadow.mapSize.set(4096, 4096);
+  moon.shadow.bias = -0.0006; moon.shadow.normalBias = 0.03;
+  scene.add(moon, moon.target);
+
+  /* in the hall, one warm light low from beside the camera. It is what the
+     first duel is lit by. On the map there is none, and the units get a
+     little of its colour from fill instead, which the ground does not take */
+  const key = new THREE.SpotLight(0xffb066, 0, 26, 0.62, 0.55, 1.75);
+  key.castShadow = true;
+  key.shadow.mapSize.set(2048, 2048);
+  key.shadow.camera.near = 2; key.shadow.camera.far = 20;
+  key.shadow.bias = -0.0006; key.shadow.normalBias = 0.025;
+  scene.add(key, key.target);
+  const fill = new THREE.DirectionalLight(0xffdcb4, 0);
+  scene.add(fill, fill.target);
+
+  const pools = POOLS.map(({ color = 0xff9440 }) => { const l = new THREE.PointLight(color, 0, 1, FADE); scene.add(l); return l; });
+
+  const far = new THREE.Group(), backdrop = createBackdrop(far);
+  // painted first, whatever else is in the picture, and never in front of any of it
+  for (const o of far.children) Object.assign(o.material, { transparent: false, depthTest: false, blending: o.material.map ? THREE.CustomBlending : THREE.NoBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor });
+  far.traverse((o) => { o.frustumCulled = false; });
+  scene.add(far);
+
+  const dir = V(0, 0, 0), spin = new THREE.Quaternion(), UP = V(0, 1, 0);
+  const cast = (light, wide, reach) => {
+    const c = light.shadow.camera;
+    if (Math.abs(c.right - wide) > 0.01) { Object.assign(c, { left: -wide, right: wide, top: wide, bottom: -wide, near: 1, far: reach * 2 }); c.updateProjectionMatrix(); }
+  };
+
+  return {
+    /* near: 0 over the map, 1 in the hall. mid: the point between the two who
+       fight. yaw: which way round it the camera looks from. flip: whether
+       Kaelen is on the right, for the lamp shines in his face. wide: how
+       much of the ground needs shadows */
+    set({ near, mid, yaw, flip = false, wide, time }) {
+      spin.setFromAxisAngle(UP, yaw);
+      dir.lerpVectors(MOON_HIGH, MOON_LOW, near).normalize().applyQuaternion(spin);
+      inkShared.uMoonDir.value.copy(dir);
+      cast(moon, wide, 60);
+      moon.target.position.copy(mid); moon.position.copy(mid).addScaledVector(dir, 60);
+      moon.intensity = lerp(1.5, 1.1, near);
+
+      key.intensity = 330 * smoothstep(near, 0.3, 1);
+      key.target.position.set(-0.2, 0.9, 0).applyQuaternion(spin).add(mid);
+      key.position.set(flip ? -4.6 : 4.6, 4.7, 6.6).applyQuaternion(spin).add(mid);
+      fill.intensity = 1.5 * (1 - near);
+      fill.target.position.copy(mid); fill.position.set(5, 7, 9).applyQuaternion(spin).add(mid);
+
+      const size = land.s / LIFE;
+      hall.group.scale.set(1, lerp(LOW, 1, near), 1).divideScalar(REAL);
+      hall.group.updateWorldMatrix(true, true);
+      pools.forEach((l, i) => {
+        const { at, power, map, reach = 7.5 } = POOLS[i];
+        l.position.set(...at).applyMatrix4(hall.group.matrixWorld);
+        l.distance = reach * size * lerp(1.5, 1, near);
+        l.intensity = power * lerp(map, 1, near) * size ** FADE * (0.86 + 0.1 * Math.sin(time * 9.1 + i * 2) * Math.sin(time * 5.3 + i) + 0.08 * Math.sin(time * 17 + i * 5));
+      });
+      hall.step(time);
+
+      scene.fog.density = 0.021 * near;
+      far.visible = near > 0.02;
+      far.position.copy(mid); far.quaternion.copy(spin);
+      backdrop.step(time);
+    },
+    dispose() { far.removeFromParent(); scene.fog = null; },
+  };
+}

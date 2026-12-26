@@ -3,8 +3,9 @@
    These are the moves of the duel at /remake.html, from remake/duel.js: the
    dash, the blow, the critical close-up, Garrick's heavy spring back and
    Kaelen's light one. There they run along the world's x axis, between two
-   fixed places a good way apart. Here a fight can face any of four ways, the
-   two are one tile apart, and one may stand higher than the other. So every
+   fixed places. Here a fight can face any of four ways, and with the
+   cinematics off it is fought on the map, where the two are closer
+   together and one may stand higher than the other. So every
    move is worked out on a line of its own: x runs from where the attacker
    stands toward the enemy, y up from the ground under him, z off to his
    right. A Line carries that to the world and back.
@@ -18,7 +19,7 @@ import { RISE } from "../../remake/fighter.js";
 import { track, tracks } from "../../remake/track.js";
 import { tween, hitStop, easeOutCubic, easeOutQuart, easeInOutQuad } from "../anim.js";
 import { playZoomIn } from "../audio.js";
-import { TILE } from "./figure.js";
+import { land } from "./figure.js";
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const UP = V(0, 1, 0);
@@ -43,10 +44,10 @@ const SWING = {
 };
 const GLARE = 660;   // how long the critical close-up lasts once he has looked up, ms
 
-/* where a fight is fought. a stands at x 0 and d at x TILE */
+/* where a fight is fought. a stands at x 0 and d at x len */
 class Line {
   constructor(a, d) {
-    const from = a.root.position.clone().multiplyScalar(TILE), to = d.root.position.clone().multiplyScalar(TILE);
+    const from = land.place(a.root.position), to = land.place(d.root.position);
     this.x = to.clone().sub(from).setY(0).normalize();
     this.z = this.x.clone().cross(UP);
     this.out = new THREE.Matrix4().makeBasis(this.x, UP, this.z).setPosition(from);
@@ -59,7 +60,7 @@ class Line {
   local(v) { return v.clone().applyMatrix4(this.in); }
   /* a figure's own left, up and ahead, along the line */
   own(f, v) { const w = v.clone().applyQuaternion(f.root.quaternion); return V(w.dot(this.x), w.y, w.dot(this.z)); }
-  put(fig, x, y) { fig.shift.copy(this.world(x, y)).addScaledVector(fig.root.position, -TILE); }
+  put(fig, x, y) { fig.shift.copy(this.world(x, y)).sub(land.place(fig.root.position)); }
 }
 
 /* leaves afterimages behind while something moves */
@@ -142,7 +143,7 @@ async function dashBack({ fx, cam }, line, A) {
   const lean = track([[0, 0], [T2 - 40, 0.06], [T2 + fly * 0.4, 0.16], [T4 + 20, -0.05], [T5, 0]]);
   const risen = track([[T1 * 0.5, 0], [T3, 1]]);   // out of his bow, into the stance
 
-  /* one tile is a shorter way than the duel's, so his legs open less on it */
+  /* on the map he has less far to go, so his legs open less */
   const open = clamp(Math.abs(from.x - stood.x) / 2.2, 0.55, 1), ahead = (t, by) => [t, hipX(t) + by * open], paths = [];
   const down = [0, 0], held = [0, 0];   // when each foot comes down, and when it left
   down[fore] = a === fore ? T4 : T3; down[hind] = a === hind ? T4 : T3 + land * 0.4;

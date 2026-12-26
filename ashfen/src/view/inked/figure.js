@@ -10,12 +10,31 @@ import * as THREE from "three";
 import { Fighter } from "../../remake/fighter.js";
 import { Proportions } from "./proportions.js";
 
-export const TILE = 2.2;          // metres to a tile
-const GAIT = { kaelen: { clip: "Jog_Fwd_Loop", speed: 1.35 }, garrick: { clip: "Walk_Loop", speed: 2 } };
+const { clamp } = THREE.MathUtils;
+
+export const TILE = 2.2;          // metres to a tile, on the map
+/* A map is not to scale: a man on it is as tall as a wood. LIFE is how much
+   larger the land really is than it is drawn there. land.s runs from 1, the
+   map, to LIFE, the place itself, spreading out from one point of it, at,
+   which stays where it was. The figures keep their size throughout. */
+export const LIFE = 4;
+export const land = {
+  at: new THREE.Vector3(), s: 1,
+  spread(s, at) { this.s = s; if (at) this.at.copy(at); },
+  /* from tiles to metres, and back */
+  place(p, out = new THREE.Vector3()) { return out.copy(p).sub(this.at).multiplyScalar(TILE * this.s).addScaledVector(this.at, TILE); },
+  find(w, out = new THREE.Vector3()) { return out.copy(w).addScaledVector(this.at, -TILE).divideScalar(TILE * this.s).add(this.at); },
+  /* the same as x, y, z and a size, for a group or a shader */
+  lay(out) { return out.set(this.at.x, this.at.y, this.at.z, 0).multiplyScalar(TILE * (1 - this.s)).setW(TILE * this.s); },
+};
+
+const STRIDE = { kaelen: 0.98, garrick: 1.21 };   // metres a second the walk covers as it was made, on their legs
+const BRISK = 1.9;                                // and how much quicker than that it may go before it stops looking like walking
 
 export class Figure {
   constructor(kit, key) {
     this.key = key;
+    this.stride = STRIDE[key];
     this.fighter = new Fighter(kit, key);
     this.build = new Proportions(this.fighter);
     this.root = new THREE.Group(); // the marker, in tiles
@@ -27,6 +46,7 @@ export class Figure {
     this.mats = [];                // what scene.js would tint or fade. Nothing does, here
     this.haze = { value: new THREE.Vector3() };
     this.veil = 1;
+    this.led = 0;                  // his pace in metres a second while exchange.js walks him, instead of scene.js
     /* scene.js also swings the limbs of a voxel body from here. A figure has
        clips for that, so these are only something for it to turn */
     this.parts = Object.fromEntries(["legL", "legR", "armL", "armR", "weapon", "body"].map((n) => [n, new THREE.Object3D()]));
@@ -37,7 +57,7 @@ export class Figure {
     const { fighter: f } = this;
     f.feet.push = null; f.pose = { on: 0 }; f.flash(0, 0, 0);
     f.mixer.stopAllAction(); f.now = null; f.restless = "Stance";
-    this.gait = "idle"; this.busy = this.fallen = false; this.shift.set(0, 0, 0);
+    this.gait = "idle"; this.busy = this.fallen = false; this.led = 0; this.shift.set(0, 0, 0);
     this.build.to(0);
     f.idle(0); f.mixer.update(0.4);
     this.place();
@@ -46,17 +66,20 @@ export class Figure {
 
   place() {
     const { root } = this.fighter;
-    root.position.copy(this.root.position).multiplyScalar(TILE).add(this.shift);
+    land.place(this.root.position, root.position).add(this.shift);
     root.rotation.y = this.root.rotation.y;
   }
 
-  /* walking or standing, by the state scene.js keeps */
-  walk(on) {
-    const gait = on ? "walk" : "idle", { fighter: f } = this;
-    if (gait === this.gait || this.busy || this.fallen) return;
-    this.gait = gait;
-    if (on) f.play(GAIT[this.key].clip, { loop: true, speed: GAIT[this.key].speed, fade: 0.14 });
-    else f.idle(0.24);
+  /* walking, at so many metres a second over the ground, or standing. On the
+     map that is more than any walk covers, so there his steps only quicken
+     as far as still looks like walking */
+  walk(speed) {
+    const gait = speed > 0 ? "walk" : "idle", quick = clamp(speed / this.stride, 0.55, BRISK), { fighter: f } = this;
+    if (this.busy || this.fallen) return;
+    if (gait !== this.gait) {
+      this.gait = gait;
+      if (speed > 0) f.play("Walk_Loop", { loop: true, speed: quick, fade: 0.2 }); else f.idle(0.4);
+    } else if (speed > 0) f.now.timeScale = quick;
   }
 
   step(dt) {

@@ -490,8 +490,8 @@ export function mountScene({ mount, menuRef, forecastRef, g, camRef, setCam, set
   const tmp = new THREE.Vector3();
   // `out` lets the frame loop project without allocating
   function project(u, lift, out = { x: 0, y: 0 }) {
-    tmp.set(u.view.root.position.x, u.view.root.position.y + (lift ?? 1.0), u.view.root.position.z);
-    if (look) tmp.multiplyScalar(look.scale);
+    if (look) look.over(u.view, lift ?? 1.0, tmp);
+    else tmp.set(u.view.root.position.x, u.view.root.position.y + (lift ?? 1.0), u.view.root.position.z);
     tmp.project(camera);
     out.x = ((tmp.x + 1) / 2) * VW;
     out.y = ((-tmp.y + 1) / 2) * VH;
@@ -546,7 +546,15 @@ export function mountScene({ mount, menuRef, forecastRef, g, camRef, setCam, set
       );
       const dx = W.to.x - W.from.x, dy = W.to.y - W.from.y;
       a.targetYaw = dx > 0 ? Math.PI / 2 : dx < 0 ? -Math.PI / 2 : dy > 0 ? 0 : Math.PI;
-      if (k >= 1) {
+      if (W.path.length === 1 && k >= W.leave) {
+        /* off to a fight, in the inked look: he counts as arrived, but goes
+           on walking where he is, and the camera's fall takes him from
+           here. See flyIn in inked/exchange.js */
+        u.x = W.to.x; u.y = W.to.y;
+        a.walk = null;
+        a.state = "led";
+        W.done();
+      } else if (k >= 1) {
         u.x = W.to.x; u.y = W.to.y;
         W.path.shift();
         if (W.path.length) {
@@ -591,7 +599,7 @@ export function mountScene({ mount, menuRef, forecastRef, g, camRef, setCam, set
       p.body.position.y = s * 0.014;
     }
 
-    if (a.state !== "walk") {
+    if (a.state !== "walk" && a.state !== "led") {
       root.position.set(u.x - CX, lvlH(u.x, u.y), u.y - CZ);
     }
     root.position.add(a.offset);
@@ -608,7 +616,7 @@ export function mountScene({ mount, menuRef, forecastRef, g, camRef, setCam, set
        the camera turned. Hidden during a cut-in, where the battle HUD
        shows the same numbers, and back the moment the camera lets go. */
     const bar = u.view.hpBar.group;
-    bar.visible = (!g.cutIn || g.cutIn.closing) && u.view.veil > 0.5;
+    bar.visible = (!g.cutIn || g.cutIn.closing) && u.view.veil > 0.5 && (!look || director.mix < 0.15);
     bar.position.set(root.position.x, lvlH(u.x, u.y) + 0.12, root.position.z);
     bar.quaternion.copy(camera.quaternion);
     bar.translateY(-0.34);
@@ -629,10 +637,12 @@ export function mountScene({ mount, menuRef, forecastRef, g, camRef, setCam, set
     u.anim.targetYaw = Math.atan2(t.x - u.x, t.y - u.y);
   }
 
+  let leave = Infinity; // how far into its last step the next walk goes before the camera's fall takes it over, see doAttack
   function walkPath(u, path, from = { x: u.x, y: u.y }) {
     return new Promise((res) => {
       u.anim.state = "walk";
-      u.anim.walk = { path: path.slice(), from, to: path[0], t: 0, done: res };
+      u.anim.walk = { path: path.slice(), from, to: path[0], t: 0, done: res, leave };
+      leave = Infinity;
     });
   }
 
@@ -903,6 +913,7 @@ export function mountScene({ mount, menuRef, forecastRef, g, camRef, setCam, set
           srcId: src.id, tgtId: tgt.id, kind: first.type, closing: false,
           f: first.type === "strike" ? forecastOf(src, tgt) : null,
           amount: first.type === "heal" ? first.amount : 0,
+          left: look && (director.side(src, tgt).mirror ? tgt : src).id, // who stands on the left of the picture, where that is not simply the player
         };
         tick();
         /* the rush of the camera getting there. Fired beside flyIn rather
@@ -1217,7 +1228,11 @@ export function mountScene({ mount, menuRef, forecastRef, g, camRef, setCam, set
     tick();
     if (from) { // see engageAttack
       const u = g.units.find((z) => z.id === attackerId);
-      if (u.x !== from.x || u.y !== from.y) { await moveUnitTo(u, from.x, from.y); busy = true; }
+      if (u.x !== from.x || u.y !== from.y) {
+        if (director.enabled) leave = look.leave;
+        await moveUnitTo(u, from.x, from.y);
+        busy = true;
+      }
     }
     await applyResolve(resolveAttack(coreState(), attackerId, targetId, Math.random));
     busy = false;

@@ -291,7 +291,7 @@ export async function createKeep(scene) {
   candle.receiveShadow = true;
   scene.add(candle);
 
-  return { flames, step(t) { wave.value = t; } };
+  return { flames, floor: [floor, near], step(t) { wave.value = t; } };
 }
 
 /* where the wicks are: the highest point over each cup of the stand */

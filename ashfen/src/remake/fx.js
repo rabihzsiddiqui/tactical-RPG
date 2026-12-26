@@ -33,15 +33,20 @@ export function createFx(depth, flames, { weather = true } = {}) {
     g.instanceCount = n;
     return g;
   };
-  const put = (g, m) => { const o = new THREE.Mesh(g, m); o.frustumCulled = false; scene.add(o); return o; };
+  const put = (g, m, to = scene) => { const o = new THREE.Mesh(g, m); o.frustumCulled = false; to.add(o); return o; };
+  /* what belongs to the hall and not to the fight hangs in here, to be moved
+     with it: its flames, and its weather. wick is the size of a flame */
+  const hall = new THREE.Group(), air = new THREE.Group(), wick = { value: 1 };
+  scene.add(hall.add(air));
   /* the line a fight is fought along. Dust and the lines of a dash are given
      as if that were the x axis; this puts them where it is */
   const frame = { value: new THREE.Matrix4() };
 
   /* flames: a teardrop that leans and licks, and a wide faint glow */
   if (flames.length) put(quad(flames.length, { aPos: [flames.flatMap((f) => [f.x, f.y, f.z]), 3], aSeed: [flames.map((_, i) => i * 1.7), 1] }), mat({
-    vertexShader: `attribute vec3 aPos; attribute float aSeed; varying vec2 vUv; varying float vZ, vS;
-      void main(){ vUv = uv; vS = aSeed; vec4 mv = viewMatrix*vec4(aPos + vec3(0.,.035,0.),1.); vZ = -mv.z - .1; mv.xy += position.xy*vec2(.5,.5); gl_Position = projectionMatrix*mv; }`,
+    uniforms: { uWick: wick },
+    vertexShader: `attribute vec3 aPos; attribute float aSeed; uniform float uWick; varying vec2 vUv; varying float vZ, vS;
+      void main(){ vUv = uv; vS = aSeed; vec4 mv = modelViewMatrix*vec4(aPos + vec3(0.,.035,0.),1.); vZ = -mv.z - .1; mv.xy += position.xy*vec2(.5,.5)*uWick; gl_Position = projectionMatrix*mv; }`,
     fragmentShader: `precision highp float; varying vec2 vUv; varying float vS; uniform float uTime; ${SOFT} ${NOISE}
       void main(){ vec2 p = (vUv-.5)*.5; float t = uTime*5.+vS*9.;
         float fl = .82+.18*noise(vec2(t,vS)); p.x += (noise(vec2(t*.6,vS+3.))-.5)*.035*smoothstep(-.02,.08,p.y);
@@ -50,7 +55,7 @@ export function createFx(depth, flames, { weather = true } = {}) {
         vec3 c = mix(vec3(3.4,1.15,.22), vec3(4.6,3.1,1.35), smoothstep(.95,.1,y))*body;
         float r = length(p); c += vec3(1.,.38,.09)*(.0011/(r*r+.0035))*fl*smoothstep(.25,.05,r)*.55;
         gl_FragColor = vec4(c*clear(.05),1.); }`,
-  }));
+  }), hall);
 
   /* ash and embers share one drift: down and across for ash, up for embers */
   const rnd = seeded(2), N = 520, seeds = [], kinds = [];
@@ -62,14 +67,14 @@ export function createFx(depth, flames, { weather = true } = {}) {
         vec3 v = mix(vec3(.55,-.34,.12), vec3(.75,.62,.10), aKind)*s;
         vec3 p = mod(aSeed*box + v*uTime + vec3(sin(uTime*.9+aSeed.y*40.),cos(uTime*.7+aSeed.z*40.),0.)*.22, box);
         vA = smoothstep(0.,1.,p.y)*smoothstep(7.5,6.,p.y);
-        p += vec3(-10.,-.2,-6.2); vec4 mv = viewMatrix*vec4(p,1.); vZ = -mv.z; vA *= smoothstep(.8,2.2,vZ);
+        p += vec3(-10.,-.2,-6.2); vec4 mv = modelViewMatrix*vec4(p,1.); vZ = -mv.z; vA *= smoothstep(.8,2.2,vZ);
         float a = uTime*(1.+aSeed.z*2.)+aSeed.y*6.; float size = mix(.030,.021,aKind)*(.6+aSeed.y);
         vec2 q = position.xy*vec2(1.,.45+.55*abs(sin(a))); q = mat2(cos(a),sin(a),-sin(a),cos(a))*q;
         mv.xy += q*size; gl_Position = projectionMatrix*mv; }`,
     fragmentShader: `precision highp float; varying vec2 vUv; varying float vK, vA; uniform float uTime; ${SOFT}
       void main(){ float r = length(vUv-.5)*2.; float a = smoothstep(1.,.4,r)*vA*clear(.05);
         vec3 c = mix(vec3(.30,.27,.26), vec3(4.4,1.15,.18), vK); gl_FragColor = vec4(c, a*mix(.7,1.,vK)); }`,
-  }));
+  }), air);
 
   /* mist lying on the floor and between the piers */
   const cards = [[0, 0.55, -4.0, 22, 2.3, 0.34], [2, 0.42, -2.3, 20, 1.5, 0.17], [-1, 0.36, 2.2, 22, 1.3, 0.13], [4, 1.6, -7.5, 30, 5, 0.3]];
@@ -81,7 +86,7 @@ export function createFx(depth, flames, { weather = true } = {}) {
         void main(){ vec2 p = vUv*vec2(9.,2.2)+vec2(uTime*.07+uO,0.); float n = noise(p+noise(p*2.1+uTime*.05))*.6+noise(p*2.7)*.3;
           float a = uA*smoothstep(.12,.75,n)*smoothstep(0.,.25,vUv.x)*smoothstep(1.,.75,vUv.x)*smoothstep(1.,.25,vUv.y)*smoothstep(0.,.1,vUv.y);
           vec3 c = mix(vec3(.075,.10,.13), vec3(.17,.075,.045), smoothstep(.45,1.,vUv.x)); gl_FragColor = vec4(c, a*clear(.9)); }`,
-    }));
+    }), air);
     m.position.set(x, y, z);
   }
 
@@ -248,7 +253,7 @@ export function createFx(depth, flames, { weather = true } = {}) {
   };
 
   return {
-    scene, frame: frame.value,
+    scene, frame: frame.value, hall, air, wick,
     /* leaves an image of the figure where it now stands */
     ghost(fighter, color, life = 0.3, bright = 1) {
       const set = (ghosts[fighter.key] ??= haunt(fighter)), g = set.reduce((a, b) => (b.life < a.life ? b : a));

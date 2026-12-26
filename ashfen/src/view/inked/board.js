@@ -1,6 +1,7 @@
 /* Ashfen Pass for the inked look: the same map from core/map.js, tile for
-   tile and height for height, built again out of rock, turf, conifers and a
-   broken keep, with some country round it to stand in.
+   tile and height for height, built again out of rock, turf and conifers,
+   with some country round it to stand in. The keep, and the night over it
+   all, are in night.js.
 
    Everything here is in tiles, centred like the board scene.js knows, in a
    group that look.js scales up to metres. Whatever stands between the
@@ -17,7 +18,7 @@ import { gouache } from "./gouache.js";
 const WATER = -0.1, BED = -0.35, FAR = 34;     // how far the country goes on past the map
 const RIVER = 4;                               // the row it runs along, in and out of the map
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
-const { lerp, smoothstep } = THREE.MathUtils;
+const { lerp } = THREE.MathUtils;
 
 const PAINT = {
   rock: [0x8d8494, 0x7b7284], earth: [0x7d6a58, 0x6b5a50], pine: [0x3d5650, 0x486258, 0x33494a], trunk: 0x5a463f,
@@ -166,40 +167,6 @@ function brush(rnd) {
   return dye(g, (i) => shades[i]);
 }
 
-/* the keep: the corners that are left of a wall about Garrick's tile, and
-   his banner on one. He can be fought from all four sides, and a blow runs
-   through the middle of one, so there the wall is down to its footing */
-function keep(rnd) {
-  const parts = [], R = 0.46;
-  const block = (x, y, z, w, h, d, turn = 0) => {
-    const g = new THREE.BoxGeometry(w, h, d, 2, 2, 2), p = g.attributes.position;
-    for (let i = 0; i < p.count; i++) { const [a, b] = wander(p.getX(i) * 3 + x * 7, p.getY(i) * 3 + y * 5, p.getZ(i) * 3 + z * 7, 0.006); p.setXYZ(i, p.getX(i) + a, p.getY(i) + b, p.getZ(i) + a); }
-    parts.push(dye(place(g, { at: [x, y + h / 2, z], turn: [0, turn, 0] }), PAINT.stone[rnd() > 0.55 ? 1 : 0]));
-  };
-  const course = (x0, z0, x1, z1, rows) => {
-    const n = 5, turn = -Math.atan2(z1 - z0, x1 - x0), len = Math.hypot(x1 - x0, z1 - z0) / n;
-    rows.forEach((left, r) => { for (let i = 0; i < n; i++) { if (!(left >> i & 1)) continue; const u = (i + 0.5 + (r % 2 ? 0.12 : -0.12)) / n; block(lerp(x0, x1, u), r * 0.085, lerp(z0, z1, u), len * 0.96, 0.083, 0.085, turn); } });
-  };
-  course(-R, -R, R, -R, [17, 17, 16]);
-  course(-R, R, -R, -R, [17, 16, 16]);
-  course(R, -R, R, R, [17, 1]);
-  for (const [x, z, h] of [[-R, -R, 0.62], [R, -R, 0.5], [-R, R, 0.2], [R, R, 0.13]]) for (let y = 0; y < h; y += 0.1) block(x, y, z, 0.15 - y * 0.03, 0.098, 0.15 - y * 0.03, rnd() * 0.12);
-  const stones = join(parts);
-  // the banner, on a pole behind him
-  const px = -R + 0.03, pz = -R + 0.03, cloth = new THREE.PlaneGeometry(0.2, 0.46, 4, 6), p = cloth.attributes.position;
-  for (let i = 0; i < p.count; i++) {
-    const u = p.getX(i) / 0.2 + 0.5, v = 0.5 - p.getY(i) / 0.46;
-    p.setXYZ(i, px + 0.03 + u * 0.21, 1.3 - v * 0.46 - (v > 0.99 ? (i % 2 ? 0.05 : 0) : 0), pz + 0.02 * Math.sin(u * 5 + v * 3) * u);
-  }
-  const flag = join([
-    dye(cloth, (i) => (p.getY(i) > 1.24 || p.getX(i) < px + 0.04 ? PAINT.gold : PAINT.banner)),
-    dye(place(new THREE.CylinderGeometry(0.012, 0.014, 0.8, 6), { at: [px, 0.98, pz] }), PAINT.trunk),
-    dye(place(new THREE.CylinderGeometry(0.009, 0.009, 0.26, 5), { at: [px + 0.12, 1.31, pz], turn: [0, 0, Math.PI / 2] }), PAINT.trunk),
-    dye(place(new THREE.ConeGeometry(0.022, 0.08, 6), { at: [px, 1.41, pz] }), PAINT.gold),
-  ]);
-  return [stones, flag];
-}
-
 /* a bridge over a run of w tiles: planks across, a beam and posts either side */
 function bridge(rnd, w) {
   const parts = [], n = 9;
@@ -214,56 +181,6 @@ function bridge(rnd, w) {
     for (const z of [-0.5, 0, 0.5]) parts.push(dye(place(new THREE.BoxGeometry(0.055, z ? 0.62 : 0.34, 0.055), { at: [x, z ? -0.05 : 0.08, z], turn: [0, rnd() * 0.3, 0] }), PAINT.wood[1]));
   }
   return join(parts);
-}
-
-/* ---- the country behind ---- */
-
-/* mountains, as they are painted: flat shapes one behind the other, the
-   farther the paler. Each is a ring of silhouette round the whole map */
-function range(rnd, { radius, low, high, color, peak }) {
-  const n = 220, pos = [], ps = Array.from({ length: 5 }, () => rnd() * 6.283);
-  const ridge = (a) => {
-    let h = 0.5 + 0.26 * Math.sin(a * 3 + ps[0]) + 0.16 * Math.sin(a * 7 + ps[1]) + 0.10 * Math.abs(Math.sin(a * 13 + ps[2])) + 0.07 * Math.abs(Math.sin(a * 29 + ps[3])) + 0.035 * Math.abs(Math.sin(a * 61 + ps[4]));
-    if (peak) { const d = Math.abs(((a - peak + Math.PI * 3) % (Math.PI * 2)) - Math.PI); h = Math.max(h, 2.1 - d * 5.2 - 0.2 * smoothstep(0.1 - d, 0, 0.1)); }     // the burnt mountain, its top gone
-    return lerp(low, high, h);
-  };
-  for (let i = 0; i < n; i++) {
-    const a = (i / n) * Math.PI * 2, b = ((i + 1) / n) * Math.PI * 2, p = (t, y) => [Math.sin(t) * radius, y, -Math.cos(t) * radius];
-    pos.push(...p(a, -4), ...p(b, -4), ...p(b, ridge(b)), ...p(a, -4), ...p(b, ridge(b)), ...p(a, ridge(a)));
-  }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
-  return new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide }));
-}
-
-/* the sky: dusk, laid in from the horizon up in bands with a loaded brush,
-   a pale moon, and long clouds */
-function sky() {
-  const m = new THREE.ShaderMaterial({
-    side: THREE.BackSide, depthWrite: false,
-    uniforms: { uMoon: { value: V(-0.42, 0.20, -0.88).normalize() } },
-    vertexShader: `varying vec3 vD; void main(){ vD = position; vec4 p = projectionMatrix*mat4(mat3(viewMatrix))*vec4(position,1.); gl_Position = p.xyww; }`,
-    fragmentShader: `precision highp float; varying vec3 vD; uniform vec3 uMoon;
-      float h(vec2 p){ p = fract(p*vec2(123.34, 456.21)); p += dot(p, p+45.32); return fract(p.x*p.y); }
-      float n(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x), mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x), f.y); }
-      float cut(float v, float at){ float w = max(fwidth(v), 1e-5); return smoothstep(-w, w, v-at); }
-      vec3 lin(vec3 c){ return pow(c, vec3(2.2)); }
-      void main(){ vec3 d = normalize(vD); float a = atan(d.x, -d.z);
-        vec2 p = vec2(a*3., d.y*9.); float y = d.y + (n(p*vec2(1.,2.)+3.)-.5)*.05 + (n(p*vec2(3.,9.))-.5)*.016;
-        vec3 c = lin(vec3(.80,.62,.56));
-        c = mix(c, lin(vec3(.72,.56,.60)), cut(y, .055)); c = mix(c, lin(vec3(.60,.50,.61)), cut(y, .12));
-        c = mix(c, lin(vec3(.48,.43,.58)), cut(y, .21)); c = mix(c, lin(vec3(.38,.36,.52)), cut(y, .34)); c = mix(c, lin(vec3(.30,.30,.46)), cut(y, .52));
-        float r = acos(clamp(dot(d, uMoon),-1.,1.)); c = mix(c, c*1.12, 1.-cut(r, .115)); c = mix(c, lin(vec3(.93,.88,.79)), 1.-cut(r, .062));
-        c = mix(c, lin(vec3(.85,.79,.72)), (1.-cut(r,.062))*cut(n(d.xy*46.), .58));
-        float cl = n(vec2(a*2.6+1., d.y*15.))*.62 + n(vec2(a*7., d.y*42.))*.38, band = smoothstep(.02,.09,d.y)*smoothstep(.46,.2,d.y);
-        // long banks of cloud, lit along their upper edge
-        float over = n(vec2(a*2.6+1., (d.y+.012)*15.))*.62 + n(vec2(a*7., (d.y+.012)*42.))*.38, body = cut(cl*band, .50);
-        c = mix(c, lin(vec3(.64,.51,.60)), body*.9); c = mix(c, lin(vec3(.91,.76,.67)), body*(1.-cut(over*band, .50))*smoothstep(.40,.30,d.y));
-        gl_FragColor = vec4(c, 1.); }`,
-  });
-  const o = new THREE.Mesh(new THREE.SphereGeometry(20, 32, 20), m);
-  o.frustumCulled = false; o.renderOrder = -10;
-  return o;
 }
 
 export function buildBoard() {
@@ -287,7 +204,6 @@ export function buildBoard() {
     // a unit can stand in a wood, so its trees keep to the back and the sides of the tile
     if (t.tree) for (const [dx, dz, s] of [[-0.30, -0.24, 1.25], [0.27, -0.30, 1.5], [0.36, 0.16, 0.8]]) stand(conifer(rnd, s), paint.prop, 0.06).position.add(V(dx, 0, dz));
     if (t.bush) stand(brush(rnd), paint.leaf, 0.08, 1.1);
-    if (t.keep) keep(rnd).forEach((g) => add(g, g.attributes.position.count > 3000 ? paint.prop : gouache("prop", { side: THREE.DoubleSide, stands: true })).position.set(X, t.h, Z));
     if (t.bridge && !(inB(x - 1, y) && cell(x - 1, y).bridge)) { let w = 1; while (inB(x + w, y) && cell(x + w, y).bridge) w++; add(bridge(rnd, w), paint.prop).position.set(X + (w - 1) / 2, 0, Z); }
   }
 
@@ -305,14 +221,7 @@ export function buildBoard() {
   }
   kinds.forEach((g, i) => { const m = new THREE.InstancedMesh(g, paint.prop, spots[i].length); spots[i].forEach((s, k) => m.setMatrixAt(k, s)); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.layers.enable(INK_LAYER); near.add(m); });
   board.add(near);
+  board.userData.woods = near;       // look.js lays them flat for a fight: at their true size they would stand before the moon
   add(join(loose), paint.prop);
-
-  const back = new THREE.Group();
-  back.add(sky(),
-    range(rnd, { radius: 52, low: 2, high: 13, color: 0x9c8b9f, peak: 0.52 }),
-    range(rnd, { radius: 46, low: 0.5, high: 7.5, color: 0x857a94 }),
-    range(rnd, { radius: 40, low: -0.5, high: 3.6, color: 0x716c83 }));
-  back.children.forEach((o) => (o.frustumCulled = false));
-  board.add(back);
   return board;
 }
