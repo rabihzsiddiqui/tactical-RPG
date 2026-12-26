@@ -72,7 +72,7 @@ export class Feet {
     this.rest = V(0, 0, 0);   // where the clip alone would have his hips
     this.stood = V(0, 0, 0);   // and where they are in his stance, from his root
     this.tilted = false; this.held = Q();
-    this.arms = [[weapon, ends(weapon, blade)], [blade, ends(blade)]];   // the blade turns in the hilt, so it goes by itself
+    this.arms = [[weapon, ends(weapon, blade)], [blade, ends(blade)]];   // the hilt, or the haft, and then the blade
     this.stand = null;   // how far the clips have to be raised for this figure to stand on the floor. Until level() finds out, plant() leaves him as he was made
     this.legs = ["l", "r"].map((s) => {
       const joints = JOINTS.map((n) => bones[`${n}_${s}`]), [, , foot, ball] = joints;

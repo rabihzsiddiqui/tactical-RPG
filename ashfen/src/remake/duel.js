@@ -7,7 +7,8 @@ import { ROSTER, makeUnit } from "../core/data.js";
 import { resolveAttack } from "../core/game.js";
 import { forecastOf } from "../core/combat.js";
 import { RISE } from "./fighter.js";
-import { track, tracks } from "./track.js";
+import { track } from "./track.js";
+import { FINISH, homeward } from "./arms.js";
 import { tween, hitStop, resetTweens, easeOutCubic, easeOutQuart, easeInOutQuad } from "../view/anim.js";
 import { playAttackHit, playCritHit, playMiss, playNoDamage, playDeath, playFinalHit, playVictory, playDefeat, playPlayerPhase, playEnemyPhase, playZoomIn } from "../view/audio.js";
 
@@ -30,12 +31,12 @@ const wait = (ms) => tween(ms, () => {});
    again. The light ones do not slide: fly is how long they are off the floor
    before the first foot is down, and land how long until the second is; see
    dashBack(). near is his critical close-up: how far above the head bone to look,
-   and the lens. */
+   and the lens. end, if he has one, is the pose the blow finishes in; see arms.js. */
 const SWING = {
   kaelen: {
-    first: { clip: "Dash_Cut", go: 0.18, at: 0.33, close: 1.2, coil: 0.75, hold: 0.36, rot: -0.12 },
-    again: { clip: "Sword_Regular_A", go: 0.12, at: 0.25, close: 1.3, coil: 0.7, hold: 0.34, rot: 0.5 },
-    crit: { clip: "Sword_Regular_C", at: 0.66, close: 2.95, hold: 0.42, rot: 1.2 },
+    first: { clip: "Dash_Cut", go: 0.165, at: 0.3, close: 1.2, coil: 0.75, hold: 0.36, rot: -0.12, end: FINISH.wide },
+    again: { clip: "Sword_Regular_A", go: 0.12, at: 0.235, close: 1.3, coil: 0.7, hold: 0.34, rot: 0.5, end: FINISH.high },
+    crit: { clip: "Sword_Regular_C", at: 0.66, close: 2.95, hold: 0.42, rot: 1.2, end: FINISH.low },
     back: { light: true, coil: 80, kick: 120, fly: 205, land: 145, rise: 255 }, trail: 0xbcd8ff, ghost: 0x3f74ff, bolt: 0x5a86ff, near: [0.05, 13.4],
   },
   garrick: {
@@ -238,14 +239,7 @@ export function createDuel(stage, onChange, rng = Math.random) {
     });
     const knee = track([[0, 0], [T2, 1.2], [T4, 1.2], [T5, 0]]);
 
-    const hold = track([[0, 0], [T2 + 50, 1], [T4 + rise * 0.3, 1], [T5, 0]]);
-    const pose = tracks([
-      [T1, { twist: 0, l: { upper: [0.4, -0.9, 0.5], fore: [0.1, -0.5, 1], thumb: [-0.6, 0.8, 0] }, r: { upper: [0.4, -1, 0.1], fore: [0.2, -0.8, 0.6], blade: [0.12, -0.5, 1], edge: [0, -1, -0.4] } }],
-      [T2 + fly * 0.35, { twist: -0.24, l: { upper: [0.5, -0.65, 0.6], fore: [0.15, -0.12, 1], thumb: [-0.6, 0.8, 0] }, r: { upper: [0.5, -1, 0.2], fore: [0.25, -0.35, 1], blade: [0.2, 0.25, 1], edge: [0, -1, 0.2] } }],
-      [T3 + 20, { twist: -0.2, l: { upper: [0.5, -0.8, 0.35], fore: [0.18, -0.35, 1], thumb: [-0.6, 0.8, 0] }, r: { upper: [0.5, -1, 0.1], fore: [0.3, -0.15, 1], blade: [0.25, 0.75, 1], edge: [0, -1, 0.7] } }],
-      [T4, { twist: -0.04, l: { upper: [0.4, -1, 0.05], fore: [0.15, -0.8, 0.7], thumb: [-0.6, 0.6, 0.3] }, r: { upper: [0.5, -1, -0.05], fore: [0.3, -0.45, 0.9], blade: [0.28, 0.5, 1], edge: [0, -1, 0.4] } }],
-      [T4 + rise * 0.4, { twist: 0.03, l: { upper: [0.3, -1, -0.12], fore: [0.12, -1, 0.35], thumb: [-0.6, 0.4, 0.6] }, r: { upper: [0.4, -1, -0.15], fore: [0.25, -1, 0.3], blade: [0.2, -0.62, 1], edge: [0, -1, -0.5] } }],
-    ]);
+    const arms = homeward({ T1, T2, T3, T4, T5 }, f.pose);
 
     const blow = f.now, out = T2 + 80;   // he unwinds from the blow into the leap, slow at first
     f.play("NinjaJump_Land", { fade: out / 1000, from: 0.1, speed: 0.12 });
@@ -268,7 +262,7 @@ export function createDuel(stage, onChange, rng = Math.random) {
       const t = all * T5;
       while (once.length && t >= once[0][0]) once.shift()[1]();
       push.hip.set(hipX(t), hipY(t), lerp(from.z, stood.z, easeInOutQuad(all)));
-      push.lean = lean(t); push.knee = knee(t); push.on = 1 - smoothstep(t, T5 - rise * 0.5, T5); f.pose = { on: hold(t), ...pose(t) };
+      push.lean = lean(t); push.knee = knee(t); push.on = 1 - smoothstep(t, T5 - rise * 0.5, T5); f.pose = arms(t);
       paths.forEach((p, i) => {
         push.like[i] = p.like(t); push.tip[i] = p.tip(t);
         prints[i].set(p.x(t), p.y(t), lerp(start[i].z, end[i].z, push.like[i]));
@@ -340,9 +334,11 @@ export function createDuel(stage, onChange, rng = Math.random) {
       number(d, "Miss", "miss");
       slide(D, D.root.position.x + s * 0.28, 200, easeOutCubic);
     }
-    await wait(80);
+    const cut = sw.end ? 1 : 80;   // the ribbon stops with the cut, and not where he then takes the blade
+    if (sw.end) tween(sw.end.in, (k) => { A.pose = { ...sw.end.pose, on: easeOutQuad(k) }; });
+    await wait(cut);
     fx.endTrail();
-    await wait(sw.hold * 1000 - 80);
+    await wait(sw.hold * 1000 - cut);
     const dead = e.hit && e.hpAfter <= 0;
     if (dead) await wait(350);
     else { D.idle(0.35); slide(D, home[d], 430); }
