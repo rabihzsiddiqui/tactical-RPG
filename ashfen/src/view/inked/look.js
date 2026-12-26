@@ -85,9 +85,7 @@ export function createLook({ renderer, scene, isEnabled }) {
     wash.uTime.value = time; wash.uClose.value = near;
     fx.hall.matrixAutoUpdate = false; fx.hall.matrix.copy(hall.group.matrixWorld); fx.hall.matrixWorldNeedsUpdate = true;
     fx.wick.value = land.s / LIFE; fx.air.visible = near > 0.5;
-    const { woods, skyline } = board.userData;     // both make way for the painted ones, which come up behind them
-    woods.scale.y = skyline.scale.y = 1 - 0.98 * smoothstep(near, 0.3, 0.85);
-    skyline.visible = near < 0.85;
+    board.userData.recede(near);                   // what is far off makes way for the painted backdrop, which comes up behind it
   };
   lay();
 
@@ -162,9 +160,11 @@ export function createLook({ renderer, scene, isEnabled }) {
       for (const u of units) {
         const v = u.view, f = v.fighter, side = u.team === "player" ? 1 : -1;
         for (const o of cast) o.group.visible = o === v;
-        v.grow(1); f.root.position.set(0, 0, 0); f.root.rotation.y = 0.62 * side; f.lift = 1; f.settle(); f.step(0.001);
+        v.grow(1); f.root.position.set(0, 0, 0); f.root.rotation.y = (u.lord ? 0.95 : 0.62) * side; f.lift = 1;
+        if (u.lord) f.chin = 0.04;               // on the map and in a fight he looks out from under his brows. Here he looks across at whoever the panel is about
+        f.settle(); for (let i = 0; i < 40; i++) f.step(1 / 60);      // until he has turned his head and his hair has come to rest
         f.point("Head", head);
-        lens.position.set(head.x + 0.1 * side, head.y + 0.09, head.z + (u.lord ? 1.08 : 1.6)); lens.lookAt(head.x + 0.02 * side, head.y + (u.lord ? 0.07 : 0.1), head.z); lens.updateMatrixWorld();
+        lens.position.set(head.x + 0.1 * side, head.y + 0.09, head.z + (u.lord ? 1.12 : 1.6)); lens.lookAt(head.x + (u.lord ? -0.01 : 0.02) * side, head.y + (u.lord ? 0.07 : 0.1), head.z); lens.updateMatrixWorld();
         wall.material.color.set(u.team === "player" ? 0x1c2436 : 0x361a20); wall.position.copy(head);
         light(1, { mid: head.clone().setY(head.y - 1.5), yaw: 0 }, 3);
         f.hair?.draw(2 * lens.position.distanceTo(head) * Math.tan(lens.fov * Math.PI / 360) / px);

@@ -1,14 +1,17 @@
 /* shared presentation tokens for the ui layer */
 
 /* the text face, for every label, number and sentence (see the @font-face
-   in index.css). Labels are this, uppercased and tracked out. */
-export const SERIF = "Spectral, Georgia, 'Iowan Old Style', 'Times New Roman', serif";
+   in index.css). Labels are this, uppercased and tracked out. The inked
+   test battle, /?duel, sets --text-face to a face of its own, .inked in
+   index.css; nothing else does, so everywhere else this is Spectral. */
+export const SERIF = "var(--text-face, Spectral, Georgia, 'Iowan Old Style', 'Times New Roman', serif)";
 /* the display face, for the phase banner and anything else that wants
    carved capitals. The web font behind it is subset to uppercase (see the
    @font-face in index.css), so only set this on text that is uppercased,
    by textTransform or by being written that way. Lowercase would silently
-   fall through to the next face in the stack. */
-export const DISPLAY = "Cinzel, 'Trajan Pro', Optima, Georgia, serif";
+   fall through to the next face in the stack. --display-face is the inked
+   battle's, as above. */
+export const DISPLAY = "var(--display-face, Cinzel, 'Trajan Pro', Optima, Georgia, serif)";
 
 export const C = {
   parch: "#e9e0c8", parchDim: "#d8ccae", ink: "#221c12", inkSoft: "#5c5140",

@@ -183,15 +183,15 @@ function style(seed, collar, face) {
   for (const s of [1, -1]) {
     const skin = moulded(face, { z: -0.01, from: s * 1.82, to: s * 0.95, top: () => 1.755, bottom: () => 1.622, lift: () => 0, reach: 0.15, nu: 20, nv: 20, smooth: 2 });
     /* u: 0 along the ear, 1 along their front edge. v: how far down */
-    const on = (u, v, off) => { const p = skin(0.02 + u * mix(0.95, 0.22, pow(v, 0.75)), v); p.x += s * off; return p; };
-    for (let i = 0; i < 34; i++) {
-      const u = (i + rnd() * 0.6) / 34, stop = mix(0.98, 0.5, pow(u, 0.8)) + any(-0.07, 0.02);
+    const on = (u, v, off) => { const p = skin(0.02 + u * mix(0.96, 0.4, pow(v, 0.9)), v); p.x += s * off; return p; };
+    for (let i = 0; i < 46; i++) {
+      const u = (i + rnd() * 0.6) / 46, stop = mix(1, 0.62, pow(u, 0.8)) + any(-0.1, 0);
       add({ path: new THREE.CatmullRomCurve3([0, 0.35, 0.7, 1].map((t) => on(u, stop * t, mix(0.006, 0.0015, t)))).getSpacedPoints(N), wide: any(0.0035, 0.0055), twist: 0, hold: 1 });
     }
     // the long ones grow out of the same patch. They lie on it as far as the middle of the ear, and only from there down do they hang free
-    const n = s > 0 ? 10 : 7;
+    const n = s > 0 ? 10 : 13;
     for (let i = 0; i < n; i++) {
-      const u = (i + rnd() * 0.7) / n, leave = mix(0.6, 0.34, u) + any(-0.05, 0.05), end = s > 0 ? any(1.57, 1.635) : any(1.595, 1.655);
+      const u = (i + rnd() * 0.7) / n, leave = mix(0.6, 0.34, u) + any(-0.05, 0.05), end = s > 0 ? any(1.57, 1.635) : any(1.575, 1.64);
       const path = [0, 0.33, 0.66, 1].map((t) => on(u, leave * t, mix(0.008, 0.005, t))), held = new THREE.CatmullRomCurve3(path).getLength();
       const from = path[3], out = any(0.002, 0.012), aft = any(-0.014, 0.008);
       for (let k = 1; k <= 5; k++) {
@@ -200,8 +200,13 @@ function style(seed, collar, face) {
         path.push(p);
       }
       const whole = new THREE.CatmullRomCurve3(path);
-      add({ path: whole.getSpacedPoints(N), cheek: s, hold: held / whole.getLength(), lee: 0.28, wide: s > 0 ? any(0.004, 0.009) : any(0.0028, 0.006), twist: any(-0.2, 0.2) });
+      add({ path: whole.getSpacedPoints(N), cheek: s, hold: held / whole.getLength(), lee: 0.28, wide: s > 0 ? any(0.004, 0.009) : any(0.003, 0.0075), twist: any(-0.2, 0.2) });
     }
+  }
+  // a few single ones that have slipped forward and lie along his cheek, on the side a fight is seen from
+  {
+    const skin = moulded(face, { z: -0.01, from: -1.5, to: -0.62, top: () => 1.755, bottom: () => 1.615, lift: () => 0.004, reach: 0.15, nu: 20, nv: 20, smooth: 2 });
+    for (const [u0, u1, end] of [[0.42, 0.6, 0.86], [0.3, 0.36, 1]]) add({ path: new THREE.CatmullRomCurve3([0, 0.3, 0.6, 0.85, 1].map((t) => skin(mix(u0, u1, sin(t * 2.2) / 0.81 * 0.9), 0.05 + (end - 0.05) * t))).getSpacedPoints(N), wide: any(0.0014, 0.002), twist: 0, hold: 0.5, cheek: -1, lee: 0.12 });
   }
   // thin strands that have come loose and hang down across the brow
   const over = (x, y, d) => { const r = SKULL.r.clone().addScalar(d), u = (x - SKULL.c.x) / r.x, v = (y - SKULL.c.y) / r.y; return V(x, y, SKULL.c.z + r.z * Math.sqrt(max(0.02, 1 - u * u - v * v))); };
