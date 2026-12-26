@@ -1,0 +1,94 @@
+/* how a unit stands about on the map. The guard it stands in in a fight was
+   made for a tall body with long legs. On a short thick one with a big head
+   it looks cramped: the hind leg and the back of the armour push through the
+   cape. So each has an idle of its own there, drawn for its chibi build: Kaelen
+   upright and light, rocking on his feet, Garrick planted wide, heaving
+   with every breath.
+
+   There is still only one clip. It has two sets of values, the map's and the
+   fight's, and to() mixes them, so a unit goes from the one way of standing
+   to the other as it changes build; see proportions.js. */
+
+import * as THREE from "three";
+
+const FPS = 30;
+const EULER = new THREE.Euler(), Q = () => new THREE.Quaternion();
+const turnBy = (x, y, z) => Q().setFromEuler(EULER.set(x, y, z, "YXZ"));
+
+/* from: the stock idle it is drawn over. turn: how far he is turned from
+   whoever he faces. rounds: how many times the fight's idle goes round in one
+   round of this. The rest is set in turn(s), where s goes from 0 to 1 in one
+   round: what is added to a bone, as [lean forward, twist, tip sideways] in
+   radians, and hips, how he shifts them, [across, back, up] in metres. At AT
+   he stands his tallest, for that is when his feet are measured */
+const AT = 0.32;
+const wave = (s, n = 1, late = 0) => Math.sin((s * n - late) * Math.PI * 2), dip = (s, n) => (1 - Math.cos(s * n * Math.PI * 2)) / 2;
+const MAP = {
+  kaelen: {
+    from: "Idle_Loop", turn: -0.22, rounds: 1,
+    hips: (s) => [0.016 * wave(s), 0, -0.03 * dip(s, 2)],
+    add: (s) => ({
+      spine_01: [0.03 * dip(s, 2), 0.05 * wave(s), -0.05 * wave(s)], spine_03: [-0.05 - 0.05 * wave(s, 2, 0.15), 0.04 * wave(s, 1, 0.08), 0.03 * wave(s)],
+      upperarm_l: [0.05 * wave(s, 2, 0.2), 0, 0], upperarm_r: [0.06 * wave(s, 2, 0.25), 0, 0], hand_r: [0.07 * wave(s, 2, 0.35), 0, 0],
+      neck_01: [0.03 * wave(s, 2, 0.3), 0, 0.03 * wave(s, 1, 0.1)],
+    }),
+  },
+  garrick: {
+    from: "Idle_Loop", turn: -0.1, rounds: 2,
+    hips: (s) => [0.01 * wave(s), 0, -0.022 * dip(s, 1)],
+    add: (s) => ({
+      spine_01: [0.06 + 0.03 * dip(s, 1), 0, 0.02 * wave(s)], spine_02: [0.05 - 0.05 * wave(s, 1, 0.2), 0, 0], spine_03: [0.04 - 0.08 * wave(s, 1, 0.25), 0.03 * wave(s), 0],
+      upperarm_l: [0.04 * wave(s, 1, 0.3), 0, 0], upperarm_r: [0.05 * wave(s, 1, 0.3), 0, 0], neck_01: [0.05 * wave(s, 1, 0.4), 0, 0],
+      thigh_l: [0, 0, -0.13], foot_l: [0, 0, 0.13], thigh_r: [0, 0, 0.13], foot_r: [0, 0, -0.13],
+    }),
+  },
+};
+
+/* a clip's value at one time, for a bone */
+const reader = (clip) => {
+  const read = Object.fromEntries(clip.tracks.map((t) => [t.name, [t.createInterpolant(), t.times[t.times.length - 1]]]));
+  return (name, time) => { const [r, end] = read[name] ?? []; return r ? Array.from(r.evaluate(Math.min(time, end))) : null; };
+};
+
+export class Idle {
+  /* takes the place of the fighter's own stance, which is what it is at 1 */
+  constructor(fighter) {
+    const M = MAP[fighter.key], fight = fighter.clips.Stance, under = fighter.kit.clips[M.from], long = fight.duration * M.rounds, n = Math.round(long * FPS), times = Array.from({ length: n + 1 }, (_, i) => (i / n) * long);
+    const real = reader(fight), stock = reader(under), arm = new Set(["upperarm_r", "lowerarm_r", "hand_r"]), aside = Q().setFromAxisAngle(new THREE.Vector3(0, 0, 1), M.turn), q = Q();
+    const moves = times.map((t) => { const s = ((t - AT) / long + 1) % 1; return { hips: M.hips(s), add: Object.fromEntries(Object.entries(M.add(s)).map(([b, v]) => [b, turnBy(...v)])) }; });
+    this.parts = [];
+    const tracks = fight.tracks.map((was) => {
+      const [bone, what] = was.name.split("."), size = was.getValueSize(), one = [], other = [];
+      times.forEach((t, i) => {
+        one.push(...real(was.name, t % fight.duration || (t && fight.duration)));
+        const v = arm.has(bone) ? real(was.name, 0) : stock(was.name, ((t / long) * under.duration)) ?? real(was.name, 0);
+        if (what === "position" && bone === "pelvis") moves[i].hips.forEach((d, a) => { v[a] += d; });
+        if (what === "quaternion") {
+          q.fromArray(v);
+          if (bone === "pelvis") q.premultiply(aside);
+          if (moves[i].add[bone]) q.multiply(moves[i].add[bone]);
+          q.toArray(v);
+          if (i && v.reduce((a, x, k) => a + x * other[other.length - 4 + k], 0) < 0) v.forEach((x, k) => { v[k] = -x; });
+        }
+        other.push(...v);
+      });
+      // the shorter way round from the one to the other
+      if (what === "quaternion") for (let i = 0; i < one.length; i += 4) if (one[i] * other[i] + one[i + 1] * other[i + 1] + one[i + 2] * other[i + 2] + one[i + 3] * other[i + 3] < 0) for (let k = i; k < i + 4; k++) other[k] = -other[k];
+      const track = new was.constructor(was.name, times, one);
+      this.parts.push({ values: track.values, real: Float32Array.from(one), map: Float32Array.from(other), turns: what === "quaternion" });
+      return track;
+    });
+    fighter.clips.Stance = new THREE.AnimationClip("Stance", long, tracks);
+    this.k = 1;
+  }
+
+  /* 0 is how he stands on the map, 1 in a fight */
+  to(k) {
+    if (k === this.k) return;
+    this.k = k;
+    for (const { values, real, map, turns } of this.parts) {
+      for (let i = 0; i < values.length; i++) values[i] = map[i] + (real[i] - map[i]) * k;
+      if (turns) for (let i = 0; i < values.length; i += 4) { const l = Math.hypot(values[i], values[i + 1], values[i + 2], values[i + 3]); for (let j = i; j < i + 4; j++) values[j] /= l; }
+    }
+  }
+}

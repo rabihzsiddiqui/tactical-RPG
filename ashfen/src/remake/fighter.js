@@ -44,6 +44,12 @@ const shape = new THREE.Matrix4(), ONE = new THREE.Vector3(1, 1, 1), spot = new 
 /* the clips that carry an axe at an enemy; see whet() */
 const BLOWS = ["Sword_Regular_A", "Sword_Regular_C", "Sword_Attack", "Sword_Block"];
 
+/* how a blow runs on after it has landed; see follow(). Each of BONES takes
+   its share of the turn. The turn is a quick part and a slow one: how far, in
+   radians, and in how many seconds most of it is spent */
+const BONES = [["spine_01", 0.32], ["spine_03", 0.34], ["neck_01", -0.4], ["upperarm_r", 0.36]], WRIST = [["lowerarm_r", 0.5], ["hand_r", 0.45]], TURNS = [[0.6, 0.09], [0.42, 0.45]];
+const FAST = 18;   // how fast the point of a weapon goes, in metres a second, for as long as it is still the clip that swings it
+
 /* the same angle as a, by whole turns, as close as it comes to b */
 const near = (a, b) => a - Math.round((a - b) / (Math.PI * 2)) * Math.PI * 2;
 
@@ -91,6 +97,7 @@ export class Fighter {
   constructor(kit, key) {
     const W = WARDROBE[key];
     this.key = key;
+    this.kit = kit;
     this.root = new THREE.Group();   // where the figure stands and which way it faces
     this.rig = SkeletonUtils.clone(kit.ranger_m.scene);
     this.root.add(this.rig);
@@ -145,6 +152,8 @@ export class Fighter {
     this.bow = this.bowTo = 0;       // and how much lower than usual he then holds it
     this.pose = { on: 0 };           // where his arms go instead of where the clip has them; see hold()
     this.held = []; this.went = new Map();
+    this.run = null;                 // the blow that is running on; see follow()
+    this.fast = 0; this.tip = new THREE.Vector3(); this.round = new THREE.Vector3(1, 0, 0);   // where the point of his weapon is, from his own place, and what it swings about
     this.aside = W.brace.turn ?? 0;  // or, before a critical blow, how far toward us
     this.idle(0);
     this.mixer.update(0.4);
@@ -274,9 +283,45 @@ export class Fighter {
     });
   }
 
+  /* The stock swings stop dead within a frame or two of landing, and one of
+     them ends there. So once a blow has landed the rest of its clip is drawn
+     out, slower and slower, and as that runs out his back and his sword arm go
+     on round the way the weapon was going, until the next move has taken him
+     over. He is never quite still, however long he holds it.
+     loose: how far his elbow and wrist go with it, for a swing that ends with them bent */
+  follow(loose = 0) { this.run = { act: this.now, loose, time: 0, on: 0, round: null }; }
+  carry(dt) {
+    const { run } = this, w = run?.act.getEffectiveWeight();
+    if (!run) return;
+    if (w < 0.001) { this.run = null; return; }
+    run.time += dt;
+    run.act.timeScale = 0.3 + 0.7 * Math.exp(-run.time / 0.035);
+    if (!run.round) { if (this.fast > FAST) return; run.round = this.round.clone(); }
+    run.on += dt;
+    const by = w * TURNS.reduce((a, [far, soon]) => a + far * (1 - Math.exp(-run.on / soon)), 0);
+    for (const [n, share] of BONES) this.bend(this.bones[n], run.round, by * share);
+    if (run.loose) for (const [n, share] of WRIST) this.bend(this.bones[n], run.round, by * share * run.loose);
+  }
+  /* turns a bone, and all that hangs from it, about a line in the figure's own space */
+  bend(b, axis, by) {
+    this.held.push([b, b.quaternion.clone()]);
+    this.rig.updateMatrixWorld(true);
+    qp.setFromRotationMatrix(shape.copy(this.rig.matrixWorld).invert().multiply(b.parent.matrixWorld));
+    b.quaternion.premultiply(qp).premultiply(turn.setFromAxisAngle(axis, by)).premultiply(qp.invert());
+  }
+  /* how fast the point of the weapon goes, and what it swings about, for as long as it is fast enough to say */
+  swing(dt) {
+    this.blade.updateWorldMatrix(true, false);
+    const at = this.root.worldToLocal(this.blade.localToWorld(aim.set(...this.reach[1]))), go = face.subVectors(at, this.tip);
+    this.fast = go.length() / Math.max(dt, 1e-3);
+    if (this.fast > FAST) this.round.crossVectors(spot.copy(at).sub(this.root.worldToLocal(this.point("spine_03", size))), go).normalize();
+    this.tip.copy(at);
+  }
+
   play(name, { fade = 0.12, speed = 1, loop = false, from = 0 } = {}) {
     const clip = this.clips[name];
     const next = this.mixer.clipAction(clip);
+    if (this.run?.act === next) this.run = null;
     next.reset();
     next.setLoop(loop ? THREE.LoopRepeat : THREE.LoopOnce, Infinity);
     next.clampWhenFinished = true;
@@ -309,7 +354,7 @@ export class Fighter {
 
   step(dt) {
     this.feet.undo();
-    for (const [b, was] of this.held.splice(0)) b.quaternion.copy(was);
+    for (const [b, was] of this.held.splice(0).reverse()) b.quaternion.copy(was);      // a bone may have been turned twice
     this.mixer.update(dt);
     const to = this.twistTo?.[Math.min(this.twistTo.length - 1, Math.round(this.now.time * 60))] ?? 0;
     this.twist = THREE.MathUtils.lerp(near(this.twistWas, to), to, this.now.getEffectiveWeight());
@@ -318,8 +363,10 @@ export class Fighter {
     this.lift += ((facing ? 1 : 0) - this.lift) * Math.min(1, dt * 7);
     this.bow += (this.bowTo - this.bow) * Math.min(1, dt * 26);
     this.gaze();
+    this.carry(dt);
     this.hold();
     this.poise();
+    if (this.now.getClip() !== this.clips[this.restless]) this.swing(dt);
     for (const c of this.cloths) { this.windward(c); c.floor = this.root.position.y; c.step(dt); }
   }
   windward(c) { c.blow.set(-Math.sin(this.root.rotation.y), 0, -Math.cos(this.root.rotation.y)).applyAxisAngle(UP, 0.35 * Math.sign(this.root.rotation.y)); }
@@ -362,13 +409,7 @@ export class Fighter {
     if (!on || on > 0.999) this.went.clear();
     if (!on) return;
     const { rig } = this, basis = (x, y) => new THREE.Quaternion().setFromRotationMatrix(shape.makeBasis(x, y, x.clone().cross(y)));
-    for (const [n, by] of [["spine_02", this.pose.twist], ["neck_01", -this.pose.twist]]) {   // his face stays on the enemy
-      const b = this.bones[n];
-      this.held.push([b, b.quaternion.clone()]);
-      rig.updateMatrixWorld(true);
-      qp.setFromRotationMatrix(shape.copy(rig.matrixWorld).invert().multiply(b.parent.matrixWorld));
-      b.quaternion.premultiply(qp).premultiply(turn.setFromAxisAngle(UP, by * on)).premultiply(qp.invert());
-    }
+    for (const [n, by] of [["spine_02", this.pose.twist], ["neck_01", -this.pose.twist]]) this.bend(this.bones[n], UP, by * on);   // his face stays on the enemy
     for (const s of ["l", "r"]) {
       const p = this.pose[s];
       const way = ([out, up, ahead]) => new THREE.Vector3(s === "l" ? out : -out, up, ahead).divide(rig.scale).normalize();   // as the rig has it before it is stretched

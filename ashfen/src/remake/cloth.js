@@ -34,6 +34,7 @@ export class Cloth {
     this.capsules = capsules.map(([A, B, r, ext = 0]) => ({ A, B, r: r * scale, ext, a: new THREE.Vector3(), b: new THREE.Vector3() }));
     this.rest = rest; this.scale = scale; this.floor = 0;   // the height of the ground it may not sink into
     this.ease = false;   // for when he is seen from far off: fewer rounds of pulling the threads to length, which leaves them a little looser
+    this.flare = 0;      // how much further off him a cape hangs for each metre below his hips, to clear a skirt that stands out from them
     this.wind = wind; this.quick = quick; this.low = low; this.carried = quick ? 0.98 : back ? 0.62 : 0.9; this.time = 0; this.left = 0;
     this.rush = 0;   // the wind of his own dash, 0 to 1. It dies down over half a second, so a cape still flies while he holds the blow
     /* which way it blows. The figure sets this to come from in front of it,
@@ -242,7 +243,8 @@ export class Cloth {
       if (k === 0 && t === 0) b.lerp(level, Math.min(1, Math.max(0, (A.at.y - p.y) / 0.15)));
       b.normalize();
       const u = Math.abs(((i / 3) % cols) / (cols - 1) * 2 - 1);
-      const want = A.gap + (B.gap - A.gap) * t - Math.max(0, u - 0.55) * 0.3;     // the edges may wrap a little round the sides
+      const want = A.gap + (B.gap - A.gap) * t - Math.max(0, u - 0.55) * 0.3     // the edges may wrap a little round the sides
+        + (k === 0 && t === 0 ? this.flare * Math.max(0, A.at.y - p.y) : 0);
       const s = a.lerpVectors(A.at, B.at, t).sub(p).dot(b) + want;
       if (s > 0) this.shove(i, b.x * s, b.y * s, b.z * s);
       // and however he drops or spins, it streams out behind him and not up over his head

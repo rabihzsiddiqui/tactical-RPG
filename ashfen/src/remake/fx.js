@@ -91,10 +91,11 @@ export function createFx(depth, flames, { weather = true } = {}) {
   }
 
   /* one weapon's ribbon at a time: a strip through the last few places the
-     edge has been. A fast swing covers a quarter circle between frames, so
-     the strip is a smooth curve through those places, not a line between
-     them. */
-  const PAST = 7, LEN = 56, past = [], curves = [new THREE.CatmullRomCurve3(), new THREE.CatmullRomCurve3()], ribbon = new THREE.BufferGeometry(), rp = new Float32Array(LEN * 6), ru = [], ri = [];
+     edge has been, PAST seconds back. A fast swing covers a quarter circle
+     between frames, so the strip is a smooth curve through those places, not a
+     line between them. It stays on the blade to the end, so as the blow slows
+     down its tail catches up, and what is left of it goes out. */
+  const PAST = 0.12, LEN = 56, past = [], curves = [new THREE.CatmullRomCurve3(), new THREE.CatmullRomCurve3()], ribbon = new THREE.BufferGeometry(), rp = new Float32Array(LEN * 6), ru = [], ri = [];
   for (let i = 0; i < LEN; i++) { ru.push(i / (LEN - 1), 0, i / (LEN - 1), 1); if (i) ri.push(i * 2 - 2, i * 2 - 1, i * 2, i * 2, i * 2 - 1, i * 2 + 1); }
   ribbon.setAttribute("position", new THREE.BufferAttribute(rp, 3));
   ribbon.setAttribute("uv", new THREE.Float32BufferAttribute(ru, 2));
@@ -107,11 +108,11 @@ export function createFx(depth, flames, { weather = true } = {}) {
       // a crescent: full at the blade, thinning to the line of the tip, and breaking up into dry bristle marks as it goes
       void main(){ float age = vUv.x, body = smoothstep(mix(.25,1.,sqrt(age)), 1.02, vUv.y);
         float bristle = smoothstep(age*.75, age*.75+.3, .5*noise(vec2(age*5., vUv.y*34.))+.5*noise(vec2(age*9.+7., vUv.y*90.)));
-        float a = (1.-age)*(body*bristle*.9 + smoothstep(.93,1.,vUv.y)*(1.-age)*1.6);
+        float a = (1.-age)*(body*bristle*.9 + smoothstep(.93,1.,vUv.y)*(1.-age)*1.6)*smoothstep(0.,.07,age);      // soft where the blade was last, too
         gl_FragColor = vec4(uCol*a*uGain*clear(.1),1.); }`,
   }));
   trail.visible = false;
-  let owner = null, fading = 0;
+  let owner = null, letGo = false;
   const A = new THREE.Vector3(), B = new THREE.Vector3();
 
   /* sparks: thrown from the point of contact, falling and going out */
@@ -191,16 +192,27 @@ export function createFx(depth, flames, { weather = true } = {}) {
   };
   const still = THREE.Skeleton.prototype.update;
 
-  /* the lines a dash draws in the air: they race ahead with it, then their
-     tails catch up */
-  const LINES = 30, lineU = { uFrame: frame, uCol: { value: new THREE.Color() }, uK: { value: 1 }, uFrom: { value: 0 }, uTo: { value: 0 } };
-  const lines = put(quad(LINES, { aAt: [Array.from({ length: LINES }, () => [0.12 + rnd() * 1.75, (rnd() - 0.5) * 1.1, rnd()]).flat(), 3] }), mat({
+  /* the wind of a dash, drawn as lines in the air. Each has a stretch of the
+     way to itself, long or short, and a moment of its own to start: it races
+     along that, and then its tail catches up. Both ends run out to a point
+     and to nothing, so that none of them stops at an edge.
+     aAt: height, depth, weight. aRun: where on the way it begins, how much
+     of it it covers, and how late it is */
+  const LINES = 40, lineU = { uFrame: frame, uCol: { value: new THREE.Color() }, uK: { value: 1 }, uFrom: { value: 0 }, uTo: { value: 0 } }, gust = { at: [], run: [] };
+  for (let i = 0; i < LINES; i++) {
+    const long = 0.16 + 0.74 * rnd() ** 1.25, middle = 0.06 + 0.98 * ((i * 0.618) % 1);        // the middles spread evenly over the way, in no order
+    gust.at.push(0.1 + 1.8 * ((i + rnd()) / LINES), (rnd() - 0.5) * 1.1, rnd());
+    gust.run.push(middle - long / 2, long, 0.34 * rnd());
+  }
+  const lines = put(quad(LINES, { aAt: [gust.at, 3], aRun: [gust.run, 3] }), mat({
     uniforms: lineU, side: THREE.DoubleSide,
-    vertexShader: `attribute vec3 aAt; uniform mat4 uFrame; uniform float uK, uFrom, uTo; varying vec2 vUv; varying float vZ, vA; void main(){ vUv = uv; float s = aAt.z;
-      float head = 1.-pow(1.-min(1.,uK*2.6+s*.2),3.), tail = smoothstep(.12+s*.25,1.,uK); float x = mix(uFrom,uTo,mix(min(tail,head),head,uv.x)*(1.05+s*.25)-.12*s);
-      vec4 mv = viewMatrix*uFrame*vec4(x, aAt.x, aAt.y, 1.); mv.y += position.y*mix(.006,.03,s*s); vZ = -mv.z; vA = (1.-uK)*mix(.2,.75,s*s); gl_Position = projectionMatrix*mv; }`,
+    vertexShader: `attribute vec3 aAt, aRun; uniform mat4 uFrame; uniform float uK, uFrom, uTo; varying vec2 vUv; varying float vZ, vA; void main(){ vUv = uv; float s = aAt.z;
+      float k = clamp((uK-aRun.z)/(1.-aRun.z), 0., 1.), head = 1.-pow(1.-min(1.,k*2.4),3.), tail = .8*smoothstep(.2,1.,k);
+      float x = mix(uFrom, uTo, aRun.x + aRun.y*mix(tail,head,uv.x));
+      vec4 mv = viewMatrix*uFrame*vec4(x, aAt.x, aAt.y, 1.); mv.y += position.y*mix(.010,.034,s*s); vZ = -mv.z; vA = smoothstep(0.,.15,k)*(1.-k)*mix(.3,.95,s*s); gl_Position = projectionMatrix*mv; }`,
     fragmentShader: `precision highp float; varying vec2 vUv; varying float vA; uniform vec3 uCol; ${SOFT}
-      void main(){ gl_FragColor = vec4(uCol*vA*vUv.x*smoothstep(0.,.5,1.-abs(vUv.y-.5)*2.)*clear(.1),1.); }`,
+      void main(){ float u = vUv.x, a = smoothstep(0.,.65,u)*smoothstep(1.,.62,u);
+        gl_FragColor = vec4(uCol*vA*a*smoothstep(0.,.5,sqrt(a)-abs(vUv.y-.5)*2.)*clear(.1),1.); }`,
   }));
   lines.visible = false;
 
@@ -284,8 +296,8 @@ export function createFx(depth, flames, { weather = true } = {}) {
        loading screen, or the first blow would stutter while it is made */
     ready(fighters) { for (const f of fighters) for (const g of (ghosts[f.key] ??= haunt(f))) g.group.visible = true; bolt.visible = lines.visible = trail.visible = flare.visible = true; },
     calm() { bolt.visible = lines.visible = flare.visible = false; for (const g of Object.values(ghosts).flat()) { g.life = 0; g.group.visible = false; } for (const d of dust) d.life = 0; },
-    trail(fighter, color, gain = 1) { owner = fighter; past.length = 0; rp.fill(0); fading = 1; trailU.uCol.value.set(color); trailU.uGain.value = gain; trail.visible = true; },
-    endTrail() { owner = null; },
+    trail(fighter, color, gain = 1) { owner = fighter; letGo = false; past.length = 0; rp.fill(0); trailU.uCol.value.set(color); trailU.uGain.value = gain; trail.visible = true; },
+    endTrail() { letGo = true; },
     burst(at, dir, { n = 34, crit = false, rot = 0.6 } = {}) {
       let k = 0;
       for (const s of sp) {
@@ -303,15 +315,19 @@ export function createFx(depth, flames, { weather = true } = {}) {
     glint(from, to, k, color, size) { edge = [from.clone(), to.clone()]; flareU.uAt.value.lerpVectors(from, to, k); flareU.uCol.value.set(color); flareU.uSize.value = size; flareU.uK.value = 0; flare.visible = true; },
     step(dt, now) {
       time.value = now;
+      if (trail.visible && !owner) trail.visible = false;      // it was only shown by ready()
       if (trail.visible) {
-        if (owner) {
-          past.unshift(owner.reach.map((p) => new THREE.Vector3(...p).applyMatrix4(owner.blade.matrixWorld)));
-          past.length = Math.min(past.length, PAST);
-          if (past.length > 1) curves.forEach((c, e) => {
-            c.points = past.map((q) => q[e]);
-            for (let i = 0; i < LEN; i++) { c.getPoint(i / (LEN - 1), A); rp.set([A.x, A.y, A.z], i * 6 + e * 3); }
-          });
-        } else { fading -= dt * 5; trailU.uGain.value *= Math.max(0, 1 - dt * 9); if (fading <= 0) trail.visible = false; }
+        const now = owner.reach.map((p) => new THREE.Vector3(...p).applyMatrix4(owner.blade.matrixWorld));
+        for (const q of past) q.age += dt;
+        // a frame in which it hardly moved would put a corner in the curve
+        if (past.length > 1 && now[1].distanceTo(past[1].at[1]) < 0.02) past.shift();
+        past.unshift({ at: now, age: 0 });
+        while (past.length > 2 && past[past.length - 1].age > PAST) past.pop();
+        if (past.length > 1) curves.forEach((c, e) => {
+          c.points = past.map((q) => q.at[e]);
+          for (let i = 0; i < LEN; i++) { c.getPoint(i / (LEN - 1), A); rp.set([A.x, A.y, A.z], i * 6 + e * 3); }
+        });
+        if (letGo) { trailU.uGain.value *= Math.exp(-dt * 18); if (trailU.uGain.value < 0.01) trail.visible = false; }
         ribbon.attributes.position.needsUpdate = true;
       }
       const floor = frame.value.elements[13];

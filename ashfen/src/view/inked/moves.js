@@ -30,18 +30,19 @@ const wait = (ms) => tween(ms, () => {});
 /* see SWING in duel.js for what each of these is */
 const SWING = {
   kaelen: {
-    first: { clip: "Dash_Cut", go: 0.18, at: 0.33, close: 1.2, coil: 0.75, hold: 0.36, rot: -0.12 },
-    again: { clip: "Sword_Regular_A", go: 0.12, at: 0.25, close: 1.3, coil: 0.7, hold: 0.34, rot: 0.5 },
-    crit: { clip: "Sword_Regular_C", at: 0.66, close: 2.95, hold: 0.42, rot: 1.2 },
+    first: { clip: "Dash_Cut", go: 0.18, at: 0.33, close: 1.2, coil: 0.75, hold: 0.18, rot: -0.12 },
+    again: { clip: "Sword_Regular_A", go: 0.12, at: 0.25, close: 1.3, coil: 0.7, hold: 0.22, loose: 1, rot: 0.5 },
+    crit: { clip: "Sword_Regular_C", at: 0.66, close: 2.95, hold: 0.27, rot: 1.2 },
     back: { light: true, coil: 80, kick: 120, fly: 205, land: 145, rise: 255 }, trail: 0xbcd8ff, ghost: 0x3f74ff, bolt: 0x5a86ff, near: [0.05, 13.4],
   },
   garrick: {
-    first: { clip: "Sword_Attack", go: 0.24, at: 0.42, close: 1.42, coil: 0.8, hold: 0.4, rot: -0.8 },
-    again: { clip: "Sword_Attack", go: 0.24, at: 0.42, close: 1.42, coil: 0.8, hold: 0.4, rot: -0.8 },
-    crit: { clip: "Sword_Regular_C", at: 0.66, close: 3.4, hold: 0.42, rot: 1.2 },
+    first: { clip: "Sword_Attack", go: 0.24, at: 0.42, close: 1.42, coil: 0.8, hold: 0.28, rot: -0.8 },
+    again: { clip: "Sword_Attack", go: 0.24, at: 0.42, close: 1.42, coil: 0.8, hold: 0.28, rot: -0.8 },
+    crit: { clip: "Sword_Regular_C", at: 0.66, close: 3.4, hold: 0.34, rot: 1.2 },
     back: { sink: 0.12, coil: 130, kick: 170, high: 0.03, clear: 0.1, give: 0.22, rise: 440 }, trail: 0xff8a4a, ghost: 0x9a2410, bolt: 0xff4a1c, near: [0.13, 20],
   },
 };
+const SLIP = 0.13;   // how far he slides on over the floor after a blow lands, in metres
 const GLARE = 660;   // how long the critical close-up lasts once he has looked up, ms
 
 /* where a fight is fought. a stands at x 0 and d at x len */
@@ -176,6 +177,7 @@ async function dashBack({ fx, cam }, line, A) {
   const blow = f.now, out = T2 + 80;   // he unwinds from the blow into the leap, slow at first
   f.play("NinjaJump_Land", { fade: out / 1000, from: 0.1, speed: 0.12 });
   const bent = f.now;
+  blow.setEffectiveWeight(1); bent.setEffectiveWeight(0);      // the two are mixed below, and not by play()
   push.like = [0, 0];
   const once = [
     [T1 * 0.5, () => { cam.home(T5 - T1); f.idle(0); }],
@@ -263,6 +265,8 @@ export async function strike(stage, A, D, { hit, crit, dead, again, onImpact }) 
   d.point("spine_03", at); at.addScaledVector(line.x, -0.22).addScaledVector(cam.toward, 0.1); at.y += hit ? 0.08 : 0.2;
   const spray = line.way(1, 0.25).addScaledVector(cam.toward, 0.2);
   onImpact();
+  a.follow(sw.loose);
+  tween(sw.hold * 1000 - 20, (k) => line.put(A, spot + SLIP * easeOutCubic(k), step));      // his weight is still going forward
   if (hit) {
     fx.burst(at, spray, { n: crit ? 70 : 34, crit, rot: sw.rot * cam.right(line.x) });
     cam.shake(crit ? 1.5 : 0.95);
@@ -290,7 +294,7 @@ export async function strike(stage, A, D, { hit, crit, dead, again, onImpact }) 
   await wait(80);
   fx.endTrail();
   await wait(sw.hold * 1000 - 80);
-  if (dead) await wait(350);
+  if (dead) await wait(220);
   else { d.idle(0.35); back(line.len, 430); }
   await (S.back.light ? dashBack : springBack)(stage, line, A);
   A.shift.set(0, 0, 0);

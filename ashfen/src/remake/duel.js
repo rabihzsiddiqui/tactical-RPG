@@ -22,7 +22,9 @@ const wait = (ms) => tween(ms, () => {});
    gathers himself where he stands, from go to at he crosses the ground, and
    at is the moment of contact. close is how near that brings him. The
    critical blow is a two metre leap of its own, so it starts part way over
-   and needs no dash. back is the kick that sends him home: how far he sinks
+   and needs no dash. hold is how long he lets the blow run on before he is
+   off again, and loose how far his elbow and wrist go with it; see follow() in
+   fighter.js. back is the kick that sends him home: how far he sinks
    before it, how long the sinking and the kick take in ms, how far behind the
    kicking foot his hips are and how high when it leaves the floor, how much
    he rises after that and how far he picks up his feet, how far he slides on
@@ -33,18 +35,19 @@ const wait = (ms) => tween(ms, () => {});
    and the lens. */
 const SWING = {
   kaelen: {
-    first: { clip: "Dash_Cut", go: 0.18, at: 0.33, close: 1.2, coil: 0.75, hold: 0.36, rot: -0.12 },
-    again: { clip: "Sword_Regular_A", go: 0.12, at: 0.25, close: 1.3, coil: 0.7, hold: 0.34, rot: 0.5 },
-    crit: { clip: "Sword_Regular_C", at: 0.66, close: 2.95, hold: 0.42, rot: 1.2 },
+    first: { clip: "Dash_Cut", go: 0.18, at: 0.33, close: 1.2, coil: 0.75, hold: 0.18, rot: -0.12 },
+    again: { clip: "Sword_Regular_A", go: 0.12, at: 0.25, close: 1.3, coil: 0.7, hold: 0.22, loose: 1, rot: 0.5 },
+    crit: { clip: "Sword_Regular_C", at: 0.66, close: 2.95, hold: 0.27, rot: 1.2 },
     back: { light: true, coil: 80, kick: 120, fly: 205, land: 145, rise: 255 }, trail: 0xbcd8ff, ghost: 0x3f74ff, bolt: 0x5a86ff, near: [0.05, 13.4],
   },
   garrick: {
-    first: { clip: "Sword_Attack", go: 0.24, at: 0.42, close: 1.42, coil: 0.8, hold: 0.4, rot: -0.8 },
-    again: { clip: "Sword_Attack", go: 0.24, at: 0.42, close: 1.42, coil: 0.8, hold: 0.4, rot: -0.8 },
-    crit: { clip: "Sword_Regular_C", at: 0.66, close: 3.4, hold: 0.42, rot: 1.2 },
+    first: { clip: "Sword_Attack", go: 0.24, at: 0.42, close: 1.42, coil: 0.8, hold: 0.28, rot: -0.8 },
+    again: { clip: "Sword_Attack", go: 0.24, at: 0.42, close: 1.42, coil: 0.8, hold: 0.28, rot: -0.8 },
+    crit: { clip: "Sword_Regular_C", at: 0.66, close: 3.4, hold: 0.34, rot: 1.2 },
     back: { sink: 0.16, coil: 130, kick: 170, off: [0.8, 0.8], high: 0.03, clear: 0.12, skid: 0.45, give: 0.28, rise: 440, heavy: true }, trail: 0xff8a4a, ghost: 0x9a2410, bolt: 0xff4a1c, near: [0.13, 20],
   },
 };
+const SLIP = 0.13;   // how far he slides on over the floor after a blow lands, in metres
 const GLARE = 660;   // how long the critical close-up lasts once he has looked up, ms
 
 /* the shots, for an attacker on the left; mirrored when it is Garrick */
@@ -250,6 +253,7 @@ export function createDuel(stage, onChange, rng = Math.random) {
     const blow = f.now, out = T2 + 80;   // he unwinds from the blow into the leap, slow at first
     f.play("NinjaJump_Land", { fade: out / 1000, from: 0.1, speed: 0.12 });
     const bent = f.now;
+    blow.setEffectiveWeight(1); bent.setEffectiveWeight(0);      // the two are mixed below, and not by play()
     push.like = [0, 0];
     const once = [
       [0, () => { f.root.position.x = home[k]; }],
@@ -310,6 +314,8 @@ export function createDuel(stage, onChange, rng = Math.random) {
     }
 
     // contact
+    A.follow(sw.loose);
+    slide(A, spot + s * SLIP, sw.hold * 1000 - 20, easeOutCubic);      // his weight is still going forward
     D.point("spine_03", at); at.y += 0.08; at.x -= s * 0.22; at.z += 0.1;
     to.set(s, 0.25, 0.2);
     if (e.hit) {
@@ -344,7 +350,7 @@ export function createDuel(stage, onChange, rng = Math.random) {
     fx.endTrail();
     await wait(sw.hold * 1000 - 80);
     const dead = e.hit && e.hpAfter <= 0;
-    if (dead) await wait(350);
+    if (dead) await wait(220);
     else { D.idle(0.35); slide(D, home[d], 430); }
     await (SWING[a].back.light ? dashBack : springBack)(a);
     await wait(dead ? 1100 : last ? 150 : 180);

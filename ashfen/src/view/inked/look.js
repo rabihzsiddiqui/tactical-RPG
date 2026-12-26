@@ -61,7 +61,7 @@ const TINT = { move: [0x2f5cae, 0.5], attack: [0xa02430, 0.5], heal: [0x3f8456, 
    toward us. at: what it is pointed at, across and up. Kaelen has his back
    half to us and looks along the picture, his eyes very slightly down */
 const PORTRAIT = {
-  kaelen: { turn: 2.9, look: 1.6, chin: -0.15, from: [0, 0.02, 1.25], at: [0, 0.035] },
+  kaelen: { turn: 2.5, look: 1.12, chin: -0.15, from: [0, 0.02, 1.25], at: [0, 0.035] },
   garrick: { turn: 0.62, from: [0.1, 0.09, 1.6], at: [0.02, 0.1] },
 };
 const PACE = 2.9;             // tiles a second over the map. His steps do not keep up with that, see walk() in figure.js

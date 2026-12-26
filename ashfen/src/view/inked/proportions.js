@@ -13,23 +13,26 @@
      the features        eyes opened up and the jaw drawn in, by moving points
                          of the face the way a caricature would
      cloth               cut to the body by Cloth.tailor()
+     how he stands       a way of his own for each build; see idle.js
      the feet            how high he has to stand for his soles to touch */
 
 import * as THREE from "three";
+import { Idle } from "./idle.js";
 
 /* the chibi of each unit. The real build is whatever fighter.js made.
    scale: the rig's stretch. head: its size. neck: how far the head sits off
    the shoulders, against the real neck. bulk: per bone, [across, along].
    weapon: how thick and how long. chin: how high he looks while he faces
-   whoever is looking down at the board; see regard(). cloth: thickness of the body under the cape */
+   whoever is looking down at the board; see regard(). cloth: thickness of the body under the cape.
+   flare: how far the cape is held off what is worn below the hips */
 const CHIBI = {
   kaelen: {
-    scale: [1.6, 0.9, 1.6], head: 3, neck: 1.45, weapon: [2.4, 0.95], chin: 0.4, cloth: 1.15,
+    scale: [1.6, 0.9, 1.6], head: 3, neck: 1.45, weapon: [2.4, 0.95], chin: 0.4, cloth: 1.55, flare: 0.1,
     bulk: { upperarm: [1.2, 1.05], lowerarm: [1.3, 1.05], hand: [1.6, 1.5], thigh: [1.2, 1], calf: [1.2, 1], foot: [0.84, 0.8], ball: [0.84, 0.8] },
     eyes: 1,
   },
   garrick: {
-    scale: [1.86, 0.99, 1.86], head: 2.55, neck: 1.45, weapon: [1.75, 0.98], chin: 0.4, cloth: 1.2,
+    scale: [1.86, 0.99, 1.86], head: 2.55, neck: 1.45, weapon: [1.75, 0.98], chin: 0.4, cloth: 1.75, flare: 0.45,
     bulk: { upperarm: [1.2, 1.05], lowerarm: [1.3, 1.05], hand: [1.5, 1.4], thigh: [1.2, 1], calf: [1.2, 1], foot: [0.84, 0.8], ball: [0.84, 0.8] },
     eyes: 0,
   },
@@ -80,6 +83,8 @@ export class Proportions {
     this.soles = feet.legs.map((l) => ({ heel: l.heel.map((p) => p.clone()), toes: l.toes.map((p) => p.clone()) }));
     this.features = C.eyes ? this.warp() : [];
     this.k = 1;
+    this.idle = new Idle(fighter);
+    fighter.mixer.stopAllAction(); fighter.now = null; fighter.idle(0); fighter.mixer.update(0.4);
     this.stops = STOPS.map((k) => this.measure(k));
     this.to(1);
   }
@@ -107,6 +112,7 @@ export class Proportions {
     const { f } = this, { feet } = f;
     this.shape(k);
     feet.undo();
+    f.mixer.update(0);
     feet.level();
     f.poise();
     return { k, stand: feet.stand, stood: feet.stood.clone(), own: feet.legs.map(({ own }) => ({ ball: own.ball.clone(), ankle: own.ankle.clone() })) };
@@ -130,6 +136,7 @@ export class Proportions {
   shape(k) {
     const { f, chibi: C, real: R } = this;
     this.k = k;
+    this.idle.to(k);
     f.rig.scale.set(...C.scale.map((s, i) => lerp(s, R.scale[i], k)));
     f.head = lerp(C.head, R.head, k);
     this.neck.bone.position.copy(this.neck.at).multiplyScalar(lerp(C.neck, 1, k));
@@ -153,7 +160,7 @@ export class Proportions {
       }
     });
     const [sx, sy] = [f.rig.scale.x / R.scale[0], f.rig.scale.y / R.scale[1]];
-    for (const c of f.cloths) c.tailor?.(sx, sy, lerp(C.cloth, 1, k));
+    for (const c of f.cloths) { c.tailor?.(sx, sy, lerp(C.cloth, 1, k)); c.flare = lerp(C.flare, 0, k); }
     // only the face he is wearing, until he is done changing
     const done = k <= 0 || k >= 1;
     for (const { mesh, attr, from, to } of this.features) {
