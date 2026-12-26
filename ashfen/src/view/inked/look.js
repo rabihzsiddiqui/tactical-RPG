@@ -50,7 +50,7 @@ export async function loadLook(units, onProgress = () => {}) {
 
 /* washes over the tiles a unit can reach and the ones it can strike */
 const TINT = { move: [0x2f5cae, 0.5], attack: [0xa02430, 0.5], heal: [0x3f8456, 0.5], threat: [0x7c2038, 0.4] };
-const PACE = 1.45;            // tiles a second on foot over the map
+const PACE = 2.9;             // tiles a second over the map. His steps do not keep up with that, see walk() in figure.js
 const SHUTTER_MS = 80;        // how long the shutter is open while the camera falls
 
 export function createLook({ renderer, scene, isEnabled }) {
@@ -97,7 +97,7 @@ export function createLook({ renderer, scene, isEnabled }) {
 
   return {
     table, director, attacks, barLayer: BAR_LAYER, pace: PACE,
-    leave: 0.72,                                   // how far along the last step to a fight the camera's fall begins
+    leave: 0.35,                                   // how far along the last step to a fight the camera's fall begins
     over: (v, lift, out) => { land.place(v.root.position, out).y += lift * TILE; },    // a point so many tiles above a unit's feet, in the scene
     tint: (name) => wetMat(TINT[name]),
 
@@ -123,6 +123,7 @@ export function createLook({ renderer, scene, isEnabled }) {
       time += dtMs / 1000;
       const { mix } = director, near = smoothstep(mix, 0.1, 0.95), dist = camera.position.distanceTo(director.target);
       lay();
+      table.visible = mix < 0.15;                // rings, bars and washes belong to the map, and would grow with it
       for (const u of units) {
         const v = u.view, { state } = u.anim;
         if (state !== "led") v.led = state === "walk" ? PACE * TILE : 0;
@@ -134,9 +135,10 @@ export function createLook({ renderer, scene, isEnabled }) {
       director.between(wash.uGone.value);
       light(near, director.scene(middle), Math.exp(lerp(Math.log(26), Math.log(11), near)));
       for (const f of cast) f.fighter.hair?.draw(2 * camera.position.distanceTo(f.fighter.point("Head", head)) * Math.tan(camera.fov * Math.PI / 360) / view.dh);
-      /* draw smaller on a machine that cannot keep up, as remake/stage.js does, but not in the middle of a fall */
-      slow += dtMs;
-      if (++frames >= 50 && (mix === 0 || mix === 1)) { if (slow / frames > 24 && scale > 0.5) { scale *= 0.8; this.size(view.w, view.h); } slow = frames = 0; }
+      /* draw smaller on a machine that cannot keep up, but not in the middle of a fall. It goes by how many
+         frames were slow, not how slow: one long wait while something is made says nothing about the rest */
+      if (dtMs > 24) slow++;
+      if (++frames >= 50 && (mix === 0 || mix === 1)) { if (slow > frames * 0.6 && scale > 0.5) { scale *= 0.8; this.size(view.w, view.h); } slow = frames = 0; }
       paper.render(scene, fx.scene, camera, { dist, near, lines, time, shut: mix > 0 && mix < 1 ? SHUTTER_MS / Math.max(dtMs, 1) : 0 });
     },
 

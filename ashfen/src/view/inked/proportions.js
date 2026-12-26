@@ -24,12 +24,12 @@ import * as THREE from "three";
    is looking down at the board. cloth: thickness of the body under the cape */
 const CHIBI = {
   kaelen: {
-    scale: [1.6, 0.9, 1.6], head: 3.45, neck: 1.5, weapon: [3.4, 1.55], chin: 0.4, cloth: 1.15,
+    scale: [1.6, 0.9, 1.6], head: 3, neck: 1.45, weapon: [2.4, 0.95], chin: 0.4, cloth: 1.15,
     bulk: { upperarm: [1.2, 1.05], lowerarm: [1.3, 1.05], hand: [1.6, 1.5], thigh: [1.2, 1], calf: [1.3, 1], foot: [1.35, 1.3], ball: [1.35, 1.3] },
     eyes: 1,
   },
   garrick: {
-    scale: [1.86, 0.99, 1.86], head: 2.9, neck: 1.5, weapon: [2.4, 1.35], chin: 0.4, cloth: 1.2,
+    scale: [1.86, 0.99, 1.86], head: 2.55, neck: 1.45, weapon: [1.75, 0.98], chin: 0.4, cloth: 1.2,
     bulk: { upperarm: [1.2, 1.05], lowerarm: [1.3, 1.05], hand: [1.5, 1.4], thigh: [1.2, 1], calf: [1.3, 1], foot: [1.35, 1.3], ball: [1.35, 1.3] },
     eyes: 0,
   },

@@ -30,6 +30,8 @@ export const land = {
 
 const STRIDE = { kaelen: 0.98, garrick: 1.21 };   // metres a second the walk covers as it was made, on their legs
 const BRISK = 1.9;                                // and how much quicker than that it may go before it stops looking like walking
+const WIND = 3;                                   // the most wind walking may blow through his cape and hair, in metres a second
+const go = new THREE.Vector3();
 
 export class Figure {
   constructor(kit, key) {
@@ -46,6 +48,7 @@ export class Figure {
     this.mats = [];                // what scene.js would tint or fade. Nothing does, here
     this.haze = { value: new THREE.Vector3() };
     this.veil = 1;
+    this.last = new THREE.Vector3(); // where he stood a frame ago, in metres
     this.led = 0;                  // his pace in metres a second while exchange.js walks him, instead of scene.js
     /* scene.js also swings the limbs of a voxel body from here. A figure has
        clips for that, so these are only something for it to turn */
@@ -84,6 +87,23 @@ export class Figure {
 
   step(dt) {
     this.place();
+    this.carry(dt);
     this.fighter.step(dt);
+  }
+
+  /* over the map he covers more ground than his steps do, and a cape that
+     felt all of it would stand up behind his head. Whatever is above WIND
+     moves it along with him instead */
+  carry(dt) {
+    const { cloths, root } = this.fighter;
+    go.subVectors(root.position, this.last);
+    this.last.copy(root.position);
+    const over = 1 - WIND * dt / (go.length() || 1);
+    if (this.gait !== "walk" || this.busy || over <= 0) return;
+    go.multiplyScalar(over);
+    for (const { pos, old, was } of cloths) {
+      was?.add(go);
+      for (const q of [pos, old]) for (let i = 0; i < q.length; i += 3) { q[i] += go.x; q[i + 1] += go.y; q[i + 2] += go.z; }
+    }
   }
 }

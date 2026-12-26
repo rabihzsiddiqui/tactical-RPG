@@ -41,8 +41,11 @@ const UP = new THREE.Vector3(0, 1, 0), face = new THREE.Vector3(), aim = new THR
 const qp = new THREE.Quaternion(), qh = new THREE.Quaternion(), turn = new THREE.Quaternion();
 const shape = new THREE.Matrix4(), ONE = new THREE.Vector3(1, 1, 1), spot = new THREE.Vector3(), size = new THREE.Vector3();
 
-/* the clips that carry a blade at an enemy; see whet() */
-const BLOWS = ["Sword_Regular_A", "Sword_Regular_C", "Dash_Cut", "Sword_Attack", "Sword_Block"];
+/* the clips that carry a blade at an enemy; see whet(). Not Dash_Cut, the
+   level slice: that one goes all the way round him with the edge in front
+   from windup to finish, and turned to the enemy before and after the cut,
+   the blade bent the wrong way */
+const BLOWS = ["Sword_Regular_A", "Sword_Regular_C", "Sword_Attack", "Sword_Block"];
 
 /* the same angle as a, by whole turns, as close as it comes to b */
 const near = (a, b) => a - Math.round((a - b) / (Math.PI * 2)) * Math.PI * 2;

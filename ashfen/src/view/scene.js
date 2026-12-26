@@ -616,7 +616,7 @@ export function mountScene({ mount, menuRef, forecastRef, g, camRef, setCam, set
        the camera turned. Hidden during a cut-in, where the battle HUD
        shows the same numbers, and back the moment the camera lets go. */
     const bar = u.view.hpBar.group;
-    bar.visible = (!g.cutIn || g.cutIn.closing) && u.view.veil > 0.5 && (!look || director.mix < 0.15);
+    bar.visible = (!g.cutIn || g.cutIn.closing) && u.view.veil > 0.5;
     bar.position.set(root.position.x, lvlH(u.x, u.y) + 0.12, root.position.z);
     bar.quaternion.copy(camera.quaternion);
     bar.translateY(-0.34);
@@ -770,6 +770,11 @@ export function mountScene({ mount, menuRef, forecastRef, g, camRef, setCam, set
     if (u.view.veil < 1) u.view.readyRing.visible = false;
   }
 
+  /* the unit auto battle is playing right now. Nothing is selected then, so
+     it needs its own word for "this one is on its way": without it the blue
+     ring stayed lit under the unit through its walk and into the cut-in */
+  let autoId = null;
+
   /* replaces the per-unit dim (acted) / restore (fresh turn) and the blue
      "hasn't acted yet" ring, both driven off the same acted flag */
   function syncUnitVisuals() {
@@ -777,7 +782,7 @@ export function mountScene({ mount, menuRef, forecastRef, g, camRef, setCam, set
       if (u.hp <= 0) continue;
       applyUnitAlpha(u);
 
-      const isSelected = g.sel && g.sel.id === u.id;
+      const isSelected = u.id === (g.sel ? g.sel.id : autoId);
       u.view.readyRing.visible = g.phase === "player" && g.status === "playing"
         && u.team === "player" && !u.acted && !isSelected;
     }
@@ -1344,11 +1349,16 @@ export function mountScene({ mount, menuRef, forecastRef, g, camRef, setCam, set
   /* one unit's auto turn: walk where planAuto says, then act there */
   async function autoAct(u) {
     const plan = planAuto(u, g.units);
+    autoId = u.id;
     setReady(u);
+    syncUnitVisuals();
     tick();
     if (plan.x !== u.x || plan.y !== u.y) {
       const path = routeTo(moveField(u, g.units), u.x, u.y, plan.x, plan.y);
-      if (path.length) await applyResolve(resolveMove(coreState(), u.id, path));
+      if (path.length) {
+        if (look && director.enabled && plan.kind === "attack") leave = look.leave; // as in doAttack
+        await applyResolve(resolveMove(coreState(), u.id, path));
+      }
     }
     const id = u.id;
     if (plan.kind === "attack") {
@@ -1361,6 +1371,7 @@ export function mountScene({ mount, menuRef, forecastRef, g, camRef, setCam, set
     } else {
       await applyResolve(resolveWait(coreState(), id));
     }
+    autoId = null;
     finishGlue();
   }
 

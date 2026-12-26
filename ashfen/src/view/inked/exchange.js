@@ -35,7 +35,7 @@ const SHOTS = {
   low: { pos: [-2.1, 0.5, 4.1], at: [0.1, 1.3, 0], fov: 34 },
   fall: { pos: [-1.9, 1, 5.4], at: [0.4, 0.75, 0], fov: 29 },
 };
-const V = (x, y, z) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0);
+const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const { lerp, smoothstep, clamp } = THREE.MathUtils;
 const plunge = (k) => { const e = k * k * k * (k * (k * 6 - 15) + 10); return lerp(e, easeInOutQuad(k), 0.25); };   // off gently, then all at once
 
@@ -57,13 +57,13 @@ function approach(from, via, foe, begin, stride) {
     for (let t = DT, u = 0, v = begin; u < len - 1e-4 && t <= until; t += DT) {
       const down = Math.min(1, t / FALL_MS), left = (len - u) * TILE * LIFE ** plunge(down);
       const want = Math.max(SLOW, (stride * STEP + more * (1 - down)) * Math.min(1, 0.25 + left / 0.7));
-      v += (want - v) * (1 - Math.exp(-DT / (begin > 0 ? 420 : 200)));
+      v += (want - v) * (1 - Math.exp(-DT / (begin > 0 ? 300 : 200)));
       u = Math.min(len, u + (v / (TILE * LIFE ** plunge(down))) * (DT / 1000));
       gone.push(u); pace.push(v);
     }
     return { gone, pace };
   };
-  let lo = -1.5, hi = 4;
+  let lo = -4, hi = 4;
   for (let i = 0; i < 12; i++) { const more = (lo + hi) / 2; if ((len - walk(more, FALL_MS).gone.at(-1)) * TILE * LIFE > LEFT) lo = more; else hi = more; }
   const { gone, pace } = walk(lo, 9000);
   const read = (a, t) => { const i = Math.min(a.length - 1, t / DT), n = Math.floor(i); return n >= a.length - 1 ? a[a.length - 1] : lerp(a[n], a[n + 1], i - n); };
