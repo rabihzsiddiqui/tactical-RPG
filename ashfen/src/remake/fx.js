@@ -5,6 +5,7 @@
    behind things, softly, so mist does not end in a line on a pillar. */
 
 import * as THREE from "three";
+import { bearing } from "./bearing.js";
 import { seeded } from "./ornament.js";
 
 const SOFT = `
@@ -113,7 +114,7 @@ export function createFx(depth, flames, { weather = true } = {}) {
   }));
   trail.visible = false;
   let owner = null, letGo = false;
-  const was = new THREE.Quaternion(), is = new THREE.Quaternion(), axis = new THREE.Vector3(), A4 = new THREE.Matrix4();
+  const was = new THREE.Quaternion(), is = new THREE.Quaternion(), axis = new THREE.Vector3();
   /* a point t of the way from p to q, on a turn of `angle` about the axis */
   const round = (p, q, angle, t) => {
     if (angle < 0.02) return p.clone().lerp(q, t);
@@ -329,7 +330,7 @@ export function createFx(depth, flames, { weather = true } = {}) {
         for (const q of past) q.age += dt;
         // a frame in which it hardly moved would put a corner in the curve
         if (past.length > 1 && now[1].distanceTo(past[1].at[1]) < 0.02) past.shift();
-        is.setFromRotationMatrix(A4.extractRotation(owner.blade.matrixWorld));
+        bearing(owner.blade, is);
         const last = past[0];
         if (last) {
           was.invert().premultiply(is); if (was.w < 0) was.set(-was.x, -was.y, -was.z, -was.w);

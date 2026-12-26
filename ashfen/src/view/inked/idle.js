@@ -38,7 +38,8 @@ const MAP = {
     hips: (s) => [0.01 * wave(s), 0, -0.022 * dip(s, 1)],
     add: (s) => ({
       spine_01: [0.06 + 0.03 * dip(s, 1), 0, 0.02 * wave(s)], spine_02: [0.05 - 0.05 * wave(s, 1, 0.2), 0, 0], spine_03: [0.04 - 0.08 * wave(s, 1, 0.25), 0.03 * wave(s), 0],
-      upperarm_l: [0.04 * wave(s, 1, 0.3), 0, 0], upperarm_r: [0.05 * wave(s, 1, 0.3), 0, 0], neck_01: [0.05 * wave(s, 1, 0.4), 0, 0],
+      upperarm_l: [0.04 * wave(s, 1, 0.3), 0, 0], upperarm_r: [-0.35 + 0.05 * wave(s, 1, 0.3), 0.5, 0], hand_r: [0.3, 0.25, 0],      // the axe out to his side, clear of the big helm
+      neck_01: [0.05 * wave(s, 1, 0.4), 0, 0],
       thigh_l: [0, 0, -0.13], foot_l: [0, 0, 0.13], thigh_r: [0, 0, 0.13], foot_r: [0, 0, -0.13],
     }),
   },

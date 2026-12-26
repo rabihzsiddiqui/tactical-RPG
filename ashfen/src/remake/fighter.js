@@ -14,6 +14,7 @@ import { brocade, chasing, gilding, crest, scroll } from "./ornament.js";
 import { fullPlate, circlet, COLLAR } from "./fullplate.js";
 import { Hair, cap } from "./hair.js";
 import { Feet } from "./feet.js";
+import { bearing } from "./bearing.js";
 import { carve, neck } from "./face.js";
 import { harness, pauldron, warHelm, fur, shamshir, greatAxe } from "./armour.js";
 
@@ -378,8 +379,7 @@ export class Fighter {
     const h = this.bones.Head;
     this.feet.plant();
     h.matrixWorld.multiplyMatrices(h.parent.matrixWorld, h.matrix.compose(h.position, h.quaternion, ONE));
-    h.matrixWorld.decompose(spot, qh, size);
-    h.matrixWorld.compose(spot, qh, size.setScalar(this.head));
+    h.matrixWorld.compose(spot.setFromMatrixPosition(h.matrixWorld), bearing(h, qh), size.setScalar(this.head));
     this.facing.set(0, 0, 1).applyQuaternion(qh);
     for (const c of h.children) c.updateMatrixWorld(true);
   }
@@ -390,7 +390,7 @@ export class Fighter {
     if (this.lift < 0.01) return;
     const h = this.bones.Head;
     this.root.updateMatrixWorld(true);
-    h.parent.getWorldQuaternion(qp);
+    bearing(h.parent, qp);
     qh.copy(qp).multiply(h.quaternion);
     face.set(0, 0, 1).applyQuaternion(qh);
     if (this.look !== null) aim.set(Math.sin(this.look), this.chin, Math.cos(this.look)).normalize();

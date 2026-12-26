@@ -8,6 +8,7 @@
    get softer cloth than a fast one. */
 
 import * as THREE from "three";
+import { bearing } from "./bearing.js";
 
 const STEP = 1 / 90, ITER = 5, FEW = 3, DRAG = 0.962, GRAVITY = -9.8;
 const TOP = 3.2 * STEP;   // the fastest a thread may travel, metres a step: heavy cloth, not silk
@@ -41,7 +42,7 @@ export class Cloth {
        so a cape streams out behind whoever is wearing it. */
     this.blow = new THREE.Vector3(1, 0, 0);
     if (back) {
-      this.back = back.map(([bone, gap]) => ({ bone, gap: gap * scale, fwd: new THREE.Vector3(0, 0, -1).applyQuaternion(bone.getWorldQuaternion(turn).invert()), n: new THREE.Vector3(), at: new THREE.Vector3() }));
+      this.back = back.map(([bone, gap]) => ({ bone, gap: gap * scale, fwd: new THREE.Vector3(0, 0, -1).applyQuaternion(bearing(bone, turn).invert()), n: new THREE.Vector3(), at: new THREE.Vector3() }));
       this.level = new THREE.Vector3(); this.go = new THREE.Vector3();   // straight back from him, and how he is moving, a step
     }
     const n = this.rows * this.cols;
@@ -134,7 +135,7 @@ export class Cloth {
         k.at.setFromMatrixPosition(k.bone.matrixWorld);
         // the last is his neck, which turns with his head. His back does not
         if (i && i === this.back.length - 1) k.n.copy(this.back[i - 1].n);
-        else k.n.copy(k.fwd).applyQuaternion(k.bone.getWorldQuaternion(turn)).normalize();
+        else k.n.copy(k.fwd).applyQuaternion(bearing(k.bone, turn));
       });
       this.level.copy(this.back[0].n).setY(0).normalize();   // below the hips it hangs, however far he leans
     }
