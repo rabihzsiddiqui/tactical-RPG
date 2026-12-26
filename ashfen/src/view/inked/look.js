@@ -64,7 +64,7 @@ export function createLook({ renderer, scene, isEnabled }) {
   const ground = (x, y) => (inB(x, y) ? lvlH(x, y) : 0);      // how high a tile lies
   const { director, attacks } = createExchange({ fx, isEnabled, ground, onHit: (v) => { paper.sheet.uHit.value = v; } });
   const view = { w: 640, h: 420, dw: 640, dh: 420 }, middle = new THREE.Vector3(), head = new THREE.Vector3(), cast = [];
-  let time = 0;
+  let time = 0, scale = 1, slow = 0, frames = 0;
 
   /* the land as it lies now, and all that stands on it */
   const lay = () => {
@@ -111,7 +111,7 @@ export function createLook({ renderer, scene, isEnabled }) {
     },
 
     size(w, h) {
-      const dpr = Math.min(window.devicePixelRatio || 1, 2) * Math.min(1, 1600 / (w * Math.min(window.devicePixelRatio || 1, 2)));
+      const dpr = Math.min(window.devicePixelRatio || 1, 2) * Math.min(1, 1600 / (w * Math.min(window.devicePixelRatio || 1, 2))) * scale;
       Object.assign(view, { w, h, dw: Math.round(w * dpr), dh: Math.round(h * dpr) });
       renderer.setSize(view.dw, view.dh, false);
       paper.size(view.dw, view.dh);
@@ -130,10 +130,13 @@ export function createLook({ renderer, scene, isEnabled }) {
         if (dt > 0) v.step(dt); else v.place();
       }
       if (dt > 0) fx.step(dt, time);
-      paper.sheet.uHit.value = Math.max(0, paper.sheet.uHit.value - dtMs / 1000 * 2.6);
+      paper.sheet.uHit.value = Math.max(0, paper.sheet.uHit.value - Math.max(dtMs, 0) / 1000 * 2.6);
       director.between(wash.uGone.value);
       light(near, director.scene(middle), Math.exp(lerp(Math.log(26), Math.log(11), near)));
       for (const f of cast) f.fighter.hair?.draw(2 * camera.position.distanceTo(f.fighter.point("Head", head)) * Math.tan(camera.fov * Math.PI / 360) / view.dh);
+      /* draw smaller on a machine that cannot keep up, as remake/stage.js does, but not in the middle of a fall */
+      slow += dtMs;
+      if (++frames >= 50 && (mix === 0 || mix === 1)) { if (slow / frames > 24 && scale > 0.5) { scale *= 0.8; this.size(view.w, view.h); } slow = frames = 0; }
       paper.render(scene, fx.scene, camera, { dist, near, lines, time, shut: mix > 0 && mix < 1 ? SHUTTER_MS / Math.max(dtMs, 1) : 0 });
     },
 
