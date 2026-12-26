@@ -257,7 +257,7 @@ export class Hair {
     this.blow = new THREE.Vector3(0, 0, -1);
     this.gust = 0; this.gustTo = 0;   // 0 the air of the ruin, 1 a gale from below, as a critical blow gathers
     this.time = 0; this.left = 0;
-    this.tucked = false;   // his right ear bare, for his portrait: the hair over it is put away behind it
+    this.posed = false;   // for his portrait: out of the wind, and the hair over his right ear put away behind it
     this.locks = style(seed, collar, face);
     const M = N + 1, count = this.locks.length * M;
     this.bind = bone.matrixWorld.clone().invert();
@@ -375,7 +375,7 @@ export class Hair {
       for (let i = 1; i <= N; i++) {
         const j = k + i * 3, h = j - 3, u = (i / N - hold) / (1 - hold);
         if (!(u > 0)) { for (let c = j; c < j + 3; c++) pos[c] = old[c] = to[c]; continue; }
-        const bend = pow(u, 1.6) * this.size;
+        const bend = this.posed ? 0 : pow(u, 1.6) * this.size;
         const wave = sin(t * mix(1.7, 13, wild) - u * 2.6 + phase), lean = ((0.01 + 0.04 * breath + 0.016 * wave) * (1 - wild) + (0.26 + 0.04 * wave) * wild) * lee;
         const up = ((0.008 * breath + 0.006 * wave) * (1 - wild) + (0.13 + 0.04 * wave) * wild) * lee, aside = mix(0.016, 0.025, wild) * mix(0.06, 1, lee) * sin(t * mix(1.1, 9, wild) + phase * 1.7);
         const pull = mix(0.42, 0.05, pow(u, 0.7));
@@ -431,7 +431,7 @@ export class Hair {
         a.set(pos[j] - out.x, pos[j + 1] - out.y, pos[j + 2] - out.z).normalize();
         n.copy(a).addScaledVector(along, -a.dot(along)).normalize().applyAxisAngle(along, l.twist * i / N);
         across.crossVectors(along, n);
-        const w = this.tucked && l.ear ? 0 : max(l.wide * wide * this.taper[i] * this.size, pixel * 0.8);
+        const w = this.posed && l.ear ? 0 : max(l.wide * wide * this.taper[i] * this.size, pixel * 0.8);
         for (let q = 0; q <= ACROSS; q += cols, v++) {
           const s = (q / ACROSS) * 2 - 1, hump = (1 - s * s) * w * 0.32;
           P.array[v * 3] = pos[j] + across.x * s * w + n.x * hump; P.array[v * 3 + 1] = pos[j + 1] + across.y * s * w + n.y * hump; P.array[v * 3 + 2] = pos[j + 2] + across.z * s * w + n.z * hump;

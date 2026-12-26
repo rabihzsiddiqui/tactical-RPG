@@ -57,12 +57,12 @@ export async function loadLook(units, onProgress = () => {}) {
 const TINT = { move: [0x2f5cae, 0.5], attack: [0xa02430, 0.5], heal: [0x3f8456, 0.5], threat: [0x7c2038, 0.4] };
 /* how each one sits for the picture on his panel. turn: which way he stands,
    from facing us, radians. look: which way he looks, if that is another; then
-   chin is how high, and wind what moves his hair. from and at: where the lens
-   is from his head, across and toward us, and what it is pointed at, across
-   and up. Kaelen is seen in profile, half turned from us */
+   chin is how high. from: where the lens is from his head, across, up and
+   toward us. at: what it is pointed at, across and up. Kaelen has his back
+   half to us and looks along the picture, his eyes very slightly down */
 const PORTRAIT = {
-  kaelen: { turn: 2.1, look: 1.62, chin: -0.04, wind: 0.25, from: [-0.02, 1.34], at: [-0.02, 0.055] },
-  garrick: { turn: 0.62, from: [0.1, 1.6], at: [0.02, 0.1] },
+  kaelen: { turn: 2.9, look: 1.6, chin: -0.15, from: [0, 0.02, 1.25], at: [0, 0.035] },
+  garrick: { turn: 0.62, from: [0.1, 0.09, 1.6], at: [0.02, 0.1] },
 };
 const PACE = 2.9;             // tiles a second over the map. His steps do not keep up with that, see walk() in figure.js
 const SHUTTER_MS = 80;        // how long the shutter is open while the camera falls
@@ -168,19 +168,16 @@ export function createLook({ renderer, scene, isEnabled }) {
         const v = u.view, f = v.fighter, side = u.team === "player" ? 1 : -1, P = PORTRAIT[u.lord ? "kaelen" : "garrick"];
         for (const o of cast) o.group.visible = o === v;
         v.grow(1); f.root.position.set(0, 0, 0); f.root.rotation.y = P.turn * side; f.lift = 1;
-        if (P.look) {
-          f.look = P.look * side; f.chin = P.chin;               // on the map and in a fight he looks out from under his brows. Here he looks across at whoever the panel is about
-          f.hair.tucked = true; f.hair.gust = f.hair.gustTo = P.wind;
-        }
+        if (P.look) { f.look = P.look * side; f.chin = P.chin; f.hair.posed = true; }
         f.settle(); for (let i = 0; i < 40; i++) f.step(1 / 60);      // until he has turned his head and his hair has come to rest
         f.point("Head", head);
-        lens.position.set(head.x + P.from[0] * side, head.y + 0.09, head.z + P.from[1]); lens.lookAt(head.x + P.at[0] * side, head.y + P.at[1], head.z); lens.updateMatrixWorld();
+        lens.position.set(head.x + P.from[0] * side, head.y + P.from[1], head.z + P.from[2]); lens.lookAt(head.x + P.at[0] * side, head.y + P.at[1], head.z); lens.updateMatrixWorld();
         wall.material.color.set(u.team === "player" ? 0x1c2436 : 0x361a20); wall.position.copy(head);
         light(1, { mid: head.clone().setY(head.y - 1.5), yaw: 0 }, 3);
         f.hair?.draw(2 * lens.position.distanceTo(head) * Math.tan(lens.fov * Math.PI / 360) / px);
         paper.render(scene, null, lens, { dist: lens.position.distanceTo(head), near: 1, plain: true });
         keepPortrait(u, renderer.domElement.toDataURL("image/jpeg", 0.92));
-        f.look = null; if (f.hair) { f.hair.tucked = false; f.hair.gust = f.hair.gustTo = 0; }
+        f.look = null; if (f.hair) f.hair.posed = false;
         v.reset();
       }
       wall.removeFromParent(); wall.geometry.dispose(); wall.material.dispose();
