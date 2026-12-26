@@ -178,7 +178,7 @@ export function createDuel(stage, onChange, rng = Math.random) {
     const shot = ([x, y, z], [ax, ay], fov, roll) => ({ pos: [h.x + s * x, h.y + y, h.z + z], at: [h.x + s * ax, h.y + ay, h.z], fov, roll: roll * s });
     A.gather(); A.step(0);
     A.point("Head", h);
-    playCritCharge();
+    playCritCharge(RISE);
     quiet = true; emit();
     stage.cut(shot([1.5, -0.2, 1.3], [0.08, -0.08], 31, -0.1));
     stage.move(shot([1.4, -0.12, 1.2], [0.08, -0.03], 27, -0.07), RISE * 1000);

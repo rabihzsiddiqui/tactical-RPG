@@ -13,7 +13,9 @@
 
 import * as THREE from "three";
 import { CX, CZ } from "../../core/map.js";
-import { tween, easeInOutQuad } from "../anim.js";
+import { RISE } from "../../remake/fighter.js";
+import { tween, easeInOutQuad, AFTER_BLOW_MS, AFTER_CRIT_MS } from "../anim.js";
+import { playCritCharge } from "../audio.js";
 import { LIFE, TILE, land } from "./figure.js";
 import { strike } from "./moves.js";
 
@@ -77,7 +79,7 @@ function approach(from, via, foe, begin, stride) {
 
 export function createExchange({ fx, isEnabled, ground, onHit }) {
   const shot = { pos: V(0, 5, 10), at: V(0, 0, 0), fov: 30, roll: 0 };
-  let mix = 0, up = 0, shake = 0, time = 0, cutId = 0, pair = null, struck = new Set();
+  let mix = 0, up = 0, shake = 0, time = 0, cutId = 0, pair = null, struck = new Set(), coming = [];
   const target = V(0, 0, 0), jolt = V(0, 0, 0), spot = V(0, 0, 0);
 
   const move = (s, ms, ease = easeInOutQuad) => {
@@ -160,6 +162,7 @@ export function createExchange({ fx, isEnabled, ground, onHit }) {
         if (f >= 1 && !landed) { landed = true; shake = Math.max(shake, 0.45); move(framed("wide", way), Math.max(300, last) + SETTLE_MS * 0.6); }
       });
       mix = 1; build(1); A.led = 0;
+      if (coming[0]?.crit) playCritCharge(SETTLE_MS / 1000 + RISE);
       await tween(SETTLE_MS, () => {});
     },
     async flyOut() {
@@ -215,13 +218,15 @@ export function createExchange({ fx, isEnabled, ground, onHit }) {
   return {
     director, cam,
     attacks: {
-      begin() { struck = new Set(); },
+      /* blows: the events of the exchange, in order */
+      begin(blows) { struck = new Set(); coming = blows.filter((e) => e.type === "strike"); },
       async play(src, tgt, { hit, crit, dead, onImpact }) {
         const again = struck.has(src.id);
         struck.add(src.id);
+        coming = coming.slice(1);
         const both = [src.view, tgt.view];
         for (const v of both) v.detail(true);       // with the cinematics off it is fought up on the map
-        await strike({ fx, cam }, src.view, tgt.view, { hit, crit, dead, again, onImpact });
+        await strike({ fx, cam }, src.view, tgt.view, { hit, crit, dead, again, next: coming[0]?.crit ? (crit ? AFTER_CRIT_MS : AFTER_BLOW_MS) / 1000 : null, onImpact });
         if (!pair) for (const v of both) v.detail(false);
       },
     },

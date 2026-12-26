@@ -105,7 +105,8 @@ const SFX_FILES = {
 /* the close-up on the face before a critical, which only the inked style
    has (/?duel and /remake.html), so the original game never fetches these.
    Two files and not one, so that the strike goes off with the bolt even if
-   the picture runs late. tools/lightning.js makes both. */
+   the picture runs late. Both are mixed from recordings, see CREDITS.md in
+   public/remake, and cut to the timing of closeUp() in inked/moves.js. */
 const CRIT_FILES = {
   critCharge: "/audio/Crit Charge.wav",
   critLightning: "/audio/Crit Lightning.wav",
@@ -209,7 +210,22 @@ export const playMenu = () => playSfx("menu");
 export const playDrag = () => playSfx("drag");
 export const playZoomIn = () => playSfx("zoomIn");
 export const playDefeat = () => playSfx("defeat");
-export const playCritCharge = () => playSfx("critCharge");
+/* the buildup to that strike, which falls `lead` seconds from now. The file
+   ends on it, so this starts as far in as it has to. A fight that sees a
+   critical coming can start it before the close-up does: the close-up asks
+   for it again, and that does nothing while it is still building. */
+let chargedAt = 0;
+export function playCritCharge(lead) {
+  const buf = sfxBuffers.critCharge;
+  if (!ctx || !buf || ctx.currentTime < chargedAt) return;
+  chargedAt = ctx.currentTime + lead;
+  const src = ctx.createBufferSource(), swell = ctx.createGain();
+  src.buffer = buf;
+  swell.gain.setValueAtTime(0, ctx.currentTime);
+  swell.gain.linearRampToValueAtTime(1, ctx.currentTime + 0.05);
+  src.connect(swell).connect(sfxGain);
+  src.start(ctx.currentTime + Math.max(0, lead - buf.duration), Math.max(0, buf.duration - lead));
+}
 export const playCritLightning = () => playSfx("critLightning");
 
 /* the pause menu's volume sliders, both taking 0 to 1. Safe to call before

@@ -1,6 +1,6 @@
 # Models and animation in this folder
 
-Everything here is by [Quaternius](https://quaternius.com), released under
+Everything in this folder is by [Quaternius](https://quaternius.com), released under
 [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). It is free for
 any use, commercial included, and no credit is required. It is given anyway.
 
@@ -20,3 +20,14 @@ were shrunk and saved as WebP, and the meshes were compressed with meshopt.
 Faces, armour, weapons, hair, capes, ornament, the keep, the sky and every effect are drawn
 by the code in `src/remake`. No pictures or models from any other game or artist
 are used.
+
+## The sound of a critical
+
+`public/audio/Crit Charge.wav` and `public/audio/Crit Lightning.wav` are mixed
+from recordings that are all [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)
+too: roars, thunder, a whip, a drum, a slam and an electric arc by authors on
+[OpenGameArt](https://opengameart.org), and fireworks by
+[Freesound](https://freesound.org) authors through the
+[FSD50K](https://zenodo.org/records/4060432) dataset. They were fetched from the
+npm package `game-sound-effects` 0.2, which collects them. They were slowed
+down, layered and cut to the timing of the close-up.
