@@ -38,7 +38,7 @@ export async function loadWardrobe(onProgress = () => {}) {
   return kit;
 }
 
-const UP = new THREE.Vector3(0, 1, 0), face = new THREE.Vector3(), aim = new THREE.Vector3(), still = new THREE.Quaternion();
+const UP = new THREE.Vector3(0, 1, 0), AHEAD = new THREE.Vector3(1, 0, 0), face = new THREE.Vector3(), aim = new THREE.Vector3(), still = new THREE.Quaternion();
 const qp = new THREE.Quaternion(), qh = new THREE.Quaternion(), turn = new THREE.Quaternion();
 const shape = new THREE.Matrix4(), ONE = new THREE.Vector3(1, 1, 1), spot = new THREE.Vector3(), size = new THREE.Vector3();
 
@@ -151,6 +151,7 @@ export class Fighter {
     this.chin = W.chin ?? 0;
     this.look = null;                // a way to look other than where he is turned, radians
     this.bow = this.bowTo = 0;       // and how much lower than usual he then holds it
+    this.pitch = 0;                  // how far he bends forward out of the clip, for a blow at someone who stands lower. Back, if it is below 0
     this.pose = { on: 0 };           // where his arms go instead of where the clip has them; see hold()
     this.held = []; this.went = new Map();
     this.run = null;                 // the blow that is running on; see follow()
@@ -365,6 +366,7 @@ export class Fighter {
     this.bow += (this.bowTo - this.bow) * Math.min(1, dt * 26);
     this.gaze();
     this.carry(dt);
+    if (this.pitch) for (const n of ["spine_01", "spine_03"]) this.bend(this.bones[n], AHEAD, this.pitch / 2);
     this.hold();
     this.poise();
     if (this.now.getClip() !== this.clips[this.restless]) this.swing(dt);

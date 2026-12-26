@@ -1,6 +1,7 @@
 /* Ashfen Pass for the inked look: the same map from core/map.js, tile for
    tile and height for height, built again out of rock, turf and conifers,
-   with some country round it to stand in. What lies north of it is in
+   with some country round it to stand in. How the ground goes from one
+   height to the next is in relief.js. What lies north of it all is in
    skyline.js, and the keep and the night over it all are in night.js.
 
    Everything here is in tiles, centred like the board scene.js knows, in a
@@ -13,40 +14,48 @@ import { MW, MH, CX, CZ, cell, inB } from "../../core/map.js";
 import { INK_LAYER } from "../../remake/fighter.js";
 import { seeded } from "../../remake/ornament.js";
 import { gouache } from "./gouache.js";
+import { BED, LEDGE, RIVER, STEPS, TREAD, earth, paved, wet } from "./relief.js";
 import { dye, join, place } from "./shapes.js";
 import { brink, buildSkyline } from "./skyline.js";
 
-const WATER = -0.1, BED = -0.35, FAR = 34;     // how far the country goes on past the map
-const RIVER = 4;                               // the row it runs along, in and out of the map
+const WATER = -0.1, FAR = 34;                  // how far the country goes on past the map
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const { lerp } = THREE.MathUtils;
 
 const PAINT = {
   rock: [0x8d8494, 0x7b7284], earth: [0x7d6a58, 0x6b5a50], pine: [0x3d5650, 0x486258, 0x33494a], trunk: 0x5a463f,
-  leaf: [0x5b6f4a, 0x6c7f52, 0x4c6148], stone: [0xaaa1ab, 0x978d9b], wood: [0x8b6d52, 0x745a49], banner: 0x7a2a34, gold: 0xb9924a,
+  leaf: [0x5b6f4a, 0x6c7f52, 0x4c6148], stone: [0xaaa1ab, 0x978d9b], step: [0x8d8490, 0x817887, 0x989099], wood: [0x8b6d52, 0x745a49], banner: 0x7a2a34, gold: 0xb9924a,
 };
 
-/* a soft random push for a point of a rock face, the same for every point
+/* a soft random push for a point of a river's bank, the same for every point
    at the same place, so that neighbouring faces stay joined */
-function wander(x, y, z, by) {
-  const s = (a, b, c) => Math.sin(x * a + y * b + z * c);
-  return [by * (0.6 * s(9.1, 5.3, 2.7) + 0.4 * s(21.7, -13.1, 17.3)), by * (0.6 * s(3.1, 7.9, 8.3) + 0.4 * s(-18.3, 11.7, 23.9))];
+function wander(x, z, by) {
+  const s = (a, c) => Math.sin(x * a + z * c);
+  return [by * (0.6 * s(9.1, 2.7) + 0.4 * s(21.7, 17.3)), by * (0.6 * s(3.1, 8.3) + 0.4 * s(-18.3, 23.9))];
 }
 
 /* ---- the lie of the land ---- */
 
-const level = (x, y) => (inB(x, y) ? (cell(x, y).water ? BED : cell(x, y).h) : y === RIVER ? BED : 0);
-
-/* the tops of the tiles, cut fine enough for their edges to wander */
+/* the tops of the tiles, cut fine enough for a slope to be round and for a
+   river's bank to wander, and the feet of the hills that reach over the
+   edge of the map. relief.js has the heights */
+const FINE = 10;
 function tops() {
-  const N = 5, pos = [], idx = [];
-  for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) {
-    const h = level(x, y), base = pos.length / 3;
+  const pos = [], idx = [];
+  for (let y = -1; y <= MH; y++) for (let x = -1; x <= MW; x++) {
+    let rough = false;
+    for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) rough ||= earth(x + a - CX, y + b - CZ) !== earth(x - CX, y - CZ);
+    if (!rough && !inB(x, y)) continue;
+    const N = rough ? FINE : 1, base = pos.length / 3;
     for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) {
-      const X = x - CX - 0.5 + i / N, Z = y - CZ - 0.5 + j / N, [a, b] = edge(X, Z) ? wander(X, h, Z, 0.035) : [0, 0];
-      pos.push(X + a, h, Z + b);
+      const X = x - CX - 0.5 + i / N, Z = y - CZ - 0.5 + j / N, [a, b] = bank(X, Z) ? wander(X, Z, 0.035) : [0, 0];
+      pos.push(X + a, within(x, y, X, Z), Z + b);
     }
-    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const a = base + j * (N + 1) + i, b = a + N + 1; idx.push(a, b, a + 1, a + 1, b, b + 1); }
+    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+      const a = base + j * (N + 1) + i, b = a + N + 1;
+      if (!inB(x, y) && [a, b, a + 1, b + 1].every((k) => Math.abs(pos[k * 3 + 1]) < 1e-3)) continue;      // the country lies there already
+      idx.push(a, b, a + 1, a + 1, b, b + 1);
+    }
   }
   // and the country round the map, with the river's channel left open in it
   const lay = (x0, x1, z0, z1) => { const b = pos.length / 3; pos.push(x0, 0, z0, x0, 0, z1, x1, 0, z0, x1, 0, z1); idx.push(b, b + 1, b + 2, b + 2, b + 1, b + 3); };
@@ -62,43 +71,72 @@ function tops() {
   return g;
 }
 
-/* whether a point lies on the line between two tiles of different heights */
-function edge(X, Z) {
-  const x = X + CX + 0.5, y = Z + CZ + 0.5, hs = new Set();
-  for (const a of [-0.01, 0.01]) for (const b of [-0.01, 0.01]) hs.add(level(Math.floor(x + a), Math.floor(y + b)));
-  return hs.size > 1;
+/* the height of a point of one tile, its edges included, where the next one may be the river */
+const within = (x, y, X, Z) => earth(THREE.MathUtils.clamp(X, x - CX - 0.4999, x - CX + 0.4999), THREE.MathUtils.clamp(Z, y - CZ - 0.4999, y - CZ + 0.4999));
+
+/* whether a point lies on the line between the river and its bank */
+function bank(X, Z) {
+  const x = X + CX + 0.5, y = Z + CZ + 0.5, is = new Set();
+  for (const a of [-0.01, 0.01]) for (const b of [-0.01, 0.01]) is.add(wet(Math.floor(x + a), Math.floor(y + b)));
+  return is.size > 1;
 }
 
-/* the faces between them: rock under the hills, earth along the river. Each
+/* the banks: earth, and rock where a hill comes down to the water. Each
    swells toward its foot, and is broken into uneven courses */
-function walls() {
-  const N = 5, pos = [], col = [], idx = [], c = new THREE.Color();
-  const face = (x0, z0, x1, z1, hi, lo, out) => {
-    const M = Math.max(2, Math.round((hi - lo) / 0.12)), base = pos.length / 3, shades = lo < -0.2 ? PAINT.earth : PAINT.rock;
+function banks() {
+  const pos = [], col = [], idx = [], c = new THREE.Color();
+  const face = (x0, z0, x1, z1, high, out) => {
+    const M = 5, N = FINE, base = pos.length / 3;
     for (let j = 0; j <= M; j++) for (let i = 0; i <= N; i++) {
-      const u = i / N, v = j / M, X = lerp(x0, x1, u), Z = lerp(z0, z1, u), y = lerp(hi, lo, v), bulge = i % N ? (0.05 + 0.03 * Math.sin(X * 17 + Z * 13 + j * 2.4)) * v : 0;     // none at the corners, where two faces meet
-      const [a, b] = wander(X, hi, Z, 0.035);
+      const u = i / N, v = j / M, X = lerp(x0, x1, u), Z = lerp(z0, z1, u), hi = high(X, Z), y = lerp(hi, BED, v), bulge = i % N ? (0.05 + 0.03 * Math.sin(X * 17 + Z * 13 + j * 2.4)) * v : 0;     // none at the corners, where two faces meet
+      const [a, b] = wander(X, Z, 0.035);
       pos.push(X + a + out[0] * bulge, y, Z + b + out[1] * bulge);
-      c.set(shades[(i + j) % 2]).toArray(col, col.length);
+      c.set((hi > 0.1 ? PAINT.rock : PAINT.earth)[((i >> 1) + j) % 2]).toArray(col, col.length);
     }
     for (let j = 0; j < M; j++) for (let i = 0; i < N; i++) { const a = base + j * (N + 1) + i, b = a + N + 1; idx.push(a, b, a + 1, a + 1, b, b + 1); }
   };
   for (let y = -1; y <= MH; y++) for (let x = -1; x <= MW; x++) {
-    const h = level(x, y), X = x - CX, Z = y - CZ;
-    if (level(x + 1, y) < h) face(X + 0.5, Z + 0.5, X + 0.5, Z - 0.5, h, level(x + 1, y), [1, 0]);
-    if (level(x - 1, y) < h) face(X - 0.5, Z - 0.5, X - 0.5, Z + 0.5, h, level(x - 1, y), [-1, 0]);
-    if (level(x, y + 1) < h) face(X - 0.5, Z + 0.5, X + 0.5, Z + 0.5, h, level(x, y + 1), [0, 1]);
-    if (level(x, y - 1) < h) face(X + 0.5, Z - 0.5, X - 0.5, Z - 0.5, h, level(x, y - 1), [0, -1]);
+    if (wet(x, y)) continue;
+    const X = x - CX, Z = y - CZ, high = (a, b) => within(x, y, a, b);
+    if (wet(x + 1, y)) face(X + 0.5, Z + 0.5, X + 0.5, Z - 0.5, high, [1, 0]);
+    if (wet(x - 1, y)) face(X - 0.5, Z - 0.5, X - 0.5, Z + 0.5, high, [-1, 0]);
+    if (wet(x, y + 1)) face(X - 0.5, Z + 0.5, X + 0.5, Z + 0.5, high, [0, 1]);
+    if (wet(x, y - 1)) face(X + 0.5, Z - 0.5, X - 0.5, Z - 0.5, high, [0, -1]);
   }
-  const r0 = RIVER - CZ - 0.5, W = MW / 2 + 1;
-  for (const [a, b] of [[-W - FAR, -W], [W, W + FAR]]) { face(a, r0, b, r0, 0, BED, [0, 1]); face(b, r0 + 1, a, r0 + 1, 0, BED, [0, -1]); }
+  const r0 = RIVER - CZ - 0.5, W = MW / 2 + 1, flat = () => 0;
+  for (const [a, b] of [[-W - FAR, -W], [W, W + FAR]]) { face(a, r0, b, r0, flat, [0, 1]); face(b, r0 + 1, a, r0 + 1, flat, [0, -1]); }
   const g = new THREE.BufferGeometry();
   g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
   g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
   g.setIndex(idx);
-  const flat = g.toNonIndexed();
-  flat.computeVertexNormals();
-  return flat;
+  const flatFaced = g.toNonIndexed();
+  flatFaced.computeVertexNormals();
+  return flatFaced;
+}
+
+/* the steps round the paved floor, course after course of worn blocks. Where
+   the floor turns a corner they turn it too */
+function steps() {
+  const rnd = seeded(23), pos = [], shades = [], TOP = 0.6, high = (TOP - 0.3) / STEPS;
+  const quad = (a, b, c, d, shade) => { pos.push(...a, ...b, ...c, ...c, ...b, ...d); for (let i = 0; i < 6; i++) shades.push(shade); };
+  for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) for (const [nx, ny] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+    if (!paved(x, y) || paved(x + nx, y + ny)) continue;
+    // along the edge, to his left as one comes down it. At each end the course is cut to meet the next, however that turns
+    const tx = ny, ty = -nx, end = (s) => (paved(x + s * tx, y + s * ty) ? (paved(x + s * tx + nx, y + s * ty + ny) ? -1 : 0) : 1), ends = [end(-1), end(1)];
+    const at = (u, out, h) => { const along = lerp(-0.5 - ends[0] * out, 0.5 + ends[1] * out, u); return [x - CX + nx * (0.5 + out) + tx * along, h, y - CZ + ny * (0.5 + out) + ty * along]; };
+    for (let k = 0; k < STEPS; k++) {
+      const inner = k ? LEDGE + TREAD * (k - 1) : 0, outer = LEDGE + TREAD * k, h = TOP - high * k, n = 5, cuts = [0, ...Array.from({ length: n - 1 }, (_, i) => (i + 1 + (rnd() - 0.5) * 0.6) / n), 1];
+      for (let i = 0; i < n; i++) {
+        const [a, b] = [cuts[i], cuts[i + 1]], shade = PAINT.step[Math.floor(rnd() * 3)];
+        quad(at(a, inner, h), at(a, outer, h), at(b, inner, h), at(b, outer, h), shade);
+        quad(at(a, outer, h), at(a, outer, h - high - (k === STEPS - 1 ? 0.05 : 0)), at(b, outer, h), at(b, outer, h - high - (k === STEPS - 1 ? 0.05 : 0)), shade);
+      }
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  g.computeVertexNormals();
+  return dye(g, (i) => shades[i]);
 }
 
 /* ---- what stands on it ---- */
@@ -172,7 +210,7 @@ function bridge(rnd, w) {
 
 export function buildBoard() {
   const board = new THREE.Group(), rnd = seeded(41);
-  const paint = { ground: gouache("ground"), wall: gouache("wall"), prop: gouache("prop", { stands: true }), leaf: gouache("prop", { side: THREE.DoubleSide, stands: true, sway: true }), water: gouache("water") };
+  const paint = { ground: gouache("ground"), wall: gouache("wall"), prop: gouache("prop", { stands: true }), leaf: gouache("prop", { side: THREE.DoubleSide, stands: true, sway: true }), water: gouache("water"), step: gouache("prop") };
   const add = (geo, mat, { cast = true, ink = true } = {}) => {
     const m = new THREE.Mesh(geo, mat);
     m.castShadow = cast; m.receiveShadow = true;
@@ -180,8 +218,9 @@ export function buildBoard() {
     board.add(m);
     return m;
   };
-  add(tops(), paint.ground);
-  add(walls(), paint.wall);
+  /* the ground keeps its height while the rest of the land grows, see land in figure.js */
+  const lie = [add(tops(), paint.ground), add(banks(), paint.wall), add(steps(), paint.step)];
+  board.userData.level = (s) => { for (const m of lie) m.scale.y = 1 / s; water.position.y = WATER / s; };
 
   const water = add(place(new THREE.PlaneGeometry(MW + FAR * 2, 1), { at: [0, WATER, RIVER - CZ], turn: [-Math.PI / 2, 0, 0] }), paint.water, { cast: false });
   water.renderOrder = -1;
@@ -197,7 +236,7 @@ export function buildBoard() {
   /* fallen rock at the foot of the hills, and round the map a scatter of
      rock and trees, thicker with distance, so that it does not end at a line */
   const loose = [], woods = new THREE.Group();
-  for (const [x, y] of [[3.62, 1.1], [8.42, 2.35], [4.4, 3.45], [7.55, 3.4], [3.6, 0.35], [8.45, 0.7]]) for (let k = 0; k < 3; k++) loose.push(place(rock(rnd, 0.05 + rnd() * 0.07), { at: [x - CX + (rnd() - 0.5) * 0.35, 0.01, y - CZ + (rnd() - 0.5) * 0.35], turn: [0, rnd() * 6, 0] }));
+  for (const [x, y] of [[3.2, 1.1], [8.78, 2.35], [4.2, 3.4], [7.8, 3.4], [3.2, 0.35], [7.85, 0.1]]) for (let k = 0; k < 3; k++) loose.push(place(rock(rnd, 0.05 + rnd() * 0.07), { at: [x - CX + (rnd() - 0.5) * 0.35, 0.01, y - CZ + (rnd() - 0.5) * 0.35], turn: [0, rnd() * 6, 0] }));
   const kinds = [0, 1, 2].map((i) => conifer(rnd, 1.5 + i * 0.28)), spots = [[], [], []];
   for (let k = 0; k < 900; k++) {
     const a = rnd() * 6.283, r = 1 + 30 * rnd() ** 1.25, w = MW / 2 + r, h = MH / 2 + r, q = Math.max(Math.abs(Math.cos(a)), Math.abs(Math.sin(a)));

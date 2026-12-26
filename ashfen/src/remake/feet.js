@@ -73,6 +73,7 @@ export class Feet {
     this.stood = V(0, 0, 0);   // and where they are in his stance, from his root
     this.tilted = false; this.held = Q();
     this.arms = [[weapon, ends(weapon, blade)], [blade, ends(blade)]];   // the hilt, or the haft, and then the blade
+    this.under = null;   // how high the ground lies at (x, z), for a figure on uneven ground. Null where it is level with his root
     this.stand = null;   // how far the clips have to be raised for this figure to stand on the floor. Until level() finds out, plant() leaves him as he was made
     this.legs = ["l", "r"].map((s) => {
       const joints = JOINTS.map((n) => bones[`${n}_${s}`]), [, , foot, ball] = joints;
@@ -90,7 +91,9 @@ export class Feet {
   get floor() { return this.rig.parent.position.y; }
   /* the height of the lowest of some points on a bone, off the floor */
   low(bone, points) { let y = Infinity; for (const p of points) y = Math.min(y, t.copy(p).applyMatrix4(bone.matrixWorld).y); return y - this.floor; }
-  lowest() { return Math.min(...this.legs.map(({ joints, heel, toes }) => Math.min(this.low(joints[2], heel), this.low(joints[3], toes)))); }
+  /* and of a boot's, off whatever is under each of them */
+  clear(bone, points) { if (!this.under) return this.low(bone, points); let y = Infinity; for (const p of points) { t.copy(p).applyMatrix4(bone.matrixWorld); y = Math.min(y, t.y - this.under(t.x, t.z)); } return y; }
+  lowest() { return Math.min(...this.legs.map(({ joints, heel, toes }) => Math.min(this.clear(joints[2], heel), this.clear(joints[3], toes)))); }
 
   /* takes the pose he is in, his stance, as standing on the floor */
   level() {
@@ -221,13 +224,13 @@ export class Feet {
   /* lifts a foot out of the floor */
   bend(l) {
     const { joints, heel, toes, turns, at } = l, [, , foot, ball] = joints, { rig } = this;
-    let lift = Math.max(0, -this.low(foot, heel)), flex = 0;
-    if (!lift && this.low(ball, toes) >= 0) return false;
+    let lift = Math.max(0, -this.clear(foot, heel)), flex = 0;
+    if (!lift && this.clear(ball, toes) >= 0) return false;
 
     this.read(l);
 
     // the toes first, as far as they go, and the leg takes up what is left
-    const tall = rig.scale.y, floor = (this.floor - rig.matrixWorld.elements[13] - lift) / tall;
+    const tall = rig.scale.y, ground = this.under ? Math.max(...toes.map((p) => { t.copy(p).applyMatrix4(ball.matrixWorld); return this.under(t.x, t.z); })) : this.floor, floor = (ground - rig.matrixWorld.elements[13] - lift) / tall;
     side.copy(l.across).applyQuaternion(turns[3]);
     const clear = (by) => { turn.setFromAxisAngle(side, by).multiply(turns[3]); let y = Infinity; for (const p of toes) y = Math.min(y, t.copy(p).applyQuaternion(turn).y); return y + at[3].y - floor; };
     if (clear(0) < 0) {

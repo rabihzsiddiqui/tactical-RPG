@@ -240,7 +240,7 @@ export function createPaper(renderer) {
       let out = rtInk;
       if (shut > 0 && then.moving) {
         su.uBack.value.copy(now).invert(); su.uThen.value.copy(then.view); su.uShut.value = shut;
-        su.uAt.value.copy(land.at).multiplyScalar(TILE); su.uGrown.value = then.s / land.s;
+        su.uAt.value.copy(land.at).multiplyScalar(TILE).setY(0); su.uGrown.value = then.s / land.s;
         draw(smear, out = rtSmear);
       }
       then.view.copy(now); then.s = land.s; then.moving = shut > 0;

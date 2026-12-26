@@ -83,6 +83,7 @@ export class Proportions {
     this.soles = feet.legs.map((l) => ({ heel: l.heel.map((p) => p.clone()), toes: l.toes.map((p) => p.clone()) }));
     this.features = C.eyes ? this.warp() : [];
     this.k = 1;
+    this.tilt = 0;                 // how much higher than usual he looks in a fight, at someone who stands above him
     this.idle = new Idle(fighter);
     fighter.mixer.stopAllAction(); fighter.now = null; fighter.idle(0); fighter.mixer.update(0.4);
     this.stops = STOPS.map((k) => this.measure(k));
@@ -130,7 +131,7 @@ export class Proportions {
   /* on the map he looks up at us when he is turned to us, and straight ahead
      when he is not, or he would look over the head of whoever is beside him */
   regard(yaw) {
-    this.f.chin = lerp(this.chibi.chin * smoothstep(Math.cos(yaw), 0.4, 0.95), this.real.chin, this.k);
+    this.f.chin = lerp(this.chibi.chin * smoothstep(Math.cos(yaw), 0.4, 0.95), this.real.chin + this.tilt, this.k);
   }
 
   shape(k) {

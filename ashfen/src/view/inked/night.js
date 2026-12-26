@@ -21,7 +21,9 @@ const { lerp, smoothstep } = THREE.MathUtils;
 const KEEP = { x: 6, y: 1 };                 // Garrick's tile
 const REAL = TILE * LIFE;                    // metres to a tile once the land is at its true size
 const HOME = 1.53;                           // where Garrick stands in the hall, along its length, as in the first duel
-const WEST = -7.4;                           // how far along the west end the bays there are shifted
+const WEST = -9.15;                          // how far along the west end the bays there are shifted
+const DOOR = 1.4;                            // the middle of the bay that is left open as a doorway, on the way up to Garrick from the north
+const WIDE = 1.15;                           // and half its width
 const LOW = 0.62;                            // how tall the ruin is on the map, against what it should be, so as not to hide the tiles behind it
 
 /* leaves out whatever of a material is on the camera's side of a fight: the
@@ -74,33 +76,58 @@ export async function buildHall() {
   paved.receiveShadow = true;
   group.add(paved);
 
-  /* the arcade stands on the edge of the rock, so it needs something under it */
-  const masonry = made.find((o) => o.geometry.type === "BufferGeometry" || o.geometry.attributes.uv).material;
-  const footing = new THREE.Mesh(new THREE.BoxGeometry(23.7, 3.2, 1.9, 8, 1, 1), masonry);
-  { const g = footing.geometry, p = g.attributes.position; for (let i = 0; i < p.count; i++) g.attributes.uv.setXY(i, (p.getX(i) + p.getZ(i)) * 0.32, p.getY(i) * 0.32); }
-  footing.position.set(0, -1.62, -5.25);
-  footing.castShadow = footing.receiveShadow = true;
-  group.add(footing);
+  const drift = made.find((o) => o.isInstancedMesh && o.material.emissive.r > 0), thorns = made.find((o) => o.isInstancedMesh && o !== drift);
+  const masonry = made.find((o) => o.geometry.type === "BufferGeometry" || o.geometry.attributes.uv).material, box = new THREE.Box3(), m = new THREE.Matrix4();
+  /* a long block of it, x0 to x1 */
+  const block = (x0, x1, y0, y1, z0, z1) => {
+    const g = new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0, 8, 1, 1).translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2), p = g.attributes.position;
+    for (let i = 0; i < p.count; i++) g.attributes.uv.setXY(i, (p.getX(i) + p.getZ(i)) * 0.32, p.getY(i) * 0.32);
+    const b = new THREE.Mesh(g, masonry);
+    b.castShadow = b.receiveShadow = true;
+    return b;
+  };
+  /* takes out whatever fills an arch or lies across the foot of it, and
+     gives back what is left. The piers, the arches and the wall over them stay */
+  const open = (parts, x) => parts.filter((o) => {
+    if (o.isInstancedMesh) return true;
+    box.setFromObject(o);
+    const thin = box.max.z - box.min.z < 0.45 && box.min.x > x - 1.6 && box.max.x < x + 1.6 && box.max.y < 6 && box.min.z < -5, low = box.max.y < 0.62 && box.min.x < x + WIDE && box.max.x > x - WIDE && box.max.z < -4;
+    return !thin && !low;
+  });
+
+  /* the arcade stands on the edge of the paving, over the steps, so it needs
+     something under it, with a gap where the steps come up through the doorway */
+  const kept = open(made, DOOR), gone = made.filter((o) => !kept.includes(o));
+  group.remove(...gone);
+  for (const [x0, x1] of [[-11.85, DOOR - WIDE], [DOOR + WIDE, 11.85]]) group.add(block(x0, x1, -3.2, -0.02, -6.2, -4.3), block(x0, x1, -0.23, 0.27, -6.15, -4.55));
+  // the thorns that hung on what was there
+  for (let i = 0; i < thorns.count; i++) { thorns.getMatrixAt(i, m); const [x, y, z] = m.elements.slice(12); if (y < 0.6 && z > -4.95 && x > DOOR - WIDE - 2 && x < DOOR + WIDE + 0.4) thorns.setMatrixAt(i, m.makeScale(0, 0, 0)); }
+  // and the candles in the way move over beside it
+  const flames = keep.flames.map((f) => f.clone()), inWay = (x, z) => x > DOOR - WIDE + 0.2 && x < DOOR + WIDE && z < -4, SHIFT = 1.3;
+  for (let i = 0; i < drift.count; i++) { drift.getMatrixAt(i, m); if (inWay(m.elements[12], m.elements[14])) { m.elements[12] += SHIFT; drift.setMatrixAt(i, m); } }
+  for (const f of flames) if (inWay(f.x, f.z)) f.x += SHIFT;
 
   /* and it turns the corner: two bays of it again across the west end, for
-     whoever looks that way, with the candles that stand before them */
-  const bays = new THREE.Group(), box = new THREE.Box3(), flames = [...keep.flames], lit = V(0, 0, 0);
-  for (const o of made) {
+     whoever looks that way, with the candles that stand before them. One of
+     the two is a doorway as well */
+  const bays = new THREE.Group(), WAY = -9.1, lit = V(0, 0, 0);
+  for (const o of open(made, WAY)) {
     if (o.isInstancedMesh) continue;
     box.setFromObject(o);
     if (box.min.z < -6.4 || box.max.z > (o.isMesh ? -4.2 : -2.4) || box.min.x < -11.6 || box.max.x > -3) continue;
     const c = o.clone(); c.position.z += 5.3; bays.add(c);
   }
+  for (const [x0, x1] of [[-11.6, WAY - WIDE], [WAY + WIDE, -3.1]]) bays.add(block(x0, x1, -0.1, 0.27, -0.6, 0.6));
   bays.rotation.y = Math.PI / 2;
   bays.position.set(HOME - 1.5 * REAL + 0.7, 0, WEST);
   bays.updateMatrix();
   /* the candles along the foot of the wall are all one mesh, so theirs is made again */
-  const drift = made.find((o) => o.isInstancedMesh && o.material.emissive.r > 0), spots = [], m = new THREE.Matrix4();
-  for (let i = 0; i < drift.count; i++) { drift.getMatrixAt(i, m); if (m.elements[12] < -3) spots.push(m.clone().premultiply(new THREE.Matrix4().makeTranslation(0, 0, 5.3))); }
+  const spots = [], here = (x) => x < -3 && Math.abs(x - WAY) > WIDE;
+  for (let i = 0; i < drift.count; i++) { drift.getMatrixAt(i, m); if (here(m.elements[12])) spots.push(m.clone().premultiply(new THREE.Matrix4().makeTranslation(0, 0, 5.3))); }
   const candles = new THREE.InstancedMesh(drift.geometry, drift.material, spots.length);
   spots.forEach((s, i) => candles.setMatrixAt(i, s));
   bays.add(candles);
-  for (const f of keep.flames) if (f.x < -3) flames.push(lit.copy(f).setZ(f.z + 5.3).applyMatrix4(bays.matrix).clone());
+  for (const f of keep.flames) if (here(f.x)) flames.push(lit.copy(f).setZ(f.z + 5.3).applyMatrix4(bays.matrix).clone());
   group.add(bays);
 
   group.traverse((o) => {
@@ -185,6 +212,7 @@ export function createNight(scene, hall) {
 
       const size = land.s / LIFE;
       hall.group.scale.set(1, lerp(LOW, 1, near), 1).divideScalar(REAL);
+      hall.group.position.y = cell(KEEP.x, KEEP.y).h / land.s;      // its floor stays as high as it was while it grows
       hall.group.updateWorldMatrix(true, true);
       pools.forEach((l, i) => {
         const { at, power, map, reach = 7.5 } = POOLS[i];

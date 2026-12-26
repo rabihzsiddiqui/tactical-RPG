@@ -1,0 +1,85 @@
+/* how high the ground lies at any point of the map, between the tiles as
+   well as on them. core/map.js gives every tile one height. Here the ground
+   goes from the one to the next without a cliff: earth and turf slope up to
+   a hill, and the paved floor of the keep has stone steps all round it.
+
+   Points are in tiles, centred like the board scene.js knows, and heights in
+   tiles too. A river keeps its steep banks. */
+
+import * as THREE from "three";
+import { MW, MH, CX, CZ, cell, inB } from "../../core/map.js";
+
+const { lerp, clamp, smootherstep } = THREE.MathUtils;
+export const BED = -0.35;        // the river's
+export const RIVER = 4;          // the row it runs along, in and out of the map
+const SLOPE = 0.4;               // how much of the way from one tile's middle to the next a slope takes, half of it on either tile
+export const LEDGE = 0.05;       // how far the paved floor goes on past its tiles before the first step down
+export const TREAD = 0.075;       // how deep a step is
+export const STEPS = 5;          // how many of them there are, the last down to the ground
+const FEET = LEDGE + TREAD * (STEPS - 1);        // where they end
+
+export const paved = (x, y) => inB(x, y) && cell(x, y).h >= 0.6;
+export const wet = (x, y) => (inB(x, y) ? !!cell(x, y).water : y === RIVER);
+const TOP = 0.6, FOOT = 0.3;     // a paved tile, and the hill it is built on
+const base = (x, y) => (paved(x, y) ? FOOT : inB(x, y) ? cell(x, y).h : 0);
+const paving = [];
+for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) if (paved(x, y)) paving.push([x, y]);
+
+/* the earth alone, without what is built on it */
+export function earth(X, Z) {
+  const x = X + CX, y = Z + CZ, i = Math.round(x), j = Math.round(y);
+  if (wet(i, j)) return BED;
+  // how much the next tile has to say here, the one across and the one up or down
+  const to = (f) => 1 - smootherstep(0.5 + (0.5 - Math.abs(f)) / SLOPE, 0, 1), a = to(x - i), b = to(y - j), i2 = i + (x < i ? -1 : 1), j2 = j + (y < j ? -1 : 1);
+  if (!a && !b) return base(i, j);
+  const own = (n) => (wet(n, j) ? base(i, j) : base(n, j)), past = (n) => (wet(n, j2) ? own(n) : base(n, j2));
+  return lerp(lerp(own(i), own(i2), a), lerp(past(i), past(i2), a), b);
+}
+
+/* how far outside the paving a point is */
+function off(X, Z) {
+  let d = Infinity;
+  for (const [x, y] of paving) d = Math.min(d, Math.max(Math.abs(X + CX - x), Math.abs(Z + CZ - y)) - 0.5);
+  return Math.max(0, d);
+}
+const over = (X, Z, share) => { const e = earth(X, Z), x = Math.round(X + CX), y = Math.round(Z + CZ); return e === BED ? (inB(x, y) && cell(x, y).bridge ? cell(x, y).walk : e) : lerp(e, TOP, share); };
+
+/* what a foot comes down on */
+export const tread = (X, Z) => { const d = off(X, Z); return over(X, Z, d >= FEET ? 0 : d <= LEDGE ? 1 : 1 - Math.ceil((d - LEDGE) / TREAD) / STEPS); };
+/* the way up or down as a walker has it: over the steps without a jolt */
+export const rise = (X, Z) => over(X, Z, 1 - clamp(off(X, Z) / (FEET + TREAD / 2), 0, 1));
+/* and what lies on it all like a cloth: from edge to edge of the steps */
+const cloth = (X, Z) => over(X, Z, 1 - clamp((off(X, Z) - LEDGE) / (TREAD * STEPS), 0, 1));
+
+/* Where a way from one tile to the next changes height, how far from the
+   middle of the higher one the middle of the climb is. Null if it is level,
+   or if they are not next to each other */
+export function climb(from, to) {
+  const h = (p) => (paved(p.x, p.y) ? TOP : base(p.x, p.y)), d = h(to) - h(from);
+  if (!d || Math.abs(from.x - to.x) + Math.abs(from.y - to.y) !== 1) return null;
+  return 0.5 + (paved(from.x, from.y) || paved(to.x, to.y) ? FEET / 2 + LEDGE / 2 : 0);
+}
+
+/* the ruin stands on the north edge of the paving, and its piers do not
+   stand where the tiles would like them to. Whoever goes through there keeps
+   to an opening: so many tiles to the right of the straight way */
+const GAPS = { "5,0": 0.19, "7,0": -0.22 };
+export const aside = (a, b) => (a.x === b.x ? GAPS[`${a.x},${Math.min(a.y, b.y)}`] ?? 0 : 0);
+
+/* the cloth as a picture, for shaders to lay the washes and the rings with */
+const FINE = 24;
+export const relief = { value: null };
+export function drape(m) {
+  if (!relief.value) {
+    const w = (MW + 2) * FINE, h = (MH + 2) * FINE, data = new Uint16Array(w * h);
+    for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) data[j * w + i] = THREE.DataUtils.toHalfFloat(Math.max(0, cloth((i + 0.5) / FINE - 1 - MW / 2, (j + 0.5) / FINE - 1 - MH / 2)));
+    const t = (relief.value = new THREE.DataTexture(data, w, h, THREE.RedFormat, THREE.HalfFloatType));
+    t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true;
+  }
+  m.uniforms.uRelief = relief;
+  return m;
+}
+/* w is a point of a flat thing in the scene and c the middle of it. land is uLand of gouache.js */
+export const DRAPE = `
+  uniform sampler2D uRelief; uniform vec4 uLand;
+  float gLie(vec2 p){ return texture2D(uRelief, ((p - uLand.xz)/uLand.w + vec2(${(MW / 2 + 1).toFixed(1)}, ${(MH / 2 + 1).toFixed(1)}))/vec2(${(MW + 2).toFixed(1)}, ${(MH + 2).toFixed(1)})).r; }`;

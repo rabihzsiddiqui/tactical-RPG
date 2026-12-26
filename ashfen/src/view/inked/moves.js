@@ -8,7 +8,8 @@
    together and one may stand higher than the other. So every
    move is worked out on a line of its own: x runs from where the attacker
    stands toward the enemy, y up from the ground under him, z off to his
-   right. A Line carries that to the world and back.
+   right. A Line carries that to the world and back, and knows how the ground
+   goes up or down along it.
 
    duel.js is still being tuned, so it has been left alone and this is a
    second copy of its timings. Once the backdash is settled the two should
@@ -19,13 +20,15 @@ import { RISE } from "../../remake/fighter.js";
 import { track, tracks } from "../../remake/track.js";
 import { tween, hitStop, easeOutCubic, easeOutQuart, easeInOutQuad } from "../anim.js";
 import { playZoomIn } from "../audio.js";
-import { land } from "./figure.js";
+import { TILE, land } from "./figure.js";
+import { rise } from "./relief.js";
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const UP = V(0, 1, 0);
 const { lerp, smoothstep, clamp } = THREE.MathUtils;
 const easeOutQuad = (k) => 1 - (1 - k) * (1 - k);
 const wait = (ms) => tween(ms, () => {});
+const on = V(0, 0, 0), on2 = V(0, 0, 0), lean = new THREE.Matrix4();
 
 /* see SWING in duel.js for what each of these is */
 const SWING = {
@@ -43,6 +46,7 @@ const SWING = {
   },
 };
 const SLIP = 0.13;   // how far he slides on over the floor after a blow lands, in metres
+const AIM = 0.75;    // how much of the way up or down to the enemy his back bends into a blow, the rest is in his arm
 const GLARE = 660;   // how long the critical close-up lasts once he has looked up, ms
 
 /* where a fight is fought. a stands at x 0 and d at x len */
@@ -54,11 +58,16 @@ class Line {
     this.out = new THREE.Matrix4().makeBasis(this.x, UP, this.z).setPosition(from);
     this.in = this.out.clone().invert();
     this.step = to.y - from.y;           // how much higher the enemy stands
+    this.low = from.y;
     this.len = to.sub(from).setY(0).length();
   }
   world(x, y, z = 0) { return V(x, y, z).applyMatrix4(this.out); }
   way(x, y, z = 0) { return V(0, y, 0).addScaledVector(this.x, x).addScaledVector(this.z, z); }
   local(v) { return v.clone().applyMatrix4(this.in); }
+  /* the height of the ground, so far along it */
+  rise(x) { land.find(on.copy(this.x).multiplyScalar(x).add(on2.setFromMatrixPosition(this.out)), on); return rise(on.x, on.z) * TILE - this.low; }
+  /* its frame, tipped the way the ground goes, for dust and wind */
+  tipped(out) { return out.copy(this.out).multiply(lean.makeShear(this.step / this.len, 0, 0, 0, 0, 0)); }
   /* a figure's own left, up and ahead, along the line */
   own(f, v) { const w = v.clone().applyQuaternion(f.root.quaternion); return V(w.dot(this.x), w.y, w.dot(this.z)); }
   put(fig, x, y) { fig.shift.copy(this.world(x, y)).sub(land.place(fig.root.position)); }
@@ -72,7 +81,7 @@ const puff = (fx, p, way, n) => fx.puff(p.x, p.z, way, n);
    foot, drives off it until the leg is straight, comes down on the hind one
    and slides to a stop with his weight in the knee, then rises. */
 async function springBack({ fx, cam }, line, A) {
-  const f = A.fighter, { feet } = f, S = SWING[A.key], { sink, coil, kick, high, clear, give, rise } = S.back, { step } = line;
+  const f = A.fighter, { feet } = f, S = SWING[A.key], { sink, coil, kick, high, clear, give, rise } = S.back, step = line.up;
   const world = feet.mark(), prints = world.map((p) => line.local(p)), { push } = feet, near = prints[0].x > prints[1].x ? 0 : 1, far = 1 - near;
   const hind = feet.legs[0].own.ball.z < feet.legs[1].own.ball.z ? 0 : 1, fore = 1 - hind;   // as he stands at home
   const from = line.local(push.hip), stood = line.own(f, feet.stood), way = from.x - stood.x, skid = way * 0.2;
@@ -130,7 +139,7 @@ async function springBack({ fx, cam }, line, A) {
    once, from the push to the last of it, and where they are follows from
    that; his arms and his blade trail toward the enemy and come down last. */
 async function dashBack({ fx, cam }, line, A) {
-  const f = A.fighter, { feet } = f, S = SWING[A.key], { coil, kick, fly, land, rise } = S.back, { step } = line;
+  const f = A.fighter, { feet } = f, S = SWING[A.key], { coil, kick, fly, land, rise } = S.back, step = line.up;
   const world = feet.mark(), start = world.map((p) => line.local(p)), { push } = feet, from = line.local(push.hip);
   const a = start[0].x > start[1].x ? 0 : 1, b = 1 - a;   // the leg that pushes, and the other
   const end = feet.legs.map((l) => line.own(f, l.own.ball)), stood = line.own(f, feet.stood);
@@ -235,15 +244,19 @@ export async function strike(stage, A, D, { hit, crit, dead, again, onImpact }) 
   const { fx, cam } = stage, line = new Line(A, D), S = SWING[A.key], a = A.fighter, d = D.fighter;
   const near = crit && cam.live, sw = S[near ? "crit" : again ? "again" : "first"], { step } = line;
   const spot = line.len - sw.close, lead = 0.13, at = V(0, 0, 0);   // lead: the ribbon only draws the blow, not the windup
-  fx.frame.copy(line.out);
+  line.up = line.rise(spot + SLIP);      // how high he is when he strikes, against where he came from
+  const bow = Math.atan2(line.up - step, sw.close) * AIM, pitch = (to, ms) => { const was = a.pitch; return tween(ms, (k) => { a.pitch = lerp(was, to, easeInOutQuad(k)); }); };
+  line.tipped(fx.frame);
   A.busy = D.busy = true;
   if (near) { await closeUp(stage, line, A); cam.shot("low", line.x, true); } else cam.shot(again ? "low" : "close", line.x);
 
   if (!sw.go) {
     /* a two metre leap of its own, so it starts from a step behind him. On the cut, where that cannot be seen */
-    line.put(A, spot, 0);
+    const low = line.rise(Math.max(0, spot - 1.8));
+    line.put(A, spot, low);
     a.play(sw.clip, { fade: 0.09 });
-    tween(sw.at * 1000, (k) => line.put(A, spot, step * smoothstep(k, 0.35, 0.9)));
+    pitch(bow, sw.at * 1000);
+    tween(sw.at * 1000, (k) => line.put(A, spot, lerp(low, line.up, smoothstep(k, 0.35, 0.9))));
     await wait((sw.at - lead) * 1000);
     fx.trail(a, S.trail, 0.75);
     haunt(fx, a, 200, 4, S.ghost, 0.6);
@@ -253,11 +266,12 @@ export async function strike(stage, A, D, { hit, crit, dead, again, onImpact }) 
     await wait((sw.go / sw.coil) * 1000);
     a.now.timeScale = 1;
     const ms = (sw.at - sw.go) * 1000;
+    pitch(bow, ms);
     fx.puff(0, 0, -1, 12);
     fx.streak(-0.3, spot + 0.5, S.trail);
     fx.trail(a, S.trail, 0.6);
     haunt(fx, a, ms, 3, S.ghost, 1);
-    await tween(ms, (k) => { const e = easeOutQuad(k); line.put(A, spot * e, step * smoothstep(e, 0.1, 0.8)); });
+    await tween(ms, (k) => { const e = easeOutQuad(k); line.put(A, spot * e, line.rise(spot * e)); });
   }
 
   // contact
@@ -266,7 +280,7 @@ export async function strike(stage, A, D, { hit, crit, dead, again, onImpact }) 
   const spray = line.way(1, 0.25).addScaledVector(cam.toward, 0.2);
   onImpact();
   a.follow(sw.loose);
-  tween(sw.hold * 1000 - 20, (k) => line.put(A, spot + SLIP * easeOutCubic(k), step));      // his weight is still going forward
+  tween(sw.hold * 1000 - 20, (k) => { const x = spot + SLIP * easeOutCubic(k); line.put(A, x, line.rise(x)); });      // his weight is still going forward
   if (hit) {
     fx.burst(at, spray, { n: crit ? 70 : 34, crit, rot: sw.rot * cam.right(line.x) });
     cam.shake(crit ? 1.5 : 0.95);
@@ -279,7 +293,7 @@ export async function strike(stage, A, D, { hit, crit, dead, again, onImpact }) 
       cam.shot("fall", line.x, false, 1300);
       // his feet go from under him, toward us, so that he comes to rest on his own tile
       const x0 = line.local(d.root.position).x;
-      tween(760, (k) => line.put(D, lerp(x0 + 0.2 * Math.sin(Math.PI * Math.min(1, k * 1.6)) * (1 - k), line.len - 0.5, smoothstep(k, 0.25, 1)), yd));
+      tween(760, (k) => line.put(D, lerp(x0 + 0.2 * Math.sin(Math.PI * Math.min(1, k * 1.6)) * (1 - k), line.len - (step ? 0.1 : 0.5), smoothstep(k, 0.25, 1)), yd));      // and not down the steps
       d.play("Death01", { fade: 0.08, speed: 0.92 });
     } else {
       d.play(crit ? "Hit_Head" : "Hit_Chest", { fade: 0.05, speed: 0.75 });
@@ -296,6 +310,7 @@ export async function strike(stage, A, D, { hit, crit, dead, again, onImpact }) 
   await wait(sw.hold * 1000 - 80);
   if (dead) await wait(220);
   else { d.idle(0.35); back(line.len, 430); }
+  pitch(0, 260);
   await (S.back.light ? dashBack : springBack)(stage, line, A);
   A.shift.set(0, 0, 0);
   if (!dead) await wait(150);

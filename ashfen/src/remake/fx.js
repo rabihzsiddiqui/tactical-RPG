@@ -80,16 +80,16 @@ export function createFx(depth, flames, { weather = true, gone = { value: new TH
         vec3 c = mix(vec3(.30,.27,.26), vec3(4.4,1.15,.18), vK); gl_FragColor = vec4(c, a*mix(.7,1.,vK)); }`,
   }), air);
 
-  /* mist lying on the floor and between the piers */
+  /* mist lying on the floor and between the piers. Each card of it is flat, and fades where it is seen edge on */
   const cards = [[0, 0.55, -4.0, 22, 2.3, 0.34], [2, 0.42, -2.3, 20, 1.5, 0.17], [-1, 0.36, 2.2, 22, 1.3, 0.13], [4, 1.6, -7.5, 30, 5, 0.3]];
   for (const [x, y, z, w, h, a] of weather ? cards : []) {
     const m = put(new THREE.PlaneGeometry(w, h), mat({
       blending: THREE.NormalBlending, uniforms: { uA: { value: a }, uO: { value: z } },
-      vertexShader: `varying vec2 vUv; varying float vZ; void main(){ vUv = uv; vec4 mv = modelViewMatrix*vec4(position,1.); vZ = -mv.z; gl_Position = projectionMatrix*mv; }`,
-      fragmentShader: `precision highp float; varying vec2 vUv; uniform float uTime, uA, uO; ${SOFT} ${NOISE}
+      vertexShader: `varying vec2 vUv; varying float vZ; varying vec3 vAt, vOut; void main(){ vUv = uv; vec4 mv = modelViewMatrix*vec4(position,1.); vZ = -mv.z; vAt = mv.xyz; vOut = (modelViewMatrix*vec4(0.,0.,1.,0.)).xyz; gl_Position = projectionMatrix*mv; }`,
+      fragmentShader: `precision highp float; varying vec2 vUv; varying vec3 vAt, vOut; uniform float uTime, uA, uO; ${SOFT} ${NOISE}
         void main(){ vec2 p = vUv*vec2(9.,2.2)+vec2(uTime*.07+uO,0.); float n = noise(p+noise(p*2.1+uTime*.05))*.6+noise(p*2.7)*.3;
           float a = uA*smoothstep(.12,.75,n)*smoothstep(0.,.25,vUv.x)*smoothstep(1.,.75,vUv.x)*smoothstep(1.,.25,vUv.y)*smoothstep(0.,.1,vUv.y);
-          vec3 c = mix(vec3(.075,.10,.13), vec3(.17,.075,.045), smoothstep(.45,1.,vUv.x)); gl_FragColor = vec4(c, a*clear(.9)); }`,
+          vec3 c = mix(vec3(.075,.10,.13), vec3(.17,.075,.045), smoothstep(.45,1.,vUv.x)); gl_FragColor = vec4(c, a*clear(.9)*smoothstep(.3,.65,abs(dot(normalize(vAt), normalize(vOut))))); }`,
     }), air);
     m.position.set(x, y, z);
   }

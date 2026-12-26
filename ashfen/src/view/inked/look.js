@@ -7,6 +7,7 @@
      board.js        the map
      skyline.js      the city and the mountain north of it, in small
      shapes.js       what those two put their pieces together with
+     relief.js       how high the ground is, slopes and steps
      night.js        the keep on it, the moon, the candles, the far towers
      horizon.js      what is painted to the west and the east of them
      gouache.js      the paint it is made of
@@ -24,7 +25,7 @@
    camera are in metres. */
 
 import * as THREE from "three";
-import { CX, CZ, inB, lvlH } from "../../core/map.js";
+import { CX, CZ, lvlH } from "../../core/map.js";
 import { loadWardrobe } from "../../remake/fighter.js";
 import { createFx } from "../../remake/fx.js";
 import { buildBoard } from "./board.js";
@@ -35,6 +36,7 @@ import { wash } from "./gouache.js";
 import { ready } from "./light.js";
 import { buildHall, createNight } from "./night.js";
 import { createPaper, BAR_LAYER } from "./paper.js";
+import { DRAPE, aside, climb, drape, rise } from "./relief.js";
 
 /* what takes long to make is made once, and used again after a restart */
 let kit = null, board = null, hall = null;
@@ -78,8 +80,7 @@ export function createLook({ renderer, scene, isEnabled }) {
 
   const paper = createPaper(renderer);
   const fx = createFx(paper.depth, hall.flames, { gone: wash.uGone });
-  const ground = (x, y) => (inB(x, y) ? lvlH(x, y) : 0);      // how high a tile lies
-  const { director, attacks } = createExchange({ fx, isEnabled, ground, onHit: (v) => { paper.sheet.uHit.value = v; } });
+  const { director, attacks } = createExchange({ fx, isEnabled, onHit: (v) => { paper.sheet.uHit.value = v; } });
   const view = { w: 640, h: 420, dw: 640, dh: 420 }, middle = new THREE.Vector3(), head = new THREE.Vector3(), cast = [];
   let time = 0, scale = 1, slow = 0, frames = 0;
 
@@ -87,6 +88,7 @@ export function createLook({ renderer, scene, isEnabled }) {
   const lay = () => {
     const at = land.lay(wash.uLand.value);
     for (const g of [board, table]) { g.position.set(at.x, at.y, at.z); g.scale.setScalar(at.w); }
+    table.scale.y = TILE; board.userData.level(land.s);
     board.updateMatrixWorld();
   };
   /* and the light on it. near: 0 over the map, 1 in a fight. wide: how many metres of it need shadows */
@@ -99,10 +101,16 @@ export function createLook({ renderer, scene, isEnabled }) {
   };
   lay();
 
-  const wetMat = ([color, alpha]) => new THREE.ShaderMaterial({
+  /* what is laid on the ground lies on its slopes and steps as well */
+  const laid = (m) => {
+    m.uniforms.uLand = wash.uLand;
+    m.vertexShader = `${DRAPE} varying vec2 vUv; varying vec2 vP; void main(){ vUv = uv; vec4 w = modelMatrix*vec4(position,1.), c = modelMatrix*vec4(0.,0.,0.,1.); vP = w.xz;
+      w.y += (gLie(w.xz) - gLie(c.xz))*${TILE.toFixed(2)}; gl_Position = projectionMatrix*viewMatrix*w; }`;
+    return drape(m);
+  };
+  const wetMat = ([color, alpha]) => laid(new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
     uniforms: { uTime: { value: 0 }, uColor: { value: new THREE.Color(color) }, uAlpha: { value: alpha } },
-    vertexShader: `varying vec2 vUv; varying vec2 vP; void main(){ vUv = uv; vec4 w = modelMatrix*vec4(position,1.); vP = w.xz; gl_Position = projectionMatrix*viewMatrix*w; }`,
     fragmentShader: `precision highp float; varying vec2 vUv, vP; uniform vec3 uColor; uniform float uTime, uAlpha;
       float h(vec2 p){ p = fract(p*vec2(123.34, 456.21)); p += dot(p, p+45.32); return fract(p.x*p.y); }
       float n(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x), mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x), f.y); }
@@ -110,13 +118,20 @@ export function createLook({ renderer, scene, isEnabled }) {
         float w = max(fwidth(d), 1e-4), in1 = smoothstep(-w, w, d), rim = 1.-smoothstep(.03-w, .03+w, d);
         float brush = .82 + .18*smoothstep(.35,.45,n(vP*vec2(2.,11.)));
         gl_FragColor = vec4(mix(uColor, uColor*1.9+.05, rim*.7), in1*mix(uAlpha*brush, .85, rim)); }`,
-  });
+  }));
 
   return {
     table, director, attacks, barLayer: BAR_LAYER, pace: PACE,
-    leave: 0.35,                                   // how far along the last step to a fight the camera's fall begins
+    leave: (at, foe) => (climb(at, foe) ? 0.08 : 0.35),        // how far along the last step to a fight the camera's fall begins. at is the tile he steps onto; if it is lower or higher than the enemy's he has less far to go from there
     over: (v, lift, out) => { land.place(v.root.position, out).y += lift * TILE; },    // a point so many tiles above a unit's feet, in the scene
     tint: (name) => wetMat(TINT[name]),
+    laid,
+    /* where he is on his way over the edge between two tiles, k from 0 to 1: how high, and how far to the right of the straight line */
+    way(from, to, k, out) {
+      const off = aside(from, to) * Math.sin(Math.PI * k);
+      out.set(lerp(from.x, to.x, k) - CX + off, 0, lerp(from.y, to.y, k) - CZ);
+      return out.setY(rise(out.x, out.z));
+    },
 
     figure(u) {
       const f = figures[keyOf(u)];

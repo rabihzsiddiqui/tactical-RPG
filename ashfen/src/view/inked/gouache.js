@@ -18,7 +18,7 @@
 
 import * as THREE from "three";
 import { MW, MH, CX, CZ, cell, inB } from "../../core/map.js";
-import { land } from "./figure.js";
+import { TILE as METRES, land } from "./figure.js";
 
 /* muted jewel tones over chalk, as they should look on the screen */
 export const INKS = {
@@ -97,6 +97,7 @@ export const BRUSH = `
 export function gouache(kind = "prop", o = {}) {
   const m = new THREE.MeshLambertMaterial({ vertexColors: kind === "prop" || kind === "wall", side: o.side ?? THREE.FrontSide, flatShading: o.flat ?? false });
   m.defines = { ...m.defines, WASH_KIND: KIND[kind], ...(o.stands ? { WASH_STANDS: 1 } : {}), ...(o.sway ? { WASH_SWAY: 1 } : {}) };
+  m.defines.HEIGHT = METRES.toFixed(2);
   if (o.stands) m.userData.gone = wash.uGone;
   const tones = (n) => ({ value: INKS[n].map(lin) });
   m.onBeforeCompile = (sh) => {
@@ -121,7 +122,11 @@ export function gouache(kind = "prop", o = {}) {
             at = instanceMatrix*at;
           #endif
           at = modelMatrix*at; vGone = at.xz;
-          vT = (at.xyz - uLand.xyz)/uLand.w; }`);
+          vT = (at.xyz - uLand.xyz)/uLand.w;
+          #if WASH_KIND != 0
+            vT.y = at.y/HEIGHT;        // the ground itself only spreads, it does not grow taller
+          #endif
+        }`);
     sh.fragmentShader = sh.fragmentShader
       .replace("#include <lights_lambert_pars_fragment>", THREE.ShaderChunk.lights_lambert_pars_fragment.replace("reflectedLight.directDiffuse +=", `
         if (directLight.color.b > directLight.color.r) gMoon += irradiance;
@@ -137,7 +142,7 @@ export function gouache(kind = "prop", o = {}) {
         const vec2 gHalf = vec2(${(CX + 0.5).toFixed(1)}, ${(CZ + 0.5).toFixed(1)});
         int gTile(vec2 c){ if (c.x < 0. || c.y < 0. || c.x >= ${MW}. || c.y >= ${MH}.) return c.y < 4. ? 1 : 0;
           return int(texelFetch(uTiles, ivec2(c), 0).r*255./30. + .5); }
-        bool gFlat(int t){ return t < 4; }`)
+        bool gFlat(int t){ return t < 5; }`)
       .replace("#include <color_fragment>", `
         vec3 gWash = vec3(1.);
         #ifdef USE_COLOR
@@ -152,7 +157,7 @@ export function gouache(kind = "prop", o = {}) {
         {
           vec2 c0 = floor(gP), lost = vec2(gFbm(gP*2.1), gFbm(gP*2.1+31.7)) - .5;
           int t = gTile(c0), near = gTile(floor(gP + lost*.62));
-          if (gFlat(t) && gFlat(near)) t = near;            // a path's edge wanders; a hill's does not
+          if (gFlat(t) && gFlat(near)) t = near;            // a path's edge wanders, and a hill's. Stone does not
           vec3 a = uTones[t*3], b = uTones[t*3+1], c = uTones[t*3+2];
           float n = gFbm(gP*vec2(1.7,2.6) + 11.), n2 = gFbm(gP*vec2(3.4,5.6)+vec2(5.,29.));
           gWash = mix(a, mix(a,b,.62), gCut(.43, n));
@@ -174,6 +179,14 @@ export function gouache(kind = "prop", o = {}) {
             vec2 e = abs(fract(q)-.5); float crack = max(e.x, e.y);
             gWash = mix(gWash, b*.62, gCut(crack, .5-.018-.012*gNoise(gP*9.))*(t == 6 ? .8 : .8*step(.45,gHash(floor(q)))));
             gWash *= .95 + .1*gHash(floor(q));
+          }
+          // where the ground slopes, bare rock comes through it in patches, laid along the slope
+          vec3 up = normalize(cross(dFdx(vT), dFdy(vT))); float steep = smoothstep(.02, .3, 1. - abs(up.y));
+          if (steep > 0.) {
+            float s = gFbm(vec2((gP.x+gP.y)*3.1, vT.y*9. + (gP.x-gP.y)*1.7) + 3.);
+            gWash = mix(gWash, b, gCut(s, 1. - steep*.62)*.6);
+            gWash = mix(gWash, uTones[16], gCut(s, 1. - steep*.46));
+            gWash = mix(gWash, uTones[17], gCut(s, 1. - steep*.37));
           }
           // the squares: a thin broken line, as if ruled with a pencil, fainter in the 1 to 1 scene
           if (gP.x > -.02 && gP.y > -.02 && gP.x < ${MW}.02 && gP.y < ${MH}.02) {

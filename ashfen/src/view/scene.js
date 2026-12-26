@@ -302,7 +302,8 @@ export function mountScene({ mount, menuRef, forecastRef, hudRef, g, camRef, set
   const matAtk = look ? look.tint("attack") : mkTileMat(0xff6b60);
   const matHeal = look ? look.tint("heal") : mkTileMat(0x5fc25a);
   const matThreat = look ? look.tint("threat") : mkTileMat(0xd8484f);
-  const hlGeo = new THREE.PlaneGeometry(0.99, 0.99);
+  const cut = look ? 24 : 1;       // in the inked look they lie on slopes and steps, see laid() there
+  const hlGeo = new THREE.PlaneGeometry(0.99, 0.99, cut, cut);
   const pool = [];
   for (let i = 0; i < MW * MH * 2; i++) {
     const m = new THREE.Mesh(hlGeo, matMove);
@@ -329,7 +330,8 @@ export function mountScene({ mount, menuRef, forecastRef, hudRef, g, camRef, set
     vertexShader: TILE_VERT, fragmentShader: RING_FRAG,
     uniforms: { uTime: { value: 0 }, uColor: { value: new THREE.Color(0xffe073) } }, transparent: true, depthWrite: false,
   });
-  const ring = new THREE.Mesh(new THREE.PlaneGeometry(1.25, 1.25), ringMat);
+  look?.laid(ringMat);
+  const ring = new THREE.Mesh(new THREE.PlaneGeometry(1.25, 1.25, cut, cut), ringMat);
   ring.rotation.x = -Math.PI / 2;
   ring.visible = false;
   world.add(noOutline(ring));
@@ -340,6 +342,8 @@ export function mountScene({ mount, menuRef, forecastRef, hudRef, g, camRef, set
     vertexShader: TILE_VERT, fragmentShader: RING_FRAG,
     uniforms: { uTime: { value: 0 }, uColor: { value: new THREE.Color(0x5ea8ff) } }, transparent: true, depthWrite: false,
   });
+
+  look?.laid(readyRingMat);
 
   /* a small self-illumination so units read distinctly against the terrain
      regardless of light angle. The map stays unlit-by-this, only characters
@@ -388,7 +392,7 @@ export function mountScene({ mount, menuRef, forecastRef, hudRef, g, camRef, set
     world.add(hpBar.group);
     u.view.hpBar = hpBar;
 
-    const readyRing = new THREE.Mesh(new THREE.PlaneGeometry(1.05, 1.05), readyRingMat);
+    const readyRing = new THREE.Mesh(new THREE.PlaneGeometry(1.05, 1.05, cut, cut), readyRingMat);
     readyRing.rotation.x = -Math.PI / 2;
     readyRing.visible = false;
     world.add(noOutline(readyRing));
@@ -547,6 +551,7 @@ export function mountScene({ mount, menuRef, forecastRef, hudRef, g, camRef, set
         h0 + (h1 - h0) * k + arc,
         W.from.y + (W.to.y - W.from.y) * k - CZ
       );
+      if (look) look.way(W.from, W.to, k, root.position);
       const dx = W.to.x - W.from.x, dy = W.to.y - W.from.y;
       a.targetYaw = dx > 0 ? Math.PI / 2 : dx < 0 ? -Math.PI / 2 : dy > 0 ? 0 : Math.PI;
       if (W.path.length === 1 && k >= W.leave) {
@@ -620,7 +625,7 @@ export function mountScene({ mount, menuRef, forecastRef, hudRef, g, camRef, set
        shows the same numbers, and back the moment the camera lets go. */
     const bar = u.view.hpBar.group;
     bar.visible = (!g.cutIn || g.cutIn.closing) && u.view.veil > 0.5;
-    bar.position.set(root.position.x, lvlH(u.x, u.y) + 0.12, root.position.z);
+    bar.position.set(root.position.x, (look ? root.position.y : lvlH(u.x, u.y)) + 0.12, root.position.z);
     bar.quaternion.copy(camera.quaternion);
     bar.translateY(-0.34);
     u.view.hpBar.fill.scale.x = Math.max(0.001, HP_BAR_W * (u.hp / u.maxHp));
@@ -1238,7 +1243,7 @@ export function mountScene({ mount, menuRef, forecastRef, hudRef, g, camRef, set
     if (from) { // see engageAttack
       const u = g.units.find((z) => z.id === attackerId);
       if (u.x !== from.x || u.y !== from.y) {
-        if (director.enabled) leave = look.leave;
+        if (director.enabled) leave = look.leave(from, g.units.find((z) => z.id === targetId));
         await moveUnitTo(u, from.x, from.y);
         busy = true;
       }
@@ -1354,13 +1359,13 @@ export function mountScene({ mount, menuRef, forecastRef, hudRef, g, camRef, set
   async function autoAct(u) {
     const plan = planAuto(u, g.units);
     autoId = u.id;
-    setReady(u);
+    if (!look) setReady(u);        // there the stance is for whoever the player picks, and takes a moment
     syncUnitVisuals();
     tick();
     if (plan.x !== u.x || plan.y !== u.y) {
       const path = routeTo(moveField(u, g.units), u.x, u.y, plan.x, plan.y);
       if (path.length) {
-        if (look && director.enabled && plan.kind === "attack") leave = look.leave; // as in doAttack
+        if (look && director.enabled && plan.kind === "attack") leave = look.leave(plan, g.units.find((z) => z.id === plan.target)); // as in doAttack
         await applyResolve(resolveMove(coreState(), u.id, path));
       }
     }

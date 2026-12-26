@@ -11,6 +11,7 @@ import { Fighter } from "../../remake/fighter.js";
 import { lighten } from "./light.js";
 import { Proportions } from "./proportions.js";
 import { Ready } from "./ready.js";
+import { tread } from "./relief.js";
 
 const { clamp } = THREE.MathUtils;
 
@@ -18,23 +19,27 @@ export const TILE = 2.2;          // metres to a tile, on the map
 /* A map is not to scale: a man on it is as tall as a wood. LIFE is how much
    larger the land really is than it is drawn there. land.s runs from 1, the
    map, to LIFE, the place itself, spreading out from one point of it, at,
-   which stays where it was. The figures keep their size throughout. */
+   which stays where it was. The figures keep their size throughout, and so
+   does what is up and down: a hill is as high as a man's hip, and as the
+   land spreads its sides only become less steep. */
 export const LIFE = 4;
 export const land = {
   at: new THREE.Vector3(), s: 1,
   spread(s, at) { this.s = s; if (at) this.at.copy(at); },
   /* from tiles to metres, and back */
-  place(p, out = new THREE.Vector3()) { return out.copy(p).sub(this.at).multiplyScalar(TILE * this.s).addScaledVector(this.at, TILE); },
-  find(w, out = new THREE.Vector3()) { return out.copy(w).addScaledVector(this.at, -TILE).divideScalar(TILE * this.s).add(this.at); },
-  /* the same as x, y, z and a size, for a group or a shader */
-  lay(out) { return out.set(this.at.x, this.at.y, this.at.z, 0).multiplyScalar(TILE * (1 - this.s)).setW(TILE * this.s); },
+  place(p, out = new THREE.Vector3()) { const y = p.y * TILE; return out.copy(p).sub(this.at).multiplyScalar(TILE * this.s).addScaledVector(this.at, TILE).setY(y); },
+  find(w, out = new THREE.Vector3()) { const y = w.y / TILE; return out.copy(w).addScaledVector(this.at, -TILE).divideScalar(TILE * this.s).add(this.at).setY(y); },
+  /* the same as x, y, z and a size, for a group or a shader. What stands on the land grows with it */
+  lay(out) { return out.set(this.at.x, 0, this.at.z, 0).multiplyScalar(TILE * (1 - this.s)).setW(TILE * this.s); },
 };
 
 const STRIDE = { kaelen: 0.98, garrick: 1.21 };   // metres a second the walk covers as it was made, on their legs
 const BRISK = 1.9;                                // and how much quicker than that it may go before it stops looking like walking
 const WIND = 3;                                   // the most wind walking may blow through his cape and hair, in metres a second
 const CLOSE = 0.3;                                // how far along from chibi to real he is when he takes on all his detail: halfway down, in the thick of the blur
-const go = new THREE.Vector3();
+const go = new THREE.Vector3(), sole = new THREE.Vector3();
+/* how high the ground is under a point of a boot, in metres */
+const under = (x, z) => { land.find(sole.set(x, 0, z), sole); return tread(sole.x, sole.z) * TILE; };
 
 export class Figure {
   constructor(kit, key) {
@@ -44,6 +49,7 @@ export class Figure {
     this.build = new Proportions(this.fighter);
     this.build.to(0);
     this.ready = new Ready(this.fighter);
+    this.fighter.feet.under = under;
     this.picked = false;           // whether he is the one the player has selected
     this.wear = lighten(this.fighter);
     this.root = new THREE.Group(); // the marker, in tiles
@@ -65,7 +71,7 @@ export class Figure {
   /* back to a living unit on its tile, for a new battle */
   reset() {
     const { fighter: f } = this;
-    f.feet.push = null; f.pose = { on: 0 }; f.flash(0, 0, 0);
+    f.feet.push = null; f.pose = { on: 0 }; f.pitch = 0; f.flash(0, 0, 0);
     f.mixer.stopAllAction(); f.now = null; f.restless = "Stance";
     this.gait = "idle"; this.busy = this.fallen = this.picked = false; this.led = 0; this.shift.set(0, 0, 0);
     this.ready.reset();

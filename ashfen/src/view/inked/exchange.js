@@ -5,6 +5,9 @@
    stands in front of him. If he stood beside him to begin with there is no
    walk, and the camera comes down on the two of them as they are. Then the
    blows, and the same again backward.
+   If one of them stands higher than the other they do not fight in the
+   middle of a tile but on the way between the two, one at the head of the
+   slope or the steps and one at the foot.
    scene.js asks for two things here, a director and an attack player, and
    these answer to the same names as the ones in camera.js and attacks.js,
    so it plays core's events just as it always did and does not know what it
@@ -14,13 +17,14 @@
    that changes on the way hangs off that one number. */
 
 import * as THREE from "three";
-import { CX, CZ } from "../../core/map.js";
 import { tween, easeInOutQuad } from "../anim.js";
 import { LIFE, TILE, land } from "./figure.js";
 import { strike } from "./moves.js";
+import { climb, rise } from "./relief.js";
 
 const FALL_MS = 1400, RISE_MS = 1300;
 const GAP = 2.95;                          // metres between them when they fight, as in the first duel
+const WIDER = 3.6;                         // and when there is a slope between them
 const STEP = 1.2, SLOW = 0.55;             // how quick his steps are over the real ground, against the walk as it was made, and his pace as he comes to a stop, in metres a second
 const LEFT = 1.4;                          // metres he has still to go when the camera is down
 const SETTLE_MS = 380;                     // from his last step to the first blow
@@ -45,39 +49,42 @@ const plunge = (k) => { const e = k * k * k * (k * (k * 6 - 15) + 10); return le
 const polar = (pos, at) => { const d = pos.clone().sub(at), dist = d.length(); return { at: at.clone(), dist, yaw: Math.atan2(d.x, d.z), pitch: Math.asin(clamp(d.y / dist, -1, 1)) }; };
 
 /* the way he walks: from where he is on the map, through the middle of his
-   own tile if that still lies ahead, to GAP from the enemy. It is drawn in
+   own tile if that still lies ahead, to end, which is GAP from the enemy. It is drawn in
    tiles, and in the time it takes him the land grows under it, so how fast
    he gets along it is worked out beforehand, a step at a time: `more` is
-   what he has to add to his pace on the way down to arrive with LEFT to go.
+   what he has to add to his pace on the way down to arrive with togo to go.
    begin: his pace as it starts, in metres a second */
-function approach(from, via, foe, begin, stride) {
-  const end = via.clone().sub(foe).setY(0).normalize().multiplyScalar(GAP / (TILE * LIFE)).add(foe), at = V(0, 0, 0);
+function approach(from, via, end, begin, stride, togo) {
+  const at = V(0, 0, 0);
   const path = from.distanceTo(via) < 0.02 ? new THREE.LineCurve3(from, end) : new THREE.QuadraticBezierCurve3(from, via, end);
   const len = path.getLength(), DT = 5;
+  let brake = 300;                       // how soon he is down to the pace he wants, in ms
   const walk = (more, until) => {
     const gone = [0], pace = [begin];
     for (let t = DT, u = 0, v = begin; u < len - 1e-4 && t <= until; t += DT) {
       const down = Math.min(1, t / FALL_MS), left = (len - u) * TILE * LIFE ** plunge(down);
       const want = Math.max(SLOW, (stride * STEP + more * (1 - down)) * Math.min(1, 0.25 + left / 0.7));
-      v += (want - v) * (1 - Math.exp(-DT / (begin > 0 ? 300 : 200)));
+      v += (want - v) * (1 - Math.exp(-DT / (begin > 0 ? brake : 200)));
       u = Math.min(len, u + (v / (TILE * LIFE ** plunge(down))) * (DT / 1000));
       gone.push(u); pace.push(v);
     }
     return { gone, pace };
   };
+  const toGo = (more) => (len - walk(more, FALL_MS).gone.at(-1)) * TILE * LIFE;
+  while (brake > 60 && toGo(-4) < togo) brake *= 0.75;       // on a short way he has to slow down sooner, or he would be there before the camera
   let lo = -4, hi = 4;
-  for (let i = 0; i < 12; i++) { const more = (lo + hi) / 2; if ((len - walk(more, FALL_MS).gone.at(-1)) * TILE * LIFE > LEFT) lo = more; else hi = more; }
+  for (let i = 0; i < 12; i++) { const more = (lo + hi) / 2; if (toGo(more) > togo) lo = more; else hi = more; }
   const { gone, pace } = walk(lo, 9000);
   const read = (a, t) => { const i = Math.min(a.length - 1, t / DT), n = Math.floor(i); return n >= a.length - 1 ? a[a.length - 1] : lerp(a[n], a[n + 1], i - n); };
   return {
-    ms: gone.length * DT,
+    ms: Math.max(FALL_MS, gone.length * DT),
     at: (t) => path.getPointAt(Math.min(1, read(gone, t) / len), at),
     yaw: (t) => { const d = path.getTangentAt(Math.min(1, read(gone, t) / len)); return Math.atan2(d.x, d.z); },
-    pace: (t) => read(pace, t),
+    pace: (t) => (t > gone.length * DT ? 0 : read(pace, t)),
   };
 }
 
-export function createExchange({ fx, isEnabled, ground, onHit }) {
+export function createExchange({ fx, isEnabled, onHit }) {
   const shot = { pos: V(0, 5, 10), at: V(0, 0, 0), fov: 30, roll: 0 };
   let mix = 0, up = 0, shake = 0, time = 0, cutId = 0, pair = null, struck = new Set();
   const target = V(0, 0, 0), jolt = V(0, 0, 0), spot = V(0, 0, 0);
@@ -113,12 +120,15 @@ export function createExchange({ fx, isEnabled, ground, onHit }) {
 
   const build = (k) => { for (const v of pair.both) if (!v.fallen) v.grow(k); };
 
-  /* keeps the attacker in place while the land spreads or closes up under
-     him: a tile away on the board, GAP metres in the fight, where the ground
-     is as high as the enemy's */
-  const stand = () => {
-    const { src, foe, via, way } = pair;
-    src.view.root.position.copy(foe).addScaledVector(way, -lerp(foe.distanceTo(via) * TILE, GAP, mix) / (TILE * land.s)).setY(lerp(via.y, foe.y, mix));
+  /* keeps the two of them in place while the land spreads or closes up under
+     them: a tile apart on the board, and as far as a fight needs in one. Only
+     the point it spreads from stays where it is. If they are level that is
+     the enemy, and if not it is the middle of the climb between them */
+  const set = (v, from, metres) => { const p = v.root.position; p.copy(pair.at).addScaledVector(pair.way, lerp(from, metres, mix) / (TILE * land.s)); p.y = rise(p.x, p.z); };
+  const stand = (who = 3) => {
+    const { both: [A, D], at, foe, via, way, near, far } = pair, off = (p) => (p.x - at.x) * way.x + (p.z - at.z) * way.z;
+    if (who & 1) set(A, off(via) * TILE, near);
+    if (who & 2) set(D, off(foe) * TILE, far);
   };
 
   const director = {
@@ -155,12 +165,14 @@ export function createExchange({ fx, isEnabled, ground, onHit }) {
        If he has come to stand beside him before this, he stays where he is */
     async flyIn(src, tgt) {
       const A = src.view, D = tgt.view, foe = D.root.position.clone(), { toward } = director.side(src, tgt);
-      const via = V(src.x - tgt.x, 0, src.y - tgt.y).add(foe).setY(ground(src.x, src.y));
-      const from = A.root.position.clone(), way = foe.clone().sub(via).setY(0).normalize();
-      pair = { both: [A, D], src, foe, via, way, x: V(toward.z, 0, -toward.x), toward, mid: foe.clone().multiplyScalar(TILE).addScaledVector(way, -GAP / 2) };
+      const via = V(src.x - tgt.x, 0, src.y - tgt.y).add(foe); via.y = rise(via.x, via.z);
+      const from = A.root.position.clone(), way = foe.clone().sub(via).setY(0).normalize(), slope = climb(src, tgt), above = foe.y > via.y;
+      const at = slope ? (above ? foe : via).clone().addScaledVector(way, above ? -slope : slope) : foe;
+      pair = { both: [A, D], src, tgt, foe, via, way, at, near: slope ? -WIDER / 2 : -GAP, far: slope ? WIDER / 2 : 0, x: V(toward.z, 0, -toward.x), toward, mid: at.clone().multiplyScalar(TILE).addScaledVector(way, slope ? 0 : -GAP / 2).setY((foe.y + (slope ? via.y : foe.y)) / 2 * TILE) };
       struck = new Set();
-      land.spread(1, foe);
-      src.anim.state = "led";
+      land.spread(1, at);
+      src.anim.state = tgt.anim.state = "led";       // from here on scene.js leaves them where they are
+      if (slope) { A.build.tilt = (foe.y - via.y) * TILE / WIDER; D.build.tilt = -A.build.tilt; }      // they look each other in the eye
       if (!A.led && from.distanceTo(via) < 0.02) {
         src.anim.targetYaw = Math.atan2(way.x, way.z);
         cut(framed("wide", way));
@@ -169,7 +181,7 @@ export function createExchange({ fx, isEnabled, ground, onHit }) {
         await tween(SETTLE_MS, () => {});
         return;
       }
-      const walk = approach(from, via, foe, A.led, A.stride);
+      const walk = approach(from, via, at.clone().addScaledVector(way, pair.near / (TILE * LIFE)), A.led, A.stride, slope ? LEFT / 2 : LEFT);
       const last = walk.ms - FALL_MS;
       let landed = false;
       cut(framed("meet", way));
@@ -178,7 +190,8 @@ export function createExchange({ fx, isEnabled, ground, onHit }) {
         mix = plunge(f);
         land.spread(LIFE ** mix);
         build(smoothstep(f, 0.18, 0.95));
-        A.root.position.copy(walk.at(t)); A.led = walk.pace(t);
+        const p = A.root.position.copy(walk.at(t)); p.y = rise(p.x, p.z); A.led = walk.pace(t);
+        stand(2);
         src.anim.targetYaw = walk.yaw(t);
         if (f >= 1 && !landed) { landed = true; shake = Math.max(shake, 0.45); move(framed("wide", way), Math.max(300, last) + SETTLE_MS * 0.6); }
       });
@@ -186,7 +199,7 @@ export function createExchange({ fx, isEnabled, ground, onHit }) {
       await tween(SETTLE_MS, () => {});
     },
     async flyOut() {
-      const { src, via } = pair, A = src.view;
+      const { src, tgt, via, foe, both: [A, D] } = pair;
       await tween(RISE_MS, (k) => {
         mix = 1 - plunge(k);
         land.spread(LIFE ** mix);
@@ -194,7 +207,8 @@ export function createExchange({ fx, isEnabled, ground, onHit }) {
         stand();
       });
       build(0);
-      A.root.position.copy(via); src.anim.state = "idle";
+      A.root.position.copy(via); D.root.position.copy(foe); src.anim.state = tgt.anim.state = "idle";
+      A.build.tilt = D.build.tilt = 0;
       mix = 0; pair = null; land.spread(1);
     },
     /* orbit is where scene.js has the camera over the board, in tiles */
@@ -219,7 +233,7 @@ export function createExchange({ fx, isEnabled, ground, onHit }) {
       camera.position.set(Math.sin(A.yaw) * Math.cos(A.pitch), Math.sin(A.pitch), Math.cos(A.yaw) * Math.cos(A.pitch)).multiplyScalar(A.dist).add(A.at);
       if (mix > 0) {
         land.find(camera.position, spot);
-        camera.position.y = Math.max(camera.position.y, land.place(spot.setY(ground(Math.round(spot.x + CX), Math.round(spot.z + CZ))), spot).y + NEAREST);
+        camera.position.y = Math.max(camera.position.y, Math.max(0, rise(spot.x, spot.z)) * TILE + NEAREST);
         camera.position.x += Math.sin(time * 0.31) * 0.05 * mix; camera.position.y += Math.sin(time * 0.43 + 1) * 0.025 * mix;     // a hand holds it
       }
       if (shake > 0) camera.position.add(jolt.set(Math.sin(time * 91), Math.sin(time * 113 + 2), 0).multiplyScalar(shake * shake * 0.007 * A.dist));
