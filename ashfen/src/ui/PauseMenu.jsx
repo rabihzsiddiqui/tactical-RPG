@@ -32,7 +32,12 @@ import { Slider } from "./primitives.jsx";
    slides to it, so Enter and Space activate through the button's own
    click. App.jsx owns the only keydown listener and forwards to onKey
    below through keysRef; it only has to handle Enter itself when focus is
-   outside the menu, which happens when the manual closes over it. */
+   outside the menu, which happens when the manual closes over it.
+
+   In the full window (`full`, see FieldHud.jsx) it takes in what stood
+   beside the map: the field log gets a command and a panel of its own,
+   which opens in the same place as Options, and Options gets a switch for
+   the weapon triangle. */
 
 const OPEN_MS = 180;      // scrim fade and panel slide on the way in
 const CLOSE_MS = 140;     // the same in reverse on the way out, a touch quicker
@@ -71,7 +76,8 @@ export const MENU_CSS = `
   .pm-scrim { position: absolute; inset: 0; background-image: var(--pm-scrim-wide);
     animation: scrimIn ${OPEN_MS}ms ease-out both; }
   .pm-layout { position: absolute; inset: 0; display: flex; align-items: center; justify-content: space-between;
-    gap: 16px; padding: clamp(10px, calc(var(--view-h) * 0.05), 28px); }
+    gap: 16px; padding: clamp(10px, calc(var(--view-h) * 0.05), 28px);
+    margin: var(--in-t, 0px) var(--in-r, 0px) var(--in-b, 0px) var(--in-l, 0px); }
   .pm-panel { position: relative; box-sizing: border-box; max-height: 100%; overflow-y: auto; padding: 7px;
     background: ${rgba(C.table, 0.88)}; border: 1px solid rgba(0,0,0,0.7);
     outline: 1px solid ${rgba(C.gold, 0.7)}; outline-offset: -4px;
@@ -91,6 +97,9 @@ export const MENU_CSS = `
   .pm-head { padding: 7px 16px 6px; }
   .pm-stat { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 6px 16px; }
   .pm-obj-inline { display: none; }
+  .pm-log { max-height: calc(var(--view-h) * 0.5); overflow-y: auto; margin: 0 16px 6px; }
+  .pm-log div { padding: 5px 0; border-bottom: 1px solid ${rgba(C.rule, 0.2)}; font-family: ${SERIF}; font-size: 14px; line-height: 19px; color: ${C.parchDim}; }
+  .pm-log div:first-child { color: ${C.parch}; }
   .pm-open { position: absolute; top: 8px; right: 8px; z-index: 32; min-height: 44px;
     padding: 0 calc(14px - 0.18em) 0 14px; background: ${rgba(C.table, 0.82)}; border: 1px solid rgba(0,0,0,0.7);
     outline: 1px solid ${rgba(C.gold, 0.7)}; outline-offset: -4px;
@@ -237,14 +246,14 @@ function Stat({ k, v, className = "" }) {
 export default function PauseMenu({
   onClosed, keysRef, helpOpen, api, g, cam, setCam, RES,
   onToggleCinematics, onToggleOutlines, musicOn, onToggleMusic, track, onSetTrack, onHelp,
-  musicVol, onSetMusicVol, sfxVol, onSetSfxVol,
+  musicVol, onSetMusicVol, sfxVol, onSetSfxVol, full, triangle, onToggleTriangle,
 }) {
   const rootRef = useRef(null);
-  const [view, setView] = useState("main");     // "main" shows status, "options" swaps it out
+  const [view, setView] = useState("main");     // "main" shows status, "options" and "log" swap it out
   const [closing, setClosing] = useState(false);
-  const [cur, setCur] = useState({ cmds: "resume", opts: "res" }); // the lit row in each group
+  const [cur, setCur] = useState({ cmds: "resume", opts: "res", log: "back" }); // the lit row in each group
   const [active, setActive] = useState("cmds");  // the group focus is in; the other group's bar dims
-  const [bars, setBars] = useState({ cmds: null, opts: null });
+  const [bars, setBars] = useState({ cmds: null, opts: null, log: null });
 
   /* every way out: Resume, Escape, and End turn, which has its own sound */
   function close(sound = true) {
@@ -258,16 +267,17 @@ export default function PauseMenu({
     return () => clearTimeout(t);
   }, [closing, onClosed]);
 
-  function openOptions() {
+  const home = { main: "cmds", options: "opts", log: "log" }[view]; // the group the cursor belongs in
+  function open(id) {
     playActionSelect();
-    setView("options");
+    setView(id);
   }
   function back() {
     playBack();
     setView("main");
   }
 
-  /* the forwarded keys. Escape backs out of Options before it closes the
+  /* the forwarded keys. Escape backs out of a panel before it closes the
      menu. Up and down move focus within the group that has it, wrapping at
      the ends; with focus outside the menu the first press just lands on the
      lit row. Enter only needs handling here when focus is outside the menu,
@@ -276,11 +286,10 @@ export default function PauseMenu({
     const root = rootRef.current;
     if (closing || !root) return;
     const inMenu = root.contains(document.activeElement);
-    const home = view === "options" ? "opts" : "cmds";
     if (e.key === "Escape") {
       if (e.repeat) return;
       e.preventDefault();
-      if (view === "options") back();
+      if (view !== "main") back();
       else close();
     } else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
       e.preventDefault();
@@ -303,7 +312,7 @@ export default function PauseMenu({
     return () => { keysRef.current = null; };
   });
 
-  /* focus lands on the lit row when the menu opens, when Options opens or
+  /* focus lands on the lit row when the menu opens, when a panel opens or
      closes, and when the manual hands back. While the manual is up nothing
      in here keeps focus, or Enter would press the row hidden behind it. */
   useEffect(() => {
@@ -313,12 +322,11 @@ export default function PauseMenu({
       if (root.contains(document.activeElement)) document.activeElement.blur();
       return;
     }
-    const group = view === "options" ? "opts" : "cmds";
-    const rows = rowsIn(root, group);
-    const lit = root.querySelector(`[data-pm-group="${group}"] [data-lit]`);
-    const row = view === "options" ? rows[0] : rows.find((r) => r === lit) || rows[0];
+    const rows = rowsIn(root, home);
+    const lit = root.querySelector(`[data-pm-group="${home}"] [data-lit]`);
+    const row = home === "opts" ? rows[0] : rows.find((r) => r === lit) || rows[0];
     if (row) focusRow(row);
-  }, [view, helpOpen]);
+  }, [home, helpOpen]);
 
   /* the cursor follows focus, from any source */
   const onFocusIn = (group) => (e) => {
@@ -344,7 +352,7 @@ export default function PauseMenu({
     if (!root) return;
     function measure() {
       const next = {};
-      for (const group of ["cmds", "opts"]) {
+      for (const group of ["cmds", "opts", "log"]) {
         const row = root.querySelector(`[data-pm-group="${group}"] [data-lit]`);
         next[group] = row && row.getClientRects().length
           ? { x: row.offsetLeft, y: row.offsetTop, w: row.offsetWidth, h: row.offsetHeight }
@@ -369,7 +377,7 @@ export default function PauseMenu({
     <div ref={rootRef} className={"pm" + (closing ? " closing" : "")} role="dialog" aria-modal="true" aria-label="Menu">
       <div className="pm-scrim" style={{ "--pm-scrim-wide": WIDE_SCRIM, "--pm-scrim-narrow": NARROW_SCRIM }} />
       <div className="pm-layout">
-        <div className={"pm-panel pm-cmds" + (view === "options" ? " pm-hide-narrow" : "")} {...groupProps("cmds")}>
+        <div className={"pm-panel pm-cmds" + (view !== "main" ? " pm-hide-narrow" : "")} {...groupProps("cmds")}>
           {bars.cmds && <Bar b={bars.cmds} dim={active !== "cmds"} />}
           <Cmd id="resume" lit={lit("cmds", "resume")} label="Resume" on={() => close()} />
           {/* ending the turn kicks off the enemy phase, which needs the map
@@ -388,11 +396,22 @@ export default function PauseMenu({
             value={onOff(g.auto)} valueOn={g.auto}
             on={() => { const on = !g.auto; api.toggleAuto(); if (on) close(false); }} />
           <Cmd id="manual" lit={lit("cmds", "manual")} label="Field manual" on={onHelp} />
+          {full && <Cmd id="log" lit={lit("cmds", "log")} label="Field log"
+            on={view === "log" ? undefined : () => open("log")} />}
           <Cmd id="options" lit={lit("cmds", "options")} label="Options"
-            on={view === "options" ? undefined : openOptions} />
+            on={view === "options" ? undefined : () => open("options")} />
         </div>
 
-        {view === "options" ? (
+        {view === "log" ? (
+          <div className="pm-panel pm-side" {...groupProps("log")}>
+            {bars.log && <Bar b={bars.log} dim={active !== "log"} />}
+            <Heading>Field log</Heading>
+            <Rule />
+            {/* newest first, as core/game.js keeps it */}
+            <div className="pm-log" tabIndex={-1}>{g.log.map((l, i) => <div key={g.log.length - i}>{l}</div>)}</div>
+            <Cmd id="back" lit={lit("log", "back")} label="Back" on={back} />
+          </div>
+        ) : view === "options" ? (
           <div className="pm-panel pm-side pm-opts" {...groupProps("opts")}>
             {bars.opts && <Bar b={bars.opts} dim={active !== "opts"} />}
             <Heading>Options</Heading>
@@ -412,6 +431,8 @@ export default function PauseMenu({
                 value={onOff(cam.outlines)} valueOn={cam.outlines}
                 on={() => { playActionSelect(); onToggleOutlines(); }} />
             </div>
+            {full && <Opt id="tri" lit={lit("opts", "tri")} label="Weapon triangle" value={onOff(triangle)} valueOn={triangle}
+              on={() => { playActionSelect(); onToggleTriangle(); }} />}
             <GroupLabel>Sound</GroupLabel>
             <div className="flex">
               <Opt id="music" half lit={lit("opts", "music")} label="Music" value={onOff(musicOn)} valueOn={musicOn}

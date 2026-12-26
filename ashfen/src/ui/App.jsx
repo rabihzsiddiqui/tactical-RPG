@@ -5,7 +5,7 @@ import { mountScene, newGame, RES } from "../view/scene.js";
 import {
   unlockAudio, preloadAudio, setMusicEnabled, setMusicTrack, restartAudio, playHelpOpen, playHelp,
   setMusicVolume, setSfxVolume, DEFAULT_MUSIC_VOLUME, DEFAULT_SFX_VOLUME, DEFAULT_MUSIC_TRACK,
-  playActionSelect, playMenu,
+  playActionSelect, playMenu, playDrag,
 } from "../view/audio.js";
 import { forecastOf, healAmount } from "../core/combat.js";
 import { LEVEL_NAME } from "../core/map.js";
@@ -24,6 +24,8 @@ import TitleCard from "./TitleCard.jsx";
 import PhaseBanner from "./PhaseBanner.jsx";
 import PauseMenu, { MenuButton, MENU_CSS } from "./PauseMenu.jsx";
 import HelpOverlay from "./HelpOverlay.jsx";
+import FieldHud, { FIELD_HUD_CSS } from "./FieldHud.jsx";
+import WeaponTriangle, { TRIANGLE_CSS } from "./WeaponTriangle.jsx";
 import { hintFor } from "./hint.js";
 
 const ONBOARD_KEY = "tactical-rpg-onboarded";
@@ -35,10 +37,16 @@ const CINEMATICS_KEY = "tactical-rpg-cinematics";
 /* the post pass outlines. Persisted the same way: off is also the cheaper
    setting, and a phone that needs it should not lose it on relaunch. */
 const OUTLINES_KEY = "tactical-rpg-outlines";
+/* whether the weapon triangle stands on the map, in the full window */
+const TRIANGLE_KEY = "tactical-rpg-triangle";
 /* /?duel is the test battle for the inked look: Kaelen against Garrick and
    nobody else, on the same map, drawn by view/inked. Without it the game is
    what it always was, and none of that code is fetched. */
 const DUEL = typeof location !== "undefined" && new URLSearchParams(location.search).has("duel");
+/* the test battle's map has the whole window, with FieldHud.jsx over it in
+   place of the header, the cards and the row of buttons. The original game
+   keeps its frame. */
+const FULL = DUEL;
 /* the camera a fresh board opens on. Pitch and yaw never change now; a
    drag pans instead (see the pan section in scene.js). The dev
    reference-pose key snaps back to it. */
@@ -86,6 +94,9 @@ export default function App() {
   /* null when closed, otherwise the tab id the manual should open on, so
      a button can drop the reader straight into the section it's about */
   const [help, setHelp] = useState(null);
+  /* the weapon triangle on the map, and whether its detail is open */
+  const [triangle, setTriangle] = useState(() => typeof localStorage === "undefined" || localStorage.getItem(TRIANGLE_KEY) !== "0");
+  const [triOpen, setTriOpen] = useState(false);
   /* the open menu's key handler, see the keydown effect below */
   const menuKeys = useRef(null);
 
@@ -132,12 +143,17 @@ export default function App() {
     setPaused(true);
   }, []);
   const closeMenu = useCallback(() => setPaused(false), []);
+  const flipTriangle = useCallback(() => {
+    playDrag();
+    setTriOpen((o) => !o);
+  }, []);
 
   /* the one keydown listener. "?" (or "h") toggles the manual anywhere in
      the app. Escape goes to whatever is on top: the manual closes itself
      (HelpOverlay listens for its own Escape, so this steps aside while it
      is open), then the open menu takes Escape, the arrows and Enter through
-     menuKeys, and with nothing open Escape opens the menu. The map itself is
+     menuKeys, then the weapon triangle's detail closes, and with nothing
+     open Escape opens the menu. The map itself is
      pointer-only, so none of this collides with a game input. This reads
      `help` and `paused` and re-binds on them rather than using updaters:
      an updater is the wrong place to fire a sound, since StrictMode runs
@@ -155,12 +171,13 @@ export default function App() {
       if (paused) menuKeys.current?.(e);
       else if (e.key === "Escape" && !e.repeat && began && g.status === "playing") {
         e.preventDefault();
-        openMenu();
+        if (triOpen && triangle && !g.cutIn) flipTriangle();
+        else openMenu();
       }
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [help, openHelp, closeHelp, paused, began, g, openMenu]);
+  }, [help, openHelp, closeHelp, paused, began, g, openMenu, triOpen, triangle, flipTriangle]);
 
   /* see DEV_KEYS. The pan is in the camera fields too, so restoring them
      is the whole reference pose. */
@@ -224,6 +241,10 @@ export default function App() {
     localStorage.setItem(OUTLINES_KEY, on ? "1" : "0");
     setCam((c) => ({ ...c, outlines: on }));
   }
+  function toggleTriangle() {
+    localStorage.setItem(TRIANGLE_KEY, triangle ? "0" : "1");
+    setTriangle(!triangle);
+  }
   function changeMusicVol(v) {
     setMusicVol(v);
     setMusicVolume(v);
@@ -276,6 +297,8 @@ export default function App() {
   const foesLeft = g.units.filter((u) => u.team === "enemy" && u.hp > 0).length;
   const hint = hintFor(g);
   const nudge = g.tutorial && g.phase === "player" && g.status === "playing";
+  /* the full window's HUD makes way for a fight, the menu and the end */
+  const hudOff = !began || paused || !!g.cutIn || g.status !== "playing";
 
   return (
     /* installed as a PWA, index.html asks for viewport-fit=cover and a
@@ -284,15 +307,19 @@ export default function App() {
        that back, so on an iPad the header row sat beneath the clock in both
        orientations. This is the plain 12px of the old p-3 plus whatever the
        device reserves on each edge, which is 0 on hardware without insets.
-       Landscape needs the left and right values too: iPads inset those. */
-    <div style={{
+       Landscape needs the left and right values too: iPads inset those.
+       In the full window the map runs under all of it, and it is the panels
+       over the map that keep clear, see FIELD_HUD_CSS. */
+    <div style={FULL ? {
+      background: C.table, color: C.parch, fontFamily: SERIF, position: "fixed", inset: 0, overflow: "hidden",
+    } : {
       background: C.table, color: C.parch, fontFamily: SERIF,
       overflowX: "hidden", minHeight: "100vh",
       paddingTop: "calc(env(safe-area-inset-top, 0px) + 12px)",
       paddingRight: "calc(env(safe-area-inset-right, 0px) + 12px)",
       paddingBottom: "calc(env(safe-area-inset-bottom, 0px) + 12px)",
       paddingLeft: "calc(env(safe-area-inset-left, 0px) + 12px)",
-    }} className={"w-full ashfen" + (DUEL ? " inked" : "")}>
+    }} className={"w-full ashfen" + (DUEL ? " inked" : "") + (FULL ? " full" : "")}>
       <style>{`
         /* height of the map viewport, shared by the canvas and every overlay
            sized to it. Phones and small tablets keep the old value so the
@@ -324,13 +351,14 @@ export default function App() {
         ${LEVEL_UP_CSS}
         ${END_CSS}
         ${ZOOM_CSS}
+        ${FULL ? TRIANGLE_CSS + FIELD_HUD_CSS : ""}
       `}</style>
 
       {!began && <TitleCard onBegin={onBegin} onHelp={() => openHelp()} loading={look === null ? loaded : null} />}
-      {help && <HelpOverlay startTab={help} onClose={closeHelp} />}
+      {help && <HelpOverlay startTab={help} onClose={closeHelp} full={FULL} />}
 
-      <div className="mx-auto" style={{ maxWidth: "min(100%, 1440px)" }}>
-        <div className="flex items-end justify-between flex-wrap gap-2 mb-2">
+      <div className="mx-auto" style={{ maxWidth: FULL ? "none" : "min(100%, 1440px)" }}>
+        {!FULL && <div className="flex items-end justify-between flex-wrap gap-2 mb-2">
           <div>
             <div style={{ fontFamily: SERIF, fontSize: 10, letterSpacing: "0.22em", color: C.gold }}>
               ROUT THE ENEMY COMPANY
@@ -348,27 +376,34 @@ export default function App() {
               tone={g.phase === "player" ? C.blueLite : C.redLite} />
             <Pill k="Foes" v={String(foesLeft)} />
           </div>
-        </div>
+        </div>}
 
         <div className="flex flex-col lg:flex-row gap-3 items-start">
           {/* ---- viewport with html overlays ---- */}
-          <div className="relative" style={{ flex: "1 1 560px", minWidth: 280 }}>
+          <div className="relative" style={FULL ? { width: "100%", height: "var(--view-h)" } : { flex: "1 1 560px", minWidth: 280 }}>
             <div
               ref={mountRef}
               style={{
                 width: "100%", height: "var(--view-h)", minHeight: 220,
-                border: "2px solid #2f3746", background: "#9fc3d8", overflow: "hidden", touchAction: "none",
+                border: FULL ? "none" : "2px solid #2f3746", background: FULL ? C.table : "#9fc3d8", overflow: "hidden", touchAction: "none",
               }}
             />
 
-            {/* hint line: always names the next action; HTML, never inside the render buffer */}
-            <div style={{
+            {/* hint line: always names the next action; HTML, never inside the
+                render buffer. In the full window FieldHud has it */}
+            {!FULL && <div style={{
               fontFamily: SERIF, fontSize: 12, letterSpacing: "0.04em", textAlign: "center",
               padding: "6px 4px", color: nudge ? C.gold : C.parchDim,
               animation: nudge ? "hintPulse 1.1s ease-in-out infinite" : "none",
             }}>
               {hint}
-            </div>
+            </div>}
+
+            {FULL && <FieldHud g={g} hint={hint} nudge={nudge} off={hudOff} onDanger={api.toggleDanger} onAuto={api.toggleAuto} />}
+            {FULL && triangle && (
+              <WeaponTriangle eye={fc ? fc.a : hudUnit || selUnit} foe={fc ? fc.d : null} lord={g.units.find((u) => u.lord)} units={g.units}
+                open={triOpen} off={hudOff} onToggle={flipTriangle} onManual={() => openHelp("combat")} />
+            )}
 
             {bannerCleared && !onboarded && (
               <OnboardingCard onDismiss={dismissOnboarding} onFullGuide={openFullGuide} />
@@ -389,7 +424,7 @@ export default function App() {
                 forecast and the level-up card, which can pop mid-exchange */}
             {g.cutIn && (
               <div className="absolute flex items-end justify-center"
-                style={{ top: 0, left: 0, right: 0, height: "var(--view-h)", paddingBottom: 8, zIndex: 20, pointerEvents: "none" }}>
+                style={{ top: 0, left: 0, right: 0, height: "var(--view-h)", paddingBottom: "calc(8px + var(--in-b, 0px))", zIndex: 20, pointerEvents: "none" }}>
                 <BattleHud cut={g.cutIn} units={g.units} />
               </div>
             )}
@@ -424,6 +459,7 @@ export default function App() {
                 api={api} g={g} cam={cam} setCam={setCam} RES={RES}
                 onToggleCinematics={toggleCinematics}
                 onToggleOutlines={toggleOutlines}
+                full={FULL} triangle={triangle} onToggleTriangle={toggleTriangle}
                 musicOn={musicOn} onToggleMusic={toggleMusic}
                 track={track} onSetTrack={chooseTrack}
                 onHelp={() => openHelp()}
@@ -434,8 +470,8 @@ export default function App() {
 
             {/* the under-map row: the threat range, auto battle and the
                 manual, each one tap from the board. End turn and the
-                settings live in the menu. */}
-            <div className="mt-2">
+                settings live in the menu. FieldHud has them in the full window */}
+            {!FULL && <div className="mt-2">
               <div className="flex flex-wrap gap-2">
                 {/* wide enough for either label, so Help holds still on a toggle */}
                 <RuleBtn on={api.toggleDanger} active={g.danger} style={{ minWidth: 142 }}>
@@ -447,11 +483,12 @@ export default function App() {
                 </RuleBtn>
                 <RuleBtn on={() => openHelp()}>Help</RuleBtn>
               </div>
-            </div>
+            </div>}
           </div>
 
-          {/* ---- side panels ---- */}
-          <div className="flex flex-col gap-3" style={{ flex: "0 0 268px", width: "100%", maxWidth: 300 }}>
+          {/* ---- side panels ---- in the full window the orders are in the
+              manual, the triangle is on the map and the log is in the menu */}
+          {!FULL && <div className="flex flex-col gap-3" style={{ flex: "0 0 268px", width: "100%", maxWidth: 300 }}>
             <Card>
               <Eyebrow>Orders</Eyebrow>
               <p style={{ color: C.inkSoft, fontSize: 13, margin: "4px 0 0" }}>
@@ -489,7 +526,7 @@ export default function App() {
                 ))}
               </div>
             </Card>
-          </div>
+          </div>}
         </div>
       </div>
     </div>
