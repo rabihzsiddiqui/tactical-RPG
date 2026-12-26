@@ -92,10 +92,10 @@ export function createFx(depth, flames, { weather = true } = {}) {
 
   /* one weapon's ribbon at a time: a strip through the last few places the
      edge has been, PAST seconds back. A fast swing covers a quarter circle
-     between frames, so the strip is a smooth curve through those places, not a
-     line between them. It stays on the blade to the end, so as the blow slows
+     between frames, so what lies between two of them is filled in the way the
+     blade got there: round the axis it turned about, not straight across. It stays on the blade to the end, so as the blow slows
      down its tail catches up, and what is left of it goes out. */
-  const PAST = 0.12, LEN = 56, past = [], curves = [new THREE.CatmullRomCurve3(), new THREE.CatmullRomCurve3()], ribbon = new THREE.BufferGeometry(), rp = new Float32Array(LEN * 6), ru = [], ri = [];
+  const PAST = 0.12, LEN = 72, past = [], curves = [new THREE.CatmullRomCurve3(), new THREE.CatmullRomCurve3()], ribbon = new THREE.BufferGeometry(), rp = new Float32Array(LEN * 6), ru = [], ri = [];
   for (let i = 0; i < LEN; i++) { ru.push(i / (LEN - 1), 0, i / (LEN - 1), 1); if (i) ri.push(i * 2 - 2, i * 2 - 1, i * 2, i * 2, i * 2 - 1, i * 2 + 1); }
   ribbon.setAttribute("position", new THREE.BufferAttribute(rp, 3));
   ribbon.setAttribute("uv", new THREE.Float32BufferAttribute(ru, 2));
@@ -113,6 +113,14 @@ export function createFx(depth, flames, { weather = true } = {}) {
   }));
   trail.visible = false;
   let owner = null, letGo = false;
+  const was = new THREE.Quaternion(), is = new THREE.Quaternion(), axis = new THREE.Vector3(), A4 = new THREE.Matrix4();
+  /* a point t of the way from p to q, on a turn of `angle` about the axis */
+  const round = (p, q, angle, t) => {
+    if (angle < 0.02) return p.clone().lerp(q, t);
+    const go = q.clone().sub(p), up = axis.clone().multiplyScalar(go.dot(axis)); go.sub(up);
+    const hub = p.clone().addScaledVector(go, 0.5).addScaledVector(axis.clone().cross(go), 0.5 / Math.tan(angle / 2));
+    return p.clone().sub(hub).applyAxisAngle(axis, angle * t).add(hub).addScaledVector(up, t);
+  };
   const A = new THREE.Vector3(), B = new THREE.Vector3();
 
   /* sparks: thrown from the point of contact, falling and going out */
@@ -321,7 +329,15 @@ export function createFx(depth, flames, { weather = true } = {}) {
         for (const q of past) q.age += dt;
         // a frame in which it hardly moved would put a corner in the curve
         if (past.length > 1 && now[1].distanceTo(past[1].at[1]) < 0.02) past.shift();
-        past.unshift({ at: now, age: 0 });
+        is.setFromRotationMatrix(A4.extractRotation(owner.blade.matrixWorld));
+        const last = past[0];
+        if (last) {
+          was.invert().premultiply(is); if (was.w < 0) was.set(-was.x, -was.y, -was.z, -was.w);
+          const angle = 2 * Math.acos(Math.min(1, was.w)), n = Math.max(1, Math.ceil(angle / 0.12));
+          axis.set(was.x, was.y, was.z).normalize();
+          for (let i = 1; i < n; i++) past.unshift({ at: now.map((q, e) => round(last.at[e], q, angle, i / n)), age: last.age * (1 - i / n) });
+        }
+        past.unshift({ at: now, age: 0 }); was.copy(is);
         while (past.length > 2 && past[past.length - 1].age > PAST) past.pop();
         if (past.length > 1) curves.forEach((c, e) => {
           c.points = past.map((q) => q.at[e]);
