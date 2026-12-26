@@ -142,7 +142,7 @@ export class Fighter {
     this.lift = 1;                   // how far the head is raised out of the clip's pose
     this.chin = W.chin ?? 0;
     this.bow = this.bowTo = 0;       // and how much lower than usual he then holds it
-    this.fling = { l: 0, r: 0 };     // how far each arm swings ahead of where the clip has it, radians; see swing()
+    this.fling = { l: [0, 0, 0, 0], r: [0, 0, 0, 0] };   // how far each arm is swung ahead of where the clip has it, and out to the side, and how far its elbow and its wrist turn up, radians
     this.flung = [];
     this.aside = W.brace.turn ?? 0;  // or, before a critical blow, how far toward us
     this.idle(0);
@@ -343,15 +343,20 @@ export class Fighter {
 
   /* arms are thrown about by a body that moves fast, more than the clips know */
   swing() {
-    for (const s of ["l", "r"]) {
-      if (!this.fling[s]) continue;
-      const b = this.bones[`upperarm_${s}`];
+    const by = (name, x, z) => {
+      const b = this.bones[name];
       this.flung.push([b, b.quaternion.clone()]);
       this.root.updateMatrixWorld(true);
-      face.set(1, 0, 0).applyQuaternion(this.root.quaternion);
       b.parent.getWorldQuaternion(qp);
-      turn.setFromAxisAngle(face, -this.fling[s]).multiply(qp);
+      turn.setFromAxisAngle(face.set(0, 0, 1).applyQuaternion(this.root.quaternion), z);
+      turn.multiply(qh.setFromAxisAngle(face.set(1, 0, 0).applyQuaternion(this.root.quaternion), -x)).multiply(qp);
       b.quaternion.premultiply(turn).premultiply(qp.invert());
+    };
+    for (const s of ["l", "r"]) {
+      const [ahead, out, bend, wrist] = this.fling[s];
+      if (ahead || out) by(`upperarm_${s}`, ahead, s === "l" ? out : -out);
+      if (bend) by(`lowerarm_${s}`, bend, 0);
+      if (wrist) by(`hand_${s}`, wrist, 0);
     }
   }
 
