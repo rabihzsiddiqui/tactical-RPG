@@ -15,6 +15,7 @@
      ready.js        the stance a unit takes when it is selected
      proportions.js  chibi and real, and every build between
      light.js        how little of it is drawn on the map
+     sight.js        who is in the picture at all
      exchange.js     the walk up, the camera's way down and back, the blows
      moves.js        the swordplay, and the bow, the fire and the healing
      magic.js        what the arms do for those last two
@@ -42,6 +43,7 @@ import { ready } from "./light.js";
 import { buildHall, createNight } from "./night.js";
 import { createPaper, BAR_LAYER } from "./paper.js";
 import { DRAPE, aside, climb, drape, flat, rise } from "./relief.js";
+import { createSight } from "./sight.js";
 
 /* what takes long to make is made once, and used again after a restart */
 let kit = null, board = null, hall = null;
@@ -106,6 +108,7 @@ export function createLook({ renderer, scene, isEnabled }) {
   const ash = createAsh(paper.depth);
   fx.scene.add(ash.flakes);
   const cast = [];                                  // everyone on the board
+  const sight = createSight(scene, night.lights, cast);
   const { director, attacks } = createExchange({ fx, cast, isEnabled, onHit: (v) => { paper.sheet.uHit.value = v; } });
   const view = { w: 640, h: 420, dw: 640, dh: 420 }, middle = new THREE.Vector3(), head = new THREE.Vector3();
   let time = 0, row = null;
@@ -176,7 +179,7 @@ export function createLook({ renderer, scene, isEnabled }) {
       f.root.removeFromParent();
       f.root.position.set(u.x - CX, lvlH(u.x, u.y), u.y - CZ); f.root.rotation.set(0, 0, 0);
       f.reset();
-      cast.push(f); scene.add(f.group);
+      cast.push(f); scene.add(f.screen);
       return f;
     },
 
@@ -198,19 +201,23 @@ export function createLook({ renderer, scene, isEnabled }) {
       const { mix } = director, near = smoothstep(mix, 0.1, 0.95), dist = camera.position.distanceTo(director.target);
       lay();
       table.visible = mix < 0.15;                // rings, bars and washes belong to the map, and would grow with it
+      sight.on = true; sight.aim(camera);
       for (const u of units) {
         const v = u.view, { state } = u.anim;
         if (!v.group.visible) continue;         // he has fallen to ash
         if (state !== "led") v.led = state === "walk" ? PACE * TILE : 0;
         v.picked = state === "ready" && mix === 0;
-        v.walk(v.led);
-        if (dt > 0) v.step(dt); else v.place();
+        v.walk(v.led); v.place();
+        if (!sight.wants(v)) { v.doze(); continue; }
+        v.rouse(); v.stale = dt <= 0;
+        if (dt > 0) v.step(dt);
       }
+      sight.sort();
       if (dt > 0) { fx.step(dt, time); ash.step(dt); }
       paper.sheet.uHit.value = Math.max(0, paper.sheet.uHit.value - Math.max(dtMs, 0) / 1000 * 2.6);
       director.between(wash.uGone.value);
       light(near, director.scene(middle), Math.exp(lerp(Math.log(26), Math.log(11), near)));
-      for (const f of cast) if (f.group.visible) f.fighter.hair?.draw(2 * camera.position.distanceTo(f.fighter.point("Head", head)) * Math.tan(camera.fov * Math.PI / 360) / view.dh);
+      for (const f of cast) if (f.group.visible && f.seen) f.fighter.hair?.draw(2 * camera.position.distanceTo(f.fighter.point("Head", head)) * Math.tan(camera.fov * Math.PI / 360) / view.dh);
       paper.render(scene, fx.scene, camera, { dist, near, lines: lines !== false, time, bars: table.visible, shut: (mix > 0 && mix < 1) || director.swift ? SHUTTER_MS / Math.max(dtMs, 1) : 0 });
     },
 
@@ -218,6 +225,7 @@ export function createLook({ renderer, scene, isEnabled }) {
        alone on plain colour, through the same passes. The player's looks
        right and the enemy's left, as portrait.js has it */
     portraits(units) {
+      sight.on = false;
       const px = 224, lens = new THREE.PerspectiveCamera(16, 1, 0.1, 60), wall = new THREE.Mesh(new THREE.SphereGeometry(30), new THREE.MeshBasicMaterial({ side: THREE.BackSide }));
       board.visible = table.visible = false;
       scene.add(wall);
@@ -247,6 +255,7 @@ export function createLook({ renderer, scene, isEnabled }) {
     /* everything there is, drawn once out of sight, or the game would stand still for a moment when it is first needed:
        what only shows in a fight, the smear of the camera's fall, and the washes over the tiles */
     warm(camera) {
+      sight.on = false;
       const hidden = [];
       table.traverse((o) => { if (!o.visible) hidden.push(o); });
       for (const o of hidden) o.visible = true;
@@ -303,7 +312,7 @@ export function createLook({ renderer, scene, isEnabled }) {
     },
 
     dispose() {
-      for (const f of cast) { f.group.removeFromParent(); f.root.removeFromParent(); }
+      for (const f of cast) { f.screen.removeFromParent(); f.root.removeFromParent(); }
       board.removeFromParent();
       land.spread(1); night.dispose(); paper.dispose();
     },

@@ -202,6 +202,7 @@ export function createNight(scene, hall) {
   };
 
   return {
+    lights: [moon, key],         // the two that throw shadows
     /* how wide the shadow maps are, a row of FINISH */
     finish(row) { sharpen(moon, row.moon); sharpen(key, row.lamp); },
     /* near: 0 over the map, 1 in the hall. mid: the point between the two who
@@ -221,7 +222,7 @@ export function createNight(scene, hall) {
       moon.intensity = lerp(1.5, 1.1, near);
 
       key.intensity = 330 * off ** 1.75 * smoothstep(near, 0.3, 1);
-      key.shadow.autoUpdate = near > 0;              // out on the map, so there is no shadow of it to draw
+      key.shadow.autoUpdate = key.intensity > 0;     // out on the map and for the first of the way down, so there is no shadow of it to draw
       key.target.position.set(-0.2, 0.9, 0).applyQuaternion(spin).add(lamp ?? mid);
       key.position.set(lamp ? 0 : flip ? -4.6 : 4.6, 4.7, 6.6).multiplyScalar(off).applyQuaternion(spin).add(mid);
       fill.intensity = 1.5 * (1 - near);

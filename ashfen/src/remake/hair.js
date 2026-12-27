@@ -336,6 +336,9 @@ export class Hair {
     }
   }
 
+  /* takes a box out to the tips of it. Whatever is not being moved lies about where it was left, and does not count */
+  span(box) { for (const k of this.head.of) box.expandByPoint(a.fromArray(this.pos, (k * (N + 1) + N) * 3)); }
+
   /* where every joint wants to be. A root goes wherever the head goes, but
      down stays down: when he bows his head only the start of a lock tips with
      it, and the rest hangs as before. */
@@ -468,6 +471,7 @@ export class Hair {
      its own like a shard of glass. pixel: how wide one is where he stands. A
      tip finer than that would break up into a row of dots. */
   draw(pixel = 0) {
+    out.copy(this.mid).applyMatrix4(this.now);      // the middle of this head, not of whichever was moved last
     const { pos, size, taper } = this, { of, rows, cols, wide, shape } = this.head, P = shape.attributes.position, Q = shape.attributes.normal, p = P.array, q = Q.array, { x: ox, y: oy, z: oz } = out;
     let v = 0;
     for (const k of of) {

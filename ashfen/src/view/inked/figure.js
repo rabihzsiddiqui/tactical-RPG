@@ -39,9 +39,19 @@ const STRIDE = { kaelen: 0.98, garrick: 1.21, bram: 1.19, nessa: 0.95, ilya: 0.9
 const BRISK = 1.9;                                // and how much quicker than that it may go before it stops looking like walking
 const WIND = 3;                                   // the most wind walking may blow through his cape and hair, in metres a second
 const CLOSE = 0.3;                                // how far along from chibi to real he is when he takes on all his detail: halfway down, in the thick of the blur
-const go = new THREE.Vector3(), sole = new THREE.Vector3();
+const go = new THREE.Vector3(), sole = new THREE.Vector3(), spot = new THREE.Vector3();
 /* how high the ground is under a point of a boot, in metres */
 const under = (x, z) => { land.find(sole.set(x, 0, z), sole); return tread(sole.x, sole.z) * TILE; };
+
+/* the corners of a box round everything that hangs from o, in its own space */
+const corners = (o) => {
+  const back = new THREE.Matrix4(), all = new THREE.Box3();
+  o.updateWorldMatrix(true, true); back.copy(o.matrixWorld).invert();
+  o.traverse((c) => { if (c.isMesh) { c.geometry.computeBoundingBox(); all.union(c.geometry.boundingBox.clone().applyMatrix4(new THREE.Matrix4().multiplyMatrices(back, c.matrixWorld))); } });
+  return [0, 1, 2, 3, 4, 5, 6, 7].map((i) => new THREE.Vector3(i & 1 ? all.max.x : all.min.x, i & 2 ? all.max.y : all.min.y, i & 4 ? all.max.z : all.min.z));
+};
+const FLESH = 0.42;         // metres that he may be thick about one of his joints. That is his head on the map, which is far larger than it should be
+const hem = new THREE.Box3();
 
 export class Figure {
   constructor(kit, key) {
@@ -69,6 +79,20 @@ export class Figure {
     this.haze = { value: new THREE.Vector3() };
     this.veil = 1;
     this.last = new THREE.Vector3(); // where he stood a frame ago, in metres
+    this.faced = 0;                // and which way he was turned
+    /* what sight.js goes by. screen is what he is hidden with when he is out of the picture: group.visible says whether there is anyone left to
+       hide. hull and ball hold all of him, in metres, as measure() found it. dozing: nothing about him is being worked out */
+    this.screen = new THREE.Group().add(this.group);
+    this.seen = true; this.dozing = false;
+    this.hull = new THREE.Box3(); this.ball = new THREE.Sphere();
+    this.frame = Object.values(this.fighter.bones).filter((b) => /^(Head|pelvis|spine_03|(hand|lowerarm|calf|foot|ball)_[lr])$/.test(b.name));
+    this.held = [this.fighter.weapon, this.fighter.shield].filter(Boolean).map((of) => ({ of, ends: corners(of) }));
+    /* Fighter.step() leaves every matrix of his up to date, so three.js need not go through them all again before it draws, unless he was only
+       moved and not stepped */
+    this.stale = false;
+    const { root } = this.fighter, through = root.updateMatrixWorld, all = this.screen.updateMatrixWorld;
+    root.updateMatrixWorld = (force) => { if (force || this.stale) through.call(root, force); };
+    this.screen.updateMatrixWorld = (force) => { if (!this.dozing) all.call(this.screen, force); };
     this.adrift = false;           // whether the land is spreading under him while two others go to fight
     this.led = 0;                  // his pace in metres a second while exchange.js walks him, instead of scene.js
     /* scene.js also swings the limbs of a voxel body from here. A figure has
@@ -86,7 +110,7 @@ export class Figure {
     this.ready.reset();
     this.grow(0);
     f.idle(0); f.mixer.update(0.4);
-    this.place();
+    this.place(); this.last.copy(f.root.position); this.dozing = false;
     f.settle();
   }
 
@@ -119,9 +143,43 @@ export class Figure {
     } else if (speed > 0) f.now.timeScale = quick;
   }
 
+  /* a box and a ball round him as he is now */
+  measure() {
+    const box = this.hull.makeEmpty();
+    for (const b of this.frame) box.expandByPoint(spot.setFromMatrixPosition(b.matrixWorld));
+    box.expandByScalar(FLESH);
+    for (const { of, ends } of this.held) if (of.visible) for (const p of ends) box.expandByPoint(spot.copy(p).applyMatrix4(of.matrixWorld));
+    // of what hangs on him every few points will do, with some room to spare
+    hem.makeEmpty();
+    for (const c of this.fighter.cloths) {
+      if (c.span) { c.span(hem); continue; }
+      const { pos } = c;
+      for (let i = 0, n = 3 * Math.ceil(pos.length / 600); i < pos.length; i += n) hem.expandByPoint(spot.fromArray(pos, i));
+    }
+    if (!hem.isEmpty()) box.union(hem.expandByScalar(0.15));
+    box.getBoundingSphere(this.ball);
+  }
+
+  /* whether he is drawn, and whether what is drawn now is his shadow */
+  shown(on) { this.screen.visible = on; }
+  shaded(on) { this.screen.visible = on; }
+
+  /* out of the picture he stops where he is, hair and cape and all. When he is wanted again they come along from there to wherever
+     he has got to by then, and he goes on as if he had never been away */
+  doze() { if (!this.dozing) { this.dozing = true; this.slept = this.build.k; } }
+  rouse() {
+    if (!this.dozing) return;
+    this.dozing = false;
+    if (Math.abs(this.build.k - this.slept) > 0.2) { this.fighter.root.updateMatrixWorld(true); this.fighter.settle(); this.last.copy(this.fighter.root.position); return; }      // he has grown since, and it would no longer fit him
+    const { root, cloths } = this.fighter, by = root.rotation.y - this.faced, c = Math.cos(by), s = Math.sin(by), { x: ax, y: ay, z: az } = this.last, { x, y, z } = root.position;
+    const along = (q) => { for (let i = 0; i < q.length; i += 3) { const px = q[i] - ax, pz = q[i + 2] - az; q[i] = x + px * c + pz * s; q[i + 1] += y - ay; q[i + 2] = z + pz * c - px * s; } };
+    for (const { pos, old, was } of cloths) { along(pos); if (old !== pos) along(old); if (was) { const q = was.toArray(); along(q); was.fromArray(q); } }
+    this.last.copy(root.position);
+  }
+
   step(dt) {
     this.place();
-    this.carry(dt);
+    this.carry(dt); this.faced = this.root.rotation.y;
     if (this.fallen) this.build.lie(); else this.build.regard(this.root.rotation.y);
     this.ready.step(dt, this.picked && this.gait === "idle" && !this.busy, this.busy, this.root.rotation.y);
     this.fighter.step(dt);
