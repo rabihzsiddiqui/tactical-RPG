@@ -93,7 +93,7 @@ function form(x, y, z, m) {
     d = scoop(d, egg(a, y, z, 14, 101, 104, 6, 6, 8), 10);                            // the hollow by the bridge of the nose
     d = join(d, egg(a, y, z, 32, 84, 50, 23, 30, 29), 22);                            // cheekbone, a swelling and no more
     // the nose: a straight ridge, a small tip, and wings no wider than they must be
-    let nose = (z - RIDGE(y) + (m.wall ?? WALL)(y) * (sqrt(a * a + 7) - 2.646)) * 0.55;
+    let nose = (z - (m.nose ?? RIDGE)(y) + (m.wall ?? WALL)(y) * (sqrt(a * a + 7) - 2.646)) * 0.55;
     nose = join(nose, egg(a, y, z, 7, 50, 101, 4.2, 5, 7), 4);
     nose = both(nose, a - (m.wings ?? 14), 5);
     nose = both(nose, (KEEL(z) - y) * 0.75, 3);                                  // cut off underneath, in a curve from the tip to the lip
@@ -128,6 +128,18 @@ const UNDER = through([[19, 95.8], [29, 94], [41, 93.4], [53, 94.2], [63, 96.5]]
    iris from the side */
 const EYEBALL = (a) => 81 + 5.6 * bell(a - 38, 7);
 
+/* a woman's head, for a mood to begin with: a rounder brow, a short fine nose
+   that dips a little on its way down, full cheeks over a small chin, and eyes
+   half as tall again as Kaelen's. Every one of them changes some of it */
+export const WOMAN = {
+  wide: through([[-22, 11], [-16, 18], [-8, 27], [4, 39.5], [15, 50], [28, 60], [45, 68.5], [62, 72.5], [84, 73.5], [104, 72], [122, 69], [150, 58]]),
+  fore: through([[-24, 78], [-18, 86], [-12, 90.5], [-4, 92.5], [8, 93.5], [18, 95], [30, 97.5], [42, 98], [62, 96.5], [84, 93.5], [98, 90.5], [106, 91.5], [111, 93], [117, 95], [123, 95.5], [130, 93.5], [142, 86.5], [160, 67]]),
+  jawline: through([[-26, 60], [-16, 45], [-4, 29.5], [10, 15], [28, 5.5], [50, -2.5], [74, -10], [92, -13.5]]),
+  nose: through([[40, 119], [50, 119], [53.5, 118.2], [58, 115.8], [64, 112.4], [72, 108.2], [82, 104], [92, 100.4], [111, 93.4], [118, 90]]),
+  ridge: [16, 112, 80], wings: 9.8, flank: 0.8, bridge: 0.12, mouth: 19.5, parting: through([[0, 28.6], [4, 29], [11, 28.4], [20, 28.4]]), rouge: 0.3, blush: 0.16,
+  lips: [[[0, 32, 97.4], [13.5, 29, 85], 3.3, 0.6], [[0, 25, 96.6], [12, 26.4, 85], 3.9, 0.6]],
+};
+
 /* what changes from one mood to the next. lid and under are the edges of the
    eye, and brow, lash and low the brush strokes round it: [x, y, half the
    width]. gape is an open mouth, its upper edge and its lower one, out to
@@ -137,7 +149,8 @@ const EYEBALL = (a) => 81 + 5.6 * bell(a - 38, 7);
    colours of the iris from its rim to its lower half, freckles, how many
    there are to a cheek, flank, how wide the nose is drawn, bridge, how
    strongly, and parting and mouth, where the lips meet and how far out to
-   the side they do. */
+   the side they do. nose stands in for RIDGE, and rouge is how much colour
+   there is on the lips and blush how much on the cheeks. */
 const CORNER = 25;
 export const MOODS = {
   calm: {
@@ -267,6 +280,7 @@ function paint({ skin, ink }, m, PX) {
       stroke(at(m.brow), ink);
       for (const l of m.age ?? []) stroke(at(l), line, 0.5);
     }
+    if (m.blush) for (const s of [1, -1]) wash([[s * 34, 70, 2], [s * 46, 72, 9], [s * 60, 76, 3]], "#c0563c", m.blush);
     // over the nose and the tops of the cheeks, closest together in the middle
     if (m.freckles) {
       const rnd = seeded(7);
@@ -294,6 +308,7 @@ function paint({ skin, ink }, m, PX) {
       return;
     }
     // the lips have a little colour and no line: that is the ink pass's
+    if (m.rouge) for (const [y, w] of [[31.4, 2.4], [25.4, 3.2]]) wash([[-16, y - 1.6, 0.4], [-7, y, w], [0, y - 0.6, w], [7, y, w], [16, y - 1.6, 0.4]], "#a83c34", m.rouge);
     wash([[-14, 25.5, 1], [0, 24.6, 3], [14, 25.5, 1]], "#a8664a", 0.22);
     wash([[-10, 18.5, 0.5], [0, 17.6, 2], [10, 18.5, 0.5]], rust, 0.5);
   }));
