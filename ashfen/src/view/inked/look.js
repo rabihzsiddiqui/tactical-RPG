@@ -5,6 +5,8 @@
    and asks here for each instead.
 
      board.js        the map
+     bridge.js       the two bridges on it
+     clearing.js     hills that come down when they are in front of a fight
      skyline.js      the city and the mountain north of it, in small
      shapes.js       what those two put their pieces together with
      relief.js       how high the ground is, slopes and steps
@@ -36,6 +38,7 @@ import { loadWardrobe } from "../../remake/fighter.js";
 import { createAsh } from "../../remake/ash.js";
 import { createFx } from "../../remake/fx.js";
 import { buildBoard } from "./board.js";
+import { createClearing } from "./clearing.js";
 import { afar, createExchange } from "./exchange.js";
 import { Figure, LIFE, TICK, TILE, land } from "./figure.js";
 import { keepPortrait } from "../portrait.js";
@@ -49,7 +52,7 @@ import { DRAPE, aside, climb, drape, flat, rise } from "./relief.js";
 import { createSight } from "./sight.js";
 
 /* what takes long to make is made once, and used again after a restart */
-let kit = null, board = null, hall = null;
+let kit = null, board = null, hall = null, clear = null;
 const figures = {};
 const { lerp, smoothstep } = THREE.MathUtils;
 /* whose body a unit has: the one made for his name. There are two Brigands, and the second has a body of his own */
@@ -71,7 +74,7 @@ async function load(units, onProgress = () => {}) {
   await breathe();
   hall ??= await buildHall();
   await breathe();
-  if (!board) { board = buildBoard(); board.add(hall.group); }
+  if (!board) { board = buildBoard(); board.add(hall.group); clear = createClearing(board, [...board.userData.ground, { mesh: hall.floor, block: 4 }]); }
   onProgress(1);
 }
 
@@ -117,7 +120,8 @@ export function createLook({ renderer, scene, isEnabled }) {
   let time = 0, row = null, dark = 0;                 // dark: how long ago the shadows on the map were drawn
 
   /* the land as it lies now, and all that stands on it */
-  const lay = () => {
+  const lay = (near = 0) => {
+    clear(director.front, near);
     const at = land.lay(wash.uLand.value);
     for (const g of [board, table]) { g.position.set(at.x, at.y, at.z); g.scale.setScalar(at.w); }
     table.scale.y = TILE; board.userData.level(land.s);
@@ -202,7 +206,7 @@ export function createLook({ renderer, scene, isEnabled }) {
       if (!paper.away && (finish.choose(graphics) || finish.count(dtMs, director.mix === 0 || director.mix === 1))) refine();
       time += dtMs / 1000;
       const { mix } = director, near = smoothstep(mix, 0.1, 0.95), dist = camera.position.distanceTo(director.target);
-      lay();
+      lay(near);
       table.visible = mix < 0.15;                // rings, bars and washes belong to the map, and would grow with it
       sight.on = true; sight.aim(camera);
       for (const u of units) {

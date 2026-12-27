@@ -52,6 +52,7 @@ export const wash = {
   uClose: { value: 0 },    // 0 over the map, 1 in the 1 to 1 scene
   uGlow: { value: 1 },     // how much of the lamp the ground takes for candlelight, see glow in night.js
   uGone: { value: new THREE.Vector3(0, 0, 1) },    // what stands farther along the ground than z, going the way of (x, y), is left out: the camera's side of a fight. In metres
+  uDoused: { value: 0 },   // how much of the firelight is gone from there, where whatever burns has been left out as well: see clearing.js
   uTime: { value: 0 },
   uLand: { value: land.lay(new THREE.Vector4()) },
 };
@@ -99,7 +100,7 @@ export const BRUSH = `
 
 export function gouache(kind = "prop", o = {}) {
   const m = new THREE.MeshLambertMaterial({ vertexColors: kind === "prop" || kind === "wall", side: o.side ?? THREE.FrontSide, flatShading: o.flat ?? false });
-  m.defines = { ...m.defines, WASH_KIND: KIND[kind], ...(o.stands ? { WASH_STANDS: 1 } : {}), ...(o.sway ? { WASH_SWAY: 1 } : {}) };
+  m.defines = { ...m.defines, WASH_KIND: KIND[kind], ...(o.stands ? { WASH_STANDS: 1 } : {}), ...(o.whole ? { WASH_WHOLE: 1 } : {}), ...(o.sway ? { WASH_SWAY: 1 } : {}) };
   m.defines.HEIGHT = METRES.toFixed(2);
   if (o.stands) m.userData.gone = wash.uGone;
   const tones = (n) => ({ value: INKS[n].map(lin) });
@@ -115,6 +116,9 @@ export function gouache(kind = "prop", o = {}) {
         varying vec3 vT; varying vec2 vGone; uniform float uTime; uniform vec4 uLand;
         #ifdef WASH_SWAY
           attribute vec4 stir;       // the way a leaf goes and how far, and when: see the bushes in board.js
+        #endif
+        #ifdef WASH_WHOLE
+          attribute vec3 whole;      // the point of the board the whole of a piece goes by: see whole in shapes.js
         #endif`)
       .replace("#include <begin_vertex>", `#include <begin_vertex>
         #ifdef WASH_SWAY
@@ -127,6 +131,9 @@ export function gouache(kind = "prop", o = {}) {
             at = instanceMatrix*at;
           #endif
           at = modelMatrix*at; vGone = at.xz;
+          #ifdef WASH_WHOLE
+            vGone = (modelMatrix*vec4(whole.x, 0., whole.y, 1.)).xz;
+          #endif
           vT = (at.xyz - uLand.xyz)/uLand.w;
           #if WASH_KIND != 0
             vT.y = at.y/HEIGHT;        // the ground itself only spreads, it does not grow taller
@@ -143,7 +150,7 @@ export function gouache(kind = "prop", o = {}) {
         varying vec3 vT; varying vec2 vGone;
         vec3 gMoon = vec3(0.), gFire = vec3(0.);
         uniform vec3 uShade, uMoonlit, uEmber, uHaze, uFoam, uTones[${TILES.length * 3}], uWater[3];
-        uniform float uClose, uTime, uGlow; uniform vec3 uGone;
+        uniform float uClose, uTime, uGlow, uDoused; uniform vec3 uGone;
         uniform sampler2D uTiles, uShore;
         ${BRUSH}
         const vec2 gHalf = vec2(${(CX + 0.5).toFixed(1)}, ${(CZ + 0.5).toFixed(1)});
@@ -226,8 +233,12 @@ export function gouache(kind = "prop", o = {}) {
       .replace("#include <opaque_fragment>", `
         {
           float ragged = (gFbm(gP*3.1)-.5)*.5;
-          float fire = gFire.r*(1. + ragged) + ragged*.06;
-          vec3 c = gWash*mix(uShade, uMoonlit, gCut(gMoon.b, .30));
+          float fire = (gFire.r*(1. + ragged) + ragged*.06)*(1. - uDoused*smoothstep(-2., 1., dot(vGone, uGone.xy) - uGone.z));
+          vec3 dark = uShade;
+          #if WASH_KIND == 3
+            dark *= 2.3;         // water has the sky in it, even in the shade of a bridge
+          #endif
+          vec3 c = gWash*mix(dark, uMoonlit, gCut(gMoon.b, .30));
           c += gWash*uEmber*(gCut(fire, .10)*.10 + gCut(fire, .42)*.20 + gCut(fire, 1.2)*.34 + gCut(fire, 3.2)*.42);
           // far country, laid in flat washes one behind the other
           vec2 over = max(abs(vT.xz) - gHalf, 0.);

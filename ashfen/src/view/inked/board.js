@@ -13,19 +13,23 @@ import * as THREE from "three";
 import { MW, MH, CX, CZ, cell, inB } from "../../core/map.js";
 import { INK_LAYER } from "../../remake/fighter.js";
 import { seeded } from "../../remake/ornament.js";
+import { buildBridge } from "./bridge.js";
+import { LIFE } from "./figure.js";
 import { gouache } from "./gouache.js";
 import { BED, LEDGE, RIVER, STEPS, TREAD, earth, paved, wet } from "./relief.js";
-import { dye, fuse, join, place } from "./shapes.js";
+import { dye, fuse, join, place, whole } from "./shapes.js";
 import { brink, buildSkyline } from "./skyline.js";
 
 const WATER = -0.1, FAR = 34;                  // how far the country goes on past the map
 const EDGES = [-20, -11, 0, 11, 20, Infinity];  // where one strip of the woods round it ends and the next begins
+const DEEP = 1.3;                              // how much further down the river lies in a fight than it would if it only grew with the land
+const SLIM = 0.55;                             // and how much less tall a bridge is there, and fallen rock, for on the map they are larger than life
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const { lerp } = THREE.MathUtils;
 
 const PAINT = {
-  rock: [0x8d8494, 0x7b7284], earth: [0x7d6a58, 0x6b5a50], pine: [0x3d5650, 0x486258, 0x33494a], trunk: 0x5a463f,
-  leaf: [0x5b6f4a, 0x6c7f52, 0x4c6148], stone: [0xaaa1ab, 0x978d9b], step: [0x8d8490, 0x817887, 0x989099], wood: [0x8b6d52, 0x745a49], banner: 0x7a2a34, gold: 0xb9924a,
+  rock: [0x807a7e, 0x6f696f], earth: [0x7d6a58, 0x6b5a50], pine: [0x3d5650, 0x486258, 0x33494a], trunk: 0x5a463f,
+  leaf: [0x5b6f4a, 0x6c7f52, 0x4c6148], stone: [0xaaa1ab, 0x978d9b], step: [0x8d8490, 0x817887, 0x989099], banner: 0x7a2a34, gold: 0xb9924a,
 };
 
 /* a soft random push for a point of a river's bank, the same for every point
@@ -39,11 +43,13 @@ function wander(x, z, by) {
 
 /* the tops of the tiles, cut fine enough for a slope to be round and for a
    river's bank to wander, and the feet of the hills that reach over the
-   edge of the map. relief.js has the heights */
+   edge of the map. relief.js has the heights. The bed of the river is left
+   out, for the water hides it */
 const FINE = 10;
 function tops() {
   const pos = [], idx = [];
   for (let y = -1; y <= MH; y++) for (let x = -1; x <= MW; x++) {
+    if (wet(x, y)) continue;
     let rough = false;
     for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) rough ||= earth(x + a - CX, y + b - CZ) !== earth(x - CX, y - CZ);
     if (!rough && !inB(x, y)) continue;
@@ -83,13 +89,16 @@ function bank(X, Z) {
 }
 
 /* the banks: earth, and rock where a hill comes down to the water. Each
-   swells toward its foot, and is broken into uneven courses */
-function banks() {
+   swells toward its foot, and is broken into uneven courses. They come in
+   two pieces, what is over the level of the plain and what is under it, for
+   in a fight a hill keeps its height and the river does not */
+function banks(under) {
   const pos = [], col = [], idx = [], c = new THREE.Color();
   const face = (x0, z0, x1, z1, high, out) => {
-    const M = 5, N = FINE, base = pos.length / 3;
+    const M = under ? 5 : 3, N = FINE, base = pos.length / 3;
+    if (!under && Math.max(...Array.from({ length: N + 1 }, (_, i) => high(lerp(x0, x1, i / N), lerp(z0, z1, i / N)))) < 1e-3) return;
     for (let j = 0; j <= M; j++) for (let i = 0; i <= N; i++) {
-      const u = i / N, v = j / M, X = lerp(x0, x1, u), Z = lerp(z0, z1, u), hi = high(X, Z), y = lerp(hi, BED, v), bulge = i % N ? (0.05 + 0.03 * Math.sin(X * 17 + Z * 13 + j * 2.4)) * v : 0;     // none at the corners, where two faces meet
+      const u = i / N, X = lerp(x0, x1, u), Z = lerp(z0, z1, u), hi = high(X, Z), y = under ? lerp(0, BED, j / M) : lerp(hi, 0, j / M), v = (hi - y) / (hi - BED), bulge = i % N ? (0.05 + 0.03 * Math.sin(X * 17 + Z * 13 + j * 2.4)) * v : 0;     // none at the corners, where two faces meet
       const [a, b] = wander(X, Z, 0.035);
       pos.push(X + a + out[0] * bulge, y, Z + b + out[1] * bulge);
       c.set((hi > 0.1 ? PAINT.rock : PAINT.earth)[((i >> 1) + j) % 2]).toArray(col, col.length);
@@ -105,7 +114,7 @@ function banks() {
     if (wet(x, y - 1)) face(X + 0.5, Z - 0.5, X - 0.5, Z - 0.5, high, [0, -1]);
   }
   const r0 = RIVER - CZ - 0.5, W = MW / 2 + 1, flat = () => 0;
-  for (const [a, b] of [[-W - FAR, -W], [W, W + FAR]]) { face(a, r0, b, r0, flat, [0, 1]); face(b, r0 + 1, a, r0 + 1, flat, [0, -1]); }
+  if (under) for (const [a, b] of [[-W - FAR, -W], [W, W + FAR]]) { face(a, r0, b, r0, flat, [0, 1]); face(b, r0 + 1, a, r0 + 1, flat, [0, -1]); }
   const g = new THREE.BufferGeometry();
   g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
   g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
@@ -193,25 +202,9 @@ function brush(rnd) {
   return dye(g, (i) => shades[i]);
 }
 
-/* a bridge over a run of w tiles: planks across, a beam and posts either side */
-function bridge(rnd, w) {
-  const parts = [], n = 9;
-  for (let i = 0; i < n; i++) {
-    const z = -0.56 + (i + 0.5) * (1.12 / n);
-    parts.push(dye(place(new THREE.BoxGeometry(w - 0.06 + (rnd() - 0.5) * 0.07, 0.045, 1.12 / n - 0.014), { at: [(rnd() - 0.5) * 0.03, -0.022 + rnd() * 0.006, z], turn: [0, (rnd() - 0.5) * 0.03, 0] }), PAINT.wood[rnd() > 0.5 ? 1 : 0]));
-  }
-  for (const s of [-1, 1]) {
-    const x = s * (w / 2 - 0.05);
-    parts.push(dye(place(new THREE.BoxGeometry(0.06, 0.08, 1.2), { at: [x, -0.09, 0] }), PAINT.wood[1]));
-    parts.push(dye(place(new THREE.BoxGeometry(0.04, 0.04, 1.12), { at: [x, 0.2, 0], turn: [0.02 * s, 0, 0] }), PAINT.wood[0]));
-    for (const z of [-0.5, 0, 0.5]) parts.push(dye(place(new THREE.BoxGeometry(0.055, z ? 0.62 : 0.34, 0.055), { at: [x, z ? -0.05 : 0.08, z], turn: [0, rnd() * 0.3, 0] }), PAINT.wood[1]));
-  }
-  return join(parts);
-}
-
 export function buildBoard() {
   const board = new THREE.Group(), rnd = seeded(41);
-  const paint = { ground: gouache("ground"), wall: gouache("wall"), prop: gouache("prop", { stands: true }), leaf: gouache("prop", { side: THREE.DoubleSide, stands: true, sway: true }), water: gouache("water"), step: gouache("prop") };
+  const paint = { ground: gouache("ground"), wall: gouache("wall"), prop: gouache("prop", { stands: true }), leaf: gouache("prop", { side: THREE.DoubleSide, stands: true, sway: true }), water: gouache("water"), step: gouache("prop"), whole: gouache("prop", { stands: true, whole: true }) };
   const add = (geo, mat, { cast = true, ink = true } = {}) => {
     const m = new THREE.Mesh(geo, mat);
     m.castShadow = cast; m.receiveShadow = true;
@@ -220,20 +213,31 @@ export function buildBoard() {
     return m;
   };
   /* the ground keeps its height while the rest of the land grows, see land in figure.js */
-  const lie = [add(tops(), paint.ground), add(banks(), paint.wall), add(steps(), paint.step)];
-  board.userData.level = (s) => { for (const m of [...lie, water]) m.scale.y = 1 / s; for (const keep of low) keep(s); };
+  const lie = [add(tops(), paint.ground), add(banks(false), paint.wall), add(steps(), paint.step)];
+  board.userData.ground = lie.map((mesh, i) => ({ mesh, block: i === 2 ? 12 : null }));
+  /* but not the river. That comes to lie well under the boards of a bridge, or there would be no room for what holds them up */
+  const sunk = [add(banks(true), paint.wall)], slim = [];
+  board.userData.level = (s) => {
+    const k = (s - 1) / (LIFE - 1);
+    for (const m of lie) m.scale.y = 1 / s;
+    for (const m of sunk) m.scale.y = lerp(1, DEEP, k);
+    for (const m of slim) m.scale.y = lerp(1, SLIM, k);
+    for (const keep of low) keep(s);
+  };
 
   const water = add(place(new THREE.PlaneGeometry(MW + FAR * 2, 1), { at: [0, WATER, RIVER - CZ], turn: [-Math.PI / 2, 0, 0] }), paint.water, { cast: false });
   water.renderOrder = -1;
+  sunk.push(water);
 
-  const still = [], bushes = [], low = [];
+  const still = [], bushes = [], low = [], timber = [], railings = [];
   for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) {
     const t = cell(x, y), X = x - CX, Z = y - CZ, stand = (geo, mat, off, size = 1) => { const m = add(geo, mat); (mat === paint.leaf ? bushes : still).push(m); m.position.set(X + (rnd() - 0.5) * off, t.h, Z + (rnd() - 0.5) * off); m.rotation.y = rnd() * 6.28; m.scale.setScalar(size); return m; };
     // a unit can stand in a wood, so its trees keep to the back and the sides of the tile
     if (t.tree) for (const [dx, dz, s] of [[-0.30, -0.24, 1.25], [0.27, -0.30, 1.5], [0.36, 0.16, 0.8]]) stand(conifer(rnd, s), paint.prop, 0.06).position.add(V(dx, 0, dz));
     if (t.bush) stand(brush(rnd), paint.leaf, 0.08, 1.1);
-    if (t.bridge && !(inB(x - 1, y) && cell(x - 1, y).bridge)) { let w = 1; while (inB(x + w, y) && cell(x + w, y).bridge) w++; const m = add(bridge(rnd, w), paint.prop); m.position.set(X + (w - 1) / 2, 0, Z); still.push(m); }
+    if (t.bridge && !(inB(x - 1, y) && cell(x - 1, y).bridge)) { let w = 1; while (inB(x + w, y) && cell(x + w, y).bridge) w++; const { frame, rails } = buildBridge(seeded(x + 5), w, X + (w - 1) / 2, Z); timber.push(frame); railings.push(rails); for (let i = 0; i < 51; i++) rnd(); }      // the woods stand where they have always stood
   }
+  slim.push(add(join(timber), paint.step), add(join(railings), paint.whole));
   // one mesh of all the bushes, so each point has to know how it stirs in the wind: which way and how far, and when
   for (const m of bushes) {
     const P = m.geometry.attributes.position, stir = new Float32Array(P.count * 4), at = m.position, c = Math.cos(m.rotation.y), s = Math.sin(m.rotation.y);
@@ -254,16 +258,18 @@ export function buildBoard() {
     });
   }
 
-  /* fallen rock at the foot of the hills, and round the map a scatter of
-     rock and trees, thicker with distance, so that it does not end at a line */
-  const loose = [], woods = new THREE.Group();
-  for (const [x, y] of [[3.2, 1.1], [8.78, 2.35], [4.2, 3.4], [7.8, 3.4], [3.2, 0.35], [7.85, 0.1]]) for (let k = 0; k < 3; k++) loose.push(place(rock(rnd, 0.05 + rnd() * 0.07), { at: [x - CX + (rnd() - 0.5) * 0.35, 0.01, y - CZ + (rnd() - 0.5) * 0.35], turn: [0, rnd() * 6, 0] }));
+  /* fallen rock at the foot of the hills, in the corners of the tiles, where nobody
+     walks or fights. In a fight it is no more than shin high, so it never has to leave the picture.
+     And round the map a scatter of rock and trees, thicker with distance, so that it
+     does not end at a line */
+  const fallen = [], loose = [], woods = new THREE.Group();
+  for (const [x, y] of [[3.36, 1.42], [8.7, 2.4], [4.37, 3.3], [7.63, 3.3], [3.36, 0.4], [7.7, 0.36]]) for (const size of [0.07, 0.054, 0.042]) fallen.push(place(rock(rnd, size + rnd() * 0.012), { at: [x - CX + (rnd() - 0.5) * 0.16, 0.005, y - CZ + (rnd() - 0.5) * 0.16], turn: [0, rnd() * 6, 0] }));
   const kinds = [0, 1, 2].map((i) => conifer(rnd, 1.5 + i * 0.28)), spots = [[], [], []];
   for (let k = 0; k < 900; k++) {
     const a = rnd() * 6.283, r = 1 + 30 * rnd() ** 1.25, w = MW / 2 + r, h = MH / 2 + r, q = Math.max(Math.abs(Math.cos(a)), Math.abs(Math.sin(a)));
     const X = (Math.cos(a) / q) * w, Z = (Math.sin(a) / q) * h;
     if (Math.abs(Z - (RIVER - CZ)) < 0.9 || (Z > 0 && r < 7 && Math.abs(X) < 9 && rnd() < 0.8)) continue;     // the camera looks in over this side
-    if (Math.sin(X * 0.55 + 1) + Math.sin(Z * 0.6 + X * 0.2) < -0.25 + (r < 3 ? 0.9 : 0)) { if (rnd() < 0.16) { const r = place(rock(rnd, 0.08 + rnd() * 0.22), { at: [X, 0, Z], turn: [0, rnd() * 6, 0] }); if (Z > brink(X) + 0.2) loose.push(r); } continue; }
+    if (Math.sin(X * 0.55 + 1) + Math.sin(Z * 0.6 + X * 0.2) < -0.25 + (r < 3 ? 0.9 : 0)) { if (rnd() < 0.16) { const r = place(rock(rnd, 0.08 + rnd() * 0.22), { at: [X, 0, Z], turn: [0, rnd() * 6, 0] }); if (Z > brink(X) + 0.2) loose.push(whole(r, X, Z)); } continue; }
     const spot = new THREE.Matrix4().compose(V(X, 0, Z), new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), rnd() * 6), V(1, 1, 1).multiplyScalar(0.7 + rnd() * 0.6));
     if (Z > brink(X) + 0.2) spots[k % 3].push(spot);
   }
@@ -274,7 +280,7 @@ export function buildBoard() {
     if (here.length) woods.add(add(join(here), paint.prop));
   });
   board.add(woods);
-  still.push(add(join(loose), paint.prop));
+  slim.push(add(join(fallen), paint.step)); add(join(loose), paint.whole);
   fuse(still, board);
 
   /* past the cliff. A fight is seen from down here, and for that the land goes on instead, as far as the

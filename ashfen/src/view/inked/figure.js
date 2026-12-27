@@ -13,7 +13,7 @@ import { bundle } from "./bundle.js";
 import { lighten } from "./light.js";
 import { Proportions } from "./proportions.js";
 import { Ready } from "./ready.js";
-import { tread } from "./relief.js";
+import { lowered, tread } from "./relief.js";
 import { fuse } from "./shapes.js";
 
 const { clamp } = THREE.MathUtils;
@@ -42,7 +42,7 @@ const WIND = 3;                                   // the most wind walking may b
 const CLOSE = 0.3;                                // how far along from chibi to real he is when he takes on all his detail: halfway down, in the thick of the blur
 const go = new THREE.Vector3(), sole = new THREE.Vector3(), spot = new THREE.Vector3();
 /* how high the ground is under a point of a boot, in metres */
-const under = (x, z) => { land.find(sole.set(x, 0, z), sole); return tread(sole.x, sole.z) * TILE; };
+const under = (x, z) => { land.find(sole.set(x, 0, z), sole); return (tread(sole.x, sole.z) - lowered(sole.x, sole.z)) * TILE; };
 
 /* the corners of a box round everything that hangs from o, in its own space */
 const corners = (o) => {
@@ -156,6 +156,7 @@ export class Figure {
   place() {
     const { root } = this.fighter;
     land.place(this.root.position, root.position).add(this.shift);
+    root.position.y -= lowered(this.root.position.x, this.root.position.z) * TILE;
     root.rotation.y = this.root.rotation.y;
   }
 
