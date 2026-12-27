@@ -350,13 +350,13 @@ export function createExchange({ fx, cast, isEnabled, onHit }) {
     attacks: {
       /* blows: the events of the exchange, in order */
       begin(blows) { struck = new Set(); coming = blows.filter((e) => e.type === "strike"); },
-      async play(src, tgt, { hit, crit, dead, onImpact }) {
+      async play(src, tgt, { hit, dmg, crit, dead, onImpact }) {
         const again = struck.has(src.id);
         struck.add(src.id);
         coming = coming.slice(1);
         const both = [src.view, tgt.view];
         for (const v of both) v.detail(true);       // with the cinematics off it is fought up on the map
-        await (src.team === tgt.team ? mend : strike)({ fx, cam }, src.view, tgt.view, { hit, crit, dead, again, more: coming[0]?.srcId === src.id, next: coming[0]?.crit ? (crit ? AFTER_CRIT_MS : AFTER_BLOW_MS) / 1000 : null, onImpact });
+        await (src.team === tgt.team ? mend : strike)({ fx, cam }, src.view, tgt.view, { hit, dmg, crit, dead, again, more: coming[0]?.srcId === src.id, next: coming[0]?.crit ? (crit ? AFTER_CRIT_MS : AFTER_BLOW_MS) / 1000 : null, onImpact });
         if (!pair) for (const v of both) v.detail(false);
       },
     },

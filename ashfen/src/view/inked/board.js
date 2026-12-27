@@ -269,13 +269,10 @@ export function buildBoard() {
   }
   // in strips from west to east, so that those nobody sees, and the moon's shadows of them, can be left out
   const strip = (m) => EDGES.findIndex((x) => m.elements[12] < x);
-  kinds.forEach((g, i) => EDGES.forEach((_, n) => {
-    const here = spots[i].filter((s) => strip(s) === n);
-    if (!here.length) return;
-    const m = new THREE.InstancedMesh(g, paint.prop, here.length);
-    here.forEach((s, k) => m.setMatrixAt(k, s));
-    m.castShadow = m.receiveShadow = true; m.layers.enable(INK_LAYER); woods.add(m);
-  }));
+  EDGES.forEach((_, n) => {
+    const here = kinds.flatMap((g, i) => spots[i].filter((s) => strip(s) === n).map((s) => g.clone().applyMatrix4(s)));
+    if (here.length) woods.add(add(join(here), paint.prop));
+  });
   board.add(woods);
   still.push(add(join(loose), paint.prop));
   fuse(still, board);

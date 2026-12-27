@@ -37,7 +37,7 @@ export class Rooted {
     const { f, line } = this;
     if (f.feet.push) return;
     this.world = f.feet.mark(); this.prints = this.world.map((p) => line.local(p));
-    f.feet.push.like = [0, 0];
+    f.feet.push.like = [0, 0]; f.feet.push.over = true;
     this.hips = line.local(f.feet.push.hip);
     this.hind = (this.prints[0].x - this.prints[1].x) * this.back > 0 ? 0 : 1;
   }
