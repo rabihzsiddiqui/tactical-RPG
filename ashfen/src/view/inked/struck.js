@@ -35,7 +35,7 @@ const WAYS = {
   // hardly troubled: he turns with it, and has his eyes on the other again at once
   kaelen: { feet: "step", give: 0.36, sink: 0.12, ms: 920, back: 0.8, turn: 1.25, head: 0.8, fold: 0.75, arms: [0.45, 0.9], wary: 0.55, duck: 1, calm: true },
   // it stops against him. Only his shoulders give, and then he rolls his neck
-  garrick: { feet: "slide", give: 0.15, sink: 0.13, ms: 1000, back: 0.55, turn: 0.7, head: 0.75, fold: 0.7, arms: [0.3, 0.6], wary: 0.7, duck: 0.7, after: ["neck_01", 2, 0.2, 1, 0.5, 1] },
+  garrick: { feet: "slide", give: 0.2, sink: 0.16, ms: 1000, back: 0.75, turn: 0.9, head: 0.95, fold: 0.85, arms: [0.4, 0.8], wary: 0.7, duck: 0.7, after: ["neck_01", 2, 0.2, 1, 0.5, 1] },
   bram: { feet: "slide", give: 0.27, sink: 0.16, ms: 960, back: 0.65, turn: 0.75, head: 0.85, fold: 0.9, arms: [0.35, 0.3], wary: 1, duck: 0.7 },
   nessa: { feet: "skip", give: 0.46, sink: 0.12, ms: 940, back: 0.95, turn: 1.1, head: 1, fold: 0.85, arms: [0.8, 0.5], wary: 1, duck: 1.2 },
   // she is thrown round by it, and it takes her a while
@@ -82,13 +82,13 @@ export class Struck extends Rooted {
     });
   }
 
-  /* it has landed. way: which way the weapon was going, in the world. For a blow that kills him see fall() */
-  reel({ way, crit = false }) {
+  /* it has landed. way: which way the weapon was going, in the world. force: how hard, against a sword. For a blow that kills him see fall() */
+  reel({ way, crit = false, force = 1 }) {
     this.hold();
     const mine = ++this.turn, { own, now, f, fx, line, hind } = this, fore = 1 - hind, from = structuredClone(now);
     /* the blow, as he feels it: partly straight at him, partly the way the edge was going */
     const j = V(way.dot(line.z), way.y, -way.dot(line.x)).multiplyScalar(0.62).add(V(0, 0, -0.62)); j.normalize();
-    const much = crit ? 1.5 : 1, give = own.give * (crit ? 1.75 : 1) * (own.feet === "slide" && crit ? 1.25 : 1), T = own.ms * (crit ? 1.32 : 1), down = own.sink * (crit ? 1.75 : 1) * (1 + 0.6 * Math.max(0, -j.y)), side = 0.16 * j.x * much;
+    const much = (crit ? 1.5 : 1) * force, give = own.give * force * (crit ? 1.75 : 1) * (own.feet === "slide" && crit ? 1.25 : 1), T = own.ms * (crit ? 1.32 : 1), down = own.sink * (crit ? 1.75 : 1) * (1 + 0.6 * Math.max(0, -j.y)), side = 0.16 * j.x * much;
     const s = T / 1000, light = own.feet === "skip", slides = own.feet === "slide";
     const low = 0.44 + (crit ? 0.06 : 0);                // when he begins to come up out of it, as a part of T
     const x = track([[0, from.x], [45, give * 0.22 + from.x * 0.5], [170 * s, give * 0.82], [330 * s, give], [low * T, give * 0.98], [0.72 * T, give * 0.42], [T, 0]]);

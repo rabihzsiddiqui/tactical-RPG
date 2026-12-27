@@ -418,7 +418,7 @@ export async function strike(stage, A, D, how) {
   a.follow({ loose: sw.loose, straight: !!sw.arms });
   if (sw.leap) crash(stage, line, A, sw, spot);
   tween(sw.hold * 1000 - 20, (k) => { const x = spot + SLIP * easeOutCubic(k); line.put(A, x, line.rise(x)); });      // his weight is still going forward
-  take(stage, line, foe, { hit, crit, dead, at, spray, rot: sw.rot, way: a.way.clone().applyQuaternion(a.root.quaternion) });
+  take(stage, line, foe, { hit, crit, dead, at, spray, rot: sw.rot, way: a.way.clone().applyQuaternion(a.root.quaternion), force: S.back.light ? 1 : 1.2 });
   await wait(80);
   fx.endTrail();
   await wait(sw.hold * 1000 - 80);
@@ -458,10 +458,10 @@ function crash({ fx, cam }, line, A, { hold, leap: { sink } }, spot) {
 }
 
 /* what a blow does to whoever it was meant for, from the frame of contact on: the light and the noise of it, struck.js has the
-   rest. at: where it lands, spray: which way the sparks go, way: which way the weapon does */
+   rest. at: where it lands, spray: which way the sparks go, way: which way the weapon does, force: how hard, against a sword */
 const SLIPS = 0.19;      // how long before the blow would land someone who slips is on the way out of it, in seconds
 const slip = ({ cam }, line, foe) => foe.slip({ lead: SLIPS * 1000, aside: -cam.right(line.x) });      // away from the lens, so that he is seen past whoever comes by
-function take({ fx, cam }, line, foe, { hit, crit, dead, at, spray, rot, way, slash = true }) {
+function take({ fx, cam }, line, foe, { hit, crit, dead, at, spray, rot, way, force, slash = true }) {
   const { D } = foe, d = D.fighter;
   if (hit) {
     fx.burst(at, spray, { n: crit ? 70 : 34, crit, rot: rot * cam.right(line.x), slash });
@@ -475,7 +475,7 @@ function take({ fx, cam }, line, foe, { hit, crit, dead, at, spray, rot, way, sl
       const flung = crit && cam.live && !line.step, rest = line.step ? -0.1 : -0.5;      // so that he lies on his own tile in the end, and not down the steps
       cam.shot(flung ? "flung" : "fall", line.x, false, flung ? 700 : 1300);
       if (flung) foe.fly({ way, rest }); else foe.fall({ way, rest });
-    } else foe.reel({ way, crit });
+    } else foe.reel({ way, crit, force });
   } else if (!SWING[D.key].slips) {
     // turned aside on the flat of the blade, or taken on the shield
     if (d.shield) d.play("Shield_OneShot", { fade: 0.05, speed: 0.9, from: 0.06 }); else d.play("Sword_Block", { fade: 0.04, speed: 1.1 });
@@ -563,7 +563,7 @@ async function shoot(stage, A, D, { hit, crit, dead, again, more, next, onImpact
   onImpact();
   const spray = line.way(1, 0.25).addScaledVector(cam.toward, 0.2);
   if (hit) spray.addScaledVector(line.x, -1.6);
-  take(stage, line, foe, { hit, crit, dead, at, spray, rot: 0.15, way: line.way(1, 0, 0.45).normalize() });      // off the middle of his chest, so that it turns him
+  take(stage, line, foe, { hit, crit, dead, at, spray, rot: 0.15, way: line.way(1, 0, 0.45).normalize(), force: 0.85 });      // off the middle of his chest, so that it turns him
   if (slips) flight.then(() => { one.visible = false; });
   else if (hit) d.bones.spine_03.attach(one);      // it stays in him
   else glance(line, one, at, cam.toward);
