@@ -69,7 +69,7 @@ const MAP = {
     }),
   },
 };
-MAP.ilya = MAP.nessa;
+MAP.ilya = MAP.mira = MAP.nessa;
 
 /* a clip's value at one time, for a bone */
 const reader = (clip) => {

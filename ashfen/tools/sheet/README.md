@@ -9,6 +9,7 @@ A page that draws one of the remake's 3D units as a reference sheet for an image
 - `bram.js` does the same for Bram, opened with `/tools/sheet/?unit=bram`
 - `nessa.js` for Nessa, `?unit=nessa`
 - `ilya.js` for Ilya, `?unit=ilya`
+- `mira.js` for Mira, `?unit=mira`
 
 The units themselves are in `src/remake`.
 

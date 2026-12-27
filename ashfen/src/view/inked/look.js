@@ -74,6 +74,7 @@ const PORTRAIT = {
   bram: { turn: 1.35, look: 0.95, chin: -0.1, from: [0, 0.03, 1.4], at: [0, 0.02] },
   nessa: { turn: 1.35, look: 0.95, chin: -0.1, from: [0, 0.03, 1.3], at: [0, 0.02] },
   ilya: { turn: 1.35, look: 0.95, chin: -0.06, from: [0, 0.02, 1.6], at: [0, 0.05] },
+  mira: { turn: 1.35, look: 0.95, chin: -0.06, from: [0, 0.02, 1.4], at: [0, 0.02] },
 };
 const PACE = 2.9;             // tiles a second over the map. His steps do not keep up with that, see walk() in figure.js
 const SHUTTER_MS = 80;        // how long the shutter is open while the camera falls
