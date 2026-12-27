@@ -195,8 +195,17 @@ export const ilya = {
   build: [0.84, 1.07, 0.88], head: 0.81,
   thick: { hand: 0.8, neck: 0.8, upperarm: 0.92, lowerarm: 0.92 },
   // the branch in her left hand, and the right one open at her side
-  stance: { from: "Idle_Loop", turn: -0.5, arm: {} },
-  brace: { arm: {} },
+  stance: { from: "Idle_Loop", turn: -0.5, arm: {
+    upperarm_l: [-0.33, 0.3, -0.3914, 0.8049], lowerarm_l: [0.5814, -0.12, -0.0872, 0.8], hand_l: [-0.1016, -0.1439, -0.0489, 0.9832],
+    upperarm_r: [-0.1706, 0.6744, -0.6457, -0.3147], lowerarm_r: [0.4372, -0.0245, -0.0119, 0.8989], hand_r: [0, -0.0273, 0, 0.9996],
+  } },
+  brace: { arm: {
+    upperarm_l: [-0.0227, 0.1491, -0.5046, 0.8501], lowerarm_l: [0.391, -0.0951, -0.0406, 0.9146], hand_l: [-0.1074, -0.1101, 0.0637, 0.9861],
+    upperarm_r: [-0.3908, 0.0312, -0.891, -0.2287], lowerarm_r: [0.5848, 0.0576, 0.0417, 0.808], hand_r: [0, 0.0711, 0, 0.9975],
+  }, lean: 0.02, twist: -0.1 },
+  carry: { Walk_Loop: {
+    upperarm_l: [-0.0694, 0.4882, -0.6345, 0.5952], lowerarm_l: [0.575, -0.1523, -0.11, 0.7963], hand_l: [-0.0329, -0.181, -0.113, 0.9764],
+  } },
   chin: -0.04,
   dress(f, { ink, legs, parts, bones }) {
     for (const s of ["l", "r"]) bones[`upperarm_${s}`].position.multiplyScalar(0.74);
@@ -232,7 +241,7 @@ export const ilya = {
         return V(sin(a) * 0.088 * k, mix(1.715, 1.0, t), -0.026 + cos(a) * 0.106 * k - 0.05 * ease(0, 0.35, t));
       }));
       const mane = new Mane({ heart: bones.Head, size, rest, bones: Array(cols).fill(bones.Head), skull: [[bones.neck_01, bones.Head, 0.092, 1.15]], back: spine([0.225, 0.2, 0.2, 0.218, 0.135, 0.104]), quick: true, wind: 0.9, material: gold, locks: 120, under: 14, seed: 4 });
-      mane.clear = mane.flare = 0.12;
+      mane.held = mane.flare = 0.12;
       f.cloths.push(mane);
     }
     // and what falls before her shoulders, on either side, with a plait in it
@@ -288,14 +297,15 @@ export const ilya = {
     const hung = drape({ joint: at("upperarm_l"), side: 0.23, front: 0.17, back: 0.164, deep: 0.206, folds: 0.5 }), N7 = 7;
     const mantle = cloth({ map: stitched({ field: PEACOCK, dark: DEEP, thread: THREAD, w: 2048, h: 512, deep: 84, n: 14, climb: 0, seed: 3 }), lining: EMBER });
     const far = (th) => mix(0.6, 1.0, petal(th, N7, PI)), over = (u, v) => hung.at(round(u), 0.045 + v * (far(round(u)) - 0.045), 0.004 + 0.012 * v * v * petal(round(u), N7, PI)), holds = (u, v) => hung.by(round(u), 0.045 + v * (far(round(u)) - 0.045));
-    wear(over, holds, mantle, { nu: 168, nv: 20, thick: 0.0035, round: true });
+    const cape = wear(over, holds, mantle, { nu: 168, nv: 20, thick: 0.0035, round: true });
+    cape.userData.outer = cape.geometry.attributes.position.count / 2;
     hem(over, holds, 1, 0.0042, m.gold, { n: 260, round: true });
     hem(over, holds, 0, 0.0042, m.gold, { n: 60, round: true });
 
     /* her branch, in her left hand */
     const gear = { ...jewels, wood: cloth({ color: WOOD }), cord: m.cord, feather: cloth({ color: 0x7a3a1e }), feather2: cloth({ color: 0xa8946c }), coal: ink({ kind: "metal", lit: true, color: 0xd8641c, emissive: 0x7a2404 }), flame: cloth({ color: 0xe8842a, emissive: 0xa84a0c }) };
     f.arm(branch(gear), { hand: "l", lean: 0.2 });
-    f.coal = gear.coal;
+    f.fire = V(0, COAL.y, COAL.z);      // where it burns, along the branch
     f.reach = [[0, 0.3, 0], [0, 0.6, 0]];
     f.gear = () => ({ branch: branch(gear), circlet: circlet(V(0, 0, 0), jewels) });      // by themselves, for her sheet
   },

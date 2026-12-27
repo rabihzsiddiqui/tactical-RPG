@@ -7,6 +7,7 @@
    added to it here: to be sewn into a tube, and to stay round an arm. */
 
 import * as THREE from "three";
+import { bearing } from "./bearing.js";
 import { Cloth } from "./cloth.js";
 import { lift } from "./nessa.js";
 
@@ -46,6 +47,83 @@ class Sewn extends Cloth {
   }
 }
 
+/* a skirt sewn all the way round, for someone who may fall. Upright it hangs
+   and is kept outside the legs. That goes by height, so once she goes over
+   backward there would be nothing left to hold it to them, and it would drop off
+   her legs in a heap at her waist. From there on each row is drawn in round
+   the legs, wherever they point, and spreads out where it meets the ground.
+
+   Until then each of its threads keeps to its own side of the line half way
+   between her legs, in front of it or behind, as her thighs and shins are
+   turned. When she ducks and comes up again fast, the front of it would
+   otherwise be left behind her knees and hang there */
+class Skirt extends Sewn {
+  constructor({ pelvis, trail, ...o }) {
+    super(o);
+    this.pelvis = pelvis; bearing(pelvis, turn).invert(); this.up = V(0, 1, 0).applyQuaternion(turn); this.front = V(0, 0, 1).applyQuaternion(turn);
+    // the line half way between her legs, and how high each joint on it and each row was when it was cut
+    this.trail = trail.map(([A, B]) => ({ A, B, l: V(0, 0, 0), r: V(0, 0, 0), at: V(0, 0, 0), y: A.getWorldPosition(a).y }));
+    this.high = this.rest.map((row) => row.reduce((s, p) => s + p.y, 0) / row.length); this.thick = 1; this.over = 0;
+    this.lap = new Float32Array(this.pos.length);
+    this.sides = this.trail.slice(0, 2).map(({ A, B }) => ({
+      way: this.rest[0].map(() => V(0, 0, 0)),
+      from: [A, B].map((bone) => { bearing(bone, turn).invert(); return { bone, dirs: this.rest[0].map((_, c) => { const th = about(c / (this.cols - 1)); return V(sin(th), 0, cos(th)).applyQuaternion(turn); }) }; }),
+    }));
+    // for each row, which of them it is beside, and how far down
+    this.beside = this.high.map((y) => { const [H, K, F] = this.trail.map((k) => k.y); return y > H ? null : y > K ? [0, (H - y) / (H - K)] : [1, min(1, (K - y) / (K - F))]; });
+  }
+  tailor(wide, tall, thick) { super.tailor(wide, tall, thick); this.thick = thick; }
+  readBones() {
+    super.readBones();
+    bearing(this.pelvis, turn);
+    this.over = max(ease(0.2, 0.55, a.copy(this.front).applyQuaternion(turn).y), ease(0.6, 0.3, a.copy(this.up).applyQuaternion(turn).y));      // going over backward shows sooner than a bow
+    for (const k of this.trail) { k.l.setFromMatrixPosition(k.A.matrixWorld); k.r.setFromMatrixPosition(k.B.matrixWorld); k.at.addVectors(k.l, k.r).multiplyScalar(0.5); }
+    if (this.over) this.wrap();
+    this.sides.forEach(({ way, from }, s) => {
+      down.subVectors(this.trail[s + 1].at, this.trail[s].at).normalize();
+      for (const w of way) w.set(0, 0, 0);
+      for (const { bone, dirs } of from) { bearing(bone, turn); dirs.forEach((v, c) => way[c].add(a.copy(v).applyQuaternion(turn))); }
+      for (const w of way) w.addScaledVector(down, -w.dot(down)).normalize();
+    });
+  }
+  wrap() {
+    const { trail, high, cols, rows, lap, centre, thick } = this;
+    side.subVectors(trail[0].l, trail[0].r).normalize();
+    for (let r = 1; r < rows; r++) {
+      let k = -1; while (k + 2 < trail.length && trail[k + 1].y > high[r]) k++;
+      const A = trail[k], B = trail[k + 1], from = A ? A.at : centre, t = ((A ? A.y : high[0]) - high[r]) / ((A ? A.y : high[0]) - B.y);
+      down.subVectors(B.at, from); mid.copy(from).addScaledVector(down, t); down.normalize();
+      ahead.crossVectors(down, side).normalize();
+      // where her left leg is from there. The other is as far off on the other side
+      leg.copy(B.l).sub(B.at).multiplyScalar(A ? t : 1); if (A) leg.addScaledVector(a.copy(A.l).sub(A.at), 1 - t);
+      const lx = leg.dot(side), lz = leg.dot(ahead), fat = (0.125 + 0.025 * r / rows) * thick;
+      for (let c = 0, i = r * cols * 3; c < cols; c++, i += 3) {
+        const th = about(c / (cols - 1)), s = sin(th), z = cos(th), far = abs(lx * s + lz * z) + fat;
+        lap[i] = mid.x + (side.x * s + ahead.x * z) * far; lap[i + 1] = max(this.floor + 0.03, mid.y + (side.y * s + ahead.y * z) * far); lap[i + 2] = mid.z + (side.z * s + ahead.z * z) * far;
+        // near the ground it lies spread
+        const low = ease(0.2, 0.03, lap[i + 1] - this.floor) * (1 - abs(down.y)) * 0.07 * r / rows * Math.sign(s);
+        lap[i] += side.x * low; lap[i + 2] += side.z * low;
+      }
+    }
+  }
+  substep() {
+    super.substep();
+    const { pos, old, lap, cols, trail, thick } = this, k = this.over * 0.4;
+    if (this.over < 0.5) this.beside.forEach((on, r) => {
+      if (!on) return;
+      const [s, t] = on, { way } = this.sides[s], off = 0.03 * thick;
+      mid.lerpVectors(trail[s].at, trail[s + 1].at, t);
+      for (let c = 0, i = r * cols * 3; c < cols; c++, i += 3) {
+        const w = way[c], by = off - (pos[i] - mid.x) * w.x - (pos[i + 1] - mid.y) * w.y - (pos[i + 2] - mid.z) * w.z;
+        if (by > 0) this.shove(i, w.x * by, w.y * by, w.z * by);
+      }
+    });
+    if (!this.over) return;
+    for (let i = this.cols * 3; i < pos.length; i++) { const by = (lap[i] - pos[i]) * k; pos[i] += by; old[i] += by * 0.9; }
+  }
+}
+const turn = new THREE.Quaternion(), side = V(0, 0, 0), down = V(0, 0, 0), ahead = V(0, 0, 0), mid = V(0, 0, 0), leg = V(0, 0, 0);
+
 /* round the figure from behind, over the left side to the front, and on: u is 0.5 straight ahead */
 const about = (u) => (u - 0.5) * 2 * PI;
 
@@ -61,7 +139,8 @@ export function skirt({ bones, trunk, top = 1.07, foot = 0.04, wide = 0.31, deep
     return V(mix(p.x, s * far, open), mix(top, end, t), mix(p.z, k * far, open));
   }));
   const legs = ["l", "r"].flatMap((s) => [[bones[`thigh_${s}`], bones[`calf_${s}`], 0.104 * slim], [bones[`calf_${s}`], bones[`foot_${s}`], 0.088 * slim]]);
-  return new Sewn({ rest, bones: Array(cols).fill(bones.pelvis), capsules: legs, wind, scale, spread: 0.08, pleats, about: ["thigh", "calf", "foot"].map((n) => [bones[`${n}_l`], bones[`${n}_r`]]), material });
+  const pairs = ["thigh", "calf", "foot"].map((n) => [bones[`${n}_l`], bones[`${n}_r`]]);
+  return new Skirt({ rest, bones: Array(cols).fill(bones.pelvis), capsules: legs, wind, scale, spread: 0.08, pleats, about: pairs, pelvis: bones.pelvis, trail: pairs, material });
 }
 
 /* a wide sleeve, hanging from just above the elbow. Each of its threads keeps

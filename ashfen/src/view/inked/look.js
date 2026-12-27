@@ -16,7 +16,8 @@
      proportions.js  chibi and real, and every build between
      light.js        how little of it is drawn on the map
      exchange.js     the walk up, the camera's way down and back, the blows
-     moves.js        the swordplay
+     moves.js        the swordplay, and the bow, the fire and the healing
+     magic.js        what the arms do for those last two
      paper.js        ink lines, motion blur, paper grain, the passes of a frame
      finish.js       how finely all of it is drawn
 
@@ -71,15 +72,16 @@ const TINT = { move: [0x2f5cae, 0.5], attack: [0xa02430, 0.5], heal: [0x3f8456, 
 /* how each one sits for the picture on his panel. turn: which way he stands,
    from facing us, radians. look: which way he looks, if that is another; then
    chin is how high. from: where the lens is from his head, across, up and
-   toward us. at: what it is pointed at, across and up. Kaelen has his back
+   toward us. at: what it is pointed at, across and up. bare: without what they
+   carry, for a staff beside a face throws its shadow over it. Kaelen has his back
    half to us and looks along the picture, his eyes very slightly down */
 const PORTRAIT = {
   kaelen: { turn: 2.38, look: 0.99, chin: -0.15, from: [0, 0.02, 1.25], at: [0, 0.035] },
   garrick: { turn: 0.62, from: [0.1, 0.09, 1.6], at: [0.02, 0.1] },
   bram: { turn: 1.35, look: 0.95, chin: -0.1, from: [0, 0.03, 1.4], at: [0, 0.02] },
   nessa: { turn: 1.35, look: 0.95, chin: -0.1, from: [0, 0.03, 1.38], at: [0, 0.045] },
-  ilya: { turn: 1.35, look: 0.95, chin: -0.06, from: [0, 0.02, 1.6], at: [0, 0.05] },
-  mira: { turn: 1.35, look: 0.95, chin: -0.06, from: [0, 0.02, 1.4], at: [0, 0.02] },
+  ilya: { turn: 1.35, look: 0.95, chin: -0.06, from: [0, 0.03, 1.4], at: [0, 0.02], bare: true },
+  mira: { turn: 1.35, look: 0.95, chin: -0.06, from: [0, 0.03, 1.4], at: [0, 0.03], bare: true },
 };
 const PACE = 2.9;             // tiles a second over the map. His steps do not keep up with that, see walk() in figure.js
 const SHUTTER_MS = 80;        // how long the shutter is open while the camera falls
@@ -211,14 +213,14 @@ export function createLook({ renderer, scene, isEnabled }) {
         v.grow(1); f.root.position.set(0, 0, 0); f.root.rotation.y = P.turn * side; f.lift = 1;
         if (P.look) { f.look = P.look * side; f.chin = P.chin; if (f.hair) f.hair.posed = true; }
         f.settle(); for (let i = 0; i < 40; i++) f.step(1 / 60);      // until he has turned his head and his hair has come to rest
-        f.point("Head", head);
+        f.point("Head", head); f.weapon.visible = !P.bare;
         lens.position.set(head.x + P.from[0] * side, head.y + P.from[1], head.z + P.from[2]); lens.lookAt(head.x + P.at[0] * side, head.y + P.at[1], head.z); lens.updateMatrixWorld();
         wall.material.color.set(u.team === "player" ? 0x1c2436 : 0x361a20); wall.position.copy(head);
         light(1, { mid: head.clone().setY(head.y - 1.5), yaw: 0 }, 3);
         f.hair?.draw(2 * lens.position.distanceTo(head) * Math.tan(lens.fov * Math.PI / 360) / px);
         paper.render(scene, null, lens, { dist: lens.position.distanceTo(head), near: 1, plain: true });
         keepPortrait(u, renderer.domElement.toDataURL("image/jpeg", 0.92));
-        f.look = null; if (f.hair) f.hair.posed = false;
+        f.look = null; f.weapon.visible = true; if (f.hair) f.hair.posed = false;
         v.reset();
       }
       wall.removeFromParent(); wall.geometry.dispose(); wall.material.dispose();

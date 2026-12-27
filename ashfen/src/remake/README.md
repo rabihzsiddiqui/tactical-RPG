@@ -32,10 +32,11 @@ if it cannot keep up.
 | `bram.js` | Bram: his face, beard and cropped hair, his plate, lance, shield and helmet. He fights in the test battle only |
 | `nessa.js` | Nessa: her face, scarf, hood and mantle, her tunic and jerkin, bow, quiver and arm guard. She fights in the test battle only |
 | `archery.js` | what makes a bow work: the string that follows the hand, the limbs that bend after it, the arrows, and an archer's poses |
-| `ilya.js` | Ilya: her face, ears and circlet, her coat of petals and the robe under it, and the branch that holds her fire. So far she is on her reference sheet only |
-| `mira.js` | Mira: her face, the scarf and the long cloth wound over it, coat, tunic, vials, satchel and staff |
-| `robes.js` | what Ilya and Mira are both dressed with: a long skirt, wide sleeves, a sash's hanging ends, cloth over the shoulders, and what hangs from the head |
+| `ilya.js` | Ilya: her face, ears and circlet, her coat of petals and the robe under it, and the branch that holds her fire. She fights in the test battle only |
+| `mira.js` | Mira: her face, the scarf and the long cloth wound over it, coat, tunic, vials, satchel and staff. She heals in the test battle only |
+| `robes.js` | what Ilya and Mira are both dressed with: a long skirt that stays on their legs when they fall, the skirts of a coat over it, wide sleeves, a sash's hanging ends, cloth over the shoulders, and what hangs from the head |
 | `tresses.js` | hair down to the waist |
+| `spells.js` | the light of magic: a flame, a burst of fire, sparks and motes, and the ring and shafts of a healing. `fx.js` has it as `fx.spells` |
 | `fullplate.js` | Kaelen's harness and circlet, after his character sheet |
 | `face.js` | his head, sculpted from solid forms after the sheet, once for each expression in `MOODS`. Only colour is painted on it; its lines come from `paint.js` |
 | `bearing.js` | which way a bone is turned in the world, without the figure's stretch getting into it |

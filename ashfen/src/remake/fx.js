@@ -7,6 +7,7 @@
 import * as THREE from "three";
 import { bearing } from "./bearing.js";
 import { seeded } from "./ornament.js";
+import { createSpells } from "./spells.js";
 
 const SOFT = `
   uniform sampler2D tDepth; uniform vec2 uRes; uniform float uNear, uFar; varying float vZ;
@@ -288,8 +289,10 @@ export function createFx(depth, flames, { weather = true, gone = { value: new TH
     bolt.material.uniformsNeedUpdate = true;
   };
 
+  const spells = createSpells({ mat, quad, put, SOFT, NOISE });
+
   return {
-    scene, frame: frame.value, hall, air, wick,
+    scene, frame: frame.value, hall, air, wick, spells,
     /* leaves an image of the figure where it now stands */
     ghost(fighter, color, life = 0.3, bright = 1) {
       const set = (ghosts[fighter.key] ??= haunt(fighter)), g = set.reduce((a, b) => (b.life < a.life ? b : a));
@@ -318,13 +321,14 @@ export function createFx(depth, flames, { weather = true, gone = { value: new TH
     lightning(head, color, seconds, side) { headAt.copy(head); boltU.uCol.value.set(color); boltU.uLen.value = seconds; boltU.uSide.value = side; boltU.uT.value = 0; bolt.visible = true; },
     /* builds and shows all that is only seen in a fight, once, behind the
        loading screen, or the first blow would stutter while it is made */
-    ready(fighters) { for (const f of fighters) for (const g of (ghosts[f.key] ??= haunt(f))) g.group.visible = true; bolt.visible = lines.visible = trail.visible = flare.visible = wake.visible = true; },
-    calm() { bolt.visible = lines.visible = flare.visible = wake.visible = false; for (const g of Object.values(ghosts).flat()) { g.life = 0; g.group.visible = false; } for (const d of dust) d.life = 0; },
+    ready(fighters) { for (const f of fighters) for (const g of (ghosts[f.key] ??= haunt(f))) g.group.visible = true; bolt.visible = lines.visible = trail.visible = flare.visible = wake.visible = true; spells.ready(); },
+    calm() { bolt.visible = lines.visible = flare.visible = wake.visible = false; for (const g of Object.values(ghosts).flat()) { g.life = 0; g.group.visible = false; } for (const d of dust) d.life = 0; spells.calm(); },
     trail(fighter, color, gain = 1) { owner = fighter; letGo = false; past.length = 0; rp.fill(0); trailU.uCol.value.set(color); trailU.uGain.value = gain; trail.visible = true; },
     endTrail() { letGo = true; },
     wake(from, to, color, gain = 1) { waning = false; wakeU.uFrom.value.copy(from); wakeU.uTo.value.copy(to); wakeU.uCol.value.set(color); wakeU.uGain.value = gain; wake.visible = true; },
     endWake() { waning = true; },
-    burst(at, dir, { n = 34, crit = false, rot = 0.6 } = {}) {
+    /* slash: whether there is a cut to be seen in it */
+    burst(at, dir, { n = 34, crit = false, rot = 0.6, slash = true } = {}) {
       let k = 0;
       for (const s of sp) {
         if (k >= n) break;
@@ -334,6 +338,7 @@ export function createFx(depth, flames, { weather = true, gone = { value: new TH
         s.v.copy(dir).multiplyScalar(1.5 + Math.random() * 4).add(A.set((Math.random() - 0.5) * 5, Math.random() * 4.2, (Math.random() - 0.5) * 5));
         s.life = s.max = 0.25 + Math.random() * 0.5;
       }
+      if (!slash) return;
       flareU.uAt.value.copy(at); flareU.uCol.value.set(crit ? 0xffa060 : 0xffe2b8); flareU.uSize.value = crit ? 3.2 : 1.9; flareU.uRot.value = rot; flareU.uK.value = 0; edge = null;
       flare.visible = true;
     },
@@ -365,6 +370,7 @@ export function createFx(depth, flames, { weather = true, gone = { value: new TH
         ribbon.attributes.position.needsUpdate = true;
       }
       if (waning && wake.visible) { wakeU.uGain.value *= Math.exp(-dt * 11); wakeU.uFrom.value.lerp(wakeU.uTo.value, 1 - Math.exp(-dt * 7)); if (wakeU.uGain.value < 0.01) wake.visible = false; }
+      spells.step(dt);
       const floor = frame.value.elements[13];
       sp.forEach((s, i) => {
         if (s.life > 0) { s.life -= dt; s.v.y -= 9 * dt; s.v.multiplyScalar(1 - 1.6 * dt); s.p.addScaledVector(s.v, dt); if (s.p.y < floor + 0.02) { s.p.y = floor + 0.02; s.v.y *= -0.4; } }
