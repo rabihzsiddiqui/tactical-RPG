@@ -48,6 +48,11 @@ const CHIBI = {
     bulk: { upperarm: [1.15, 1.05], lowerarm: [1.2, 1.05], hand: [1.6, 1.5], thigh: [1.15, 1], calf: [1.15, 1], foot: [0.86, 0.82], ball: [0.86, 0.82] },
     eyes: 1,
   },
+  ilya: {
+    scale: [1.52, 0.9, 1.52], head: 2.2, neck: 1.4, weapon: [1.5, 1.2], chin: 0.4, cloth: 1.5, flare: 0.3,
+    bulk: { upperarm: [1.15, 1.05], lowerarm: [1.2, 1.05], hand: [1.5, 1.4], thigh: [1.15, 1], calf: [1.15, 1], foot: [0.86, 0.82], ball: [0.86, 0.82] },
+    eyes: 1,
+  },
 };
 
 const { lerp, smoothstep } = THREE.MathUtils;
@@ -185,7 +190,7 @@ export class Proportions {
       }
     });
     const [sx, sy] = [f.rig.scale.x / R.scale[0], f.rig.scale.y / R.scale[1]];
-    for (const c of f.cloths) { c.tailor?.(sx, sy, lerp(C.cloth, 1, k)); c.flare = lerp(C.flare, 0, k); }
+    for (const c of f.cloths) { c.tailor?.(sx, sy, lerp(C.cloth, 1, k)); c.flare = lerp(C.flare, c.clear ?? 0, k); }
     // only the face he is wearing, until he is done changing
     const done = k <= 0 || k >= 1;
     for (const { mesh, attr, from, to } of this.features) {

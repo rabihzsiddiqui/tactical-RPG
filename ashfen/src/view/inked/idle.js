@@ -69,6 +69,7 @@ const MAP = {
     }),
   },
 };
+MAP.ilya = MAP.nessa;
 
 /* a clip's value at one time, for a bone */
 const reader = (clip) => {
@@ -86,7 +87,7 @@ function draw(fighter, M, long, times) {
   return ({ name }) => {
     const [bone, what] = name.split("."), out = [];
     times.forEach((t, i) => {
-      const v = what === "quaternion" && M.arm?.[bone] ? [...M.arm[bone]] : ARM.has(bone) ? real(name, 0) : stock(name, (t / long) * under.duration) ?? real(name, 0);
+      const own = M.arm?.[bone] ?? fighter.grip?.[bone], v = what === "quaternion" && own ? [...own] : ARM.has(bone) ? real(name, 0) : stock(name, (t / long) * under.duration) ?? real(name, 0);
       if (what === "position" && bone === "pelvis") moves[i].hips.forEach((d, a) => { v[a] += d; });
       if (what === "quaternion") {
         q.fromArray(v);

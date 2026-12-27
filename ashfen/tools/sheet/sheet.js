@@ -79,12 +79,12 @@ function strip(only, keep = () => true, hide) {
      pose      his arms, as Fighter.hold() has them, or his idle stance
      steps     how many frames his hair and cloth get to settle
      only      the bones whose plates and flesh are shown, and keep, which of those
-     cape, weapon     whether he has them; capeOnly, sword: that and nothing else
+     cape, weapon, hat     whether he has them; capeOnly, sword: that and nothing else
      gear      only that piece of what he carries, turned so
      mood      his face
      power     of the lamp, and from, how far to the side it hangs
      shade     whether it casts shadows */
-function shot(w, h, left, top, { yaw = 0.5, at, bone, span, pose, steps = 60, only, keep, cape: worn = true, weapon = true, capeOnly, sword, gear, turn, mood = "calm", from = -4.6, shade = true, power = 330 }) {
+function shot(w, h, left, top, { yaw = 0.5, at, bone, span, pose, steps = 60, only, keep, cape: worn = true, weapon = true, hat = true, capeOnly, sword, gear, turn, mood = "calm", from = -4.6, shade = true, power = 330 }) {
   renderer.setSize(w, h, false); paper.size(w, h); inkShared.uPx.value = PEN * FINE;
   paper.sheet.uOff.value.set(left, PAGE[1] * FINE - top - h);       // so that the grain runs on from one picture into the next
   const hidden = [], hide = (o) => { if (o.visible) { o.visible = false; hidden.push(o); } }, undo = [];
@@ -98,6 +98,7 @@ function shot(w, h, left, top, { yaw = 0.5, at, bone, span, pose, steps = 60, on
 
   f.mood(mood);
   if (!worn) hide(cape.mesh);
+  if (!hat && f.hat) hide(f.hat);
   if (!weapon) { hide(f.weapon); if (f.shield) hide(f.shield); }
   if (only) undo.push(...strip(only, keep, hide));
   if (capeOnly) group.traverse((o) => { if (o.isMesh && o !== cape.mesh) hide(o); });

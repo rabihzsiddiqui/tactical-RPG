@@ -62,8 +62,8 @@ const moods = {
    goes round her face from the brow to under the chin, back to where the hood
    has covered it. a goes round the face, 0 at the top and to her left */
 const rim = through([[0, 0.93], [0.5, 1.03], [1.0, 1.22], [1.5, 1.37], [2.0, 1.4], [2.5, 1.27], [2.85, 1.08], [PI, 1.02]]);
-const wrap = (at, off) => (u, v) => {
-  const a = (u - 0.5) * 2 * PI, phi = mix(rim(abs(a)), 2.15, v), dx = sin(phi) * sin(a), dy = sin(phi) * cos(a), dz = cos(phi), p = cast(dx, dy, dz, moods.calm);
+export const wrap = (at, off, m = moods.calm) => (u, v) => {
+  const a = (u - 0.5) * 2 * PI, phi = mix(rim(abs(a)), 2.15, v), dx = sin(phi) * sin(a), dy = sin(phi) * cos(a), dz = cos(phi), p = cast(dx, dy, dz, m);
   const o = off + 5 * ease(0, 0.5, v), k = (hypot(p[0] - MIDDLE[0], p[1] - MIDDLE[1], p[2] - MIDDLE[2]) + o);
   return V((MIDDLE[0] + dx * k) / 1000 + at.x, (MIDDLE[1] + dy * k) / 1000 + at.y, (MIDDLE[2] + dz * k) / 1000 + at.z);
 };
@@ -100,7 +100,7 @@ const SPINE = [["pelvis", 1.03, 1.1], ["spine_01", 1.12, 1.2], ["spine_02", 1.23
 const upright = (y) => { let left = 1; return SPINE.map(([b, from, to]) => { const k = left * (1 - ease(from, to, y)); left -= k; return [b, k]; }); };
 
 /* what a garment is made with: her bones as they are now, and a way to bind to them */
-function tailor(f, bones) {
+export function tailor(f, bones) {
   const names = Object.keys(bones), skeleton = new THREE.Skeleton(Object.values(bones)), at = (n) => bones[n].getWorldPosition(V(0, 0, 0));
   const bind = (g, share, mat) => {
     const n = g.attributes.position.count, idx = new Uint16Array(n * 4), w = new Float32Array(n * 4);
@@ -144,7 +144,7 @@ function tailor(f, bones) {
    and she is made with them straight out. This takes a point back from the one
    to the other, given how much of it goes with an arm */
 const DROP = 1.17;      // how far down the arms hang, radians
-const lift = (joint) => (p, arm) => {
+export const lift = (joint) => (p, arm) => {
   if (arm < 1e-3) return p;
   const s = sign(p.x), c = cos(DROP) - 1, d = sin(DROP) * s, J = V(joint.x * s, joint.y, joint.z);
   // p = (1 - arm) q + arm (J + R (q - J)), solved for q
@@ -171,14 +171,14 @@ const mantleOf = () => {
 /* cloth with a deep border along its foot, in pale gold thread: tulips, a
    vine curling between each two of them, and shoots that climb out of it.
    sides: a narrow one up both edges as well */
-function stitched({ field, dark, w = 1024, h = 512, deep = 110, sides = 0, n = 6, climb = 1, seed = 1 }) {
+export function stitched({ field, dark, thread = THREAD, w = 1024, h = 512, deep = 110, sides = 0, n = 6, climb = 1, seed = 1 }) {
   const rnd = seeded(seed);
   return texture(canvas(w, h, (x) => {
     x.fillStyle = field; x.fillRect(0, 0, w, h);
     for (let i = 0; i < w / 3; i++) { x.fillStyle = rnd() > 0.5 ? "rgba(255,240,200,0.02)" : "rgba(0,0,0,0.05)"; x.fillRect(rnd() * w, rnd() * h, 1 + rnd() * 3, 60 + rnd() * h * 0.4); }
     x.fillStyle = dark; x.fillRect(0, h - deep, w, deep);
     if (sides) { x.fillRect(0, 0, sides, h); x.fillRect(w - sides, 0, sides, h); }
-    x.fillStyle = x.strokeStyle = THREAD;
+    x.fillStyle = x.strokeStyle = thread;
     x.fillRect(0, h - deep, w, 5); x.fillRect(0, h - 11, w, 11);
     const step = (w - sides * 2) / n, s = deep * 0.27;
     for (let i = 0; i < n; i++) {

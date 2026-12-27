@@ -31,6 +31,8 @@ if it cannot keep up.
 | `armour.js` | plate, helm, sword and axe, built from code and moulded to the body |
 | `bram.js` | Bram: his face, beard and cropped hair, his plate, lance, shield and helmet. He fights in the test battle only |
 | `nessa.js` | Nessa: her face, scarf, hood and mantle, her tunic and jerkin, bow, quiver and arm guard. So far she is on her reference sheet only |
+| `ilya.js` | Ilya: his face and hair, the hat, his robe, cape and sash, and the book that opens. So far he is on his reference sheet only |
+| `robes.js` | what Ilya and Mira wear alike: a long skirt, wide sleeves, a sash's hanging ends, cloth over the shoulders |
 | `fullplate.js` | Kaelen's harness and circlet, after his character sheet |
 | `face.js` | his head, sculpted from solid forms after the sheet, once for each expression in `MOODS`. Only colour is painted on it; its lines come from `paint.js` |
 | `bearing.js` | which way a bone is turned in the world, without the figure's stretch getting into it |

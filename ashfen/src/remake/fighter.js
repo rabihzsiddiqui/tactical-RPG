@@ -20,6 +20,7 @@ import { carve, neck } from "./face.js";
 import { cut, harness, pauldron, warHelm, fur, shamshir, greatAxe } from "./armour.js";
 import { bram } from "./bram.js";
 import { nessa } from "./nessa.js";
+import { ilya } from "./ilya.js";
 
 /* figures draw on this layer as well as the usual one. paint.js renders
    the layer alone to find their outlines. */
@@ -154,6 +155,7 @@ export class Fighter {
     this.clips = { ...kit.clips, Dash_Cut: dash, Stance: posed(kit.clips, W.stance) };
     for (const [n, arm] of Object.entries(W.carry ?? {})) this.clips[n] = posed(kit.clips, { from: n, arm }, n);
     this.clips.Brace = brace(this.clips.Stance, W.brace);
+    if (this.grip) for (const n in this.clips) this.clips[n] = posed(this.clips, { from: n, arm: this.grip }, n);      // fingers that are never a fist, see fingers() in robes.js
     this.now = null;
     this.restless = "Stance";
     this.twists = this.turns ? Object.fromEntries(BLOWS.map((n) => [n, this.whet(n)])) : {};
@@ -201,7 +203,7 @@ export class Fighter {
     this.rig.updateMatrixWorld(true);
     bones.forEach((bone, b) => {
       const gather = (o) => {
-        if (o.isBone || o === this.weapon || o === this.shield || o.userData.far) return;
+        if (o.isBone || o === this.weapon || o === this.shield || o === this.hat || o.userData.far) return;
         if (o.isMesh && !o.isSkinnedMesh && o.geometry.index && o.geometry.attributes.uv) {
           const key = o.material.uuid + !!o.userData.light;
           if (!sets.has(key)) sets.set(key, []);
@@ -653,5 +655,5 @@ export const WARDROBE = {
       f.reach = [[0, 0.45, 0], [0, 0.95, 0]];
     },
   },
-  bram, nessa,
+  bram, nessa, ilya,
 };

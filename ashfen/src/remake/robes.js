@@ -1,0 +1,213 @@
+/* what someone in robes wears, whoever it is: a robe that closes on itself
+   and reaches the floor, wide sleeves that hang from the elbow, a sash and its
+   ends, and a drape over the shoulders. Ilya and Mira are dressed with these.
+
+   What lies close to the body is a garment of nessa.js's tailor(), bound to
+   several bones. What hangs is a Cloth. Two things a cape never has to do are
+   added to it here: to be sewn into a tube, and to stay round an arm. */
+
+import * as THREE from "three";
+import { Cloth } from "./cloth.js";
+import { lift } from "./nessa.js";
+
+const { PI, abs, cos, max, min, pow, sin, sqrt } = Math;
+const V = (x, y, z) => new THREE.Vector3(x, y, z);
+export const mix = (a, b, t) => a + (b - a) * t, bump = (x, w) => Math.exp(-(x / w) * (x / w));
+export const ease = (a, b, x) => { const t = min(1, max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+const a = V(0, 0, 0), b = V(0, 0, 0);
+
+/* ----------------------------------------------------------- what hangs */
+
+/* a sheet sewn to itself: its last column is its first over again. pleats:
+   [how many, how deep at the hem, in metres]: soft folds that are only drawn
+   on it, for a tube this wide would hang as smooth as a bell */
+class Sewn extends Cloth {
+  constructor({ pleats = null, ...o }) { super(o); this.pleats = pleats; }
+  sew(q) {
+    const w = this.cols * 3;
+    for (let i = w; i < q.length; i += w) for (let k = i; k < i + 3; k++) q[k] = q[k + w - 3] = (q[k] + q[k + w - 3]) / 2;
+  }
+  substep() { super.substep(); this.sew(this.pos); this.sew(this.old); }
+  shade() {
+    super.shade();
+    if (this.pleats) {
+      const [n, deep] = this.pleats, { rows, cols } = this, at = this.attr.array, N = this.mesh.geometry.attributes.normal.array;
+      for (let r = 1, i = cols * 3; r < rows; r++) for (let c = 0; c < cols; c++, i += 3) {
+        const t = r / (rows - 1), th = c / (cols - 1) * 2 * PI, out = deep * pow(t, 0.8) * (0.7 * cos(th * n + 0.8 + 0.7 * sin(th)) + 0.45 * cos(th * (n - 3) + 2 - t));
+        for (let k = 0; k < 3; k++) at[i + k] += N[i + k] * out;
+      }
+      super.shade();
+    }
+    const N = this.mesh.geometry.attributes.normal.array, w = this.cols * 3;
+    for (let i = 0; i < N.length; i += w) {
+      const j = i + w - 3, x = N[i] + N[j], y = N[i + 1] + N[j + 1], z = N[i + 2] + N[j + 2], l = sqrt(x * x + y * y + z * z) || 1;
+      N[i] = N[j] = x / l; N[i + 1] = N[j + 1] = y / l; N[i + 2] = N[j + 2] = z / l;
+    }
+  }
+}
+
+/* round the figure from behind, over the left side to the front, and on: u is 0.5 straight ahead */
+const about = (u) => (u - 0.5) * 2 * PI;
+
+/* the skirt of a robe, all the way round and down to the floor. trunk(th, y,
+   off) is the body it hangs from. wide, deep: how far from the middle its hem
+   is, to the side and ahead. */
+export function skirt({ bones, trunk, top = 1.07, foot = 0.04, wide = 0.31, deep = 0.3, back = deep, cols = 49, rows = 14, scale = 1.07, material, pleats = [9, 0.02], wind = 0.35, slim = 1 }) {
+  const rest = Array.from({ length: rows }, (_, r) => Array.from({ length: cols }, (_, c) => {
+    const th = about(c / (cols - 1)), t = r / (rows - 1), p = trunk(th, top, -0.006), s = sin(th), k = cos(th), n = 2.3;
+    const far = pow(pow(abs(s) / wide, n) + pow(abs(k) / (k > 0 ? deep : back), n), -1 / n);
+    const open = 0.62 * pow(t, 0.62) + 0.38 * t;      // out over the hips first, then more slowly
+    return V(mix(p.x, s * far, open), mix(top, foot, t), mix(p.z, k * far, open));
+  }));
+  const legs = ["l", "r"].flatMap((s) => [[bones[`thigh_${s}`], bones[`calf_${s}`], 0.104 * slim], [bones[`calf_${s}`], bones[`foot_${s}`], 0.088 * slim]]);
+  return new Sewn({ rest, bones: Array(cols).fill(bones.pelvis), capsules: legs, wind, scale, spread: 0.08, pleats, about: ["thigh", "calf", "foot"].map((n) => [bones[`${n}_l`], bones[`${n}_r`]]), material });
+}
+
+/* a wide sleeve, hanging from just above the elbow. Each of its threads keeps
+   to its own side of the arm, however fast that goes, or the sleeve would be
+   pulled off over it. */
+class Bell extends Sewn {
+  constructor({ arm: [A, B], sides, off, ...o }) {
+    super(o);
+    Object.assign(this, { A, B, off });
+    // where each point was cut and which side of the arm it is on, as its forearm has them
+    this.cut = this.rest.flat().map((p) => A.worldToLocal(p.clone()));
+    const at = A.getWorldPosition(V(0, 0, 0));
+    this.sides = sides.map((v) => A.worldToLocal(v.clone().add(at)).normalize());
+    this.way = sides.map(() => V(0, 0, 0)); this.from = V(0, 0, 0); this.along = V(0, 0, 0);
+  }
+  readBones() {
+    super.readBones();
+    this.from.setFromMatrixPosition(this.A.matrixWorld); this.along.setFromMatrixPosition(this.B.matrixWorld).sub(this.from);
+    this.long = this.along.length() || 1e-6; this.along.divideScalar(this.long);
+    this.sides.forEach((v, c) => { const w = this.way[c].copy(v).transformDirection(this.A.matrixWorld); w.addScaledVector(this.along, -w.dot(this.along)).normalize(); });
+  }
+  settle(steps = 160) {
+    this.readBones();
+    this.cut.forEach((p, i) => a.copy(p).applyMatrix4(this.A.matrixWorld).toArray(this.pos, i * 3));
+    this.old.set(this.pos);
+    for (let i = 0; i < steps; i++) this.substep();
+    this.write();
+  }
+  substep() {
+    super.substep();
+    const { pos, cols, way, from, along, long, off } = this;
+    for (let i = cols * 3, c = 0; i < pos.length; i += 3, c = (c + 1) % cols) {
+      const x = pos[i] - from.x, y = pos[i + 1] - from.y, z = pos[i + 2] - from.z, t = x * along.x + y * along.y + z * along.z;
+      if (t > long * 1.35) continue;      // past his hand it hangs as it likes
+      const w = way[c], out = off * this.thick - (x * w.x + y * w.y + z * w.z);
+      if (out > 0) this.shove(i, w.x * out, w.y * out, w.z * out);
+    }
+  }
+  thick = 1;
+  /* an arm hangs, so what was along it when it was cut is up and down now */
+  tailor(wide, tall, thick) {
+    const { cols, scale } = this, flat = this.rest.flat(), { from, to, long } = this.links;
+    const span = (i, j) => Math.hypot((flat[i].x - flat[j].x) * tall, (flat[i].y - flat[j].y) * wide, (flat[i].z - flat[j].z) * wide) * scale;
+    for (let l = 0; l < long.length; l++) long[l] = span(from[l], to[l]);
+    for (let i = cols; i < flat.length; i++) { this.hang[i] = span(i, i - cols); this.far[i] = this.far[i - cols] + this.hang[i]; }
+    for (const k of this.capsules) { k.made ??= k.r; k.r = k.made * mix(1, thick, 0.6); }
+    this.thick = mix(1, thick, 0.6);
+  }
+}
+
+/* s: 1 for the left arm. J, E, W: his shoulder, elbow and wrist in the bind
+   pose. from: where on the arm it starts, in metres before the elbow. long:
+   how far it reaches from there over the back of his hand, and drop, how much
+   further below it. wide: how wide its mouth is */
+export function bell({ bones, s, E, W, from = 0.03, r = 0.062, long = 0.29, drop = 0.13, wide = 0.135, cols = 17, rows = 9, scale = 1.04, material, wind = 0.25 }) {
+  const S = s > 0 ? "l" : "r", A = bones[`lowerarm_${S}`], x0 = E.x - s * from;
+  /* th from the inside of the arm round by the thumb, so that the seam is where nobody sees it */
+  const side = (u) => { const th = PI + u * 2 * PI; return V(0, cos(th), -s * sin(th)); };
+  const rest = Array.from({ length: rows }, (_, i) => Array.from({ length: cols }, (_, c) => {
+    const t = i / (rows - 1), v = side(c / (cols - 1)), under = max(0, -v.z), k = mix(r, wide, pow(t, 0.85)), l = long + drop * pow(under, 1.3);
+    return V(x0 + s * l * t, E.y + v.y * k, mix(E.z, W.z, min(1, t)) + v.z * k * 1.05);
+  }));
+  const share = [[A, 0.6], [bones[`upperarm_${S}`], 0.4]];
+  return new Bell({ arm: [A, bones[`hand_${S}`]], sides: Array.from({ length: cols }, (_, c) => side(c / (cols - 1))), off: 0.04, rest, bones: Array(cols).fill(share), capsules: [[A, bones[`hand_${S}`], 0.044, 0.45]], wind, scale, material });
+}
+
+/* the ends of a sash, or a panel, lying on a skirt: a strip of it from column
+   c0 to c1, so far down, drawn a little off it. So it goes wherever the skirt
+   goes and never through it. It works like a Cloth and has nothing to move */
+export class Laid {
+  constructor({ on, u: [u0, u1], v: [v0, v1], off = 0.007, cols = 4, rows = 16, narrow = 0, material }) {
+    Object.assign(this, { on, u0, u1, v0, v1, off, cols, rows, narrow, blow: V(0, 0, 0), floor: 0, pos: [], old: [] });
+    const g = new THREE.PlaneGeometry(1, 1, cols, rows);
+    this.mesh = new THREE.Mesh(g, material);
+    this.mesh.frustumCulled = false;
+  }
+  settle() { this.write(); }
+  step() { this.write(); }
+  read(from, u, v, out) {
+    const { cols, rows } = this.on, x = min(cols - 1.001, max(0, u * (cols - 1))), y = min(rows - 1.001, max(0, v * (rows - 1))), c = Math.floor(x), r = Math.floor(y), s = x - c, t = y - r, i = (r * cols + c) * 3, j = i + cols * 3;
+    for (let k = 0; k < 3; k++) out.setComponent(k, (from[i + k] * (1 - s) + from[i + 3 + k] * s) * (1 - t) + (from[j + k] * (1 - s) + from[j + 3 + k] * s) * t);
+    return out;
+  }
+  write() {
+    const { cols, rows, u0, u1, v0, v1, off, narrow } = this, P = this.mesh.geometry.attributes.position, N = this.mesh.geometry.attributes.normal, from = this.on.mesh.geometry.attributes;
+    for (let r = 0, i = 0; r <= rows; r++) for (let c = 0; c <= cols; c++, i++) {
+      const t = r / rows, m = (u0 + u1) / 2, half = (u1 - u0) / 2 * (1 - narrow * t), u = m + (c / cols * 2 - 1) * half, v = mix(v0, v1, t);
+      this.read(from.position.array, u, v, a); this.read(from.normal.array, u, v, b).normalize();
+      a.addScaledVector(b, off + 0.004 * (1 - pow(c / cols * 2 - 1, 2)));
+      P.setXYZ(i, a.x, a.y, a.z); N.setXYZ(i, b.x, b.y, b.z);
+    }
+    P.needsUpdate = N.needsUpdate = true;
+  }
+}
+
+/* ------------------------------------------------------- what lies close */
+
+/* which of the spine a point at that height goes with */
+const SPINE = [["pelvis", 1.03, 1.1], ["spine_01", 1.12, 1.2], ["spine_02", 1.23, 1.34], ["spine_03", 9, 10]];
+export const upright = (y) => { let left = 1; return SPINE.map(([n, from, to]) => { const k = left * (1 - ease(from, to, y)); left -= k; return [n, k]; }); };
+
+/* a body as an outline at every height: half its width, how far it comes
+   forward and back, and where its middle is. th is round from the front to the left */
+export const trunkOf = ({ wide, front, back, z }, n = 2.25) => (th, y, off = 0) => {
+  const s = sin(th), c = cos(th), r = pow(pow(abs(s) / wide(y), n) + pow(abs(c) / (c > 0 ? front : back)(y), n), -1 / n) + off;
+  return V(s * r, y, z(y) + c * r);
+};
+
+/* the arm of a robe from the shoulder to the wrist. r(t) is how thick it is t
+   metres from the shoulder, and end how far short of the wrist it stops */
+export function armOf({ s, J, E, W, r, end = 0.012, start = 0.05 }) {
+  const S = s > 0 ? "l" : "r", x0 = J.x - s * start, x1 = W.x - s * end, elbow = abs(E.x - J.x);
+  const on = (u, v) => {
+    const th = s * u * 2 * PI, x = mix(x0, x1, v), t = (x - J.x) * s;
+    const k = r(t) + 0.004 * sin(t * 150 + 1.6 * cos(th)) * bump(t - elbow, 0.045) + 0.0025 * sin(th * 3 + t * 14);
+    return V(x, J.y + cos(th) * k, mix(J.z, W.z, ease(0, abs(W.x - J.x), t)) + sin(th) * k);
+  };
+  const by = (u, v) => { const t = (mix(x0, x1, v) - J.x) * s, k = ease(elbow - 0.035, elbow + 0.035, t), c = 0.7 * (1 - ease(-0.05, 0.045, t)); return [[`clavicle_${S}`, c], [`upperarm_${S}`, (1 - c) * (1 - k)], [`lowerarm_${S}`, k]]; };
+  return { on, by };
+}
+
+/* cloth laid over the shoulders, from the neck out and down over the arms, as
+   it lies when they hang. th is round from the front to the left. v goes from
+   the neck to 1 at the elbows; a garment that is shorter stops before. joint:
+   the shoulder. side, front, back: how far out it comes */
+export function drape({ joint, side = 0.3, front = 0.186, back = 0.165, neck = 0.076, high = 1.566, deep = 0.172, folds = 1 }) {
+  const arm = (th, v) => 0.82 * ease(0.3, 1, abs(sin(th))) * ease(0.22, 0.92, v), clav = (th, v) => 0.6 * ease(0.35, 0.9, abs(sin(th))) * ease(0.05, 0.4, v), down = lift(joint);
+  const at = (th, v, off = 0) => {
+    const s = sin(th), c = cos(th), k = abs(s), phi = v * mix(1.72, 1.98, k), far = 1 / pow(pow(k / side, 3) + pow(abs(c) / (c > 0 ? front : back), 3), 1 / 3);
+    const fall = pow(v, 1.7) * folds, fold = fall * (0.0085 * sin(th * 7 + 0.7) + 0.005 * sin(th * 11 + 2.1)) * mix(1, 0.6, k);
+    const r = neck + (far - neck) * pow(sin(min(phi, 1.72)), 0.92) + fold + off * sin(min(phi, PI / 2));
+    return V(s * r, high - (1 - cos(phi)) * mix(deep, deep * 0.965, k) + 0.006 * fall * sin(th * 5 + 1) + off * cos(phi), -0.036 + 0.006 * v + c * r);
+  };
+  return {
+    at: (th, v, off) => down(at(th, v, off), arm(th, v)), hung: at,
+    by: (th, v) => { const k = arm(th, v), l = clav(th, v) * (1 - k), S = sin(th) > 0 ? "l" : "r"; return [[`upperarm_${S}`, k], [`clavicle_${S}`, l], ["spine_03", 1 - k - l]]; },
+  };
+}
+
+/* how the fingers of a hand lie in every clip, for one that holds something
+   flat or lies open and never makes a fist: { bone: quaternion }, for f.grip in
+   fighter.js. curl is how far each joint is bent, from the knuckle on, in radians */
+export function fingers(bones, s, curl, thumb = [0, 0, 0]) {
+  const q = new THREE.Quaternion(), X = V(1, 0, 0), out = {};
+  for (const [i, n] of ["index", "middle", "ring", "pinky", "thumb"].entries()) for (const j of [0, 1, 2]) {
+    const name = `${n}_0${j + 1}_${s}`;
+    out[name] = bones[name].quaternion.clone().multiply(q.setFromAxisAngle(X, n === "thumb" ? thumb[j] : curl[j] * (1 + i * 0.08))).toArray();
+  }
+  return out;
+}
