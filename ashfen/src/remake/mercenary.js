@@ -224,8 +224,8 @@ function longsword(m) {
 export const mercenary = {
   skin: BARE, skinShade: SHADE, gloves: 0x2a2024,
   dye: { cloth: BOOTS, leather: BOOTS, metal: SILVER },
-  build: [0.97, 1.14, 0.97], head: 0.82,
-  thick: { upperarm: 1.1, lowerarm: 1.04, thigh: 1.02, neck: 1.08 },
+  build: [0.97, 1.14, 0.97], head: 0.94,
+  thick: { upperarm: 1.1, lowerarm: 1.04, thigh: 1.02 },
   // side on, the way one waits for somebody who is late: the point of his sword at the other's chest and his left hand on his hip
   stance: { from: "Idle_Loop", turn: 0.8, arm: {
     upperarm_r: [-0.2916, -0.3753, 0.5931, 0.6499], lowerarm_r: [0.5449, 0.0508, 0.0331, 0.8363], hand_r: [-0.4522, 0.0318, 0.0709, 0.8885],
@@ -307,7 +307,7 @@ export const mercenary = {
     /* his head */
     const at = bones.Head.getWorldPosition(V(0, 0, 0)), pale = (o) => ink({ kind: "skin", drawn: true, facing: f.facing, ...o });
     const fit = fitted(moods.calm, at, SKULL), { head, face } = carve({ at, skin: SKIN, ink: "#17100f", moods, make: (map, crease) => pale({ map, crease }) });
-    f.rig.add(neck({ bones: [bones.neck_01, bones.Head], foot: bones.neck_01.getWorldPosition(V(0, 0, 0)), at, make: (map) => pale({ map }), skin: "#bb8860", nape: 0.02 }));
+    f.rig.add(neck({ bones: [bones.neck_01, bones.Head], foot: bones.neck_01.getWorldPosition(V(0, 0, 0)), at, make: (map) => pale({ map }), skin: "#bb8860", nape: 0.016, girth: 0.84 }));
     f.bolt("Head", head);
     const black = ink({ kind: "hair", loose: true, color: HAIR, shade: 0x302c46 }), stubble = ink({ kind: "hair", loose: true, color: 0x2a2125, shade: 0x302c46 });
     f.bolt("Head", cap(black, fit));
