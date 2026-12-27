@@ -20,7 +20,7 @@ import { track } from "../../remake/track.js";
 import { tween } from "../anim.js";
 import { Rooted, add, bend, course, HEAD, SPINE } from "./rooted.js";
 
-const { lerp, smoothstep, clamp } = THREE.MathUtils;
+const { smoothstep, clamp } = THREE.MathUtils;
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 
 /* feet: how he keeps on them. "step": the hind foot goes back and catches him, the front one is dragged after it. "slide": he is too
@@ -61,6 +61,7 @@ export class Struck extends Rooted {
     super(line, D);
     Object.assign(this, { fx, cam, D, own: WAYS[D.key] });
     this.now = { x: 0, y: 0, z: 0, lean: 0, flex: {} };
+    this.free = Math.max(0.04, line.room(line.len) - 0.4);      // the ground there is behind his heels, metres
     this.turn = 0;                       // each thing he does takes over from the one before it
     this.over = Promise.resolve();
   }
@@ -88,7 +89,7 @@ export class Struck extends Rooted {
     const mine = ++this.turn, { own, now, f, fx, line, hind } = this, fore = 1 - hind, from = structuredClone(now);
     /* the blow, as he feels it: partly straight at him, partly the way the edge was going */
     const j = V(way.dot(line.z), way.y, -way.dot(line.x)).multiplyScalar(0.62).add(V(0, 0, -0.62)); j.normalize();
-    const much = (crit ? 1.5 : 1) * force, give = own.give * force * (crit ? 1.75 : 1) * (own.feet === "slide" && crit ? 1.25 : 1), T = own.ms * (crit ? 1.32 : 1), down = own.sink * (crit ? 1.75 : 1) * (1 + 0.6 * Math.max(0, -j.y)), side = 0.16 * j.x * much;
+    const much = (crit ? 1.5 : 1) * force, give = Math.min(own.give * force * (crit ? 1.75 : 1) * (own.feet === "slide" && crit ? 1.25 : 1), this.free / 1.35), T = own.ms * (crit ? 1.32 : 1), down = own.sink * (crit ? 1.75 : 1) * (1 + 0.6 * Math.max(0, -j.y)), side = 0.16 * j.x * much;
     const s = T / 1000, light = own.feet === "skip", slides = own.feet === "slide";
     const low = 0.44 + (crit ? 0.06 : 0);                // when he begins to come up out of it, as a part of T
     const x = track([[0, from.x], [45, give * 0.22 + from.x * 0.5], [170 * s, give * 0.82], [330 * s, give], [low * T, give * 0.98], [0.72 * T, give * 0.42], [T, 0]]);
@@ -139,7 +140,7 @@ export class Struck extends Rooted {
      him back over the floor, with his weight in his knees, and he walks up again. way as in reel() */
   parry({ way }) {
     this.hold();
-    const mine = ++this.turn, { own, now, f, fx, hind } = this, fore = 1 - hind, from = structuredClone(now), T = 760, jx = way.dot(this.line.z), g = 0.2 + 0.3 * own.give, down = 0.1 + own.sink * 0.35;
+    const mine = ++this.turn, { own, now, f, fx, hind } = this, fore = 1 - hind, from = structuredClone(now), T = 760, jx = way.dot(this.line.z), g = Math.min(0.2 + 0.3 * own.give, this.free), down = 0.1 + own.sink * 0.35;
     const x = track([[0, from.x], [60, g * 0.35], [260, g], [400, g * 0.97], [T, 0]]), y = track([[0, from.y], [150, -down], [380, -down * 0.8], [T, 0]]), lean = track([[0, from.lean], [70, -0.06], [280, 0.1], [T, 0]]);
     const jar = track([[0, 0], [50, 1], [230, -0.55], [420, -0.2], [T, 0]]), keep = track([[0, 1], [160, 0]]), feet = [], at = [{}, {}], dust = [[60, hind], [130, fore], [210, hind]];
     feet[hind] = course([[20, 290, g, 0, 0, 0], [500, 720, 0, 0, 0.05, 0.3]]); feet[fore] = course([[20, 270, g * 0.96, 0, 0, 0], [380, 570, 0, 0, 0.05, 0.2]]);
@@ -161,7 +162,7 @@ export class Struck extends Rooted {
      goes by, and then up again on the balls of his feet. lead: how long before that he begins, in ms. aside: to which side of him, 1 or -1 */
   slip({ lead, aside }) {
     this.hold();
-    const mine = ++this.turn, { own, now, f, fx, hind } = this, fore = 1 - hind, from = structuredClone(now), T = 980, g = 0.66, side = 0.2 * aside, w = own.duck, by = lead + 40;
+    const mine = ++this.turn, { own, now, fx, hind } = this, fore = 1 - hind, from = structuredClone(now), T = 980, g = Math.min(0.66, this.free / 1.1), side = 0.2 * aside, w = own.duck, by = lead + 40;
     const x = track([[0, from.x], [60, 0.1], [by, g * 0.66], [by + 150, g], [by + 260, g], [T, 0]]), y = track([[0, from.y], [50, -0.1], [by - 20, -0.02], [by + 170, -0.17], [by + 280, -0.13], [T, 0]]);
     const z = track([[0, 0], [by + 60, side], [by + 260, side], [T, 0]]), lean = track([[0, from.lean], [70, 0.08], [by, -0.2 * w], [by + 240, 0.05], [T, 0]]);
     const away = track([[0, 0], [60, -0.25], [by, 1], [by + 90, 0.95], [by + 300, -0.3], [T - 120, 0]]), later = track([[0, 0], [90, -0.2], [by + 50, 1], [by + 330, -0.25], [T - 80, 0]]), keep = track([[0, 1], [120, 0]]), feet = [], at = [{}, {}];
@@ -187,7 +188,7 @@ export class Struck extends Rooted {
   fall({ way, rest }) {
     this.hold();
     ++this.turn;
-    const { own, now, f, D, line, fx, hind } = this, from = structuredClone(now), T = 900, g = 0.3 + own.give * 0.5, jx = way.dot(line.z), up = way.y, at = [{}, {}], feet = [];
+    const { own, now, f, D, line, fx, hind } = this, from = structuredClone(now), T = 900, g = Math.min(0.3 + own.give * 0.5, this.free / 1.25), jx = way.dot(line.z), up = way.y, at = [{}, {}], feet = [];
     const x = track([[0, from.x], [45, g * 0.3], [240, g], [420, g * 1.1]]), y = track([[0, from.y], [80, 0.03], [420, -0.16]]), lean = track([[0, from.lean], [90, -0.2], [420, -0.1]]);
     const back = track([[0, 0], [42, 0.8], [110, 1], [380, 0.25], [700, 0]]), nod = track([[0, 0], [38, 0.45], [160, -1], [420, 0.35], [800, 0]]), fling = track([[0, 0], [45, 0.3], [170, 1], [480, 0.2], [800, 0]]), keep = track([[0, 1], [140, 0]]);
     feet[hind] = course([[30, 210, g * 1.2, 0, 0.1, 0.4]]); feet[1 - hind] = course([[80, 380, g * 0.8, 0, 0.02, 0.5]]);

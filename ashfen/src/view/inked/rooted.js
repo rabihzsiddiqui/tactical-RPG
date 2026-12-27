@@ -48,9 +48,13 @@ export class Rooted {
      on: 0 is as the clip has him */
   place({ x, y, z = 0, lean = 0, flex = null }, feet, on = 1) {
     const { f, line, world, prints, hips } = this, { push } = f.feet;
-    push.hip.copy(line.world(hips.x + x, hips.y + y, hips.z + z));
+    let sunk = 0;
+    if (feet) feet.forEach((at, i) => {
+      const p = prints[i], by = line.step && at.x ? line.rise(p.x + at.x) - line.rise(p.x) : 0, up = Math.abs(by) < 0.4 ? by : 0;      // on a slope a step goes up or down as well, but nobody steps into the river
+      world[i].copy(line.world(p.x + at.x, p.y + at.y + up, p.z + at.z)); push.tip[i] = at.tip; sunk += up / 2;
+    });
+    push.hip.copy(line.world(hips.x + x, hips.y + y + sunk, hips.z + z));
     push.lean = lean; push.on = on;
-    if (feet) feet.forEach((at, i) => { const p = prints[i]; world[i].copy(line.world(p.x + at.x, p.y + at.y, p.z + at.z)); push.tip[i] = at.tip; });
     f.flex = flex;
   }
 }

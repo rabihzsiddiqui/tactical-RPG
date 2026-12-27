@@ -174,6 +174,8 @@ class Line {
   local(v) { return v.clone().applyMatrix4(this.in); }
   /* the height of the ground, so far along it */
   rise(x) { land.find(on.copy(this.x).multiplyScalar(x).add(on2.setFromMatrixPosition(this.out)), on); return rise(on.x, on.z) * TILE - this.low; }
+  /* how far someone who stands at x may be driven on along it before there is no more ground to stand on, as on the bank of the river. No further than upto */
+  room(x, upto = 1.8) { let d = 0; for (let y = this.rise(x), y2; d < upto && Math.abs((y2 = this.rise(x + d + 0.1)) - y) < 0.2; d += 0.1) y = y2; return d; }
   /* its frame, tipped the way the ground goes, for dust and wind */
   tipped(out) { return out.copy(this.out).multiply(lean.makeShear(this.step / this.len, 0, 0, 0, 0, 0)); }
   /* a figure's own left, up and ahead, along the line */
@@ -472,7 +474,7 @@ function take({ fx, cam }, line, foe, { hit, crit, dead, at, spray, rot, way, fo
     tween(190, (k) => d.flash(0.13 * (1 - k), 0.065 * (1 - k), 0.035 * (1 - k)));
     if (dead) {
       D.fallen = true;
-      const flung = crit && cam.live && !line.step, rest = line.step ? -0.1 : -0.5;      // so that he lies on his own tile in the end, and not down the steps
+      const flung = crit && cam.live && !line.step && foe.free > 1.3, rest = line.step ? -0.1 : -0.5;      // so that he lies on his own tile in the end, and not down the steps
       cam.shot(flung ? "flung" : "fall", line.x, false, flung ? 700 : 1300);
       if (flung) foe.fly({ way, rest }); else foe.fall({ way, rest });
     } else foe.reel({ way, crit, force });
