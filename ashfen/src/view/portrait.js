@@ -76,11 +76,13 @@ const keyOf = (u) => u.pal + "|" + u.cls + "|" + (facesRight(u) ? "r" : "l");
 
 /* the portrait for a unit, or null if renderPortraits has not reached it */
 export function portraitOf(u) {
-  return cache.get(keyOf(u)) || null;
+  return own.get(u.id) || cache.get(keyOf(u)) || null;
 }
 
-/* keeps a portrait made elsewhere: the inked look draws its own */
-export const keepPortrait = (u, url) => cache.set(keyOf(u), url);
+/* keeps a portrait made elsewhere: the inked look draws its own. They go by
+   unit, since there two of one class can be two people, as the Brigands are */
+const own = new Map();
+export const keepPortrait = (u, url) => own.set(u.id, url);
 
 /* renders every unit in `units` that has no portrait yet. scene.js calls
    this once, last thing before its loop starts: three draws Math.random
