@@ -7,7 +7,8 @@
    throws the smooth result away: all it keeps is whether the moon arrived
    and how much of the fire did. A cold light is the moon and a warm one is
    fire, which is how it tells them apart. A pale one is there for the
-   figures only, see night.js, and is passed over.
+   figures only, see night.js, and is passed over. So is the lamp beside the
+   camera, as far as there are no candles about that it could be the light of.
 
    kinds:  prop    the mesh's own vertex colours
            wall    the same, with strata
@@ -40,6 +41,7 @@ export const INKS = {
 const KIND = { prop: 0, wall: 1, ground: 2, water: 3 };
 const TILES = ["grass", "burnt", "path", "wood", "hill", "stone", "flags"];
 const lin = (hex) => new THREE.Color(hex);
+const LAMP = "getSpotLightInfo( spotLight, geometryPosition, directLight );";      // where three.js has worked out what comes from the lamp
 
 /* shared by all of them, and moved by look.js */
 export const wash = {
@@ -48,6 +50,7 @@ export const wash = {
   uEmber: { value: lin(INKS.ember) },
   uHaze: { value: lin(INKS.haze) },
   uClose: { value: 0 },    // 0 over the map, 1 in the 1 to 1 scene
+  uGlow: { value: 1 },     // how much of the lamp the ground takes for candlelight, see glow in night.js
   uGone: { value: new THREE.Vector3(0, 0, 1) },    // what stands farther along the ground than z, going the way of (x, y), is left out: the camera's side of a fight. In metres
   uTime: { value: 0 },
   uLand: { value: land.lay(new THREE.Vector4()) },
@@ -134,11 +137,13 @@ export function gouache(kind = "prop", o = {}) {
         if (directLight.color.b > directLight.color.r) gMoon += irradiance;
         else if (directLight.color.g < directLight.color.r*.6) gFire += irradiance;
         reflectedLight.directDiffuse +=`))
+      .replace("#include <lights_fragment_begin>", THREE.ShaderChunk.lights_fragment_begin.replace(LAMP, `${LAMP}
+        directLight.color = vec3(1., .4, .1)*max(directLight.color.r, max(directLight.color.g, directLight.color.b))*uGlow;`))
       .replace("#include <common>", `#include <common>
         varying vec3 vT; varying vec2 vGone;
         vec3 gMoon = vec3(0.), gFire = vec3(0.);
         uniform vec3 uShade, uMoonlit, uEmber, uHaze, uFoam, uTones[${TILES.length * 3}], uWater[3];
-        uniform float uClose, uTime; uniform vec3 uGone;
+        uniform float uClose, uTime, uGlow; uniform vec3 uGone;
         uniform sampler2D uTiles, uShore;
         ${BRUSH}
         const vec2 gHalf = vec2(${(CX + 0.5).toFixed(1)}, ${(CZ + 0.5).toFixed(1)});

@@ -247,7 +247,7 @@ export function createLook({ renderer, scene, isEnabled }) {
         f.point("Head", head); f.weapon.visible = !P.bare;
         lens.position.set(head.x + P.from[0] * side, head.y + P.from[1], head.z + P.from[2]); lens.lookAt(head.x + P.at[0] * side, head.y + P.at[1], head.z); lens.updateMatrixWorld();
         wall.material.color.set(u.team === "player" ? 0x1c2436 : 0x361a20); wall.position.copy(head);
-        light(1, { mid: head.clone().setY(head.y - 1.5), yaw: 0 }, 3);
+        light(1, { mid: head.clone().setY(head.y - 1.5), yaw: 0, glow: 1 }, 3);
         f.hair?.draw(2 * lens.position.distanceTo(head) * Math.tan(lens.fov * Math.PI / 360) / px);
         paper.render(scene, null, lens, { dist: lens.position.distanceTo(head), near: 1, plain: true });
         keepPortrait(u, renderer.domElement.toDataURL("image/jpeg", 0.92));
