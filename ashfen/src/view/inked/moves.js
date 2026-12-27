@@ -119,7 +119,7 @@ const SWING = {
     first: { clip: "Sword_Attack", go: 0.24, at: 0.44, close: 2.2, coil: 0.8, hold: 0.24, rot: 0, arms: STAB.over },
     again: { clip: "Sword_Attack", go: 0.24, at: 0.44, close: 2.3, coil: 0.75, hold: 0.24, rot: 0, arms: STAB.under },
     crit: { clip: "Sword_Regular_C", at: 0.66, close: 4.6, hold: 0.26, rot: 0, arms: STAB.leap },
-    back: { sink: 0.12, coil: 120, kick: 160, high: 0.03, clear: 0.1, give: 0.2, rise: 410 }, trail: 0xffb8b4, ghost: 0x801024, bolt: 0xe8204a, near: [0.05, 14],
+    back: { sink: 0.12, coil: 120, kick: 160, high: 0.03, clear: 0.1, give: 0.2, rise: 410 }, trail: 0xffb8b4, ghost: 0x801024, bolt: 0xe8204a, near: [0.03, 14, [1.2, -0.2, 1.06]],
   },
   sniper: { shot: shots(ARCHER), slips: true, trail: 0xffb0a8, ghost: 0x7a1020, bolt: 0xe01c40, near: [0.03, 15.5] },
   mercenary: {
@@ -138,7 +138,7 @@ const SWING = {
     first: { clip: "Sword_Attack", go: 0.24, at: 0.42, close: 1.5, coil: 0.7, hold: 0.3, rot: -0.8 },
     again: { clip: "Sword_Regular_A", go: 0.11, at: 0.25, close: 1.6, coil: 0.55, hold: 0.26, loose: 1, rot: 0.5 },
     crit: { clip: "Sword_Regular_C", at: 0.66, close: 3.5, hold: 0.34, rot: 1.2 },
-    back: { sink: 0.14, coil: 140, kick: 180, high: 0.02, clear: 0.08, give: 0.24, rise: 460, arms: ASIDE }, trail: 0xff9a8a, ghost: 0x7a1420, bolt: 0xff3020, near: [0.05, 14],
+    back: { sink: 0.14, coil: 140, kick: 180, high: 0.02, clear: 0.08, give: 0.24, rise: 460, arms: ASIDE }, trail: 0xff9a8a, ghost: 0x7a1420, bolt: 0xff3020, near: [0.05, 14, [1.46, 0.03, 0.66]],
   },
   brigand2: {
     first: { clip: "Sword_Regular_A", go: 0.11, at: 0.25, close: 1.7, coil: 0.75, hold: 0.2, loose: 1, rot: 0.5, after: RAISED },
@@ -329,9 +329,11 @@ function wield(f, { arms, go = 0, at, coil = 1, hold }) {
 
 /* the moment before a critical blow: eyes down while the weapon comes up,
    then he looks at the enemy, and the picture jumps in to his face as the
-   lightning runs behind it. toward is the way from the fight to the camera */
+   lightning runs behind it. near: how far over the middle of his head it is
+   aimed, its field of view, and where from: ahead of him, up, and out to our side.
+   That is given for someone whose eyes a brim or a haft would hide */
 async function closeUp({ fx, cam }, line, A) {
-  const f = A.fighter, S = SWING[A.key], h = V(0, 0, 0), [up, lens] = S.near, right = cam.right(line.x);
+  const f = A.fighter, S = SWING[A.key], h = V(0, 0, 0), [up, lens, [x, y, z] = [1.2, 0.03, 1.06]] = S.near, right = cam.right(line.x);
   const at = (x, y, z = 0) => h.clone().addScaledVector(line.x, x).addScaledVector(cam.toward, z).add(V(0, y, 0));
   const shot = ([x, y, z], [ax, ay], fov, roll) => ({ pos: at(x, y, z), at: at(ax, ay), fov, roll: roll * right });
   f.gather(); f.step(0);
@@ -346,7 +348,7 @@ async function closeUp({ fx, cam }, line, A) {
   const [heel, tip] = f.archery ? f.archery.head() : f.reach.map((p) => f.blade.localToWorld(V(...p)));
   fx.glint(heel, tip, f.archery ? 1 : 0.2, S.trail, 1);
   cam.shake(0.5);
-  cam.move(shot([1.25, 0.03, 1.1], [0.09, up], lens * 1.12, 0.05), 110, easeOutCubic).then(() => cam.move(shot([1.2, 0.03, 1.06], [0.09, up], lens, 0.07), GLARE - 110));
+  cam.move(shot([x + 0.05, y, z + 0.04], [0.09, up], lens * 1.12, 0.05), 110, easeOutCubic).then(() => cam.move(shot([x, y, z], [0.09, up], lens, 0.07), GLARE - 110));
   await wait(GLARE);
   fx.calm();
 }

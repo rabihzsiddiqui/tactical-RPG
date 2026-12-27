@@ -31,7 +31,7 @@ export const GORGET = 0x65686c;      // near enough to the rest of his steel, bu
 const { calm: grave, lowered: closed, fierce: hard } = eyes({
   inner: [22, 96.4], outer: [59, 94.2], top: 3.4, low: 2.2, peak: 0.36, square: 0.6, ink: [0.6, 2, 2.2], wing: [5, -1.6], fold: 3.2, iris: 8.6, under: 0.9,
   brow: [[11, 101.4, 0.3], [13.5, 102.6, 3], [21, 105.4, 4.8], [33, 107.8, 5.1], [46, 108, 4.4], [58, 105.8, 2.7], [68, 101.6, 0.3]],
-  fierce: { top: 3, low: 1.8, outer: [60, 95.4] },
+  fierce: { top: 4.2, low: 2.6, iris: 7.6, outer: [60, 95.4] },
 });
 const shape = {
   size: [1.07, 0.98, 0.97, 1.02], skull: [130, 0, 77, 69, 91], back: NAPE,

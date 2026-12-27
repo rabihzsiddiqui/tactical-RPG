@@ -40,7 +40,7 @@ export const SCARF = 0x25202a, MANTLE = 0xfefefe;
 const { calm: watching, lowered: closed, fierce: struck } = eyes({
   inner: [17.5, 93.2], outer: [65, 98], top: 2.7, low: 3.4, peak: 0.6, sag: 0.42, square: 0.45, ink: [0.9, 2.6, 2.8], wing: [7, 1.4], fold: 2.8, iris: 7.6, up: 1, veil: 0.8, under: 1.1,
   brow: [[9, 98.6, 0.3], [11.5, 99.6, 2.2], [24, 103.6, 3.1], [41, 109.4, 2.7], [56, 113.6, 1.7], [71, 114.4, 0.2]],
-  fierce: { top: 3.6, low: 3.6, iris: 6 },
+  fierce: { top: 5, low: 4.2, iris: 6.8, veil: 0.4 },
 });
 const shape = {
   size: [0.94, 1.06, 1.01, 0.99], back: NAPE, wide: breadth({ chin: 0.78, jaw: 0.86, cheek: 0.99, temple: 0.97 }), fore: profile({ chin: 2, brow: 1.4 }), jawline: jawline({ ear: -2, chin: 3 }), cheek: [38, 86, 50, 20, 21, 28],

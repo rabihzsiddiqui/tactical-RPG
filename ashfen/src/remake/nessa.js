@@ -33,10 +33,10 @@ export const COLLARED = [GOLD, 0xffffff].map((c) => new THREE.Color(c).getHexStr
 /* a keen face, like a fox's: high cheekbones, a narrow jaw, a straight fine nose, and long green eyes
    that run up to their outer corners under brows with an angle in them */
 const { calm: keen, lowered: closed, fierce: aiming } = eyes({
-  inner: [16.5, 92.6], outer: [68, 101.4], top: 5, low: 2.7, peak: 0.6, sag: 0.4, square: 0.62, ink: [0.8, 2.7, 3.5], wing: [10, 4], fold: 4, iris: 11, tall: 1.05, veil: 2.4,
+  inner: [16.5, 92.6], outer: [68, 101.4], top: 6.4, low: 3, peak: 0.6, sag: 0.4, square: 0.62, ink: [0.8, 2.7, 3.5], wing: [10, 4], fold: 4, iris: 11, tall: 1.05, veil: 2.4,
   brow: [[12, 106.4, 0.2], [15, 107.6, 1.7], [30, 114, 2.4], [47, 120, 2.1], [59, 120.6, 1.3], [74, 116, 0.2]],
   /* taking aim: brows down, eyes narrowed on the mark, lips parted on a held breath */
-  fierce: { top: 3.4, low: 2, iris: 10 },
+  fierce: { top: 5.8, low: 3, iris: 10, veil: 1, ink: [0.7, 2.3, 3.1] },
 });
 const shape = {
   ...WOMAN, blush: 0.1, hues: ["#0f1c14", "#28523c", "#82b47c"], white: "#d2bea4", size: [0.96, 1.04, 1.01, 0.99], back: NAPE,

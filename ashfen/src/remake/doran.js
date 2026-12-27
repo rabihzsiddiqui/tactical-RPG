@@ -28,6 +28,7 @@ const RUSSET = 0x55301d, LEATHER = 0x3b2519, STRAP = 0x2a1a13, BRONZE = 0x9a6f3c
 const { calm: merry, lowered: closed, fierce: roused } = eyes({
   inner: [23.5, 95.6], outer: [58, 96.8], top: 5.6, low: 2.4, peak: 0.52, sag: 0.5, square: 0.72, ink: [0.5, 1.9, 2.1], wing: [4, 0.4], fold: 3.8, iris: 9.8, tall: 1.05, veil: 1.8,
   brow: [[12, 105, 0.3], [14.5, 106.4, 3], [21, 109.8, 4.9], [32, 113.2, 5.2], [45, 114.8, 4.4], [57, 113.4, 2.8], [68, 109.8, 0.4]],
+  fierce: { top: 5.2, low: 2.6, iris: 8.2, veil: 0.8 },
 });
 const shape = {
   size: [1.1, 0.92, 0.95, 0.99], skull: [128, 0, 77, 70, 88], back: NAPE,

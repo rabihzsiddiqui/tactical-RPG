@@ -32,8 +32,9 @@ const COLLAR = { y: 1.482, z: -0.008, h: 0.092 };
 /* long and narrow, all edges: high cheekbones, a pointed chin, an eagle's nose, and
    slanted eyes with next to nothing to be read in them */
 const { calm: cold, lowered: closed, fierce: cruel } = eyes({
-  inner: [18, 93.4], outer: [65.5, 99.8], top: 3.3, low: 2, peak: 0.6, sag: 0.36, square: 0.6, ink: [0.8, 2.4, 3], wing: [8, 2.6], fold: 3.4, iris: 9.2, veil: 1.4,
+  inner: [18, 93.4], outer: [65.5, 99.8], top: 4.1, low: 2.3, peak: 0.6, sag: 0.36, square: 0.6, ink: [0.8, 2.4, 3], wing: [8, 2.6], fold: 3.4, iris: 9.2, veil: 1.4,
   brow: [[11.5, 100.4, 0.3], [14, 101.4, 1.9], [27, 107, 2.7], [43, 113.6, 2.5], [56, 116.4, 1.7], [71, 114.6, 0.2]],
+  fierce: { top: 4.6, low: 3.2, iris: 7.4, veil: 0.6, fold: 2.6 },
 });
 const shape = {
   size: [0.95, 1.08, 1.03, 1], skull: [130, -2, 76, 70, 92], back: NAPE,

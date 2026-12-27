@@ -88,7 +88,7 @@ const STOUT = [["pelvis", 0.96, 1.16], ["spine_01", 1.04, 1.3], ["spine_02", 1.1
 const { calm: dull, lowered: closed, fierce: raging } = eyes({
   inner: [24.5, 94.4], outer: [52.5, 94.8], top: 3, low: 2.1, peak: 0.5, sag: 0.5, square: 0.7, ink: [0.6, 1.8, 1.9], wing: [4, -0.6], fold: 0, iris: 6.8, inward: 0, under: 1,
   brow: [[5.5, 98.8, 0.5], [9, 99.8, 3.6], [17, 102, 5.4], [29, 104.6, 5.8], [42, 105.8, 5], [55, 104.6, 3.4], [65, 101.6, 0.5]],
-  fierce: { top: 3.4, low: 2.4, iris: 6 },
+  fierce: { top: 5, low: 3, iris: 6.4, ink: [0.6, 1.6, 1.7] },
 });
 const broad = {
   size: [1.12, 0.99, 0.86, 1.06], skull: [122, -1, 74, 72, 90], back: [92, -38, 65, 60, 54],
