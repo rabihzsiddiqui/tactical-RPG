@@ -20,6 +20,7 @@ import { carve, neck } from "./face.js";
 import { cut, harness, pauldron, warHelm, fur, shamshir, greatAxe } from "./armour.js";
 import { bram } from "./bram.js";
 import { nessa } from "./nessa.js";
+import { sniper } from "./sniper.js";
 import { soldier } from "./soldier.js";
 
 /* figures draw on this layer as well as the usual one. paint.js renders
@@ -660,5 +661,5 @@ export const WARDROBE = {
     },
   },
   bram, nessa,
-  soldier,
+  soldier, sniper,
 };

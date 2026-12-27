@@ -145,7 +145,7 @@ export function tailor(f, bones) {
    and she is made with them straight out. This takes a point back from the one
    to the other, given how much of it goes with an arm */
 const DROP = 1.17;      // how far down the arms hang, radians
-const lift = (joint) => (p, arm) => {
+export const lift = (joint) => (p, arm) => {
   if (arm < 1e-3) return p;
   const s = sign(p.x), c = cos(DROP) - 1, d = sin(DROP) * s, J = V(joint.x * s, joint.y, joint.z);
   // p = (1 - arm) q + arm (J + R (q - J)), solved for q
@@ -155,7 +155,7 @@ const lift = (joint) => (p, arm) => {
 
 /* the mantle that goes with her hood, from her neck out over the shoulders.
    th is round from the front to her left, v from the neck to the hem */
-const mantleOf = () => {
+export const mantleOf = () => {
   const arm = (th, v) => 0.82 * ease(0.3, 1, abs(sin(th))) * ease(0.22, 0.92, v), clav = (th, v) => 0.6 * ease(0.35, 0.9, abs(sin(th))) * ease(0.05, 0.4, v);
   const at = (th, v, off = 0) => {
     const s = sin(th), c = cos(th), side = abs(s), phi = v * mix(1.72, 1.98, side), far = 1 / pow(pow(side / 0.28, 3) + pow(abs(c) / (c > 0 ? 0.186 : 0.16), 3), 1 / 3);
@@ -234,7 +234,7 @@ function bow(m, strung = true) {
 }
 
 /* an arrow, its nock at the origin and its point along +y */
-function arrow(m, { long = 0.72, spin = 0 } = {}) {
+export function arrow(m, { long = 0.72, spin = 0 } = {}) {
   const g = new THREE.Group();
   g.add(lathe([[0.0036, 0], [0.0036, long]], m.shaft, 8), lathe([[0.001, -0.012], [0.0052, -0.008], [0.0052, 0.012], [0.0036, 0.018]], m.gold, 8), lathe([[0.0036, long - 0.004], [0.0135, long + 0.008], [0.0002, long + 0.06]], m.steel, 4));
   for (let k = 0; k < 3; k++) {
@@ -262,7 +262,7 @@ function quiver(m) {
 
 /* the guard on her bow arm, wrist at the bottom, its closed side toward +z and laced behind. It is made along y and laid on the arm afterwards */
 const GUARD = [0.105, -0.085];      // from the middle of the forearm, up toward the elbow and down toward the wrist
-const guardOf = (off = 0) => (u, v) => {
+export const guardOf = (off = 0) => (u, v) => {
   const th = (u - 0.5) * 2 * 2.55, y = mix(GUARD[0] + 0.02 * bump(th, 0.7), GUARD[1] - 0.012 * bump(th, 0.6), v), r = mix(0.053, 0.04, ease(0, 0.9, v)) + 0.004 * bump(v, 0.1) + off;
   return V(sin(th) * r, y, cos(th) * r);
 };

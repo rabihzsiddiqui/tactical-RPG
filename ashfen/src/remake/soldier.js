@@ -67,9 +67,9 @@ function stubble(map) {
 
 /* ------------------------------------------------------------------ hair */
 
-/* black and cropped, as an army barber leaves it: close all over, a little longer in front */
-function cropped() {
-  const rnd = seeded(23), out = [], any = (a, b) => a + rnd() * (b - a), k = V(0, 0, 0);
+/* black and cropped, as an army barber leaves it: close all over, a little longer in front. long: how much longer than that */
+export function cropped({ seed = 23, long: more = 1 } = {}) {
+  const rnd = seeded(seed), out = [], any = (a, b) => a + rnd() * (b - a), k = V(0, 0, 0);
   const scalp = (a, b, fat = CAP) => V(sin(a), cos(a) * cos(b), -cos(a) * sin(b)).multiply(SKULL.r.clone().addScalar(fat)).add(SKULL.c);
   const outward = (p) => p.clone().sub(SKULL.c).divide(SKULL.r).divide(SKULL.r).normalize(), depth = (p, fat) => k.copy(p).sub(SKULL.c).divide(SKULL.r.clone().addScalar(fat)).length();
   const lock = (a, b, long, comb, { stand = 0.2, top = 0.012, wide = 0.003 }) => {
@@ -85,7 +85,7 @@ function cropped() {
   // the top, brushed forward
   for (let r = 0; r < 12; r++) for (let i = 0; i < 24; i++) {
     const t = r / 11, a = mix(-0.98, 0.98, (i + any(0.1, 0.9)) / 24), b = max(mix(0.95, -1.12, t) + any(-0.06, 0.06), -acos(min(1, 0.45 / cos(a))));
-    lock(a, b, any(0.03, 0.044), V(-sin(a) * 0.2 + any(-0.35, 0.35), mix(0.2, -0.35, t), 1), { stand: mix(0.3, 0.5, t), top: 0.011, wide: any(0.0026, 0.005) });
+    lock(a, b, any(0.03, 0.044) * more, V(-sin(a) * 0.2 + any(-0.35, 0.35), mix(0.2, -0.35, t), 1), { stand: mix(0.3, 0.5, t), top: 0.011, wide: any(0.0026, 0.005) });
   }
   // the sides and the back, down
   for (const s of [1, -1]) for (let r = 0; r < 8; r++) for (let i = 0; i < 46; i++) {
@@ -361,8 +361,8 @@ export const soldier = {
       hem(ankle, () => by(0.165), 0, 0.0045, m.strap, { n: 30, round: true });
       // the foot, one skin from heel to toe, with a round toe
       const foot = (u, v) => {
-        const th = (u - 0.5) * PI * 1.03, zed = mix(-0.15, 0.184, v), heel = sqrt(max(0, 1 - pow(max(0, 1 - v / 0.17), 2))), toe = max(0, (v - 0.68) / 0.32);
-        const wide = (0.047 + 0.008 * bump(v - 0.72, 0.2)) * sqrt(max(0.01, 1 - pow(toe, 2.6))) * mix(0.75, 1, heel), high = mix(0.112, 0.058, ease(0.2, 0.72, v)) * mix(1, 0.56, ease(0.84, 1, v)) * mix(0.72, 1, heel);
+        const th = (u - 0.5) * PI * 1.03, zed = mix(-0.15, 0.184, v), heel = sqrt(max(0, 1 - pow(max(0, 1 - v / 0.17), 2))), shut = min(1, v * 44), toe = max(0, (v - 0.68) / 0.32);
+        const wide = (0.047 + 0.008 * bump(v - 0.72, 0.2)) * sqrt(max(0.01, 1 - pow(toe, 2.6))) * mix(0.75, 1, heel) * shut, high = mix(0.112, 0.058, ease(0.2, 0.72, v)) * mix(1, 0.56, ease(0.84, 1, v)) * mix(0.72, 1, heel) * shut;
         return V(K.x + sin(th) * wide, max(0.012, 0.012 + cos(th) * high + 0.0025 * sin(v * 60) * bump(v - 0.6, 0.1) * cos(th)), zed);
       };
       const step = (zed) => { const k = ease(0.03, 0.085, zed); return [[`foot_${S}`, 1 - k], [`ball_${S}`, k]]; };

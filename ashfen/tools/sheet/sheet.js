@@ -99,7 +99,7 @@ function shot(w, h, left, top, { turned = 0.5, yaw = turned, at, bone, span, pos
 
   f.mood(mood);
   if (!worn) hide(cape.mesh);
-  if (!weapon) { hide(f.weapon); if (f.shield) hide(f.shield); }
+  if (!weapon) for (const o of [f.weapon, f.shield, f.archery?.mesh]) if (o) hide(o);
   if (only) undo.push(...strip(only, keep, hide));
   if (capeOnly) group.traverse((o) => { if (o.isMesh && o !== cape.mesh) hide(o); });
   if (sword) {      // on its side, and tipped back a little so that the blade shines

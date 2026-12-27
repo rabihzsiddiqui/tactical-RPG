@@ -100,6 +100,7 @@ READY.nessa = {
   ring: 0.1, round: 3,
 };
 READY.soldier = READY.bram;
+READY.sniper = READY.nessa;
 
 const mix = (a, b, k) => (typeof a === "number" ? THREE.MathUtils.lerp(a, b, k) : Array.isArray(a) ? a.map((x, i) => mix(x, b[i], k)) : Object.fromEntries(Object.keys(a).map((n) => [n, mix(a[n], b[n], k)])));
 /* his arms with the ring laid over them, s of the way round it and so wide. The wrist of the arm with the weapon leads, its
