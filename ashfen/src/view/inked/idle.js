@@ -14,7 +14,14 @@
 
    There is still only one clip. It has two sets of values, the map's and the
    fight's, and to() mixes them, so a unit goes from the one way of standing
-   to the other as it changes build; see proportions.js. */
+   to the other as it changes build; see proportions.js.
+
+   In a fight they keep the guard they were given, but each of them shifts
+   about in it as he would, see FIGHT. And nobody has the stock walk as it is:
+   GAIT has what each of them makes of it. Seen from close by a foot must not
+   slide, so in both of these the feet stay where the clip has them and the
+   legs bend to it. All of it is worked out while the game loads. What plays
+   afterwards is an ordinary clip, and costs what that costs. */
 
 import * as THREE from "three";
 
@@ -201,6 +208,123 @@ const MAP = {
   },
 };
 
+/* what each of them does in his guard in a fight, laid over it the same way as above. Kaelen is calm, and has nothing here */
+const FIGHT = {
+  // the whole suit heaves
+  garrick: {
+    hips: (s) => [0.02 * wave(s), 0, -0.03 * dip(s, 2)],
+    add: (s) => ({ spine_01: [0.03 * dip(s, 2), 0, -0.035 * wave(s)], spine_02: [-0.03 * wave(s, 2, 0.18), 0, 0], spine_03: [-0.05 * wave(s, 2, 0.24), 0.06 * wave(s, 1, 0.1), 0.02 * wave(s)], upperarm_l: [0.09 * wave(s, 2, 0.32), 0, 0], neck_01: [0.05 * wave(s, 2, 0.4), 0, 0.04 * wave(s, 1, 0.2)] }),
+  },
+  // from the one foot to the other behind his shield
+  bram: {
+    hips: (s) => [0.035 * wave(s), 0.008 * wave(s, 2), -0.024 * dip(s, 2)],
+    add: (s) => ({ pelvis: [0, 0, 0.03 * wave(s)], spine_01: [0.03 * dip(s, 2), 0, -0.07 * wave(s)], spine_03: [-0.035 * wave(s, 2, 0.2), 0.05 * wave(s, 1, 0.12), 0.03 * wave(s)], upperarm_l: [0.05 * wave(s, 2, 0.3), 0.04 * wave(s, 1, 0.2), 0], neck_01: [0.03 * wave(s, 2, 0.35), 0, 0.03 * wave(s)] }),
+  },
+  // on the balls of her feet
+  nessa: {
+    hips: (s) => [0.028 * wave(s), 0, -0.022 * dip(s, 3)],
+    add: (s) => ({ pelvis: [0, 0.03 * wave(s), 0.04 * wave(s)], spine_01: [0.02 * dip(s, 3), 0.03 * wave(s, 1, 0.05), -0.07 * wave(s)], spine_03: [-0.03 * wave(s, 3, 0.15), 0.05 * wave(s, 1, 0.1), 0.03 * wave(s)], upperarm_l: [0.05 * wave(s, 3, 0.25), 0, 0], upperarm_r: [0.06 * wave(s, 3, 0.3), 0, 0], neck_01: [0.02 * wave(s, 3, 0.3), 0, 0.03 * wave(s, 1, 0.1)] }),
+  },
+  // round in a slow ring, with her free hand playing over the air
+  ilya: {
+    hips: (s) => [0.034 * wave(s), 0.018 * wave(s, 1, 0.25), -0.018 * dip(s, 2)],
+    add: (s) => ({ pelvis: [0, 0.03 * wave(s, 1, 0.2), 0.045 * wave(s)], spine_01: [0.02 * dip(s, 2), 0.05 * wave(s, 1, 0.1), -0.08 * wave(s)], spine_03: [-0.04 * wave(s, 2, 0.15), 0.06 * wave(s, 1, 0.2), 0.03 * wave(s)], upperarm_l: [0.05 * wave(s, 2, 0.25), 0, 0], upperarm_r: [0.1 * wave(s, 2, 0.3), 0, 0], lowerarm_r: [0.14 * wave(s, 2, 0.4), 0, 0], hand_r: [0.22 * wave(s, 2, 0.5), 0.1 * wave(s, 1, 0.3), 0], neck_01: [0.02 * wave(s, 2, 0.3), 0, 0.04 * wave(s, 1, 0.12)] }),
+  },
+  mira: {
+    hips: (s) => [0.024 * wave(s), 0, -0.02 * dip(s, 2)],
+    add: (s) => ({ pelvis: [0, 0, 0.03 * wave(s)], spine_01: [0.02 * dip(s, 2), 0, -0.05 * wave(s)], spine_03: [-0.045 * wave(s, 2, 0.18), 0.04 * wave(s, 1, 0.1), 0.02 * wave(s)], upperarm_l: [0.06 * wave(s, 2, 0.28), 0, 0], lowerarm_l: [0.05 * wave(s, 2, 0.36), 0, 0], neck_01: [0.03 * wave(s, 2, 0.35), 0, 0.03 * wave(s, 1, 0.2)] }),
+  },
+  // he would rather be somewhere else, and cannot get his feet to agree with the rest of him
+  soldier: {
+    hips: (s) => [0.02 * wave(s) + 0.01 * jerk(s, 0.1), 0.012 * wave(s, 3), -0.02 * dip(s, 4)],
+    add: (s) => ({ pelvis: [0, 0.03 * jerk(s), 0.02 * wave(s)], spine_01: [0.02 * dip(s, 4), 0, -0.04 * wave(s)], spine_03: [0.02 - 0.025 * wave(s, 4, 0.15), 0.05 * jerk(s, 0.02), 0], upperarm_l: [0.05 * wave(s, 4, 0.25), 0.04 * jerk(s, 0.04), 0], neck_01: [0.04, 0.08 * jerk(s, 0.03), 0.02 * wave(s, 3)] }),
+  },
+  // one slow breath, and nothing else
+  sniper: {
+    hips: (s) => [0.008 * wave(s), 0, -0.01 * dip(s, 2)],
+    add: (s) => ({ spine_01: [0.012 * dip(s, 2), 0, -0.012 * wave(s)], spine_03: [-0.03 * wave(s, 2, 0.15), 0.02 * wave(s), 0], upperarm_l: [0.03 * wave(s, 2, 0.25), 0, 0], upperarm_r: [0.03 * wave(s, 2, 0.25), 0, 0], neck_01: [0.02 * wave(s, 2, 0.3), 0, 0.03 * wave(s, 1, 0.1)] }),
+  },
+  // he lounges, hip out, and lets the point of his sword nod
+  mercenary: {
+    hips: (s) => [-0.012 - 0.036 * wave(s), 0, -0.024 * dip(s, 1)],
+    add: (s) => ({ pelvis: [0, 0.05 * wave(s), -0.05 * wave(s)], spine_01: [-0.02 + 0.02 * dip(s, 2), 0.04 * wave(s), 0.09 * wave(s)], spine_03: [-0.02 - 0.04 * wave(s, 2, 0.2), 0.05 * wave(s, 1, 0.1), -0.04 * wave(s)], upperarm_r: [0.04 * wave(s, 2, 0.25), 0, 0], hand_r: [0.07 * wave(s, 2, 0.35), 0, 0], neck_01: [0.02 * wave(s, 2, 0.3), 0, 0.06 * wave(s, 1, 0.15)] }),
+  },
+  doran: {
+    hips: (s) => [0.032 * wave(s), 0, -0.024 * dip(s, 2)],
+    add: (s) => ({ pelvis: [0, 0, 0.03 * wave(s)], spine_01: [0.02 * dip(s, 2), 0, -0.07 * wave(s)], spine_03: [-0.05 * wave(s, 2, 0.2), 0.06 * wave(s, 1, 0.1), 0.03 * wave(s)], upperarm_l: [0.04 * wave(s, 2, 0.3), 0, 0], upperarm_r: [0.04 * wave(s, 2, 0.3), 0, 0], neck_01: [0.03 * wave(s, 2, 0.35), 0, 0.03 * wave(s)] }),
+  },
+  // from leg to leg, and his belly goes with him
+  brigand: {
+    hips: (s) => [0.045 * wave(s), 0, -0.028 * dip(s, 2)],
+    add: (s) => ({ pelvis: [0, 0, 0.05 * wave(s)], spine_01: [-0.02 + 0.02 * dip(s, 2), 0.04 * wave(s), -0.1 * wave(s)], spine_03: [-0.05 * wave(s, 2, 0.2) - 0.03 * laugh(s), 0.05 * wave(s, 1, 0.1), 0.05 * wave(s, 1, 0.04)], upperarm_l: [0.05 * wave(s, 2, 0.28), 0, 0], upperarm_r: [0.04 * wave(s, 2, 0.28), 0, 0], neck_01: [0.04 * laugh(s), 0, 0.06 * wave(s, 1, 0.1)] }),
+  },
+  // he bobs, and never keeps to one spot
+  brigand2: {
+    hips: (s) => [0.026 * jerk(s), 0.01 * wave(s, 2), -0.045 * dip(s, 4)],
+    add: (s) => ({ pelvis: [0, 0.05 * jerk(s), 0], spine_01: [0.04 * dip(s, 4), 0.04 * jerk(s, 0.02), -0.05 * jerk(s)], spine_03: [-0.04 * wave(s, 4, 0.2), 0.08 * jerk(s, 0.03), 0], upperarm_l: [0.08 * wave(s, 4, 0.2), 0, 0.03 * jerk(s, 0.06)], upperarm_r: [0.06 * wave(s, 4, 0.3), 0, 0], neck_01: [0, 0.1 * jerk(s), 0.09 * jerk(s, 0.02)] }),
+  },
+};
+/* and what each makes of the stock walk. s goes from 0 to 1 over two steps. RIGHT is when he has all his weight on that foot:
+   on() is 1 then, and -1 half a round later on the other, and drop() how far he is down into the step, twice a round */
+const RIGHT = 0.65, on = (s, late = 0) => Math.cos((s - RIGHT - late) * Math.PI * 2), drop = (s, late = 0) => (1 + Math.cos((s - RIGHT + 0.12 - late) * Math.PI * 4)) / 2;
+const GAIT = {
+  // every step comes down like a gate
+  garrick: {
+    hips: (s) => [-0.035 * on(s), 0, -0.02 - 0.03 * drop(s)],
+    add: (s) => ({ pelvis: [0, 0, 0.05 * on(s)], spine_01: [0.07 + 0.03 * drop(s, 0.05), -0.05 * on(s, 0.05), -0.02 * on(s)], spine_03: [0.03 - 0.03 * drop(s, 0.1), -0.09 * on(s, 0.1), -0.07 * on(s, 0.06)], upperarm_l: [0.1 * on(s, 0.1), 0, 0.08], neck_01: [-0.06, 0.1 * on(s, 0.1), 0.06 * on(s, 0.1)] }),
+  },
+  // upright, in step, and the shield does not move
+  bram: {
+    hips: (s) => [-0.012 * on(s), 0, -0.012 * drop(s)],
+    add: (s) => ({ pelvis: [0, 0, 0.025 * on(s)], spine_01: [-0.03, 0, -0.03 * on(s)], spine_03: [-0.04 + 0.02 * drop(s, 0.08), 0.03 * on(s), 0], neck_01: [0.05 - 0.02 * drop(s, 0.1), 0, 0] }),
+  },
+  // as if the ground were giving a little
+  nessa: {
+    hips: (s) => [-0.016 * on(s), 0, 0.012 - 0.022 * drop(s)],
+    add: (s) => ({ pelvis: [0, 0.05 * on(s, 0.2), 0.06 * on(s)], spine_01: [0.03, -0.05 * on(s, 0.2), -0.07 * on(s)], spine_03: [-0.02 + 0.03 * drop(s, 0.1), -0.05 * on(s, 0.22), 0], upperarm_l: [0.05 * on(s, 0.15), 0, 0], neck_01: [-0.02 - 0.02 * drop(s, 0.12), 0.05 * on(s, 0.22), 0.02 * on(s)] }),
+  },
+  // she hardly touches it
+  ilya: {
+    hips: (s) => [-0.022 * on(s), 0, 0.006 - 0.008 * drop(s)],
+    add: (s) => ({ pelvis: [0, 0.08 * on(s, 0.2), 0.07 * on(s)], spine_01: [-0.03, -0.08 * on(s, 0.2), -0.08 * on(s)], spine_03: [-0.02, -0.04 * on(s, 0.25), -0.01 * on(s)], upperarm_r: [0.08 * on(s, 0.3), 0, 0], lowerarm_r: [0.1 * on(s, 0.4), 0, 0], neck_01: [0.03, 0.04 * on(s, 0.25), 0.04 * on(s, 0.1)] }),
+  },
+  // on her staff at every other step
+  mira: {
+    hips: (s) => [-0.014 * on(s), 0, -0.014 * drop(s) - 0.006 * Math.max(0, on(s))],
+    add: (s) => ({ pelvis: [0, 0.03 * on(s, 0.2), 0.04 * on(s)], spine_01: [0.05 + 0.025 * Math.max(0, on(s, 0.05)), -0.03 * on(s, 0.2), -0.03 * on(s)], spine_03: [0.01, -0.03 * on(s, 0.2), -0.03 * Math.max(0, on(s))], upperarm_l: [0.04 * on(s, 0.2), 0, 0], neck_01: [-0.04, 0.03 * on(s, 0.2), 0.02 * on(s)] }),
+  },
+  // a long day already
+  soldier: {
+    hips: (s) => [-0.024 * on(s), 0, -0.024 - 0.012 * drop(s)],
+    add: (s) => ({ pelvis: [0, 0, 0.04 * on(s)], spine_01: [0.1, 0, -0.02 * on(s)], spine_03: [0.07 + 0.03 * drop(s, 0.1), -0.03 * on(s, 0.1), -0.03 * on(s, 0.08)], upperarm_l: [0.05 * on(s, 0.15), 0, 0], neck_01: [-0.04 + 0.06 * drop(s, 0.18), 0, 0.03 * on(s, 0.12)] }),
+  },
+  // low and level, on the hunt
+  sniper: {
+    hips: (s) => [-0.012 * on(s), 0, -0.055 + 0.008 * drop(s)],
+    add: (s) => ({ pelvis: [0.04, 0.03 * on(s, 0.2), 0], spine_01: [0.1, -0.03 * on(s, 0.2), 0], spine_03: [0.06, -0.04 * on(s, 0.2), 0], neck_01: [-0.14, 0.05 * on(s, 0.2), 0] }),
+  },
+  // all shoulders and hips, and time to spare
+  mercenary: {
+    hips: (s) => [-0.034 * on(s), 0, -0.01 - 0.014 * drop(s)],
+    add: (s) => ({ pelvis: [-0.03, 0.09 * on(s, 0.2), 0.07 * on(s)], spine_01: [-0.05, -0.08 * on(s, 0.22), -0.06 * on(s)], spine_03: [-0.05 + 0.02 * drop(s, 0.1), -0.12 * on(s, 0.25), -0.05 * on(s, 0.06)], upperarm_l: [0.12 * on(s, 0.25), 0, 0.05], neck_01: [0.08, 0.12 * on(s, 0.25), 0.05 + 0.04 * on(s, 0.1)] }),
+  },
+  // broad and rolling, as on a deck
+  doran: {
+    hips: (s) => [-0.034 * on(s), 0, -0.014 - 0.018 * drop(s)],
+    add: (s) => ({ pelvis: [0, 0.03 * on(s, 0.2), 0.05 * on(s)], spine_01: [0.04, -0.04 * on(s, 0.2), -0.02 * on(s)], spine_03: [0.02 * drop(s, 0.1), -0.1 * on(s, 0.2), -0.08 * on(s, 0.05)], upperarm_l: [0.1 * on(s, 0.2), 0, 0.06], neck_01: [-0.02, 0.1 * on(s, 0.2), 0.07 * on(s, 0.08)] }),
+  },
+  // his belly first
+  brigand: {
+    hips: (s) => [-0.05 * on(s), -0.01, -0.024 - 0.02 * drop(s)],
+    add: (s) => ({ pelvis: [-0.05, 0.05 * on(s, 0.2), 0.08 * on(s)], spine_01: [-0.07, -0.04 * on(s, 0.2), 0.02 * on(s)], spine_03: [0.02 + 0.03 * drop(s, 0.12), -0.07 * on(s, 0.2), 0.02 * on(s, 0.05)], upperarm_l: [0.1 * on(s, 0.2), 0, 0.12], neck_01: [0.06, 0.06 * on(s, 0.2), -0.05 * on(s, 0.1)] }),
+  },
+  // stooped, and quick, and looking behind him
+  brigand2: {
+    hips: (s) => [-0.018 * on(s), 0.01, -0.075 + 0.022 * drop(s, 0.12)],
+    add: (s) => ({ pelvis: [0.06, 0.04 * on(s, 0.2), 0], spine_01: [0.16, -0.04 * on(s, 0.2), 0], spine_02: [0.08, 0, 0], spine_03: [0.08 + 0.03 * drop(s, 0.1), -0.08 * on(s, 0.2), -0.03 * on(s)], upperarm_l: [-0.12 + 0.14 * on(s, 0.25), 0, 0.05], upperarm_r: [-0.06, 0, 0], neck_01: [-0.24, 0.12 * on(s, 0.3), 0.06 * on(s, 0.1)] }),
+  },
+};
+
 /* a clip's value at one time, for a bone */
 const reader = (clip) => {
   const read = Object.fromEntries(clip.tracks.map((t) => [t.name, [t.createInterpolant(), t.times[t.times.length - 1]]]));
@@ -231,6 +355,41 @@ function draw(fighter, M, long, times) {
     return out;
   };
 }
+
+/* lays something over a clip while his feet stay where that has them: M.hips and M.add are as in MAP, at(t) says how far round it is by
+   then. read is the clip, see reader(). Gives back what each of the bones it touches comes to, by the name of the track. It works in the
+   space of the bone everything hangs from, with the joints as far apart as they were made */
+const LEG = ["thigh", "calf", "foot"], from = new THREE.Vector3(), dir = new THREE.Vector3(), pole = new THREE.Vector3(), knee = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3(), by = new THREE.Quaternion();
+function overlay(bones, read, times, M, at) {
+  const out = {}, put = (name, q) => { const v = q.toArray(), o = (out[name] ??= []), n = o.length - 4; if (n >= 0 && v[0] * o[n] + v[1] * o[n + 1] + v[2] * o[n + 2] + v[3] * o[n + 3] < 0) v.forEach((x, i) => { v[i] = -x; }); o.push(...v); };
+  for (const t of times) {
+    const s = at(t), add = M.add(s), p0 = from.clone().fromArray(read("pelvis.position", t)), p1 = p0.clone().add(a.fromArray(M.hips(s))), q0 = Q().fromArray(read("pelvis.quaternion", t)), q1 = q0.clone();
+    for (const n in add) { const q = n === "pelvis" ? q1 : Q().fromArray(read(`${n}.quaternion`, t)); q.multiply(turnBy(...add[n])); if (n !== "pelvis") put(`${n}.quaternion`, q); }
+    (out["pelvis.position"] ??= []).push(...p1.toArray()); put("pelvis.quaternion", q1);
+    for (const side of ["l", "r"]) {
+      const [thigh, calf, foot] = LEG.map((n) => ({ off: bones[`${n}_${side}`].position, q: Q().fromArray(read(`${n}_${side}.quaternion`, t)) }));
+      // where the clip has the leg
+      const h0 = thigh.off.clone().applyQuaternion(q0).add(p0), qt = q0.clone().multiply(thigh.q), k0 = calf.off.clone().applyQuaternion(qt).add(h0), qc = qt.clone().multiply(calf.q), f0 = foot.off.clone().applyQuaternion(qc).add(k0), qf = qc.clone().multiply(foot.q);
+      // and where it goes for the foot to be there still, from other hips. The knee looks the way it did
+      const h1 = thigh.off.clone().applyQuaternion(q1).add(p1), up = calf.off.length(), low = foot.off.length();
+      dir.subVectors(f0, h1); const far = Math.min(dir.length(), (up + low) * 0.9995); dir.normalize();
+      pole.subVectors(k0, h1).addScaledVector(dir, -a.subVectors(k0, h1).dot(dir)).normalize();
+      const on = (up * up + far * far - low * low) / (2 * far);
+      knee.copy(h1).addScaledVector(dir, on).addScaledVector(pole, Math.sqrt(Math.max(0, up * up - on * on)));
+      qt.premultiply(by.setFromUnitVectors(a.subVectors(k0, h0).normalize(), b.subVectors(knee, h1).normalize()));
+      qc.premultiply(by.setFromUnitVectors(a.subVectors(f0, k0).normalize(), b.copy(h1).addScaledVector(dir, far).sub(knee).normalize()));
+      put(`thigh_${side}.quaternion`, q1.clone().invert().multiply(qt)); put(`calf_${side}.quaternion`, qt.clone().invert().multiply(qc)); put(`foot_${side}.quaternion`, qc.clone().invert().multiply(qf));
+    }
+  }
+  return out;
+}
+/* the walk he goes with, "Walk". Has to be made before he is stretched into a chibi */
+function gait(fighter) {
+  const stock = fighter.clips.Walk_Loop, M = GAIT[fighter.key];
+  if (!M) { fighter.clips.Walk = stock; return; }
+  const times = ticks(stock.duration), own = overlay(fighter.bones, reader(stock), times, M, (t) => t / stock.duration);
+  fighter.clips.Walk = new THREE.AnimationClip("Walk", stock.duration, stock.tracks.map((was) => (own[was.name] ? new was.constructor(was.name, times, own[was.name]) : was)));
+}
 const ticks = (long) => { const n = Math.round(long * FPS); return Array.from({ length: n + 1 }, (_, i) => (i / n) * long); };
 
 /* another way of standing that is only ever seen on the map, as a clip of its own */
@@ -243,9 +402,11 @@ export class Idle {
   /* takes the place of the fighter's own stance, which is what it is at 1 */
   constructor(fighter) {
     const M = MAP[fighter.key], fight = fighter.clips.Stance, long = fight.duration * M.rounds, times = ticks(long), real = reader(fight), map = draw(fighter, M, long, times);
+    const again = (name, t) => real(name, t % fight.duration || (t && fight.duration)), own = FIGHT[fighter.key] ? overlay(fighter.bones, again, times, FIGHT[fighter.key], (t) => ((t - AT) / long + 1) % 1) : {};
     this.parts = [];
+    gait(fighter);
     const tracks = fight.tracks.map((was) => {
-      const what = was.name.split(".")[1], one = times.flatMap((t) => real(was.name, t % fight.duration || (t && fight.duration))), other = map(was);
+      const what = was.name.split(".")[1], one = own[was.name] ?? times.flatMap((t) => again(was.name, t)), other = map(was);
       // the shorter way round from the one to the other
       if (what === "quaternion") for (let i = 0; i < one.length; i += 4) if (one[i] * other[i] + one[i + 1] * other[i + 1] + one[i + 2] * other[i + 2] + one[i + 3] * other[i + 3] < 0) for (let k = i; k < i + 4; k++) other[k] = -other[k];
       const track = new was.constructor(was.name, times, one);

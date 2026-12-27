@@ -48,6 +48,7 @@ const SHOTS = {
   close: { pos: [-2.7, 1.5, 4.9], at: [0, 1.12, 0], fov: 30 },
   low: { pos: [-2.1, 0.5, 4.1], at: [0.1, 1.3, 0], fov: 34 },
   fall: { pos: [-1.9, 1, 5.4], at: [0.4, 0.75, 0], fov: 29 },
+  flung: { pos: [-1.5, 0.85, 6.2], at: [0.85, 0.85, 0], fov: 29 },     // the same, for someone who comes down a good way off
 };
 /* and those of a fight from afar. on: whether x is counted from the one who strikes, -1, or from the one who is struck, 1.
    z runs partly away from the line between them, if that does not lie straight across the picture */
@@ -57,6 +58,7 @@ const FAR_SHOTS = {
   behind: { on: -1, pos: [-1.75, 1.72, 1.05], at: [3.4, 1.3, 0], fov: 36 },
   struck: { on: 1, pos: [-2.5, 1.35, 4.4], at: [-0.12, 1.15, 0], fov: 31 },
   fall: { on: 1, pos: [-2.1, 1, 5.2], at: [0.15, 0.75, 0], fov: 30 },
+  flung: { on: 1, pos: [-1.8, 0.85, 6], at: [0.6, 0.85, 0], fov: 30 },
 };
 const CLEAR = 2.6;                         // and how far anyone else keeps back from the line between them
 const OWN = 4.6;                           // metres from the middle of such a fight to either of them, at the least
@@ -282,9 +284,10 @@ export function createExchange({ fx, cast, isEnabled, onHit }) {
       await breath();
     },
     async flyOut() {
-      const { src, tgt, via, foe, both: [A, D] } = pair;
+      const { src, tgt, via, foe, both: [A, D] } = pair, flung = [A, D].filter((v) => v.rest).map((v) => [v, v.shift.clone()]);
       await tween(RISE_MS, (k) => {
         mix = 1 - plunge(k);
+        for (const [v, was] of flung) v.shift.copy(was).multiplyScalar(lerp(v.rest / was.length(), 1, mix));      // whoever was thrown off his tile lies on it again
         if (mix < 0.4) for (const { fighter: f } of [A, D]) f.archery?.gather();
         land.spread(LIFE ** mix);
         build(1 - smoothstep(k, 0.05, 0.82));
