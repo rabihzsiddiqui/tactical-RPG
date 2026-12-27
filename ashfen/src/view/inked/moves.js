@@ -69,6 +69,8 @@ const DROP = { twist: 0, l: { upper: [0.4, -0.9, 0.5], fore: [0.1, -0.5, 1], thu
 const RAISED = { twist: 0, l: { upper: [0.4, -0.9, 0.5], fore: [0.1, -0.5, 1], thumb: [-0.6, 0.8, 0] }, r: { upper: [0.5, -0.5, 0.7], fore: [0.15, 0.3, 1], blade: [0.1, 1, 0.5], edge: [0, -0.5, 1] } };
 const LOW = { twist: 0.03, l: { upper: [0.3, -1, -0.12], fore: [0.12, -1, 0.35], thumb: [-0.6, 0.4, 0.6] }, r: { upper: [0.4, -1, -0.15], fore: [0.25, -1, 0.3], blade: [0.2, -0.62, 1], edge: [0, -1, -0.5] } };
 const LEVEL = { twist: 0.03, l: { upper: [0.7, -1, -0.3], fore: [-0.45, -0.6, 0.4], thumb: [-0.3, 0.4, -0.8] }, r: { upper: [0.28, -1, 0.25], fore: [0.08, -0.12, 1], blade: [0, 0.08, 1], edge: [0, -1, 0.08] } };
+/* and on the heavy way home for someone with an axe, whose hands would else go to his knees, and it between them: out at his side, its head toward the enemy */
+const ASIDE = { twist: -0.12, l: { upper: [0.7, -0.8, 0.35], fore: [0.15, -0.1, 1], thumb: [-0.7, 0.7, 0] }, r: { upper: [0.75, -1, 0], fore: [0.5, -0.5, 0.9], blade: [0.35, 0.05, 1], edge: [0, -1, 0.05] } };
 const HOME = 0.75, LETGO = 0.3;    // seconds he keeps his guard after the blow has run out, on the way home, and how many more it takes him to let go of it
 
 /* see SWING in duel.js for what each of these is. arms: one of THRUST. after: how a light way home begins, if not with DROP */
@@ -96,6 +98,24 @@ const SWING = {
     again: { clip: "Sword_Regular_B", go: 0.12, at: 0.25, close: 1.75, coil: 0.75, hold: 0.2, rot: -0.12 },
     crit: { clip: "Sword_Regular_C", at: 0.66, close: 3.2, hold: 0.27, rot: 1.2 },
     back: { light: true, coil: 80, kick: 120, fly: 205, land: 145, rise: 255, end: LEVEL }, trail: 0xffb8b4, ghost: 0x801024, bolt: 0xe8204a, near: [0.05, 14],
+  },
+  doran: {
+    first: { clip: "Sword_Regular_A", go: 0.11, at: 0.25, close: 1.6, coil: 0.6, hold: 0.24, loose: 1, rot: 0.5 },
+    again: { clip: "Sword_Attack", go: 0.24, at: 0.42, close: 1.5, coil: 0.8, hold: 0.28, rot: -0.8 },
+    crit: { clip: "Sword_Regular_C", at: 0.66, close: 3.4, hold: 0.32, rot: 1.2 },
+    back: { sink: 0.12, coil: 120, kick: 160, high: 0.04, clear: 0.11, give: 0.2, rise: 400, arms: ASIDE }, trail: 0xffd9a0, ghost: 0x8a4a18, bolt: 0xffb347, near: [0.05, 14],
+  },
+  brigand: {
+    first: { clip: "Sword_Attack", go: 0.24, at: 0.42, close: 1.5, coil: 0.7, hold: 0.3, rot: -0.8 },
+    again: { clip: "Sword_Regular_A", go: 0.11, at: 0.25, close: 1.6, coil: 0.55, hold: 0.26, loose: 1, rot: 0.5 },
+    crit: { clip: "Sword_Regular_C", at: 0.66, close: 3.5, hold: 0.34, rot: 1.2 },
+    back: { sink: 0.14, coil: 140, kick: 180, high: 0.02, clear: 0.08, give: 0.24, rise: 460, arms: ASIDE }, trail: 0xff9a8a, ghost: 0x7a1420, bolt: 0xff3020, near: [0.05, 14],
+  },
+  brigand2: {
+    first: { clip: "Sword_Regular_A", go: 0.11, at: 0.25, close: 1.7, coil: 0.75, hold: 0.2, loose: 1, rot: 0.5, after: RAISED },
+    again: { clip: "Sword_Regular_B", go: 0.12, at: 0.25, close: 1.8, coil: 0.75, hold: 0.2, rot: -0.12 },
+    crit: { clip: "Sword_Regular_C", at: 0.66, close: 3.5, hold: 0.27, rot: 1.2 },
+    back: { light: true, coil: 70, kick: 110, fly: 210, land: 140, rise: 250, end: LOW }, trail: 0xffb0a0, ghost: 0x6c1220, bolt: 0xf0283c, near: [0.05, 14],
   },
 };
 const SLIP = 0.13;   // how far he slides on over the floor after a blow lands, in metres
@@ -134,7 +154,7 @@ const puff = (fx, p, way, n) => fx.puff(p.x, p.z, way, n);
    foot, drives off it until the leg is straight, comes down on the hind one
    and slides to a stop with his weight in the knee, then rises. */
 async function springBack({ fx, cam }, line, A) {
-  const f = A.fighter, { feet } = f, S = SWING[A.key], { sink, coil, kick, high, clear, give, rise } = S.back, step = line.up;
+  const f = A.fighter, { feet } = f, S = SWING[A.key], { sink, coil, kick, high, clear, give, rise, arms } = S.back, step = line.up;
   const world = feet.mark(), prints = world.map((p) => line.local(p)), { push } = feet, near = prints[0].x > prints[1].x ? 0 : 1, far = 1 - near;
   const hind = feet.legs[0].own.ball.z < feet.legs[1].own.ball.z ? 0 : 1, fore = 1 - hind;   // as he stands at home
   const from = line.local(push.hip), stood = line.own(f, feet.stood), way = from.x - stood.x, skid = way * 0.2;
@@ -157,6 +177,7 @@ async function springBack({ fx, cam }, line, A) {
     while (once.length && t >= once[0][0]) once.shift()[1]();
     const rouse = (w) => { f.now.setEffectiveWeight(w); bent.setEffectiveWeight(1 - w); };   // how far he has come up out of his bow
     line.put(A, skid, fall(now));
+    if (arms) f.pose = { on: all < 1 ? smoothstep(now, 0, coil + kick) * (1 - smoothstep(now, coil + kick + air + rise * 0.35, total)) : 0, ...arms };
     if (t < coil) hip.lerpVectors(from, low, easeInOutQuad(t / coil));
     else if ((t = (t - coil) / kick) < 1) {
       hip.set(lerp(low.x, up.x, t * t), lerp(low.y, up.y, smoothstep(t, 0, 1)), low.z);

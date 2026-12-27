@@ -121,8 +121,17 @@ export const doran = {
   dye: { cloth: RUSSET, leather: LEATHER, metal: BRONZE },
   build: [1.1, 1.1, 1.1], head: 0.9,
   thick: { hand: 1.1, thigh: 1.06, calf: 1.05 },
-  stance: { from: "Idle_Loop", turn: -0.5, arm: {} },
-  brace: { arm: {} },
+  // the axe upright before him and his other fist up
+  stance: { from: "Idle_Shield_Loop", turn: -0.35, arm: {
+    upperarm_r: [-0.2194, 0.6112, -0.7137, -0.2625], lowerarm_r: [0.6189, 0.0681, 0.054, 0.7807], hand_r: [-0.0052, 0.0855, 0.0829, 0.9929],
+    upperarm_l: [0.3837, -0.4006, 0.397, -0.7312], lowerarm_l: [0.7525, -0.0308, -0.0352, 0.657], hand_l: [0, -0.0468, 0, 0.9989],
+  } },
+  carry: { Walk_Loop: { upperarm_r: [0.1062, 0.6121, -0.6443, -0.446], lowerarm_r: [0.273, 0.1157, 0.0331, 0.9545], hand_r: [-0.1127, 0.1106, 0.0841, 0.9839] } },
+  // the axe level across his chest, his jaw over it
+  brace: { arm: {
+    upperarm_r: [-0.4983, 0.4498, -0.7149, -0.1955], lowerarm_r: [0.675, 0.0558, 0.0514, 0.734], hand_r: [0.0752, 0.0711, -0.0603, 0.9928],
+    upperarm_l: [0.3442, -0.3666, 0.3588, -0.7864], lowerarm_l: [0.753, -0.0683, -0.0792, 0.6496], hand_l: [0, -0.1046, 0, 0.9945],
+  }, lean: 0.08, twist: 0.15 },
   chin: -0.08,
   dress(f, { ink, legs, parts, bones }) {
     for (const [n, o] of Object.entries(parts)) if (!/_Legs$|_Arms_[12]$/.test(n)) o.visible = false;

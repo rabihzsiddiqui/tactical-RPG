@@ -117,8 +117,14 @@ export const brigand = {
   dye: { cloth: CRIMSON, leather: LEATHER, metal: IRON },
   build: [1.16, 0.93, 1.16], head: 1.03,
   thick: { hand: 1.12, thigh: 1.12, calf: 1.08, foot: 1.04, neck: 1.22 },
-  stance: { from: "Idle_Loop", turn: 0.5, arm: {} },
-  brace: { arm: {} },
+  // legs wide, the axe low at his side, and an open hand held out: come on, then
+  stance: { from: "Spell_Simple_Idle_Loop", grip: "Sword_Idle", turn: 0.4, arm: {
+    upperarm_r: [-0.1034, 0.7526, -0.5579, -0.334], lowerarm_r: [0.347, 0.1244, 0.0465, 0.9284], hand_r: [-0.1378, 0.1062, 0.1657, 0.9707],
+    upperarm_l: [-0.3016, 0.3935, -0.3749, 0.7834], lowerarm_l: [0.62, 0.042, 0.0333, 0.7827], hand_l: [0, 0.0536, 0, 0.9986],
+  } },
+  carry: { Walk_Loop: { upperarm_r: [0.2999, 0.2158, -0.5582, -0.7429], lowerarm_r: [0.7913, 0.1753, 0.2657, 0.522], hand_r: [0.0434, 0.3192, 0.0361, 0.946] } },
+  // the axe upright by his face
+  brace: { arm: { upperarm_r: [-0.2086, 0.5136, -0.753, -0.3545], lowerarm_r: [0.6406, 0.0916, 0.0774, 0.7583], hand_r: [0.2038, -0.0008, -0.4065, 0.8907] }, lean: 0.1, twist: 0.1 },
   chin: -0.12,
   dress(f, { ink, legs, parts, bones }) {
     for (const [n, o] of Object.entries(parts)) if (!/_Legs$|_Arms_[12]$/.test(n)) o.visible = false;
@@ -241,9 +247,17 @@ export const brigand2 = {
   dye: { cloth: CRIMSON, leather: LEATHER, metal: IRON },
   build: [0.97, 1.15, 0.97], head: 0.86,
   thick: { thigh: 0.9, calf: 0.94, hand: 1, foot: 0.96, neck: 0.92 },
-  stance: { from: "Idle_Loop", turn: 0.5, arm: {} },
-  bow: { spine_01: 0.05, spine_02: 0.06, spine_03: 0.08, neck_01: 0.06 },
-  brace: { arm: {} },
+  // crouched and stooping, one long arm out before him and the hatchet cocked behind it
+  stance: { from: "Sword_Idle", turn: 0.4, arm: {
+    upperarm_r: [0.1486, 0.4615, -0.575, -0.659], lowerarm_r: [0.7865, 0.1129, 0.151, 0.5881], hand_r: [-0.2304, 0.1321, 0.2158, 0.9396],
+    upperarm_l: [0.1417, 0.1131, -0.5612, 0.8076], lowerarm_l: [0.4237, 0.0776, 0.0365, 0.9017], hand_l: [0, 0.0858, 0, 0.9963],
+  } },
+  carry: { Walk_Loop: { upperarm_r: [0.0196, 0.5851, -0.6661, -0.4622], lowerarm_r: [0.2378, 0.1506, 0.0374, 0.9588], hand_r: [-0.1095, 0.1451, 0.0884, 0.9794] } },
+  // the edge held up to his own grin
+  brace: { arm: {
+    upperarm_r: [-0.2627, 0.3543, -0.7661, -0.4676], lowerarm_r: [0.3988, 0.2299, 0.104, 0.8817], hand_r: [0.5053, 0.0226, -0.3682, 0.7802],
+    upperarm_l: [-0.0099, 0.2169, -0.5603, 0.7993], lowerarm_l: [0.5168, 0.0809, 0.0491, 0.8508], hand_l: [0.0001, 0.0947, 0, 0.9955],
+  }, lean: 0.16, twist: 0.1 },
   chin: -0.2,
   dress(f, { ink, legs, parts, bones }) {
     for (const [n, o] of Object.entries(parts)) if (!/_Legs$|_Arms_[12]$/.test(n)) o.visible = false;
