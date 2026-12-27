@@ -94,12 +94,12 @@ function shot(w, h, left, top, { yaw = 0.5, at, bone, span, pose, steps = 60, on
   for (const c of f.cloths) if (c !== f.hair) c.wind = 0;
   f.pose = pose ? { on: 1, ...pose } : { on: 0 };
   f.mixer.stopAllAction(); f.now = null; f.idle(0); f.mixer.update(0.4);
-  f.settle(); for (let i = 0; i < steps; i++) f.step(1 / 60);
+  f.step(1 / 60); f.settle(); for (let i = 0; i < steps; i++) f.step(1 / 60);      // a step before he settles, for his legs to have come round with him
 
   f.mood(mood);
   if (!worn) hide(cape.mesh);
   if (!hat && f.hat) hide(f.hat);
-  if (!weapon) { hide(f.weapon); if (f.shield) hide(f.shield); }
+  if (!weapon) { hide(f.weapon); if (f.archery) hide(f.archery.mesh); if (f.shield) hide(f.shield); }
   if (only) undo.push(...strip(only, keep, hide));
   if (capeOnly) group.traverse((o) => { if (o.isMesh && o !== cape.mesh) hide(o); });
   if (sword) {      // on its side, and tipped back a little so that the blade shines
