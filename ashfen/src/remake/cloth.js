@@ -13,11 +13,12 @@ import * as THREE from "three";
 import { bearing } from "./bearing.js";
 
 const STEP = 1 / 90, ITER = 5, FEW = 3, DRAG = 0.962, GRAVITY = -9.8;
-const TOP = 3.2 * STEP;   // the fastest a thread may travel, metres a step: heavy cloth, not silk
+const TOP = 3.2;          // the fastest a thread may travel, metres a second: heavy cloth, not silk
+const LONG = 1.5;         // how many of those steps are taken in one for someone who stands about far off
 
 const turn = new THREE.Quaternion();
 const a = new THREE.Vector3(), d = new THREE.Vector3();
-const { sqrt, sin, min, max, abs } = Math;
+const { sqrt, sin, min, max, abs, pow } = Math;
 
 export class Cloth {
   /* rest: rows of Vector3, in the figure's own space in its bind pose; row
@@ -45,6 +46,8 @@ export class Cloth {
     this.spread = spread;
     this.about = about?.map(([A, B]) => ({ A, B, at: new THREE.Vector3() }));
     this.ease = false;   // for when he is seen from far off: fewer rounds of pulling the threads to length, which leaves them a little looser
+    this.calm = false;   // and while he only stands there: longer steps
+    this.pace = 1;
     this.flare = 0;      // how much further off him a cape hangs for each metre below his hips, to clear a skirt that stands out from them
     this.wind = wind; this.quick = quick; this.low = low; this.carried = quick ? 0.98 : back ? 0.62 : 0.9; this.time = 0; this.left = 0;
     this.rush = 0;   // the wind of his own dash, 0 to 1. It dies down over half a second, so a cape still flies while he holds the blow
@@ -159,16 +162,16 @@ export class Cloth {
   }
 
   substep() {
-    const { pos, old, cols, links: { from, to, long, stiff }, pins, back, low, floor, about } = this, n = pos.length, first = cols * 3;
-    this.time += STEP;
-    const t = this.time, g = GRAVITY * (low ? 2.5 : back ? 1.7 : 1) * STEP * STEP;   // a cape is lined, and falls like it
-    const gust = (0.55 + 0.45 * sin(t * 0.9) * sin(t * 0.37 + 1)) * this.wind * 1.5 * STEP * STEP;
-    const rush = this.rush * 26 * STEP * STEP, bx = this.blow.x, bz = this.blow.z;
+    const { pos, old, cols, links: { from, to, long, stiff }, pins, back, low, floor, about, pace } = this, n = pos.length, first = cols * 3, h = STEP * pace, hh = h * h, drag = pow(DRAG, pace), top = TOP * h;
+    this.time += h;
+    const t = this.time, g = GRAVITY * (low ? 2.5 : back ? 1.7 : 1) * hh;   // a cape is lined, and falls like it
+    const gust = (0.55 + 0.45 * sin(t * 0.9) * sin(t * 0.37 + 1)) * this.wind * 1.5 * hh;
+    const rush = this.rush * 26 * hh, bx = this.blow.x, bz = this.blow.z;
     const lx = back ? this.level.x : 0, lz = back ? this.level.z : 0, gx = back ? this.go.x : 0, gz = back ? this.go.z : 0;
     for (let i = first; i < n; i += 3) {
       const wob = sin(t * 2.3 + pos[i] * 5 + pos[i + 1] * 3);
       let vx = pos[i] - old[i], vy = pos[i + 1] - old[i + 1], vz = pos[i + 2] - old[i + 2];
-      const slow = DRAG * min(1, TOP / (sqrt(vx * vx + vy * vy + vz * vz) || 1));
+      const slow = drag * min(1, top / (sqrt(vx * vx + vy * vy + vz * vz) || 1));
       vx *= slow; vy *= slow; vz *= slow;
       if (back) {   // when he pulls up short his cape does not run on into his back: the air between holds it off
         const into = (gx - vx) * lx + (gz - vz) * lz;
@@ -278,6 +281,9 @@ export class Cloth {
   }
 
   step(dt) {
+    const pace = this.calm ? LONG : 1, ratio = pace / this.pace, { pos, old } = this;
+    if (ratio !== 1) { for (let i = 0; i < old.length; i++) old[i] = pos[i] + (old[i] - pos[i]) * ratio; this.pace = pace; }      // how fast each point goes is counted in steps
+    const h = STEP * pace;
     this.readBones();
     // a cut or a teleport is not wind: carry the whole sheet with the pins
     const jump = Math.hypot(this.pos[0] - this.pins[0].world.x, this.pos[1] - this.pins[0].world.y, this.pos[2] - this.pins[0].world.z);
@@ -287,8 +293,8 @@ export class Cloth {
     if (this.was) {
       a.subVectors(this.centre, this.was);
       if (this.back) {
-        this.go.copy(a).multiplyScalar(0.38 * STEP / Math.max(STEP, dt));
-        const speed = -(a.x * this.blow.x + a.z * this.blow.z) / Math.max(STEP, dt);
+        this.go.copy(a).multiplyScalar(0.38 * h / Math.max(h, dt));
+        const speed = -(a.x * this.blow.x + a.z * this.blow.z) / Math.max(h, dt);
         this.rush = Math.max(this.rush * Math.exp(-dt * (this.quick && speed < -1 ? 12 : 2.6)), Math.min(1, Math.max(0, speed - 2) / 5));
       }
       a.multiplyScalar(a.x * this.blow.x + a.z * this.blow.z < 0 ? 0.62 : this.carried);   // a skirt or a tabard would stick out in front of him when he springs backward
@@ -297,7 +303,7 @@ export class Cloth {
     } else this.was = new THREE.Vector3();
     this.was.copy(this.centre);
     this.left = Math.min(this.left + dt, 0.05);
-    while (this.left >= STEP) { this.substep(); this.left -= STEP; }
+    while (this.left >= h) { this.substep(); this.left -= h; }
     this.write();
   }
 

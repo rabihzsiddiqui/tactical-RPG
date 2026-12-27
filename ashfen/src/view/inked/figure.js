@@ -51,29 +51,29 @@ const corners = (o) => {
   o.traverse((c) => { if (c.isMesh) { c.geometry.computeBoundingBox(); all.union(c.geometry.boundingBox.clone().applyMatrix4(new THREE.Matrix4().multiplyMatrices(back, c.matrixWorld))); } });
   return [0, 1, 2, 3, 4, 5, 6, 7].map((i) => new THREE.Vector3(i & 1 ? all.max.x : all.min.x, i & 2 ? all.max.y : all.min.y, i & 4 ? all.max.z : all.min.z));
 };
+const SETTLED = 0.8;        // seconds he has to have stood still before he takes it easy
+export const TICK = 0.031;           // and then this many go by between one move and the next, or as many as a frame takes. He sways by less than a dot in that time
 const FLESH = 0.42;         // metres that he may be thick about one of his joints. That is his head on the map, which is far larger than it should be
 const hem = new THREE.Box3();
-
-/* The bones hold still for all the passes of a frame, so where they are is worked out for the first of them only. paper.js counts the frames */
-export const frames = { n: 0 };
-const once = (skeleton) => {
-  const { update } = skeleton;
-  let done = null;
-  if (!Object.hasOwn(skeleton, "update")) skeleton.update = () => { if (done !== frames.n) { done = frames.n; update.call(skeleton); } };
-};
 
 /* What is bound to his bones lies in the rig just as the rig itself does. So one matrix will do for all of it, and one for the way back, where
    three.js would work out both again for each piece, every time his pose is put right */
 const share = (rig) => {
-  const back = new THREE.Matrix4(), all = rig.updateMatrixWorld;
+  const back = new THREE.Matrix4(), all = rig.updateMatrixWorld, skeletons = new Set();
+  let moved = 0;
   rig.updateMatrixWorld(true);
+  rig.traverse((o) => { if (o.isSkinnedMesh) skeletons.add(o.skeleton); });
+  // nor does he move between the passes of a frame, and three.js would ask his bones where they are in each
+  for (const s of skeletons) { const { update } = s; let at = -1; s.update = () => { if (at !== moved) { at = moved; update.call(s); } }; }
   rig.traverse((o) => {
     if (!o.isSkinnedMesh || o.children.length || o.matrixWorld.elements.some((x, i) => Math.abs(x - rig.matrixWorld.elements[i]) > 1e-6)) return;
     o.matrixWorld = rig.matrixWorld; o.bindMatrixInverse = back; o.updateMatrixWorld = () => {};
   });
-  rig.updateMatrixWorld = (force) => { all.call(rig, force); back.copy(rig.matrixWorld).invert(); };
+  rig.updateMatrixWorld = (force) => { moved++; all.call(rig, force); back.copy(rig.matrixWorld).invert(); };
   rig.updateMatrixWorld(true);
 };
+
+let made = 0;
 
 export class Figure {
   constructor(kit, key) {
@@ -92,7 +92,6 @@ export class Figure {
     this.wear = lighten(this.fighter);
     this.fighter.group.traverse((o) => { if (o.isMesh) o.renderOrder -= 5; });     // painted before what is behind him, which then need not be painted there
     this.one = bundle(this.fighter, this.wear, this.build.features);
-    this.fighter.rig.traverse((o) => { if (o.isSkinnedMesh) once(o.skeleton); });
     share(this.fighter.rig);
     this.root = new THREE.Group(); // the marker, in tiles
     this.group = this.fighter.group;
@@ -115,6 +114,10 @@ export class Figure {
     /* Fighter.step() leaves every matrix of his up to date, so three.js need not go through them all again before it draws, unless he was only
        moved and not stepped */
     this.stale = false;
+    this.quiet = this.owed = this.tick = 0;      // how long he has stood still, and once that is long enough, how long it is since he last moved
+    this.turn = made++ % 2 * TICK / 2;           // half of them move in one frame and half in the next
+    this.calm = false;
+    this.moved = true;             // whether he has, since he was last drawn
     const { root } = this.fighter, through = root.updateMatrixWorld, all = this.screen.updateMatrixWorld;
     root.updateMatrixWorld = (force) => { if (force || this.stale) through.call(root, force); };
     this.screen.updateMatrixWorld = (force) => { if (!this.dozing) all.call(this.screen, force); };
@@ -135,7 +138,7 @@ export class Figure {
     this.ready.reset();
     this.grow(0);
     f.idle(0); f.mixer.update(0.4);
-    this.place(); this.last.copy(f.root.position); this.dozing = false;
+    this.place(); this.last.copy(f.root.position); this.dozing = false; this.quiet = 0; this.rest(false);
     f.settle();
   }
 
@@ -195,7 +198,7 @@ export class Figure {
   doze() { if (!this.dozing) { this.dozing = true; this.slept = this.build.k; } }
   rouse() {
     if (!this.dozing) return;
-    this.dozing = false;
+    this.dozing = false; this.quiet = 0;
     if (Math.abs(this.build.k - this.slept) > 0.2) { this.fighter.root.updateMatrixWorld(true); this.fighter.settle(); this.last.copy(this.fighter.root.position); return; }      // he has grown since, and it would no longer fit him
     const { root, cloths } = this.fighter, by = root.rotation.y - this.faced, c = Math.cos(by), s = Math.sin(by), { x: ax, y: ay, z: az } = this.last, { x, y, z } = root.position;
     const along = (q) => { for (let i = 0; i < q.length; i += 3) { const px = q[i] - ax, pz = q[i + 2] - az; q[i] = x + px * c + pz * s; q[i + 1] += y - ay; q[i + 2] = z + pz * c - px * s; } };
@@ -203,7 +206,26 @@ export class Figure {
     this.last.copy(root.position);
   }
 
+  /* how much time he is to be moved by in a frame of dt seconds, if at all. idle: whether he is only standing about on the map */
+  due(dt, idle) {
+    const still = idle && this.root.rotation.y === this.faced && this.fighter.root.position.equals(this.last);
+    this.quiet = still ? this.quiet + dt : 0;
+    this.rest(this.quiet > SETTLED);
+    if (!this.calm) return dt;
+    this.owed += dt;
+    if ((this.tick += dt) < TICK) return 0;
+    const all = this.owed;
+    this.owed = this.tick = 0;
+    return all;
+  }
+  rest(calm) {
+    if (calm === this.calm) return;
+    this.calm = calm; this.owed = 0; this.tick = this.turn;
+    for (const c of this.fighter.cloths) c.calm = calm;
+  }
+
   step(dt) {
+    this.moved = true;
     this.place();
     this.carry(dt); this.faced = this.root.rotation.y;
     if (this.fallen) this.build.lie(); else this.build.regard(this.root.rotation.y);

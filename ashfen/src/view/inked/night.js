@@ -210,8 +210,10 @@ export function createNight(scene, hall) {
        Kaelen is on the right, for the lamp shines in his face. wide: how
        much of the ground needs shadows. lamp: for two who are far
        apart, which of them it shines on. Then it stands between them, off
-       times as far away as it usually does */
-    set({ near, mid, yaw, flip = false, lamp, off = 1, wide, time }) {
+       times as far away as it usually does. hold: whether the moon's shadows
+       may stay as they were drawn last */
+    set({ near, mid, yaw, flip = false, lamp, off = 1, wide, time, hold = false }) {
+      moon.shadow.autoUpdate = !hold;
       spin.setFromAxisAngle(UP, yaw);
       // the moon keeps to the north, on whichever side of it is behind the two of them
       low.copy(MOON_LOW); if (yaw < 0) low.x = -low.x;
