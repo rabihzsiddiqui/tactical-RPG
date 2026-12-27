@@ -51,7 +51,7 @@ export async function loadWardrobe(onProgress = () => {}) {
 
 const UP = new THREE.Vector3(0, 1, 0), AHEAD = new THREE.Vector3(1, 0, 0), face = new THREE.Vector3(), aim = new THREE.Vector3(), still = new THREE.Quaternion();
 const qp = new THREE.Quaternion(), qh = new THREE.Quaternion(), turn = new THREE.Quaternion();
-const shape = new THREE.Matrix4(), ONE = new THREE.Vector3(1, 1, 1), spot = new THREE.Vector3(), size = new THREE.Vector3();
+const line = new THREE.Vector3(), shape = new THREE.Matrix4(), ONE = new THREE.Vector3(1, 1, 1), spot = new THREE.Vector3(), size = new THREE.Vector3();
 
 /* the clips that carry an axe at an enemy; see whet() */
 const BLOWS = ["Sword_Regular_A", "Sword_Regular_C", "Sword_Attack", "Sword_Block"];
@@ -60,6 +60,7 @@ const BLOWS = ["Sword_Regular_A", "Sword_Regular_C", "Sword_Attack", "Sword_Bloc
    its share of the turn. The turn is a quick part and a slow one: how far, in
    radians, and in how many seconds most of it is spent */
 const BONES = [["spine_01", 0.32], ["spine_03", 0.34], ["neck_01", -0.4], ["upperarm_r", 0.36]], WRIST = [["lowerarm_r", 0.5], ["hand_r", 0.45]], TURNS = [[0.6, 0.09], [0.42, 0.45]];
+const TRUNK = ["spine_01", "spine_02", "spine_03", "neck_01", "Head"], LIMBS = ["l", "r"].flatMap((s) => ["clavicle", "upperarm", "lowerarm", "hand", "thigh", "calf"].map((n) => `${n}_${s}`));
 const FAST = 18;   // how fast the point of a weapon goes, in metres a second, for as long as it is still the clip that swings it
 
 /* the part of him a bone belongs to, whichever side it is on. Fingers go with the hand */
@@ -180,9 +181,10 @@ export class Fighter {
     this.bow = this.bowTo = 0;       // and how much lower than usual he then holds it
     this.pitch = 0;                  // how far he bends forward out of the clip, for a blow at someone who stands lower. Back, if it is below 0
     this.pose = { on: 0 };           // where his arms go instead of where the clip has them; see hold()
+    this.flex = null;                // how far some of his bones are bent out of wherever all of that has them; see sway()
     this.held = []; this.went = new Map();
     this.run = null;                 // the blow that is running on; see follow()
-    this.fast = 0; this.tip = new THREE.Vector3(); this.round = new THREE.Vector3(1, 0, 0);   // where the point of his weapon is, from his own place, and what it swings about
+    this.fast = 0; this.tip = new THREE.Vector3(); this.way = new THREE.Vector3(0, 0, 1); this.round = new THREE.Vector3(1, 0, 0);   // where the point of his weapon is, from his own place, which way it goes, and what it swings about
     this.aside = W.brace.turn ?? 0;  // or, before a critical blow, how far toward us
     this.idle(0);
     this.mixer.update(0.4);
@@ -351,15 +353,24 @@ export class Fighter {
   /* turns a bone, and all that hangs from it, about a line in the figure's own space */
   bend(b, axis, by) {
     this.held.push([b, b.quaternion.clone()]);
-    this.rig.updateMatrixWorld(true);
+    b.parent.updateWorldMatrix(true, false);
     qp.setFromRotationMatrix(shape.copy(this.rig.matrixWorld).invert().multiply(b.parent.matrixWorld));
     b.quaternion.premultiply(qp).premultiply(turn.setFromAxisAngle(axis, by)).premultiply(qp.invert());
+  }
+  /* bends each of these bones, from the hips outward, as far as flex says: how far forward, how far round to his left and how
+     far over onto his right side, in radians. For what a blow does to him, see struck.js */
+  sway(bones) {
+    if (this.flex) for (const n of bones) {
+      const by = this.flex[n], l = by ? Math.hypot(...by) : 0;
+      if (l > 1e-4) this.bend(this.bones[n], line.set(...by).divideScalar(l), l);
+    }
   }
   /* how fast the point of the weapon goes, and what it swings about, for as long as it is fast enough to say */
   swing(dt) {
     this.blade.updateWorldMatrix(true, false);
     const at = this.root.worldToLocal(this.blade.localToWorld(aim.set(...this.reach[1]))), go = face.subVectors(at, this.tip);
     this.fast = go.length() / Math.max(dt, 1e-3);
+    if (go.lengthSq() > 1e-8) this.way.copy(go).normalize();
     if (this.fast > FAST) this.round.crossVectors(spot.copy(at).sub(this.root.worldToLocal(this.point("spine_03", size))), go).normalize();
     this.tip.copy(at);
   }
@@ -411,7 +422,9 @@ export class Fighter {
     this.gaze();
     this.carry(dt);
     if (this.pitch) for (const n of ["spine_01", "spine_03"]) this.bend(this.bones[n], AHEAD, this.pitch / 2);
+    this.sway(TRUNK);
     this.hold();
+    this.sway(LIMBS);
     this.poise();
     if (this.now.getClip() !== this.clips[this.restless]) this.swing(dt);
     for (const c of this.cloths) { this.windward(c); c.floor = this.root.position.y; c.step(dt); }

@@ -19,6 +19,9 @@
      exchange.js     the walk up, the camera's way down and back, the blows
      moves.js        the swordplay, and the bow, the fire and the healing
      magic.js        what the arms do for those last two
+     struck.js       what a blow does to whoever it is meant for
+     rooted.js       hips and feet moved by hand, for that and for shots and spells
+     idle.js         how each of them stands, on the map and in a fight, and walks
      paper.js        ink lines, motion blur, paper grain, the passes of a frame
      finish.js       how finely all of it is drawn
 
