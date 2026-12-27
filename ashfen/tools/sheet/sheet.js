@@ -8,11 +8,11 @@ import { Figure } from "../../src/view/inked/figure.js";
 import { ready } from "../../src/view/inked/light.js";
 import { createPaper } from "../../src/view/inked/paper.js";
 
-/* ?unit=bram draws another unit than Kaelen, and &shots=0,3 only those of its pictures */
+/* ?unit=bram draws another unit than Kaelen, &shots=0,3 only those of its pictures, and &fine=1 draws them roughly */
 const asked = new URLSearchParams(location.search), unit = asked.get("unit") ?? "kaelen", some = asked.get("shots")?.split(",").map(Number);
-const { PAGE, SHOTS } = await (unit === "bram" ? import("./bram.js") : import("./kaelen.js"));
+const { PAGE, SHOTS } = await import(`./${unit}.js`);
 
-const FINE = 2;               // every picture is drawn this many times too large and laid down smaller, for clean edges
+const FINE = Number(asked.get("fine") ?? 2);      // every picture is drawn this many times too large and laid down smaller, for clean edges
 const PEN = 2, GRAIN = 1.3;   // how thick the lines are on the sheet and how coarse its paper is, in pixels
 const WALL = 0x9a9aa0, HAIR = [41, 31, 40];
 const V = (...a) => new THREE.Vector3(...a);
@@ -54,7 +54,7 @@ f.rig.traverse((o) => {
 /* leaves only what rides on these bones, and of that only what keep says. Gives back how to undo it */
 function strip(only, keep = () => true, hide) {
   const undo = [], cloths = f.cloths.map((c) => c.mesh);
-  for (const c of f.cloths) if (c !== f.hair || !only.includes("Head")) hide(c.mesh);
+  for (const c of f.cloths) if ((c !== f.hair && !c.onHead) || !only.includes("Head")) hide(c.mesh);      // what hangs from his head stays with it
   f.rig.traverse((o) => {
     if (!o.isMesh || !o.visible || cloths.includes(o)) return;
     if (!o.isSkinnedMesh) { let b = o.parent; while (b && !b.isBone) b = b.parent; if (!only.includes(b?.name)) hide(o); return; }

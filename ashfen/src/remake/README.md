@@ -30,12 +30,14 @@ if it cannot keep up.
 | `fighter.js` | a character: body, face, hair, armour, cloth, animation. `WARDROBE` is where a new one goes |
 | `armour.js` | plate, helm, sword and axe, built from code and moulded to the body |
 | `bram.js` | Bram: his face, beard and cropped hair, his plate, lance, shield and helmet. He fights in the test battle only |
+| `nessa.js` | Nessa: her face, scarf, hood and mantle, her tunic and jerkin, bow, quiver and arm guard. So far she is on her reference sheet only |
 | `fullplate.js` | Kaelen's harness and circlet, after his character sheet |
 | `face.js` | his head, sculpted from solid forms after the sheet, once for each expression in `MOODS`. Only colour is painted on it; its lines come from `paint.js` |
 | `bearing.js` | which way a bone is turned in the world, without the figure's stretch getting into it |
 | `feet.js` | keeps boots and weapons on the floor and out of it, whatever the clip does, and holds a foot on its print while someone kicks off it |
 | `hair.js` | collar-length hair: each lock is grown from the scalp, then sways and streams as a small chain. `crop()` is for hair too short to move |
 | `cloth.js` | capes and coat skirts |
+| `tail.js` | the long point of a hood |
 | `ornament.js` | the gilt scrollwork on armour, cloth, floor and HUD |
 | `keep.js`, `backdrop.js`, `fx.js` | the ruined keep, the sky and city, flames, sparks, afterimages and lightning |
 

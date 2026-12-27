@@ -60,6 +60,14 @@ const MAP = {
       upperarm_l: [-0.1918, 0.6624, -0.5313, 0.492], lowerarm_l: [0.7819, -0.0493, -0.0623, 0.6183], hand_l: [0, -0.0795, 0, 0.9968],
     },
   },
+  nessa: {
+    from: "Idle_Loop", turn: -0.22, rounds: 1,
+    hips: (s) => [0.012 * wave(s), 0, -0.02 * dip(s, 2)],
+    add: (s) => ({
+      spine_01: [0.02 * dip(s, 2), 0.04 * wave(s), -0.04 * wave(s)], spine_03: [-0.04 - 0.04 * wave(s, 2, 0.15), 0.04 * wave(s, 1, 0.08), 0.03 * wave(s)],
+      neck_01: [0.03 * wave(s, 2, 0.3), 0.06 * wave(s, 1, 0.2), 0.02 * wave(s, 1, 0.1)],
+    }),
+  },
 };
 
 /* a clip's value at one time, for a bone */

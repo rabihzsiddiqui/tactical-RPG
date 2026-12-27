@@ -1,7 +1,8 @@
 /* a figure: a body and a head from the free packs, joined onto one
    skeleton, dressed, armed, and given cloth to wear. The WARDROBE table at
    the bottom is what makes one Kaelen and another Garrick, so another
-   unit is another entry there. Bram's is long enough for a file of its own. */
+   unit is another entry there. Bram's and Nessa's are long enough for files
+   of their own. */
 
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
@@ -18,6 +19,7 @@ import { bearing } from "./bearing.js";
 import { carve, neck } from "./face.js";
 import { cut, harness, pauldron, warHelm, fur, shamshir, greatAxe } from "./armour.js";
 import { bram } from "./bram.js";
+import { nessa } from "./nessa.js";
 
 /* figures draw on this layer as well as the usual one. paint.js renders
    the layer alone to find their outlines. */
@@ -258,17 +260,17 @@ export class Fighter {
      knuckles, away from him, and the curve sweeping back over his hand. It
      never rolls in his grip, so where the edge should look elsewhere it is
      the arm that has to move. turns is for a round haft, which may; see
-     whet(). */
-  arm(weapon, { lean = 0.4, edge = 1, at = 0, turns = false }) {
+     whet(). A bow goes in the other fist: hand is "l". */
+  arm(weapon, { lean = 0.4, edge = 1, at = 0, turns = false, hand = "r" }) {
     this.weapon = weapon;
     this.edge = edge;
     this.turns = turns;
     this.blade = weapon.getObjectByName("blade");
     const along = new THREE.Vector3(0, Math.sin(lean), Math.cos(lean)), sharp = new THREE.Vector3(0, Math.cos(lean), -Math.sin(lean)).multiplyScalar(edge);
     weapon.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3().crossVectors(along, sharp), along, sharp));
-    weapon.position.set(-0.031, 0.088, -0.004).addScaledVector(along, -at);
+    weapon.position.set(hand === "r" ? -0.031 : 0.031, 0.088, -0.004).addScaledVector(along, -at);
     this.along = along;
-    this.bones.hand_r.add(weapon);
+    this.bones[`hand_${hand}`].add(weapon);
   }
 
   /* a shield, held by a grip behind it, so that it goes wherever his left
@@ -651,5 +653,5 @@ export const WARDROBE = {
       f.reach = [[0, 0.45, 0], [0, 0.95, 0]];
     },
   },
-  bram,
+  bram, nessa,
 };
