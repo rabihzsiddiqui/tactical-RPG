@@ -586,7 +586,7 @@ async function cast(stage, A, D, { hit, crit, dead, again, more, next, onImpact 
   const stay = crit ? 460 : 360;
   await wait(stay);
   if (dead) await wait(260); else recover(line, D);
-  if (more) { cam.shot(cam.far ? "aim" : "close", line.x, false, 480); await arms; }
+  if (more) { cam.shot(cam.far ? "aim" : "close", line.x, false, 480); await arms; if (cam.far) await wait(340); }      // it has all the way back to her to go
   else {
     a.idle(0.45);
     const left = (end - sw.loose - fly) * 1000 - stay - (dead ? 260 : 0);
