@@ -83,9 +83,10 @@ READY.bram = {
 };
 
 /* she has an arrow out of her quiver and on the string, half drawn, and the bow looks about for its mark */
-const { rest, reach, pull, nock } = HIP;
-const half = (upper, fore, blade) => bowPose(-0.45, upper, fore, blade, { upper: [1, 0.05, -0.2], fore: [0, 0, 1], thumb: [0, 1, 0], hook: 1, draw: 0.2 }, 1);
-const archer = (last) => [[0, rest], [0.36, reach], [0.44, reach], [0.66, pull], [0.98, nock], [1.4, last]];
+const { rest, reach, pull, bring, nock } = HIP;
+const half = (upper, fore, blade) => bowPose(-0.05, upper, fore, blade, { upper: [1, -0.25, 0.1], fore: [0, 0, 1], thumb: [0, 1, 0], hook: 1, draw: 0.12 }, 1);
+const aside = { ...rest, r: { ...rest.r, upper: [1, -0.75, -0.15], fore: [0.6, -0.9, 0.2] } };      // her hand comes to the quiver from outside, for on the map it hangs where that is
+const archer = (last) => [[0, aside], [0.36, reach], [0.44, reach], [0.66, pull], [0.82, bring], [0.98, nock], [1.4, last]];
 READY.nessa = {
   body: {
     from: "Idle_Loop", turn: -0.5, rounds: 1,
@@ -95,8 +96,8 @@ READY.nessa = {
       thigh_l: [0, 0, -0.14], foot_l: [0, 0, 0.14], thigh_r: [0, 0, 0.14], foot_r: [0, 0, -0.14],
     }),
   },
-  toward: archer(half([0.5, -0.1, 1], [0.25, 0.15, 1], [0.5, 1, 0])),
-  across: archer(half([0.1, 0, 1], [-0.05, 0.1, 1], [0.16, 1, 0.05])),
+  toward: archer(half([0.45, -0.6, 0.8], [-0.15, 0.05, 1], [0.4, 1, 0.05])),
+  across: archer(half([0.3, -0.6, 0.9], [-0.25, 0.05, 1], [0.16, 1, 0.08])),
   ring: 0.1, round: 3,
 };
 

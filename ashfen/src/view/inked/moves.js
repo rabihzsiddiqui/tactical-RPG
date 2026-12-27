@@ -67,12 +67,12 @@ const THRUST = {
   ]),
 };
 /* when an archer is in each of her poses, ARCHER or HIP, in seconds. draw: when she begins to pull the string. loose: when the arrow goes. down: when her arms are back at her sides */
-const shots = ({ rest, reach, pull, nock, full, held, gone, after }) => {
+const shots = ({ rest, reach, pull, bring, nock, full, held, gone, after }) => {
   const shot = (at, loose, down) => ({ draw: at.at(-2)[0], loose, down, at: tracks([...at, [loose, held], [loose + 0.09, gone], [loose + 0.42, after], [down, rest]]) });
   return {
-    first: shot([[0, rest], [0.31, reach], [0.38, reach], [0.52, pull], [0.8, nock], [1.14, full]], 1.32, 2.25),
-    again: shot([[0, rest], [0.24, reach], [0.3, reach], [0.42, pull], [0.64, nock], [0.92, full]], 1.04, 1.95),
-    on: shot([[0, after], [0.22, reach], [0.28, reach], [0.4, pull], [0.62, nock], [0.9, full]], 1.02, 1.93),      // one that follows upon another, with the bow still up
+    first: shot([[0, rest], [0.31, reach], [0.38, reach], [0.52, pull], [0.66, bring], [0.8, nock], [1.14, full]], 1.32, 2.25),
+    again: shot([[0, rest], [0.24, reach], [0.3, reach], [0.42, pull], [0.53, bring], [0.64, nock], [0.92, full]], 1.04, 1.95),
+    on: shot([[0, after], [0.22, reach], [0.28, reach], [0.4, pull], [0.51, bring], [0.62, nock], [0.9, full]], 1.02, 1.93),      // one that follows upon another, with the bow still up
     crit: shot([[0, nock], [RISE, full]], RISE + GLARE_S + 0.16, RISE + GLARE_S + 1.15),      // from the string on, for the rest of it is not seen
   };
 };

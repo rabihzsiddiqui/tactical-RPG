@@ -462,6 +462,7 @@ export class Fighter {
       const off = (v, from) => v.clone().addScaledVector(from, -v.dot(from)).normalize();   // squared up with from
       const upper = way(p.upper), fore = way(p.fore);
       if (p.hook) { const to = this.archery.reach({ upper, thumb: way(p.thumb), draw: p.draw }); upper.lerp(to[0], p.hook).normalize(); fore.lerp(to[1], p.hook).normalize(); }
+      if (this.archery && s === "r") this.archery.clear(upper, fore);
       const hinge = upper.clone().cross(fore).normalize();   // an elbow only bends the one way
       let hand;
       if (p.blade) {   // arm() has how it lies in the fist
