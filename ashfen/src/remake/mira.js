@@ -9,6 +9,7 @@
 import * as THREE from "three";
 import { cut, sheet } from "./armour.js";
 import { MIDDLE, MOODS, WOMAN, carve, cast, neck, through } from "./face.js";
+import { NAPE, breadth, eyes, jawline, profile, ridge } from "./features.js";
 import { stitched, tailor, wrap } from "./nessa.js";
 import { crest, gilding, scroll, seeded } from "./ornament.js";
 import { Petals, Train, armOf, bell, bump, drape, ease, fingers, mix, skirt, trunkOf, upright } from "./robes.js";
@@ -22,30 +23,25 @@ export const VEILED = [LINEN, SILVER, WINE, 0xffffff].map((c) => new THREE.Color
 
 /* ------------------------------------------------------------------ head */
 
-/* older than the others by some years and gentle: the brows straight and dark, the lids a little heavy, for she sleeps too little */
-const shape = { ...WOMAN, jawline: through([[-26, 60], [-16, 45], [-4, 29], [10, 14], [28, 4.5], [50, -3.8], [74, -11.4], [92, -15]]), hues: ["#160c08", "#3e2412", "#7a4c26"], rouge: 0.42, blush: 0.14 };
-const lid = through([[18, 95.8], [26, 101.4], [36, 105], [48, 104.8], [58, 101.6], [65, 97.6]]), under = through([[18, 95], [28, 90.6], [40, 88.4], [52, 89.6], [65, 96]]);
+/* older than the others by some years and gentle: a long soft oval of a face, full at the cheek and round in the
+   chin, and wide dark eyes that turn down at their outer corners, the lids a little heavy, for she sleeps too little */
+const { calm: kind, lowered: closed, fierce: alarmed } = eyes({
+  inner: [18, 97], outer: [66, 92.4], top: 9.6, low: 4.6, peak: 0.4, sag: 0.5, square: 0.68, ink: [0.7, 3.2, 3.6], wing: [8, -2.6], fold: 4.8, iris: 13.4, tall: 1.18, up: 0.4, veil: 3.8, under: 1.1,
+  brow: [[13.5, 120.2, 0.2], [17, 121.2, 1.5], [30, 123.4, 2.1], [44, 122.6, 1.8], [57, 119, 1.1], [70, 113, 0.2]],
+  /* someone is hurt: the brows go up in the middle and draw together, and the eyes are wide */
+  fierce: { inner: [18, 97], outer: [66, 93.2], top: 11, low: 5, iris: 12.4, brow: [[11, 121, 0.2], [14, 121.4, 1.6], [22, 121, 2.3], [32, 120.8, 2.2], [44, 120.4, 1.9], [57, 117.6, 1.2], [70, 112.6, 0.2]] },
+});
+const shape = {
+  ...WOMAN, hues: ["#160c08", "#42261a", "#8a5a34"], white: "#cbb59c", rouge: 0.6, blush: 0.16, size: [0.98, 0.96, 1, 0.98], back: NAPE,
+  wide: breadth({ chin: 1.16, jaw: 1, cheek: 1, temple: 0.98 }, WOMAN.wide), fore: profile({ chin: 1, mouth: 0.6 }, WOMAN.fore), jawline: jawline({ ear: 1, chin: 2 }, WOMAN.jawline), cheek: [35, 78, 52, 23, 26, 30],
+  nose: ridge({ tip: 0, hump: 0.6, root: 0.4 }, WOMAN.nose), drop: -0.6, wings: 10, flank: 0.88,
+  lips: [[[0, 32, 97.6], [14.5, 28.4, 85], 3.4, 0.7], [[0, 24.6, 97], [13, 26, 85], 4.3, 0.7]],
+};
 const moods = {
-  calm: {
-    ...MOODS.calm, ...shape, lid, under, iris: 13.6, spark: 100.6,
-    lash: [[15, 94.2, 0.4], [25, 101.8, 2], [36, 106, 3.1], [48, 105.8, 3.4], [59, 102.8, 2.9], [66, 99.6, 1.9], [74, 100, 0.2]],
-    low: [[32, 88.2, 0.1], [45, 87.8, 0.6], [55, 89.7, 1], [66, 95.6, 0.7]],
-    crease: [[24, 108.4, 0.2], [40, 111.2, 0.7], [63, 107, 0.2]],
-    brow: [[13, 116.2, 0.2], [16, 116.8, 1.3], [28, 119.2, 1.9], [43, 120.4, 1.7], [57, 119, 1], [69, 115.2, 0.2]],
-  },
-  lowered: {
-    ...MOODS.lowered, ...shape, lid, under,
-    lash: [[17, 95.4, 0.3], [27, 92.6, 1.6], [38, 91, 2.4], [51, 91.4, 2.8], [62, 94.2, 2.2], [73, 96, 0.2]],
-    crease: [[22, 101, 0.2], [34, 102.2, 0.5], [48, 102.4, 0.6], [64, 100.2, 0.2]],
-    brow: [[12.5, 112.6, 0.2], [15.5, 113.4, 1.5], [28, 116, 2.2], [43, 117.4, 2], [57, 116.4, 1.2], [69, 113, 0.2]],
-  },
-  /* someone is hurt: the brows go up in the middle and draw together, the eyes are wide, and her jaw is set */
+  calm: { ...MOODS.calm, ...shape, ...kind },
+  lowered: { ...MOODS.lowered, ...shape, ...closed },
   fierce: {
-    ...MOODS.fierce, ...shape, ridge: [16, 111, 81], jaw: 2, iris: 11.6, spark: 100,
-    lid: through([[18, 96], [26, 102], [36, 105.8], [48, 105.6], [58, 102], [65, 98]]), under: through([[18, 94.6], [28, 90.4], [40, 88.4], [52, 89.8], [65, 96]]),
-    lash: [[15, 94.2, 0.4], [25, 102.2, 2], [36, 106.8, 3.1], [48, 106.8, 3.4], [59, 103.4, 2.9], [66, 100.4, 1.9], [75, 101.6, 0.2]],
-    low: [[28, 90.2, 0.2], [41, 88, 0.8], [54, 89.7, 1.1], [66, 95.6, 0.7]],
-    brow: [[11, 119.6, 0.2], [14, 119.8, 1.4], [22, 119.4, 2], [32, 119.8, 1.9], [44, 121, 1.7], [57, 120, 1], [69, 116.4, 0.2]],
+    ...MOODS.fierce, ...shape, ...alarmed, ridge: [16, 111, 81], jaw: 2,
     lips: [[[0, 32.6, 97.4], [12, 28.4, 86], 3.1, 0.7], [[0, 21.6, 95.6], [11, 24.8, 86], 3.7, 0.7]],
     gape: [through([[0, 30.2], [5, 30.4], [10, 28.8], [14, 26.8], [22, 26]]), through([[0, 23.6], [5, 23.8], [10, 25], [14, 26.2], [22, 25.9]])],
   },
@@ -199,7 +195,7 @@ export const mira = {
     put(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(Array.from({ length: 48 }, (_, i) => scarf(i / 48, 0)), true), 120, 0.0024, 7, true), m.wine);
     // what is behind her ears, down to the nape
     put(sheet((u, v) => over(head, toward(PI + (u - 0.5) * 3.7, mix(0.9, -0.75, v)), 1), 40, 24, 0.0002), m.wine);
-    f.rig.add(neck({ bones: [bones.neck_01, bones.Head], foot: at("neck_01"), at: head, make: () => m.wine, skin: SKIN }));
+    f.rig.add(neck({ bones: [bones.neck_01, bones.Head], foot: at("neck_01"), at: head, make: () => m.wine, skin: SKIN, nape: 0.016 }));
     f.bolt("Head", new THREE.Mesh(sheet((u, v) => over(head, toward((u - 0.5) * 2 * PI + PI, mix(1.5707, 0.75, 1 - v)), 6), 48, 14, 0.0002), m.linen));
     for (const t of TURNS) f.bolt("Head", new THREE.Mesh(sheet(((g) => (u, v) => g(u, 1 - v))(turnOf(head, t)), 96, 18, 0.0002), m.linen));
     // what holds it: a silver tulip with a blue stone over her left temple, lavender behind that, and a string of small leaves across her brow

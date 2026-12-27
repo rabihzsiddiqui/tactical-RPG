@@ -60,25 +60,43 @@ const rod = (x, y, z, a, b, ra, rb) => {
    BLUNT squares the ellipse off a touch across the eyes (2 is a true one).
    MUZZLE is how much of FORE belongs to the teeth: the front of the face is
    bowed out by that, so the mouth wraps round it and has a side. */
-const WIDE = through([[-22, 22], [-16, 29.5], [-8, 39.5], [4, 51], [15, 59], [28, 66], [45, 71.5], [62, 74.5], [84, 76], [104, 75], [122, 72], [150, 60]]);
-const FORE = through([[-24, 84], [-18, 90.5], [-12, 94.5], [-4, 96.5], [8, 97.5], [18, 98.5], [30, 100.5], [42, 100], [62, 97], [84, 93], [98, 88], [106, 87.5], [111, 89], [117, 95], [123, 97], [130, 95.5], [142, 88], [160, 68]]);
+export const WIDE = through([[-22, 22], [-16, 29.5], [-8, 39.5], [4, 51], [15, 59], [28, 66], [45, 71.5], [62, 74.5], [84, 76], [104, 75], [122, 72], [150, 60]]);
+export const FORE = through([[-24, 84], [-18, 90.5], [-12, 94.5], [-4, 96.5], [8, 97.5], [18, 98.5], [30, 100.5], [42, 100], [62, 97], [84, 93], [98, 88], [106, 87.5], [111, 89], [117, 95], [123, 97], [130, 95.5], [142, 88], [160, 68]]);
 const BLUNT = through([[44, 2], [92, 2.12], [112, 2.15], [150, 2]]);
 const MUZZLE = (y) => 9 * bell(y - 28, 34);
 /* the lower edge of the jaw, going forward from under the ear to the chin */
-const JAW = through([[-26, 62], [-16, 43], [-4, 25], [10, 9], [28, -1], [50, -9.5], [74, -16.8], [92, -20.5]]);
+export const JAW = through([[-26, 62], [-16, 43], [-4, 25], [10, 9], [28, -1], [50, -9.5], [74, -16.8], [92, -20.5]]);
 
 /* the ridge of the nose. It meets the forehead at a point above the eyes,
    where the brow starts, and is hollowed very slightly on its way down to the
    tip. WALL is how steeply its sides fall away. */
-const RIDGE = through([[40, 128], [50, 127.4], [53.5, 126], [58, 122.6], [64, 118.6], [72, 113.8], [82, 108.3], [92, 102.9], [111, 93], [118, 89]]);
+export const RIDGE = through([[40, 128], [50, 127.4], [53.5, 126], [58, 122.6], [64, 118.6], [72, 113.8], [82, 108.3], [92, 102.9], [111, 93], [118, 89]]);
 const WALL = through([[42, 1.5], [56, 1.85], [80, 1.9], [100, 1.35]]);
 /* its underside, going forward from the lip to the tip: how low it is */
 const KEEL = through([[94, 42.4], [102, 43], [109, 44.4], [115, 46.5], [120.8, 49.7], [125, 53.8], [128, 58.4]]);
 
+const SKULL = [128, 2, 75, 71, 91], SOCKET = [34, 98.5, 101, 20, 9, 12], CHEEK = [32, 84, 50, 23, 30, 29];
+/* a head of other measures than Kaelen's: size is how many times as wide it is,
+   as long from the eyes down, as high from the eyes up, and as deep. The
+   place on his that a place on it answers to. All that is sculpted, and all
+   that is painted on, is worked out there */
+const EYES = 99;
+export const own = (m, x, y, z) => {
+  if (!m.size) return [x, y, z];
+  const [across, below, above, deep] = m.size, t = y - EYES, k = clamp((t + 25) / 50);
+  return [x / across, EYES + t * mix(1 / below, 1 / above, k * k * (3 - 2 * k)), z / deep];
+};
+/* and the other way: how high above the head bone of m is what is at y on Kaelen's */
+export const heightOn = (m, y) => { let h = y; if (m.size) for (let i = 0; i < 8; i++) h += y - own(m, 0, h, 0)[1]; return h; };
+/* the height on Kaelen's nose of what is at y on one whose tip hangs `drop` lower */
+const longer = (y, drop) => y + drop * clamp((102 - y) / 52, 0, 1.1);
+
 function form(x, y, z, m) {
+  if (m.size) [x, y, z] = own(m, x, y, z);
   const a = abs(x), r = hypot(x, z);
-  // the skull
-  let d = egg(a, y, z, 0, 128, 2, 75, 71, 91);
+  // the skull, and at the back of it the bulge that comes down to the nape
+  let d = egg(a, y, z, 0, ...(m.skull ?? SKULL));
+  if (m.back) d = join(d, egg(a, y, z, 0, ...m.back), 34);
   // the wedge of the face, and the plane under the jaw that cuts it off
   if (m.jaw && y < 30) y += m.jaw * clamp((30 - y) / 24) * clamp(z / 80);            // the jaw hangs from the ears, so the chin drops furthest
   const Y = clamp(y, -30, 160), n = BLUNT(Y), s = a / (r + 1e-6), c = abs(z) / (r + 1e-6);
@@ -89,18 +107,20 @@ function form(x, y, z, m) {
 
   if (z > 0) {
     d = join(d, rod(a, y, z, m.ridge ?? [16, 109, 86], [58, 114, 56], 4, 0), 24);     // brow ridge
-    d = scoop(d, egg(a, y, z, 34, 98.5, 101, 20, 9, 12), 10);                       // eye socket
+    d = scoop(d, egg(a, y, z, ...(m.socket ?? SOCKET)), 10);                          // eye socket
     d = scoop(d, egg(a, y, z, 14, 101, 104, 6, 6, 8), 10);                            // the hollow by the bridge of the nose
-    d = join(d, egg(a, y, z, 32, 84, 50, 23, 30, 29), 22);                            // cheekbone, a swelling and no more
+    d = join(d, egg(a, y, z, ...(m.cheek ?? CHEEK)), 22);                             // cheekbone, a swelling and no more
     // the nose: a straight ridge, a small tip, and wings no wider than they must be
-    let nose = (z - (m.nose ?? RIDGE)(y) + (m.wall ?? WALL)(y) * (sqrt(a * a + 7) - 2.646)) * 0.55;
-    nose = join(nose, egg(a, y, z, 7, 50, 101, 4.2, 5, 7), 4);
-    nose = both(nose, a - (m.wings ?? 14), 5);
-    nose = both(nose, (KEEL(z) - y) * 0.75, 3);                                  // cut off underneath, in a curve from the tip to the lip
+    const Yn = m.drop ? longer(y, m.drop) : y, w = m.wings ?? 14;
+    let nose = (z - (m.nose ?? RIDGE)(Yn) + (m.wall ?? WALL)(Yn) * (sqrt(a * a + 7) - 2.646)) * 0.55;
+    nose = join(nose, egg(a, Yn, z, w / 2, 50, 101, 4.2, 5, 7), 4);
+    if (m.bulb) nose = join(nose, egg(a, Yn, z, 0, 53, 114, m.bulb, m.bulb * 0.9, m.bulb), 5);      // a fat end to it
+    nose = both(nose, a - w, 5);
+    nose = both(nose, (KEEL(z) - Yn) * 0.75, 3);                                  // cut off underneath, in a curve from the tip to the lip
     nose = both(nose, max((y - 116) * 0.8, 80 - z), 4);
     // softest up by the eyes, where it runs into the cheek, and next where it turns down into the lip
     d = join(d, nose, mix(mix(9, 12, clamp((56 - y) / 10) * clamp(1.5 - a / 6)), 14, clamp((y - 62) / 28) * clamp(a / 9)));
-    d = scoop(d, egg(a, y, z, 4.4, 45.5, 105, 1.7, 2, 3.6), 1.5);                     // nostril
+    d = scoop(d, egg(a, Yn, z, w * (4.4 / 14), 45.5, 105, 1.7, 2, 3.6), 1.5);              // nostril
     // the lips, one over the other, following the teeth back to the corners. PARTING is where they meet
     // They are rounded over the middle, or the mouth has a corner in it at three-quarter
     const b = hypot(a, 7) - 7, [upper, lower] = m.lips ?? LIPS;
@@ -129,7 +149,9 @@ const UNDER = through([[19, 95.8], [29, 94], [41, 93.4], [53, 94.2], [63, 96.5]]
 /* how far forward the eye comes. It is a ball, foremost at the iris, and its
    inner corner is set well back from that, or it shows white in front of the
    iris from the side */
-const EYEBALL = (a) => 81 + 5.6 * bell(a - 38, 7);
+const EYEBALL = (a, at = 40.5) => 81 + 5.6 * bell(a - at + 2.5, 7);
+/* where the corners of the eye are, from the middle of his face, and where the iris is */
+const SPAN = [19, 63], GAZE = [40.5, 97];
 
 /* a woman's head, for a mood to begin with: a rounder brow, a short fine nose
    that dips a little on its way down, full cheeks over a small chin, and eyes
@@ -190,15 +212,15 @@ export function cast(dx, dy, dz, m) {
   let far = 210, near = 20;
   for (let t = 185; t > 20; t -= 7) { if (form(MIDDLE[0] + dx * t, MIDDLE[1] + dy * t, MIDDLE[2] + dz * t, m) < 0) { near = t; far = t + 7; break; } }
   for (let i = 0; i < 11; i++) { const t = (near + far) / 2; if (form(MIDDLE[0] + dx * t, MIDDLE[1] + dy * t, MIDDLE[2] + dz * t, m) < 0) near = t; else far = t; }
-  const p = [MIDDLE[0] + dx * near, MIDDLE[1] + dy * near, MIDDLE[2] + dz * near], a = abs(p[0]);
-  if (p[2] > 40 && a > 11 && a < 63) {
-    const up = m.lid(a) - p[1], down = p[1] - m.under(a), inside = min(up, down) - max(0, 19 - a), k = clamp(1 + min(inside, down * 2.4) / 8);
-    p[2] = mix(p[2], min(p[2], EYEBALL(a) + 1.8), k * k * (3 - 2 * k));
-    if (a > 19 && !m.shut) p[2] -= 1.8 * clamp((inside + 1) / 1.6);
+  const p = own(m, MIDDLE[0] + dx * near, MIDDLE[1] + dy * near, MIDDLE[2] + dz * near), was = p[2], a = abs(p[0]), [from, to] = m.span ?? SPAN;
+  if (p[2] > 40 && a > from - 8 && a < to) {
+    const up = m.lid(a) - p[1], down = p[1] - m.under(a), inside = min(up, down) - max(0, from - a), k = clamp(1 + min(inside, down * 2.4) / 8);
+    p[2] = mix(p[2], min(p[2], EYEBALL(a, m.gaze?.[0]) + (m.deepset ?? 0) + 1.8), k * k * (3 - 2 * k));
+    if (a > from && !m.shut) p[2] -= 1.8 * clamp((inside + 1) / 1.6);
   }
   // and the teeth, behind the lips
   if (m.gape && p[2] > 60 && a < CORNER) p[2] -= 4 * clamp((min(m.gape[0](a) - p[1], p[1] - m.gape[1](a)) + 0.6) / 2);
-  return p;
+  return [MIDDLE[0] + dx * near, MIDDLE[1] + dy * near, MIDDLE[2] + dz * near + (p[2] - was) * (m.size?.[3] ?? 1)];
 }
 const slope = (p, h, m) => {
   const n = [0, 1, 2].map((k) => { const q = [...p], o = [...p]; q[k] += h; o[k] -= h; return form(...q, m) - form(...o, m); }), l = hypot(...n) || 1;
@@ -213,7 +235,7 @@ const tiltAt = through([[0, -1.52], [0.12, -0.98], [0.3, -0.55], [0.72, 0.62], [
 /* where the painting lies: straight on to the face, WIDTH millimetres
    across. Anything off it is plain skin. */
 const SHEET = { x0: -80, x1: 80, y0: -30, y1: 130 };
-const uvOf = (x, y, z) => (z > 30 ? [clamp((x - SHEET.x0) / 160), clamp((y - SHEET.y0) / 160)] : [x < 0 ? 0 : 1, clamp((y - SHEET.y0) / 160)]);
+const uvOf = ([x, y, z]) => (z > 30 ? [clamp((x - SHEET.x0) / 160), clamp((y - SHEET.y0) / 160)] : [x < 0 ? 0 : 1, clamp((y - SHEET.y0) / 160)]);
 
 /* the folds for the ink pass to find (see CREASES in paint.js): where the
    lips part, thinning out to the corners of the mouth, the side of the nose,
@@ -227,10 +249,10 @@ function folds(mood) {
     const im = g.getImageData(x0, y0, w, h);
     const tip = (off, reach, deep) => 128 - 127 * Math.sign(off) * clamp(1 - abs(off) / reach) * deep;
     for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
-      const x = (i + 0.5 - w / 2) / mm, y = SHEET.y0 + (N - y0 - j - 0.5) / mm, a = abs(x), k = (j * w + i) * 4, nose = y > 41, m = sideOf(mood, x);
-      if (nose) im.data[k] = tip((a - FLANK(y) * (m.flank ?? 1)) * Math.sign(x), 7, clamp((y - 42) / 3) * clamp((104 - y) / 2) * mix(1, 0.7, clamp((y - 55) / 30)) * (m.bridge ?? 1));
+      const x = (i + 0.5 - w / 2) / mm, y = SHEET.y0 + (N - y0 - j - 0.5) / mm, a = abs(x), k = (j * w + i) * 4, m = sideOf(mood, x), high = m.drop ? longer(y, m.drop) : y, nose = high > 41;
+      if (nose) im.data[k] = tip((a - FLANK(high) * (m.flank ?? 1)) * Math.sign(x), 7, clamp((high - 42) / 3) * clamp((104 - y) / 2) * mix(1, 0.7, clamp((high - 55) / 30)) * (m.bridge ?? 1));
       // under the tip of the nose, as far as the nostrils
-      if (nose) im.data[k + 1] = tip(y - UNDERSIDE(a), 5, clamp((9 - a) / 4) * 0.8);
+      if (nose) im.data[k + 1] = tip(high - UNDERSIDE(a), 5, clamp((9 - a) / 4) * 0.8);
       else if (m.gape) im.data[k + 1] = tip(y - m.gape[y > 26 ? 0 : 1](a), 3, clamp((CORNER + 1 - a) / 3));
       else im.data[k + 1] = tip(y - (m.parting ?? PARTING)(a), 8, sqrt(clamp(1 - pow(a / (m.mouth ?? 27), 3))));
       im.data[k + 2] = nose ? 190 + 65 * clamp((y - 64) / 16) : 0;
@@ -268,15 +290,22 @@ function paint({ skin, ink }, mood, PX) {
       wash(at([[26, 92.2, 1], [44, 91.7, 2.2], [61, 94.2, 1]]), rust, 0.2);                   // under the eye
       // the eye, filled to the lids
       if (!m.shut) {
-        g.fillStyle = "#cdb394"; g.beginPath();
-        for (let x = 19; x <= 63; x++) g.lineTo(...px(x * s, m.lid(x)));
-        for (let x = 63; x >= 19; x--) g.lineTo(...px(x * s, m.under(x)));
+        const [from, to] = m.span ?? SPAN, [ex, ey] = m.gaze ?? GAZE, edge = Array.from({ length: 45 }, (_, i) => mix(from, to, i / 44));
+        g.fillStyle = m.white ?? "#cdb394"; g.beginPath();
+        for (const x of edge) g.lineTo(...px(x * s, m.lid(x)));
+        for (const x of edge.toReversed()) g.lineTo(...px(x * s, m.under(x)));
         g.fill(); g.save(); g.clip();
-        const disc = (x, y, r, fill) => { g.fillStyle = fill; g.beginPath(); g.arc(...px(x * s, y), (r / 160) * PX, 0, 7); g.fill(); };
+        const tall = m.tall ?? 1, disc = (x, y, r, fill, high = tall) => { g.fillStyle = fill; g.beginPath(); g.ellipse(...px(x * s, y), (r / 160) * PX, (r * high / 160) * PX, 0, 0, 7); g.fill(); };
         // the iris, half as wide as the eye, so that the lids cut off the top and bottom of it. Paler low down, where light comes through
         const R = m.iris ?? 10.6, [rim, dark, pale] = m.hues ?? ["#24100d", "#4a281b", "#6d4128"];
-        disc(40.5, 97, R, rim); disc(40.5, 96.8, R - 1.3, dark); disc(40.5, 94.4, R * 0.62, pale); disc(40.5, 97.4, R * 0.44, "#120a0a");
-        disc(37.6 + (s < 0 ? 5.8 : 0), m.spark ?? 97.4, m.spark ? 1.4 : 1.3, "#efe6da");
+        disc(ex, ey, R, rim); disc(ex, ey - 0.2, R - 1.3, dark); disc(ex, ey - 2.6 * tall, R * 0.62, pale); disc(ex, ey + 0.4, R * 0.44, "#120a0a");
+        if (m.veil) {      // the shade of the lid across the top of it, and light caught in two places
+          g.globalAlpha = 0.62; g.fillStyle = "#1c1016"; g.beginPath();
+          for (const x of edge) g.lineTo(...px(x * s, m.lid(x) + 1));
+          for (const x of edge.toReversed()) g.lineTo(...px(x * s, m.lid(x) - m.veil));
+          g.fill(); g.globalAlpha = 1;
+          disc(ex - 3.2 + (s < 0 ? 6.4 : 0), ey + R * 0.3 * tall, R * 0.2, "#f7f0e6", 1.25); disc(ex + 3 - (s < 0 ? 6 : 0), ey - R * 0.42 * tall, R * 0.1, "#efe6da", 1);
+        } else disc(ex - 2.9 + (s < 0 ? 5.8 : 0), m.spark ?? ey + 0.4, m.spark ? 1.4 : 1.3, "#efe6da", 1);
         g.restore();
       }
       stroke(at(m.lash), ink);
@@ -337,14 +366,14 @@ function grid(nu, nv, at) {
 /* an ear: a tilted dish with a rolled rim, narrowing to the lobe. Inside the
    rim there is a groove, then a ridge, then the hollow, which is painted
    darker (see INNER) and has the little flap in front of it. */
-function ear(side, place) {
+function ear(side, place, { out = 0, low = 0, big = 1 } = {}) {
   const ROLL = 2.7, DISH = 0.76;
   const hollow = (f, up) => clamp((1 - hypot((f - 0.2) / 0.62, (up + 0.1) / (up > -0.1 ? 0.62 : 0.42))) / 0.3);
   /* out from the middle to the rim, r going 0 to 1, in millimetres: outward, up, forward */
   const oval = (th, r) => {
     const up = sin(th), f = cos(th), w = (up > 0 ? 14.5 : 14.5 - 6 * up * up) * r, h = hollow(f * r, up * r);
     const dip = 7 * h * h * (3 - 2 * h) + 2.4 * bell(r - 0.84, 0.09) * clamp(up * 1.2 + 0.5) - 5 * bell(f * r - 0.8, 0.22) * bell(up * r + 0.12, 0.2);
-    return [75.5 + 4.5 * r * r - f * 2.5 * r - dip, 77 + up * 27 * r, -17 + f * w - up * 5 * r];
+    return [75.5 + out + (4.5 * r * r - f * 2.5 * r - dip) * big, 77 - low + up * 27 * r * big, -17 + (f * w - up * 5 * r) * big];
   };
   return grid(56, 30, (u, v) => {
     // round from the back, where the seam is under the hair. Past DISH it goes over the rim and down behind
@@ -382,7 +411,7 @@ export function carve({ at, make, skin, ink, moods = MOODS }) {
       const [p, n] = half.get(key), s = turn < 0 ? -1 : 1;
       return [[p[0] * s, p[1], p[2]], [n[0] * s, n[1], n[2]]];
     };
-    return grid(NU, NV, (u, v) => { const [p, n] = point(turnAt(u), tiltAt(v)); return [place(p), uvOf(...p), n]; });
+    return grid(NU, NV, (u, v) => { const [p, n] = point(turnAt(u), tiltAt(v)); return [place(p), uvOf(own(m, ...p)), n]; });
   };
   const faces = Object.entries(moods).map(([mood, m]) => {
     const face = new THREE.Mesh(sculpt(m), make(paint({ skin, ink }, m, mood === "calm" ? 2048 : 1024), folds(m)));
@@ -390,24 +419,63 @@ export function carve({ at, make, skin, ink, moods = MOODS }) {
     head.add(face);
     return face;
   });
+  const { calm: plain } = moods, lobe = plain.size || plain.wide || plain.skull ? { out: aside(plain, 77, -17) - aside(MOODS.calm, 77, -17), ...plain.ear } : plain.ear;
   for (const s of [1, -1]) {
-    const e = new THREE.Mesh(ear(s, place), faces[0].material);
+    const e = new THREE.Mesh(ear(s, place, lobe), faces[0].material);
     e.userData.light = true;   // only the face throws a shadow, on to the neck
     head.add(e);
   }
   return { head, face: faces[0] };
 }
 
+/* how wide a head is at a height, so far forward */
+function aside(m, y, z) { let lo = 20, hi = 130; for (let i = 0; i < 12; i++) { const x = (lo + hi) / 2; if (form(x, y, z, m) < 0) lo = x; else hi = x; } return lo; }
+
+/* Hair, caps and whatever else sits on a head are all made to go on Kaelen's
+   skull: SKULL in hair.js, that is, and `skull` here. This gives back a function
+   that takes a point from there to the same place over the head m, as
+   much further out or in as that one is. What hangs below the
+   jaw goes less and less with it. Its .skull is that head's own, for Hair to
+   keep clear of. at: the head bone, as for carve() */
+const TURNS = 40, TILTS = 24;
+export function fitted(m, at, skull) {
+  const c = ["x", "y", "z"].map((k) => (skull.c[k] - at[k]) * 1000), plain = MOODS.calm;
+  const far = (d, mood) => { let hi = 175, lo = 20; for (let t = 170; t > 20; t -= 8) if (form(c[0] + d[0] * t, c[1] + d[1] * t, c[2] + d[2] * t, mood) < 0) { lo = t; hi = t + 8; break; } for (let i = 0; i < 8; i++) { const t = (lo + hi) / 2; if (form(c[0] + d[0] * t, c[1] + d[1] * t, c[2] + d[2] * t, mood) < 0) lo = t; else hi = t; } return lo; };
+  const more = new Float32Array((TURNS + 1) * (TILTS + 1));
+  for (let j = 0; j <= TILTS; j++) for (let i = 0; i <= TURNS / 2; i++) {
+    const a = (i / TURNS) * 2 * PI, e = mix(-PI / 2, PI / 2, j / TILTS), d = [sin(a) * cos(e), sin(e), cos(a) * cos(e)];
+    more[j * (TURNS + 1) + i] = more[j * (TURNS + 1) + TURNS - i] = clamp(far(d, m) - far(d, plain), -40, 40);
+  }
+  const by = (x, y, z) => {
+    const u = ((Math.atan2(x, z) / (2 * PI) + 1) % 1) * TURNS, v = (Math.atan2(y, hypot(x, z)) / PI + 0.5) * TILTS, i = min(TURNS - 1, Math.floor(u)), j = min(TILTS - 1, Math.floor(v)), k = j * (TURNS + 1) + i;
+    return mix(mix(more[k], more[k + 1], u - i), mix(more[k + TURNS + 1], more[k + TURNS + 2], u - i), v - j) / 1000;
+  };
+  const fit = (p) => {
+    const x = p.x - skull.c.x, y = p.y - skull.c.y, z = p.z - skull.c.z, r = hypot(x, y, z), t = clamp((p.y - at.y + 0.06) / 0.09), k = (by(x, y, z) * t * t * (3 - 2 * t)) / (r || 1);
+    p.x += x * k; p.y += y * k; p.z += z * k;
+    return p;
+  };
+  const front = by(0, 0.4, 1), back = by(0, 0.2, -1);
+  fit.skull = { c: skull.c.clone().add(new THREE.Vector3(0, 0, (front - back) / 2)), r: skull.r.clone().add(new THREE.Vector3(by(1, 0.3, 0), by(0, 1, 0), (front + back) / 2)) };
+  return fit;
+}
+
 /* the neck, from inside the collar up into the skull. It follows the neck
-   bone below and the head above. foot, at: those two joints. */
-export function neck({ bones, foot, at, make, skin }) {
-  const lo = foot.y - 0.03, hi = at.y + 0.045;
-  const g = grid(40, 16, (u, v) => {
-    const th = u * PI * 2 - PI, y = mix(lo, hi, v), k = (y - lo) / (hi - lo), front = cos(th);
+   bone below and the head above. foot, at: those two joints. girth: how many
+   times as thick as Kaelen's, and nape, how much further back it goes up into
+   the skull, in metres. His own is hidden by his hair and stops short. With a
+   nape it goes on up, narrowing, so what shows is where it runs into the head
+   and not where it ends */
+export function neck({ bones, foot, at, make, skin, girth = 1, nape = 0 }) {
+  const lo = foot.y - 0.03, hi = at.y + 0.045, end = hi + (nape ? 0.04 : 0);
+  const g = grid(40, nape ? 24 : 16, (u, v) => {
+    const th = u * PI * 2 - PI, y = mix(lo, end, v), k = min(1, (y - lo) / (hi - lo)), front = cos(th);
     let r = mix(0.05, 0.045, k) + 0.016 * bell(k, 0.3);
     r += 0.0028 * bell(abs(th) - mix(0.32, 1.5, k), 0.26) - 0.0015 * bell(abs(th) - mix(0.72, 1.9, k), 0.25);      // the cords, from behind the ear to the pit of the throat
     if (front > 0) r += 0.004 * bell(th, 0.22) * bell(k - 0.55, 0.16);                                             // the apple
-    return [[sin(th) * r + mix(foot.x, at.x, k), y, cos(th) * r * 1.08 + mix(foot.z + 0.004, at.z + 0.012, k)], [u, k]];
+    r *= girth * (nape ? 1 - 0.75 * pow(clamp((y - at.y + 0.005) / 0.09), 1.6) : 1);
+    const set = front < 0 ? front * nape * clamp(k * 1.6 - 0.1) * (1 - 0.12 * bell(th - PI * Math.sign(th), 0.2)) : 0;      // hollowed down the middle, between the two cords
+    return [[sin(th) * r + mix(foot.x, at.x, k), y, cos(th) * r * 1.08 + mix(foot.z + 0.004, at.z + 0.012, k) + set], [u, k]];
   });
   const P = g.attributes.position, idx = [], w = [];
   for (let i = 0; i < P.count; i++) { const t = clamp((P.getY(i) - foot.y - 0.01) / (at.y - foot.y + 0.005)), s = t * t * (3 - 2 * t); idx.push(0, 1, 0, 0); w.push(1 - s, s, 0, 0); }

@@ -7,7 +7,8 @@
 
 import * as THREE from "three";
 import { plate } from "./armour.js";
-import { MOODS, carve, neck, through } from "./face.js";
+import { MOODS, carve, fitted, neck, through } from "./face.js";
+import { NAPE, breadth, eyes, jawline, profile, ridge } from "./features.js";
 import { CAP, Hair, SKULL, cap, crop } from "./hair.js";
 import { tailor } from "./nessa.js";
 import { crest, gilding, scroll } from "./ornament.js";
@@ -21,23 +22,28 @@ const RUSSET = 0x55301d, LEATHER = 0x3b2519, STRAP = 0x2a1a13, BRONZE = 0x9a6f3c
 
 /* ------------------------------------------------------------------ face */
 
-/* wide at the jaw, with a square chin */
+/* a round broad head, no longer than it has to be, full in the cheek, with a blunt fat nose
+   and round eyes that are easily amused */
+const { calm: merry, lowered: closed, fierce: roused } = eyes({
+  inner: [23.5, 95.6], outer: [58, 96.8], top: 5.6, low: 2.4, peak: 0.52, sag: 0.5, square: 0.72, ink: [0.5, 1.9, 2.1], wing: [4, 0.4], fold: 3.8, iris: 9.8, tall: 1.05, veil: 1.8,
+  brow: [[12, 105, 0.3], [14.5, 106.4, 3], [21, 109.8, 4.9], [32, 113.2, 5.2], [45, 114.8, 4.4], [57, 113.4, 2.8], [68, 109.8, 0.4]],
+});
 const shape = {
-  wide: through([[-22, 32], [-16, 41], [-8, 51.5], [4, 61], [15, 67], [28, 71.5], [45, 74.5], [62, 76.5], [84, 77.5], [104, 76.5], [122, 74], [150, 62]]),
-  jawline: through([[-26, 58], [-16, 38], [-4, 20], [10, 5], [28, -6], [50, -14], [74, -20], [92, -22.5]]),
-  hues: ["#1f1409", "#4d3517", "#8a6a30"], wings: 15,
+  size: [1.1, 0.92, 0.95, 0.99], skull: [128, 0, 77, 70, 88], back: NAPE,
+  wide: breadth({ chin: 1.32, jaw: 1.17, cheek: 1.05, temple: 0.99 }), fore: profile({ chin: 1, brow: 1 }), jawline: jawline({ ear: 4, chin: 2 }), cheek: [36, 80, 52, 24, 27, 31],
+  nose: ridge({ tip: 1, hump: -3.4, root: -2 }), bulb: 9.5, wall: through([[42, 1], [56, 1.25], [80, 1.6], [100, 1.3]]), wings: 17.5, flank: 1.28, bridge: 0.7,
+  hues: ["#1f1409", "#4d3517", "#8a6a30"], ear: { big: 1.08 },
 };
 /* cut through his left eyebrow */
 const scar = [[50.5, 122, 0.2], [47.5, 116, 0.9], [45, 110, 1.15], [43.4, 104.5, 0.8], [42.6, 102, 0.2]];
-const thicker = (pts, fat, down = 0) => pts.map(([x, y, w]) => [x, y - down, w * fat]);
-const up = [[11, 103.4, 0.2], [13.5, 104.6, 2.2], [19, 107, 3.8], [30, 111, 4.2], [44, 114.2, 3.6], [57, 114.6, 2.2], [69, 112.6, 0.3]];
+const lowerer = (pts, down, fat = 1) => pts.map(([x, y, w], i) => [x, y - down * (1 - 0.35 * i / pts.length), w * fat]);
 const flat = [[[0, 32.6, 99.8], [21, 26.6, 82], 3, 0.6], [[0, 25.6, 98.6], [19, 24.8, 82], 3.3, 0.6]];
 const curled = [[[0, 32.6, 99.8], [26.5, 35.6, 79.5], 3, 0.6], [[0, 25.6, 98.6], [23, 31.6, 79.5], 3.3, 0.6]];
-const smile = through([[0, 29], [5, 28.6], [14, 29.8], [23, 34.6], [30.5, 40.5]]), closed = through([[0, 29], [4, 29.1], [14, 27.9], [27, 25.6]]);
+const smile = through([[0, 29], [5, 28.6], [14, 29.8], [23, 34.6], [30.5, 40.5]]), level = through([[0, 29], [4, 29.1], [14, 27.9], [27, 25.6]]);
 const moods = {
-  calm: { ...MOODS.calm, ...shape, scar, brow: up, lips: curled, parting: smile, right: { brow: thicker(MOODS.calm.brow, 1.1), lips: flat, parting: closed } },
-  lowered: { ...MOODS.lowered, ...shape, scar, brow: thicker(MOODS.lowered.brow, 1.1), lips: curled, parting: smile, right: { lips: flat, parting: closed } },
-  fierce: { ...MOODS.fierce, ...shape, scar, brow: thicker(MOODS.fierce.brow, 1.05) },
+  calm: { ...MOODS.calm, ...shape, ...merry, scar, lips: curled, parting: smile, right: { brow: lowerer(merry.brow, 3.4), lips: flat, parting: level } },
+  lowered: { ...MOODS.lowered, ...shape, ...closed, scar, lips: curled, parting: smile, right: { lips: flat, parting: level } },
+  fierce: { ...MOODS.fierce, ...shape, ...roused, scar },
 };
 
 /* ------------------------------------------------------------------ hair */
@@ -49,8 +55,8 @@ const KNOT = V(0, 1.742, -0.142);      // where it is tied
 function tied() {
   const { any, lock } = locksOf(23), out = [], fast = (p, o) => out.push(lock(p, { hold: 1, ...o }));
   /* over the skull from one place to the knot, standing off it more in the middle of the way */
-  const drawn = (a, b, { high, wide, sag = 0 }) => {
-    const from = scalp(a, b, CAP - 0.002), p = [from], n = 9;
+  const drawn = (from, { high, wide, sag = 0 }) => {
+    const p = [from], n = 9;
     for (let i = 1; i <= n; i++) {
       const t = i / n, q = from.clone().lerp(KNOT, t); q.y -= sag * sin(t * PI);
       const d = q.clone().sub(SKULL.c), k = hypot(d.x / (SKULL.r.x + CAP), d.y / (SKULL.r.y + CAP), d.z / (SKULL.r.z + CAP)), lie = 1 + high * pow(sin(min(1, t * 1.15) * PI * 0.62), 0.8) * (1 - 0.6 * ease(0.75, 1, t));
@@ -60,12 +66,14 @@ function tied() {
   };
   for (const s of [1, -1]) {
     // all along the hairline, from the middle of his brow down to the ear
-    for (let i = 0; i < 74; i++) { const t = (i + any(0, 0.9)) / 74, a = s * 1.42 * t; drawn(a, hairline(a) + any(-0.01, 0.05), { high: mix(0.2, 0.09, t) * any(0.7, 1.15), wide: any(0.0035, 0.0075), sag: 0.012 * t }); }
+    for (let i = 0; i < 74; i++) { const t = (i + any(0, 0.9)) / 74, a = s * 1.42 * t; drawn(scalp(a, hairline(a) + 0.07 * bump(abs(a) - 0.55, 0.2) + any(-0.01, 0.05), CAP - 0.002), { high: mix(0.2, 0.09, t) * any(0.7, 1.15), wide: any(0.0035, 0.0075), sag: 0.012 * t }); }
     // the mass of it behind those
-    for (let r = 0; r < 5; r++) for (let i = 0; i < 15; i++) { const a = s * (i + any(0, 1)) / 15 * 1.35, b = mix(hairline(a) + 0.12, 0.75, (r + any(0, 0.6)) / 5); drawn(a, b, { high: mix(0.21, 0.12, abs(a) / 1.35) * any(0.75, 1.1), wide: any(0.006, 0.0105), sag: 0.01 }); }
+    for (let r = 0; r < 5; r++) for (let i = 0; i < 15; i++) { const a = s * (i + any(0, 1)) / 15 * 1.35, b = mix(hairline(a) + 0.12, 0.75, (r + any(0, 0.6)) / 5); drawn(scalp(a, b, CAP - 0.002), { high: mix(0.21, 0.12, abs(a) / 1.35) * any(0.75, 1.1), wide: any(0.006, 0.0105), sag: 0.01 }); }
     // up from the nape and from behind the ears
-    for (let i = 0; i < 100; i++) { const b = any(0.9, 2.3), a = s * any(0, 1.36) * mix(1, 0.55, ease(1.6, 2.4, b)); drawn(a, b, { high: 0.05, wide: any(0.004, 0.008), sag: 0 }); }
-    for (let i = 0; i < 26; i++) { const a = s * any(1.0, 1.4), b = any(0.0, 1.1); drawn(a, b, { high: 0.08, wide: any(0.004, 0.0075), sag: 0.004 }); }
+    for (let i = 0; i < 100; i++) { const b = any(0.9, 2.3), a = s * any(0, 1.36) * mix(1, 0.55, ease(1.6, 2.4, b)); drawn(scalp(a, b, CAP - 0.002), { high: 0.05, wide: any(0.004, 0.008), sag: 0 }); }
+    for (let i = 0; i < 26; i++) { const a = s * any(1.0, 1.4), b = any(0.0, 1.1); drawn(scalp(a, b, CAP - 0.002), { high: 0.08, wide: any(0.004, 0.0075), sag: 0.004 }); }
+    // and along the lower edge of it, from behind the ear round to the middle of the nape
+    for (let i = 0; i < 60; i++) { const th = mix(1.62, PI, (i + any(0, 1)) / 60), y = mix(-0.12, -0.8, ease(1.7, 2.45, th)) + any(-0.03, 0.05), r = Math.sqrt(1 - y * y), out = SKULL.r.clone().addScalar(CAP - 0.001); drawn(V(s * sin(th) * r, y, cos(th) * r).multiply(out).add(SKULL.c), { high: 0.05, wide: any(0.004, 0.0075), sag: 0 }); }
     // short hair before the ear, down into the beard
     for (let i = 0; i < 26; i++) { const x = 0.0845 * s, y0 = any(1.722, 1.748), z0 = any(0.0, 0.03); fast([V(x * 0.985, y0, z0), V(x, y0 - 0.014, z0 - 0.004), V(x * 0.99, y0 - 0.032, z0 - 0.006)], { wide: any(0.002, 0.0036) }); }
   }
@@ -179,15 +187,15 @@ export const doran = {
 
     /* his head */
     const spot = at("Head");
-    const { head, face } = carve({ at: spot, skin: SKIN, ink: "#24100a", moods, make: (map, crease) => pale({ map, crease }) });
-    f.rig.add(rooted(neck({ bones: [bones.neck_01, bones.Head], foot: at("neck_01"), at: spot, make: (map) => pale({ map }), skin: "#ad7857" }), at("neck_01")));
+    const fit = fitted(moods.calm, spot, SKULL), { head, face } = carve({ at: spot, skin: SKIN, ink: "#24100a", moods, make: (map, crease) => pale({ map, crease }) });
+    f.rig.add(rooted(neck({ bones: [bones.neck_01, bones.Head], foot: at("neck_01"), at: spot, make: (map) => pale({ map }), skin: "#ad7857", nape: 0.02, girth: 1.12 }), at("neck_01")));
     f.bolt("Head", head);
     const red = ink({ kind: "hair", loose: true, color: HAIR, shade: 0x3a2434 }), under = ink({ kind: "hair", loose: true, color: 0x35180f, shade: 0x3a2434 });
-    f.bolt("Head", cap(under)).userData.grown = true;
+    f.bolt("Head", cap(under, fit)).userData.grown = true;
     const collar = { y: 1.47, z: -0.03, h: 0.05 };
-    f.cloths.push(f.hair = new Hair({ bone: bones.Head, neck: bones.neck_01, collar, face, material: red, locks: tied() }));
-    const tie = new THREE.Mesh(new THREE.TorusGeometry(0.0155, 0.0055, 8, 20), m.strap); tie.rotation.x = 0.25; f.bolt("Head", tie, KNOT.x, KNOT.y, KNOT.z - 0.004);
-    const grown = beard({ at: spot, face, seed: 11, out: 0.55, up: 12, around: 100, moustache: 0.45,
+    f.cloths.push(f.hair = new Hair({ bone: bones.Head, neck: bones.neck_01, collar, face, material: red, locks: tied().map((l) => ({ ...l, path: l.path.map(fit) })), skull: fit.skull }));
+    const tie = new THREE.Mesh(new THREE.TorusGeometry(0.0155, 0.0055, 8, 20), m.strap); tie.rotation.x = 0.25; const knot = fit(KNOT.clone()); f.bolt("Head", tie, knot.x, knot.y, knot.z - 0.004);
+    const grown = beard({ at: spot, face, mood: moods.calm, seed: 11, out: 0.55, up: 12, around: 100, moustache: 0.45,
       upper: [[0, 13], [0.16, 14.5], [0.3, 22], [0.44, 32], [0.62, 33], [0.9, 37], [1.15, 52], [1.35, 82], [1.5, 100], [1.75, 104]],
       lower: [[0, -14], [0.5, -12], [0.8, -8], [1.1, -1], [1.4, 12], [1.6, 28], [1.75, 48]],
       long: (a, t) => mix(mix(0.019, 0.016, t) * mix(1.1, 0.6, ease(0.35, 1.0, a)), 0.012, ease(1.2, 1.45, a)) });

@@ -236,7 +236,7 @@ function style(seed, collar, face) {
 }
 
 /* the cap underneath, so no scalp shows between locks. Fixed to the head */
-export function cap(mat) {
+export function cap(mat, fit) {
   const g = new THREE.SphereGeometry(1, 48, 24, 0, PI * 2, 0, PI * 0.62);
   const C = g.attributes.position;
   for (let i = 0; i < C.count; i++) {
@@ -245,6 +245,7 @@ export function cap(mat) {
     const line = 0.58 - 0.66 * eased(0.74, 0.26, p.z) - 0.67 * eased(-0.16, -0.42, p.z) - (p.z > 0 ? 0.05 * Math.exp(-Math.pow(p.x / 0.2, 2)) : 0);
     if (p.y < line) { p.y = line; const f = Math.sqrt(max(0, 1 - line * line)) / max(1e-3, hypot(p.x, p.z)); p.x *= f; p.z *= f; }
     p.multiply(SKULL.r.clone().addScalar(CAP)).add(SKULL.c);
+    fit?.(p);
     C.setXYZ(i, p.x, p.y, p.z);
   }
   g.computeVertexNormals();
@@ -266,12 +267,13 @@ const along = new THREE.Vector3(), n = new THREE.Vector3(), out = new THREE.Vect
    times each in a frame, so all that is done to them is written out in plain numbers, with nothing new made for it */
 const at = new Float64Array(3), own = new Float64Array(3);
 const through = (e, p, q) => { const x = p[0], y = p[1], z = p[2]; q[0] = e[0] * x + e[4] * y + e[8] * z + e[12]; q[1] = e[1] * x + e[5] * y + e[9] * z + e[13]; q[2] = e[2] * x + e[6] * y + e[10] * z + e[14]; };
-const FAT = { x: SKULL.r.x + 0.006, y: SKULL.r.y + 0.006, z: SKULL.r.z + 0.006 };     // the head, with 6 mm of hair on it
+const FAT = 0.006;      // how much hair there is on the head at the least, that no lock may go through
 
 /* works like a Cloth: step(), settle(), blow, and a mesh to put in the scene.
    Only its drawing waits, for draw(), until the camera is where it will be */
 export class Hair {
-  constructor({ bone, neck, collar, face, material, seed = 10, locks = style(seed, collar, face) }) {
+  constructor({ bone, neck, collar, face, material, seed = 10, locks = style(seed, collar, face), skull = SKULL }) {
+    this.mid = skull.c; this.fat = skull.r.clone().addScalar(FAT);
     this.bone = bone;
     this.blow = new THREE.Vector3(0, 0, -1);
     this.gust = 0; this.gustTo = 0;   // 0 the air of the ruin, 1 a gale from below, as a critical blow gathers
@@ -341,7 +343,7 @@ export class Hair {
     const { to, locks } = this, D = this.now.multiplyMatrices(this.bone.matrixWorld, this.bind);
     this.size = D.getMaxScaleOnAxis();
     this.back.copy(D).invert();
-    out.copy(SKULL.c).applyMatrix4(D);
+    out.copy(this.mid).applyMatrix4(D);
     this.unbody.copy(this.body.multiplyMatrices(this.neck.matrixWorld, this.neckBind)).invert();
     D.decompose(a, tipped, b);
     along.set(0, 0, 1).applyQuaternion(tipped);
@@ -371,9 +373,9 @@ export class Hair {
      what is tucked behind it, or all of it would swing forward when he bows */
   clear(brow, dip) {
     through(this.back.elements, at, own);
-    const x = (own[0] - SKULL.c.x) / FAT.x, y = (own[1] - SKULL.c.y) / FAT.y, z = (own[2] - SKULL.c.z) / FAT.z, kk = x * x + y * y + z * z;
+    const { mid, fat } = this, x = (own[0] - mid.x) / fat.x, y = (own[1] - mid.y) / fat.y, z = (own[2] - mid.z) / fat.z, kk = x * x + y * y + z * z;
     if (kk < 1) {
-      const by = mix(1, sqrt(kk), eased(SKULL.c.y - 0.05, SKULL.c.y - 0.02, own[1]));
+      const by = mix(1, sqrt(kk), eased(mid.y - 0.05, mid.y - 0.02, own[1]));
       at[0] = (at[0] - out.x) / by + out.x; at[1] = (at[1] - out.y) / by + out.y; at[2] = (at[2] - out.z) / by + out.z;
     }
     if (brow === null || own[1] >= 1.745 || own[1] <= 1.58 || own[2] <= min(brow, TUCKED)) return;

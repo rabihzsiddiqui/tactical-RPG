@@ -10,7 +10,7 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { cut, moulded, sheet } from "./armour.js";
 import { Cloth } from "./cloth.js";
-import { through } from "./face.js";
+import { MOODS, heightOn, own, through } from "./face.js";
 import { CAP, SKULL } from "./hair.js";
 import { canvas, seeded, texture } from "./ornament.js";
 
@@ -318,12 +318,12 @@ export const hairline = (a, drop = 0) => {
 /* a beard: hairs all over the lower part of his face, between two lines that
    go round it from the chin to the ear, in millimetres above the head bone. long: how long they are,
    by how far round the face and how far up between the two; out: how much they stand off it; droop: how
-   straight down they go. As in bram.js, on() is a place on the skin */
-export function beard({ at, face, seed = 9, upper, lower, long, out = 0.5, around = 90, up = 11, wide = [0.0017, 0.0036], reach = 1.66, moustache = 1, strands = 22, bristle = [0.0022, 0.004], ends = [0, 0], wave = 0, gather = 0 }) {
-  const { any, lock, rnd } = locksOf(seed), locks = [], [U, L] = [through(upper), through(lower)];
-  const skins = Object.fromEntries([1, -1].map((s) => [s, moulded(face, { z: -0.01, from: 0, to: s * 1.75, top: () => at.y + 0.115, bottom: () => at.y - 0.012, lift: () => 0, reach: 0.16, nu: 60, nv: 50, smooth: 1 })]));
-  const on = (th, y, off) => { const p = skins[th < 0 ? -1 : 1](min(1, abs(th) / 1.75), min(1, max(0, (115 - y) / 127))); return p.addScaledVector(V(p.x, 0, p.z + 0.01).normalize(), off); };
-  const keep = (q, off) => { const y = (q.y - at.y) * 1000, th = Math.atan2(q.x, q.z + 0.01); if (y < -10 || abs(th) > 1.74) return; const f = on(th, y, off); if (hypot(q.x, q.z + 0.01) < hypot(f.x, f.z + 0.01)) { q.x = f.x; q.z = f.z; } };      // over the skin and never through it
+   straight down they go. mood: the calm one of his faces. As in bram.js, on() is a place on the skin */
+export function beard({ at, face, mood = MOODS.calm, seed = 9, upper, lower, long, out = 0.5, around = 90, up = 11, wide = [0.0017, 0.0036], reach = 1.66, moustache = 1, strands = 22, bristle = [0.0022, 0.004], ends = [0, 0], wave = 0, gather = 0 }) {
+  const { any, lock, rnd } = locksOf(seed), locks = [], [U, L] = [through(upper), through(lower)], high = heightOn(mood, 115), low = heightOn(mood, -12);
+  const skins = Object.fromEntries([1, -1].map((s) => [s, moulded(face, { z: -0.01, from: 0, to: s * 1.75, top: () => at.y + high / 1000, bottom: () => at.y + low / 1000, lift: () => 0, reach: 0.16, nu: 60, nv: 50, smooth: 1 })]));
+  const on = (th, y, off) => { const p = skins[th < 0 ? -1 : 1](min(1, abs(th) / 1.75), min(1, max(0, (high - heightOn(mood, y)) / (high - low)))); return p.addScaledVector(V(p.x, 0, p.z + 0.01).normalize(), off); };
+  const keep = (q, off) => { const y = own(mood, 0, (q.y - at.y) * 1000, 0)[1], th = Math.atan2(q.x, q.z + 0.01); if (y < -10 || abs(th) > 1.74) return; const f = on(th, y, off); if (hypot(q.x, q.z + 0.01) < hypot(f.x, f.z + 0.01)) { q.x = f.x; q.z = f.z; } };      // over the skin and never through it
   for (let r = 0; r < up; r++) for (let i = 0; i < around; i++) {
     const th = mix(-reach, reach, (i + any(0, 1)) / around), a = abs(th), t = min(1, max(0, r / (up - 1) + any(-0.06, 0.06))), y = mix(L(a), U(a), t), burn = ease(1.2, 1.45, a), l = long(a, t) * any(0.75, 1.2);
     const root = on(th, y, 0.001), n = V(root.x, 0, root.z + 0.01).normalize(), side = V(n.z, 0, -n.x), stand = mix(out, 0.12, burn), lean = any(-0.18, 0.18) - sin(th) * 0.12 - gather * sin(th), ph = any(0, 6);

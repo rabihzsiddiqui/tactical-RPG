@@ -12,8 +12,9 @@
 import * as THREE from "three";
 import { Archery } from "./archery.js";
 import { cut, plate, sheet } from "./armour.js";
-import { MIDDLE, MOODS, carve, cast, neck, through } from "./face.js";
-import { cap, crop } from "./hair.js";
+import { MIDDLE, MOODS, carve, cast, fitted, neck, through } from "./face.js";
+import { NAPE, breadth, eyes, jawline, profile, ridge } from "./features.js";
+import { SKULL, cap, crop } from "./hair.js";
 import { arrow, guardOf, lift, mantleOf, tailor, upright } from "./nessa.js";
 import { briar, canvas, gilding, seeded, texture } from "./ornament.js";
 import { cropped } from "./soldier.js";
@@ -32,22 +33,24 @@ export const SCARF = 0x25202a, MANTLE = 0xfefefe;
 
 /* ------------------------------------------------------------------ face */
 
-/* narrow, the cheeks fallen in under the bone, and a long chin */
+/* narrow, the cheeks fallen in under the bone, a long chin and a beak of a nose. All that shows of it is
+   the eyes, and those are a hawk's: the upper lid straight as a rule, the iris small and pale, with white under it */
+const { calm: watching, lowered: closed, fierce: struck } = eyes({
+  inner: [17.5, 93.2], outer: [65, 98], top: 2.7, low: 3.4, peak: 0.6, sag: 0.42, square: 0.45, ink: [0.9, 2.6, 2.8], wing: [7, 1.4], fold: 2.8, iris: 7.6, up: 1, veil: 0.8, under: 1.1,
+  brow: [[9, 98.6, 0.3], [11.5, 99.6, 2.2], [24, 103.6, 3.1], [41, 109.4, 2.7], [56, 113.6, 1.7], [71, 114.4, 0.2]],
+  fierce: { top: 3.6, low: 3.6, iris: 6 },
+});
 const shape = {
-  wide: through([[-26, 17], [-20, 24], [-12, 33], [0, 43], [12, 50], [26, 56], [42, 61.5], [56, 67], [68, 72], [84, 74.5], [104, 73.5], [122, 70.5], [150, 59]]),
-  jawline: through([[-26, 60], [-16, 42], [-4, 23], [10, 6], [28, -5], [50, -14], [74, -22], [92, -26]]),
-  wall: through([[42, 1.7], [56, 2.1], [80, 2.1], [100, 1.4]]), wings: 12, flank: 0.92, hues: ["#262d33", "#8596a0", "#cdd8da"], iris: 9.2,
+  size: [0.94, 1.06, 1.01, 0.99], back: NAPE, wide: breadth({ chin: 0.78, jaw: 0.86, cheek: 0.99, temple: 0.97 }), fore: profile({ chin: 2, brow: 1.4 }), jawline: jawline({ ear: -2, chin: 3 }), cheek: [38, 86, 50, 20, 21, 28],
+  nose: ridge({ tip: 1, hump: 4, root: 1 }), drop: 3, wall: through([[42, 1.7], [56, 2.1], [80, 2.1], [100, 1.4]]), wings: 12, flank: 0.92, socket: [35, 98, 101, 21, 10, 14], hues: ["#262d33", "#8596a0", "#cdd8da"], white: "#c3b4a0",
 };
-/* he has been looking at the same place for an hour: the lids half down, and straight */
-const lid = through([[19, 95.8], [27, 97.2], [38, 98], [51, 98], [63, 96.8]]), under = through([[19, 95.4], [29, 93.8], [41, 93.2], [53, 94], [63, 96.4]]);
-const lash = [[17, 94.8, 0.5], [27, 97.6, 1.8], [38, 98.9, 2.7], [51, 98.9, 2.8], [62, 97.6, 1.8], [71, 97.4, 0.2]];
 const age = [[[22, 88.6, 0.1], [33, 85.2, 0.5], [47, 85.4, 0.5], [57, 88.4, 0.1]], [[60, 70, 0.1], [51, 58, 0.7], [44, 44, 0.8], [40, 30, 0.1]], [[19, 47, 0.1], [23, 40, 0.4], [25, 33, 0.1]]];
 const thin = [[[0, 31.8, 99.4], [19, 26.2, 83], 2.3, 0.5], [[0, 26.4, 98.6], [17, 25, 83], 2.5, 0.5]], parting = through([[0, 29], [5, 28.9], [15, 27.4], [26, 24.6]]);
 const moods = {
-  calm: { ...MOODS.calm, ...shape, lid, under, lash, age, lips: thin, parting, mouth: 24, low: [[27, 93.2, 0.2], [41, 92.4, 0.7], [53, 93.2, 0.9], [62, 95.6, 0.4]], brow: [[10.5, 102, 0.2], [13, 102.8, 1.6], [19, 104, 2.8], [30, 106.6, 3.1], [44, 109.4, 2.6], [58, 111, 1.6], [70, 110.6, 0.2]] },
-  lowered: { ...MOODS.lowered, ...shape, age, lips: thin, parting, mouth: 24 },
+  calm: { ...MOODS.calm, ...shape, ...watching, age, lips: thin, parting, mouth: 24 },
+  lowered: { ...MOODS.lowered, ...shape, ...closed, age, lips: thin, parting, mouth: 24 },
   /* his mouth is under a cloth, so all of it is in the eyes */
-  fierce: { ...MOODS.fierce, ...shape, iris: 8.2, jaw: 0, gape: undefined, age, lips: thin, parting, mouth: 24 },
+  fierce: { ...MOODS.fierce, ...shape, ...struck, jaw: 0, gape: undefined, age, lips: thin, parting, mouth: 24 },
 };
 
 /* the cloth over his nose and mouth, drawn back under the hood. Between his nose and his chin
@@ -227,8 +230,8 @@ export const sniper = {
 
     /* his head, the cloth over his mouth and the hood */
     const head = at("Head"), pale = (o) => ink({ kind: "skin", drawn: true, facing: f.facing, ...o });
-    const { head: skull } = carve({ at: head, skin: SKIN, ink: "#130d10", moods, make: (map, crease) => pale({ map, crease }) });
-    f.rig.add(neck({ bones: [bones.neck_01, bones.Head], foot: at("neck_01"), at: head, make: (map) => pale({ map }), skin: "#ad8a72" }));
+    const fit = fitted(moods.calm, head, SKULL), { head: skull } = carve({ at: head, skin: SKIN, ink: "#130d10", moods, make: (map, crease) => pale({ map, crease }) });
+    f.rig.add(neck({ bones: [bones.neck_01, bones.Head], foot: at("neck_01"), at: head, make: (map) => pale({ map }), skin: "#ad8a72", nape: 0.02 }));
     // his jaw is so narrow that the ears would hang in the air beside it, so they are shorter and lie closer
     for (const [i, ear] of skull.children.filter((o) => o.userData.light).entries()) { ear.scale.y = 0.72; ear.position.set(i ? 0.006 : -0.006, (head.y + 0.088) * 0.28, 0); }
     f.bolt("Head", skull);
@@ -236,8 +239,8 @@ export const sniper = {
     // a few that hang into his eyes
     for (const [x, long, wide, over] of [[-0.03, 0.062, 0.0034, -0.012], [-0.021, 0.074, 0.0042, 0.004], [-0.009, 0.056, 0.003, 0.012], [0.012, 0.066, 0.0036, 0.016], [0.024, 0.05, 0.003, 0.02], [0.036, 0.06, 0.0034, 0.017]])
       locks.push({ path: new THREE.CatmullRomCurve3([V(x * 0.8, 1.792, 0.052), V(x * 0.9 + over * 0.2, 1.785, 0.077), V(x + over * 0.6, 1.785 - long * 0.5, 0.0895), V(x + over, 1.785 - long, 0.088)]).getSpacedPoints(18), wide, twist: 0, over: false, brow: null, dip: 0, hold: 1, cheek: 0, hang: 1, lee: 0, ear: false, tint: abs(x) * 60 });
-    f.bolt("Head", cap(black)).userData.grown = true;
-    f.bolt("Head", crop({ bone: bones.Head, neck: bones.neck_01, material: black, locks }));
+    f.bolt("Head", cap(black, fit)).userData.grown = true;
+    f.bolt("Head", crop({ bone: bones.Head, neck: bones.neck_01, material: black, locks: locks.map((l) => ({ ...l, path: l.path.map(fit) })) }));
     const mask = veil(head), line = (g, v, n = 60) => Array.from({ length: n }, (_, i) => g(i / n, v)), rim = (pts, r, mat, closed = true) => f.bolt("Head", new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, closed), 140, r, 7, closed), mat));
     f.bolt("Head", new THREE.Mesh(sheet(mask, 90, 50, 0.0002), m.veil));
     rim(line(mask, 0), 0.0017, m.veil, false);

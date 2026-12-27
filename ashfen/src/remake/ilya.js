@@ -7,7 +7,8 @@
 
 import * as THREE from "three";
 import { cut, sheet } from "./armour.js";
-import { MIDDLE, MOODS, WOMAN, carve, cast, neck, through } from "./face.js";
+import { MIDDLE, MOODS, WOMAN, carve, cast, fitted, neck, through } from "./face.js";
+import { breadth, eyes, profile, ridge } from "./features.js";
 import { Hair, SKULL, cap } from "./hair.js";
 import { stitched, tailor } from "./nessa.js";
 import { crest, gilding, scroll, seeded } from "./ornament.js";
@@ -23,30 +24,24 @@ export const COLLARED = [GOLD, 0xffffff].map((c) => new THREE.Color(c).getHexStr
 
 /* ------------------------------------------------------------------ head */
 
-/* fine-boned, and the eyes are large and the colour of embers */
-const shape = { ...WOMAN, hues: ["#2b1206", "#8a4510", "#e0a040"] };
-const lid = through([[18, 95.8], [26, 101.6], [36, 105.2], [48, 105], [58, 101.8], [65, 98]]), under = through([[18, 95], [28, 90.8], [40, 88.8], [52, 90], [65, 96.6]]);
-const moods = {
-  calm: {
-    ...MOODS.calm, ...shape, lid, under, iris: 13.4, spark: 100.6,
-    lash: [[15, 94, 0.4], [25, 101.8, 1.9], [36, 106.2, 3], [48, 106.2, 3.4], [59, 103.2, 3], [66, 100.6, 2], [74, 102.4, 0.2]],
-    low: [[34, 88.6, 0.1], [45, 88.4, 0.5], [55, 90.3, 1], [66, 96.2, 0.6]],
-    crease: [[25, 108.6, 0.2], [40, 111.4, 0.6], [62, 108, 0.2]],
-    brow: [[13, 113.6, 0.2], [15.5, 114.4, 1.1], [28, 118.4, 1.6], [43, 121.4, 1.4], [57, 121, 0.9], [69, 117.6, 0.2]],
-  },
-  lowered: {
-    ...MOODS.lowered, ...shape, lid, under,
-    lash: [[17, 95.6, 0.3], [27, 92.4, 1.6], [38, 90.6, 2.4], [51, 91, 2.8], [62, 94.2, 2.2], [73, 96.6, 0.2]],
-    crease: [[22, 101, 0.2], [34, 102.4, 0.5], [48, 102.6, 0.6], [64, 100.6, 0.2]],
-    brow: [[13, 111.6, 0.2], [15.5, 112.4, 1.1], [28, 116.2, 1.6], [43, 119.2, 1.4], [57, 119, 0.9], [69, 116, 0.2]],
-  },
+/* a small face, wide at the brow and coming down to next to nothing at the chin, and most of
+   it eyes: tall ones, slanted, the colour of embers, under long thin brows */
+const { calm: grave, lowered: closed, fierce: calling } = eyes({
+  inner: [17.5, 92], outer: [66, 99.4], top: 10.4, low: 4.6, peak: 0.5, sag: 0.56, square: 0.7, ink: [0.7, 3, 3.7], wing: [9, 3.8], fold: 4.6, iris: 13, tall: 1.2, up: 0.6, veil: 3.8, under: 1.1,
+  brow: [[14, 116, 0.2], [18, 117.6, 1.2], [32, 122.4, 1.6], [48, 125, 1.3], [61, 124, 0.8], [73, 119.4, 0.2]],
   /* she has the fire in her hand and lets go of it: brows down, eyes wide on the mark */
+  fierce: { top: 8.8, low: 4.4, iris: 11.6 },
+});
+const shape = {
+  ...WOMAN, hues: ["#2b1206", "#8a4510", "#e8aa48"], white: "#d8c6b0", size: [0.97, 0.92, 1.04, 0.97], skull: [130, -2, 74, 70, 90], back: [100, -36, 56, 56, 50],
+  wide: breadth({ chin: 0.72, jaw: 0.86, cheek: 0.99, temple: 1.02 }, WOMAN.wide), fore: profile({ chin: -1, top: 2 }, WOMAN.fore), nose: ridge({ tip: -1.6, hump: -1 }, WOMAN.nose), drop: -2.6, wings: 9.2, rouge: 0.5,
+  socket: [36, 98.5, 101, 22, 12, 11],
+};
+const moods = {
+  calm: { ...MOODS.calm, ...shape, ...grave },
+  lowered: { ...MOODS.lowered, ...shape, ...closed },
   fierce: {
-    ...MOODS.fierce, ...shape, jaw: 3, iris: 12, spark: 100,
-    lid: through([[18, 94.8], [26, 99], [36, 102.6], [48, 104], [58, 102.6], [65, 99]]), under: through([[18, 94], [28, 90.8], [40, 89], [52, 90.4], [65, 97.2]]),
-    lash: [[14, 92.8, 0.5], [25, 99.4, 2.1], [36, 103.6, 3.1], [48, 105.2, 3.5], [59, 104, 3], [67, 101.8, 2], [76, 104.6, 0.2]],
-    low: [[28, 90.8, 0.2], [41, 88.6, 0.8], [54, 90.3, 1.2], [66, 96.8, 0.7]],
-    brow: [[8.5, 104.6, 0.2], [11, 105.6, 1.5], [18, 108, 2.2], [29, 112, 2.1], [43, 117.4, 1.8], [57, 121, 1.1], [70, 122, 0.2]],
+    ...MOODS.fierce, ...shape, ...calling, jaw: 3, ridge: WOMAN.ridge,
     lips: [[[0, 33.4, 97.4], [15, 28, 84], 3.1, 0.7], [[0, 20.4, 95], [14.5, 24, 83], 3.5, 0.7]],
     gape: [through([[0, 30.4], [6, 31], [12, 29.6], [17, 26.8], [22, 25.4]]), through([[0, 23.4], [7, 23], [12, 24], [17, 25.6], [22, 25.3]])],
   },
@@ -227,13 +222,13 @@ export const ilya = {
 
     /* head, ears, hair */
     const head = at("Head"), pale = (o) => ink({ kind: "skin", drawn: true, facing: f.facing, ...o });
-    const { head: skull, face } = carve({ at: head, skin: SKIN, ink: "#5a3a1c", moods, make: (map, crease) => pale({ map, crease }) });
+    const fit = fitted(moods.calm, head, SKULL), { head: skull, face } = carve({ at: head, skin: SKIN, ink: "#4a2c18", moods, make: (map, crease) => pale({ map, crease }) });
     for (const [i, o] of skull.children.filter((c) => c.userData.light).entries()) { o.geometry = ear(head, i ? -1 : 1); }
     f.bolt("Head", skull);
-    f.rig.add(neck({ bones: [bones.neck_01, bones.Head], foot: at("neck_01"), at: head, make: (map) => pale({ map }), skin: "#d9ae8e" }));
+    f.rig.add(neck({ bones: [bones.neck_01, bones.Head], foot: at("neck_01"), at: head, make: (map) => pale({ map }), skin: "#d9ae8e", nape: 0.016, girth: 0.9 }));
     const gold = ink({ kind: "hair", loose: true, color: HAIR, shade: 0x5a4650 }), size = () => f.head / ilya.head;
-    f.bolt("Head", cap(gold));
-    f.cloths.push(f.hair = new Hair({ bone: bones.Head, neck: bones.neck_01, collar: { y: 1.48, z: -0.02, h: 0.1 }, face, material: gold, locks: locks() }));
+    f.bolt("Head", cap(gold, fit));
+    f.cloths.push(f.hair = new Hair({ bone: bones.Head, neck: bones.neck_01, collar: { y: 1.48, z: -0.02, h: 0.1 }, face, material: gold, locks: locks().map((l) => ({ ...l, path: l.path.map(fit) })), skull: fit.skull }));
     const spine = (gaps) => ["pelvis", "spine_01", "spine_02", "spine_03", "neck_01", "Head"].map((n, i) => [bones[n], gaps[i]]);
     {
       const cols = 13, rows = 18, rest = Array.from({ length: rows }, (_, r) => Array.from({ length: cols }, (_, c) => {
