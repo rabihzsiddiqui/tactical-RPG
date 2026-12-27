@@ -19,7 +19,7 @@ import * as THREE from "three";
 import { seeded } from "./ornament.js";
 import { flare, moulded } from "./armour.js";
 
-const SKULL = { c: new THREE.Vector3(0, 1.721, -0.015), r: new THREE.Vector3(0.081, 0.084, 0.101) };
+export const SKULL = { c: new THREE.Vector3(0, 1.721, -0.015), r: new THREE.Vector3(0.081, 0.084, 0.101) };
 const V = (x, y, z) => new THREE.Vector3(x, y, z), a = V(), b = V();
 const { sin, cos, min, max, pow, abs, hypot, sqrt, round, PI } = Math;
 const mix = (a, b, t) => a + (b - a) * t;
@@ -45,7 +45,7 @@ function comb(s, out, back, parted) {
   return side.multiplyScalar(mix(1, 0.12, k)).addScaledVector(rear, mix(0.3, 1, k)).normalize();
 }
 
-const CAP = 0.0105;         // how far off the skull the cap lies that the locks grow from
+export const CAP = 0.0105;         // how far off the skull the cap lies that the locks grow from
 const N = 18, ACROSS = 4;   // joints in a lock, and strips across it
 const THIN = { every: 2, rows: 3, cols: 2, wide: 1.35 };   // see thin()
 
@@ -256,13 +256,13 @@ const FAT = { x: SKULL.r.x + 0.006, y: SKULL.r.y + 0.006, z: SKULL.r.z + 0.006 }
 /* works like a Cloth: step(), settle(), blow, and a mesh to put in the scene.
    Only its drawing waits, for draw(), until the camera is where it will be */
 export class Hair {
-  constructor({ bone, neck, collar, face, material, seed = 10 }) {
+  constructor({ bone, neck, collar, face, material, seed = 10, locks = style(seed, collar, face) }) {
     this.bone = bone;
     this.blow = new THREE.Vector3(0, 0, -1);
     this.gust = 0; this.gustTo = 0;   // 0 the air of the ruin, 1 a gale from below, as a critical blow gathers
     this.time = 0; this.left = 0;
     this.posed = false;   // for his portrait: out of the wind, and the hair over his right ear put away behind it
-    this.locks = style(seed, collar, face);
+    this.locks = locks;
     const M = N + 1, count = this.locks.length * M;
     this.bind = bone.matrixWorld.clone().invert();
     this.collar = collar; this.neck = neck; this.neckBind = neck.matrixWorld.clone().invert(); this.body = new THREE.Matrix4(); this.unbody = new THREE.Matrix4();

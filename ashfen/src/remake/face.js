@@ -25,7 +25,7 @@ const clamp = (x, a = 0, b = 1) => min(b, max(a, x));
 const bell = (x, w) => exp(-(x / w) * (x / w));
 
 /* a smooth curve through [input, output] pairs */
-function through(pts) {
+export function through(pts) {
   const m = pts.map((p, i) => { const a = pts[max(0, i - 1)], b = pts[min(pts.length - 1, i + 1)]; return (b[1] - a[1]) / (b[0] - a[0]); });
   return (x) => {
     if (x <= pts[0][0]) return pts[0][1];
@@ -83,8 +83,8 @@ function form(x, y, z, m) {
   if (m.jaw && y < 30) y += m.jaw * clamp((30 - y) / 24) * clamp(z / 80);            // the jaw hangs from the ears, so the chin drops furthest
   const Y = clamp(y, -30, 160), n = BLUNT(Y), s = a / (r + 1e-6), c = abs(z) / (r + 1e-6);
   const teeth = z > 0 ? MUZZLE(Y) : 0;
-  let face = (r - pow(pow(s / WIDE(Y), n) + pow(c / (z > 0 ? FORE(Y) - teeth : 34), n), -1 / n) - teeth * bell(a, 21)) * 0.88;
-  face = both(face, (JAW(z) - y) * 0.9, 7);
+  let face = (r - pow(pow(s / (m.wide ?? WIDE)(Y), n) + pow(c / (z > 0 ? (m.fore ?? FORE)(Y) - teeth : 34), n), -1 / n) - teeth * bell(a, 21)) * 0.88;
+  face = both(face, ((m.jawline ?? JAW)(z) - y) * 0.9, 7);
   d = join(d, both(face, y - 138, 30), 16);
 
   if (z > 0) {
@@ -93,9 +93,9 @@ function form(x, y, z, m) {
     d = scoop(d, egg(a, y, z, 14, 101, 104, 6, 6, 8), 10);                            // the hollow by the bridge of the nose
     d = join(d, egg(a, y, z, 32, 84, 50, 23, 30, 29), 22);                            // cheekbone, a swelling and no more
     // the nose: a straight ridge, a small tip, and wings no wider than they must be
-    let nose = (z - RIDGE(y) + WALL(y) * (sqrt(a * a + 7) - 2.646)) * 0.55;
+    let nose = (z - RIDGE(y) + (m.wall ?? WALL)(y) * (sqrt(a * a + 7) - 2.646)) * 0.55;
     nose = join(nose, egg(a, y, z, 7, 50, 101, 4.2, 5, 7), 4);
-    nose = both(nose, a - 14, 5);
+    nose = both(nose, a - (m.wings ?? 14), 5);
     nose = both(nose, (KEEL(z) - y) * 0.75, 3);                                  // cut off underneath, in a curve from the tip to the lip
     nose = both(nose, max((y - 116) * 0.8, 80 - z), 4);
     // softest up by the eyes, where it runs into the cheek, and next where it turns down into the lip
@@ -131,9 +131,11 @@ const EYEBALL = (a) => 81 + 5.6 * bell(a - 38, 7);
 /* what changes from one mood to the next. lid and under are the edges of the
    eye, and brow, lash and low the brush strokes round it: [x, y, half the
    width]. gape is an open mouth, its upper edge and its lower one, out to
-   the CORNER of it. */
+   the CORNER of it. age is the lines of his years.
+   wide, fore, jawline and wall stand in for WIDE, FORE, JAW
+   and WALL in a head that is not Kaelen's; see carve(). */
 const CORNER = 25;
-const MOODS = {
+export const MOODS = {
   calm: {
     lid: LID, under: UNDER,
     lash: [[18, 95.4, 0.6], [27, 98.8, 1.7], [38, 100.3, 2.5], [51, 99.8, 2.6], [61, 98, 1.6], [68, 97.2, 0.2]],
@@ -259,6 +261,7 @@ function paint({ skin, ink }, m, PX) {
       if (m.low) stroke(at(m.low), line);
       if (m.crease) stroke(at(m.crease), line, 0.75);
       stroke(at(m.brow), ink);
+      for (const l of m.age ?? []) stroke(at(l), line, 0.5);
     }
     // the shade inside the ears
     const shade = g.createLinearGradient(0, 0, INNER[0] * PX, 0);
@@ -317,16 +320,17 @@ function ear(side, place) {
 
 /* at: where the head bone is, in the bind pose.
    make(map, crease): the skin material for a painted texture.
+   moods: his faces, if they are not Kaelen's.
    Gives back { head, face }: everything to fix to the head bone, and the
    one mesh of it that a circlet can be fitted to. Each mood is a face of
    its own, and only one is to be shown: see Fighter.mood(). */
-export function carve({ at, make, skin, ink }) {
+export function carve({ at, make, skin, ink, moods = MOODS }) {
   const head = new THREE.Group();
   const place = (p) => [p[0] / 1000 + at.x, p[1] / 1000 + at.y, p[2] / 1000 + at.z];
   const calm = new Map();
   const sculpt = (m) => {
     // one half is sculpted and the other is its reflection
-    const half = m === MOODS.calm ? calm : new Map();
+    const half = m === moods.calm ? calm : new Map();
     const point = (turn, tilt) => {
       const key = abs(turn).toFixed(4) + tilt.toFixed(4);
       if (!half.has(key)) {
@@ -344,7 +348,7 @@ export function carve({ at, make, skin, ink }) {
     };
     return grid(NU, NV, (u, v) => { const [p, n] = point(turnAt(u), tiltAt(v)); return [place(p), uvOf(...p), n]; });
   };
-  const faces = Object.entries(MOODS).map(([mood, m]) => {
+  const faces = Object.entries(moods).map(([mood, m]) => {
     const face = new THREE.Mesh(sculpt(m), make(paint({ skin, ink }, m, mood === "calm" ? 2048 : 1024), folds(m)));
     face.userData.mood = mood;
     head.add(face);

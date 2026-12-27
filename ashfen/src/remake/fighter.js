@@ -445,14 +445,14 @@ export class Fighter {
 }
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
-const limbs = (b, s = 1) => [
+export const limbs = (b, s = 1) => [
   [b.pelvis, b.spine_03, 0.15 * s], [b.spine_03, b.neck_01, 0.13 * s],
   [b.thigh_l, b.calf_l, 0.118 * s], [b.thigh_r, b.calf_r, 0.118 * s],
   [b.calf_l, b.foot_l, 0.078 * s], [b.calf_r, b.foot_r, 0.078 * s],
 ];
 
 /* keeps only the part of a mesh where keep(point) holds, in the bind pose */
-function cut(m, keep) {
+export function cut(m, keep) {
   const g = m.geometry.clone(), v = new THREE.Vector3(), kept = [], I = g.index;
   for (let i = 0; i < g.attributes.position.count; i++) kept.push(keep(m.getVertexPosition(i, v)));
   const idx = [];
@@ -487,7 +487,7 @@ function capeRest({ cols, rows, half, top, len, flare, z = -0.15, curve = 0.06 }
 
 /* a skirt's: an open ring round the hips. gap is the opening, in radians
    either side of straight ahead */
-function skirtRest({ cols, rows, y, rx, rz, len, flare, gap }) {
+export function skirtRest({ cols, rows, y, rx, rz, len, flare, gap }) {
   const rest = [];
   for (let r = 0; r < rows; r++) {
     const row = [], t = r / (rows - 1);
@@ -500,7 +500,7 @@ function skirtRest({ cols, rows, y, rx, rz, len, flare, gap }) {
   return rest;
 }
 
-const WARDROBE = {
+export const WARDROBE = {
   kaelen: {
     skin: 0xcb9f79, skinShade: 0x6b3f48,
     dye: { cloth: 0x1a2a5c, leather: 0x141826, metal: 0x7d9cd0 },

@@ -2,12 +2,15 @@
    battle is drawn with. See README.md */
 
 import * as THREE from "three";
-import { loadWardrobe } from "../../src/remake/fighter.js";
+import { Fighter, INK_LAYER, loadWardrobe } from "../../src/remake/fighter.js";
 import { inkShared } from "../../src/remake/ink.js";
 import { Figure } from "../../src/view/inked/figure.js";
 import { ready } from "../../src/view/inked/light.js";
 import { createPaper } from "../../src/view/inked/paper.js";
-import { PAGE, SHOTS } from "./kaelen.js";
+
+/* ?unit=bram draws another unit than Kaelen, and &shots=0,3 only those of its pictures */
+const asked = new URLSearchParams(location.search), unit = asked.get("unit") ?? "kaelen", some = asked.get("shots")?.split(",").map(Number);
+const { PAGE, SHOTS, finish } = await (unit === "bram" ? import("./bram.js") : import("./kaelen.js"));
 
 const FINE = 2;               // every picture is drawn this many times too large and laid down smaller, for clean edges
 const PEN = 2, GRAIN = 1.3;   // how thick the lines are on the sheet and how coarse its paper is, in pixels
@@ -30,9 +33,13 @@ scene.add(moon, moon.target, lamp, lamp.target, wall);
 const paper = createPaper(renderer);
 paper.sheet.uGrain = { value: GRAIN * FINE };
 await ready;
-const figure = new Figure(await loadWardrobe(() => {}), "kaelen"), f = figure.fighter, cape = f.cloths.find((c) => c.back && c !== f.hair);
-scene.add(figure.group);
-figure.reset(); figure.grow(1);
+const kit = await loadWardrobe(() => {});
+let f, group;
+if (unit === "kaelen") { const figure = new Figure(kit, unit); figure.reset(); figure.grow(1); f = figure.fighter; ({ group } = figure); }
+else { f = new Fighter(kit, unit); finish(f); ({ group } = f); }      // not on the map yet, so he has no build for it
+const cape = f.cloths.find((c) => c.back && c !== f.hair);
+scene.add(group);
+for (const o of Object.values(f.gear ?? {})) o.traverse((c) => { if (c.isMesh) { c.castShadow = c.receiveShadow = c.userData.figure = true; c.layers.enable(INK_LAYER); } });
 await paper.finish({ samples: 4, hairs: 3, taps: 12 });
 
 /* the three plates that close his throat: the dark steel on his chest that reaches no lower than his collarbones */
@@ -73,8 +80,11 @@ function strip(only, keep = () => true, hide) {
      steps     how many frames his hair and cloth get to settle
      only      the bones whose plates and flesh are shown, and keep, which of those
      cape, weapon     whether he has them; capeOnly, sword: that and nothing else
-     power     of the lamp */
-function shot(w, h, left, top, { yaw = 0.5, at, bone, span, pose, steps = 60, only, keep, cape: worn = true, weapon = true, capeOnly, sword, power = 330 }) {
+     gear      only that piece of what he carries, turned so
+     mood      his face
+     power     of the lamp, and from, how far to the side it hangs
+     shade     whether it casts shadows */
+function shot(w, h, left, top, { yaw = 0.5, at, bone, span, pose, steps = 60, only, keep, cape: worn = true, weapon = true, capeOnly, sword, gear, turn, mood = "calm", from = -4.6, shade = true, power = 330 }) {
   renderer.setSize(w, h, false); paper.size(w, h); inkShared.uPx.value = PEN * FINE;
   paper.sheet.uOff.value.set(left, PAGE[1] * FINE - top - h);       // so that the grain runs on from one picture into the next
   const hidden = [], hide = (o) => { if (o.visible) { o.visible = false; hidden.push(o); } }, undo = [];
@@ -86,21 +96,23 @@ function shot(w, h, left, top, { yaw = 0.5, at, bone, span, pose, steps = 60, on
   f.mixer.stopAllAction(); f.now = null; f.idle(0); f.mixer.update(0.4);
   f.settle(); for (let i = 0; i < steps; i++) f.step(1 / 60);
 
+  f.mood(mood);
   if (!worn) hide(cape.mesh);
   if (!weapon) hide(f.weapon);
   if (only) undo.push(...strip(only, keep, hide));
-  if (capeOnly) figure.group.traverse((o) => { if (o.isMesh && o !== cape.mesh) hide(o); });
+  if (capeOnly) group.traverse((o) => { if (o.isMesh && o !== cape.mesh) hide(o); });
   if (sword) {      // on its side, and tipped back a little so that the blade shines
     const copy = f.weapon.clone(), stand = new THREE.Group();
     copy.position.set(0, 0, 0); copy.scale.setScalar(1); copy.rotation.set(0, Math.PI / 2, Math.PI / 2, "ZYX"); copy.visible = true;
     stand.rotation.x = -0.6; stand.add(copy); scene.add(stand);
-    hide(figure.group); undo.push(() => stand.removeFromParent());
+    hide(group); undo.push(() => stand.removeFromParent());
   }
+  if (gear) { const o = f.gear[gear]; o.rotation.set(...turn); scene.add(o); hide(group); undo.push(() => o.removeFromParent()); }
 
   const mid = V(...at), lens = new THREE.PerspectiveCamera(10, w / h, 0.5, 80), dist = span / 2 / Math.tan(lens.fov * Math.PI / 360);
   if (bone) mid.add(f.point(bone));
   lens.position.copy(mid).setZ(mid.z + dist); lens.updateMatrixWorld();
-  lamp.intensity = power; lamp.castShadow = !capeOnly;
+  lamp.position.x = from; lamp.intensity = power; lamp.castShadow = shade && !capeOnly;
   f.hair.draw(span / h);
   paper.render(scene, null, lens, { dist, near: 1, plain: true });
 
@@ -120,5 +132,5 @@ const lay = (x, y, w, h, o) => {
 };
 ink.imageSmoothingQuality = "high";
 for (const [x, y] of [[0, 0], [1, 0], [0, 1], [1, 1]]) lay(x * PAGE[0] / 2, y * PAGE[1] / 2, PAGE[0] / 2, PAGE[1] / 2, { at: [0, 30, 0], span: 2, only: [], weapon: false, steps: 1 });      // bare paper
-for (const s of SHOTS) { lay(...s); await new Promise((r) => setTimeout(r)); }
+for (const s of SHOTS.filter((_, i) => !some || some.includes(i))) { lay(...s); await new Promise((r) => setTimeout(r)); }
 document.title = "ready";
