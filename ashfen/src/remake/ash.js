@@ -1,4 +1,4 @@
-/* how a beaten enemy leaves the board: he falls to ash where he lies, and
+/* how a beaten unit leaves the board: he falls to ash where he lies, and
    the wind takes it.
 
    A front runs over him from the side the wind blows to, ragged, eating

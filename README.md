@@ -78,7 +78,7 @@ beyond it, and chibi units. Whoever attacks walks up to the other. While he
 walks the camera falls to the two of them, the land spreads out to its real size
 and they grow to their real proportions for the blows. Whoever else stands behind
 them is still there, at the back of the picture. Once the camera is back over the map,
-a beaten enemy falls to ash where he lies and is gone.
+whoever was beaten falls to ash where he lies and is gone.
 
 ```sh
 cd ashfen

@@ -676,10 +676,8 @@ export function mountScene({ mount, menuRef, forecastRef, hudRef, g, camRef, set
     });
   }
 
-  const crumbles = (u) => !!look && u.team === "enemy";
   async function die(u) {
-    /* the blow has already felled him. An enemy falls to ash there, one of ours stays where he lies */
-    if (look) return crumbles(u) ? look.crumble(u.view) : sleep(700);
+    if (look) return look.crumble(u.view); // the blow has already felled him, and he falls to ash where he lies
     await tween(420, (k) => {
       u.view.root.position.y = lvlH(u.x, u.y) - k * 0.5;
       u.view.mats.forEach((m) => (m.opacity = 1 - k));
@@ -844,8 +842,8 @@ export function mountScene({ mount, menuRef, forecastRef, hudRef, g, camRef, set
      move event between them, and one cut-in framing the first pair would
      hold through the second pair's exchange off camera.
 
-     In the inked look an enemy's death waits for the camera instead: he lies
-     where he fell until it is back over the map, and falls to ash there.
+     In the inked look a death waits for the camera instead: he lies where he
+     fell until it is back over the map, and falls to ash there.
 
      A staff heal gets the same treatment as a one-event run, so the staff
      beat plays from the cut-in camera like every other weapon. Instant
@@ -958,7 +956,7 @@ export function mountScene({ mount, menuRef, forecastRef, hudRef, g, camRef, set
         let crit = false;
         const after = [];
         for (; i < end; i++) {
-          if (events[i].type === "death" && crumbles(g.units.find((z) => z.id === events[i].unitId))) { after.push(events[i]); continue; }
+          if (look && events[i].type === "death") { after.push(events[i]); continue; }
           crit = crit || (events[i].type === "strike" && events[i].hit && events[i].crit);
           await playEvent(events[i]);
         }

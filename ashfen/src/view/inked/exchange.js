@@ -120,9 +120,9 @@ export function createExchange({ fx, cast, isEnabled, onHit }) {
     hit: onHit,
   };
 
-  /* a beaten enemy turns back into a chibi with the rest of them, and is one by the time he falls to ash */
+  /* whoever has fallen turns back into a chibi with the rest of them, and is one by the time he falls to ash */
   const build = (k) => {
-    for (const v of pair.both) if (!v.fallen || v.team === "enemy") v.grow(k);
+    for (const v of pair.both) v.grow(k);
     for (const v of pair.behind) v.build.to(k);
     for (const v of cast) v.adrift = k > 0 && k < 1 && !pair.both.includes(v);
   };

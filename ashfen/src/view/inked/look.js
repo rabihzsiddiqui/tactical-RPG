@@ -160,7 +160,7 @@ export function createLook({ renderer, scene, isEnabled }) {
       return f;
     },
 
-    /* a beaten enemy falls to ash where he lies, and is gone from the map */
+    /* whoever is beaten falls to ash where he lies, and is gone from the map */
     crumble: (v) => ash.take(v.fighter),
 
     size(w, h) {
@@ -234,10 +234,10 @@ export function createLook({ renderer, scene, isEnabled }) {
       bare(true);
       for (let i = 0; i < 2; i++) paper.render(scene, fx.scene, camera, { dist: 30, near: 1, shut: 1, bars: true });      // it takes two for a smear
       bare(false);
-      const foes = cast.filter((f) => f.team === "enemy").map((f) => f.fighter);
-      ash.show(foes, true);
+      const all = cast.map((f) => f.fighter);
+      ash.show(all, true);
       paper.render(scene, fx.scene, camera, { dist: 30, near: 1 });
-      ash.show(foes, false);
+      ash.show(all, false);
       for (const f of cast) f.detail(false);
       for (const o of hidden) o.visible = false;
     },
