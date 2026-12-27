@@ -11,7 +11,7 @@ import { MIDDLE, MOODS, WOMAN, carve, cast, neck, through } from "./face.js";
 import { Hair, SKULL, cap } from "./hair.js";
 import { stitched, tailor } from "./nessa.js";
 import { crest, gilding, scroll, seeded } from "./ornament.js";
-import { Laid, armOf, bump, drape, ease, fingers, mix, skirt, trunkOf, upright } from "./robes.js";
+import { Petals, armOf, bump, drape, ease, fingers, mix, skirt, trunkOf, upright } from "./robes.js";
 import { Mane } from "./tresses.js";
 
 const { PI, abs, cos, hypot, max, min, pow, sin, sqrt } = Math;
@@ -84,7 +84,7 @@ function locks() {
     for (let i = 0; i < 90 && path.at(-1).y > end; i++) {
       const p = path.at(-1), low = ease(1.76, 1.69, p.y), q = p.clone();
       go.y -= mix(0.05, 0.2, low);
-      go.x += (s * 0 - go.x) * low * 0.3; go.z += -go.z * low * 0.3;
+      go.x += (-go.x) * low * 0.3; go.z += -go.z * low * 0.3;
       q.addScaledVector(go.normalize(), 0.006);
       const k = deep(q, fat); if (k < 1 ? q.y > SKULL.c.y - 0.035 : low < 1) q.sub(SKULL.c).multiplyScalar(k < 1 ? 1 / k : mix(1 / k, 1, low)).add(SKULL.c);
       // down past the cheek it keeps outside of it, and turns in a little at the end
@@ -188,28 +188,6 @@ const BODY = {
 const trunk = trunkOf(BODY);
 /* how far a row of so many petals reaches at each way round, from 0 where two of them meet to 1 at a tip */
 const petal = (th, n, from = 0) => { const k = abs((((th - from) * n / (2 * PI)) % 1 + 1) % 1 * 2 - 1); return pow(1 - k, 0.62); };
-
-/* the petals of her coat. They lie on the robe and go where it goes, and their
-   points lift and stir a little, more so when she moves */
-class Petals extends Laid {
-  constructor({ reach, ...o }) { super({ ...o, u: [0, 1], v: [0, 1], cols: 120, rows: 14 }); this.reach = reach; this.time = 0; this.was = V(0, 0, 0); this.stir = 0; }
-  step(dt) {
-    const at = this.on.centre; this.time += dt;
-    this.stir += (min(1, at.distanceTo(this.was) / max(dt, 1e-3) / 3) - this.stir) * min(1, dt * 5); this.was.copy(at);
-    this.write();
-  }
-  write() {
-    const { cols, rows, off, on } = this, P = this.mesh.geometry.attributes.position, N = this.mesh.geometry.attributes.normal, from = on.mesh.geometry.attributes, a = V(0, 0, 0), b = V(0, 0, 0);
-    for (let r = 0, i = 0; r <= rows; r++) for (let c = 0; c <= cols; c++, i++) {
-      const u = c / cols, t = r / rows, [far, k] = this.reach((u - 0.5) * 2 * PI), v = far * t;
-      this.read(from.position.array, u, v, a); this.read(from.normal.array, u, v, b).normalize();
-      const lift = pow(t, 2.4) * k * (0.022 + 0.05 * this.stir + (0.007 + 0.014 * this.stir) * sin(this.time * (2 + 3 * this.stir) + u * 21));
-      a.addScaledVector(b, off * (0.5 + 0.5 * min(1, t * 6)) + lift);
-      P.setXYZ(i, a.x, a.y, a.z); N.setXYZ(i, b.x, b.y + 0.25 * t * k, b.z);
-    }
-    P.needsUpdate = N.needsUpdate = true;
-  }
-}
 
 export const ilya = {
   skin: 0xd9ae90, skinShade: 0x7a4a50,

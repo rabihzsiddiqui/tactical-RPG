@@ -33,7 +33,7 @@ if it cannot keep up.
 | `nessa.js` | Nessa: her face, scarf, hood and mantle, her tunic and jerkin, bow, quiver and arm guard. She fights in the test battle only |
 | `archery.js` | what makes a bow work: the string that follows the hand, the limbs that bend after it, the arrows, and an archer's poses |
 | `ilya.js` | Ilya: her face, ears and circlet, her coat of petals and the robe under it, and the branch that holds her fire. So far she is on her reference sheet only |
-| `mira.js` | Mira: her face, the scarf and the two veils, robe, satchel and staff. So far she is on her reference sheet only |
+| `mira.js` | Mira: her face, the scarf and the long cloth wound over it, coat, tunic, vials, satchel and staff |
 | `robes.js` | what Ilya and Mira are both dressed with: a long skirt, wide sleeves, a sash's hanging ends, cloth over the shoulders, and what hangs from the head |
 | `tresses.js` | hair down to the waist |
 | `fullplate.js` | Kaelen's harness and circlet, after his character sheet |

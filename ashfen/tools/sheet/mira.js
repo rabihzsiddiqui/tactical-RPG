@@ -11,7 +11,7 @@ const TURNED = 0.5;
 const arms = ([out, up, ahead]) => { const arm = (s) => ({ upper: [0.3, -1, 0.17 * s], fore: [0.16 - 0.09 * s, -1, 0.17 + 0.1 * s], thumb: [out, up, ahead + 0.3 * s * -out] }); return { twist: 0, l: arm(1), r: arm(-1) }; };
 const PALMS_IN = arms([-0.3, 0, 1]), PALMS_BACK = arms([-1, 0, 0.5]);
 const whole = { span: 2.12, at: [0, 0.965, 0], steps: 150, pose: PALMS_IN, weapon: false };
-const head = { bone: "Head", at: [0, -0.03, 0], span: 0.76, weapon: false, pose: PALMS_IN,
+const head = { bone: "Head", at: [0, 0.02, 0], span: 0.72, weapon: false, pose: PALMS_IN,
   only: ["Head", "neck_01", "spine_03", "clavicle_l", "clavicle_r", "upperarm_l", "upperarm_r"], keep: ({ bone, color }) => bone === "Head" || VEILED.includes(color) };
 const SWATCH = 330, GAP = 28, swatch = (i, o) => [50 + i * (SWATCH + GAP), 1430, SWATCH, SWATCH, { pose: PALMS_BACK, weapon: false, ...o }];
 
@@ -26,10 +26,10 @@ export const SHOTS = [
   [2490, 650, 680, 580, { gear: "staff", turn: [0, 0.55, 0.0], at: [0, 0.655, 0], span: 0.42 }],
   [2490, 1250, 680, 520, { gear: "satchel", turn: [0.08, -0.35, 0], at: [0.004, 0.03, 0], span: 0.34 }],
 
-  swatch(0, { at: [0.03, 0.72, 0], span: 0.3 }),                        // the cream of her robe
-  swatch(1, { at: [0.06, 1.35, 0], span: 0.26 }),                       // her veil
-  swatch(2, { at: [-0.1, 0.17, 0], span: 0.34 }),                       // the hem of the robe
-  swatch(3, { gear: "staff", turn: [0, -0.4, 0], at: [0, 0.6, 0], span: 0.12 }),  // the silver of her staff
+  swatch(0, { at: [0.02, 1.13, 0], span: 0.32 }),                       // the vials on their strap, and her sash
+  swatch(1, { at: [0.12, 0.5, 0], span: 0.32 }),                        // the hem of the coat, and of the tunic under it
+  swatch(2, { bone: "Head", at: [0.085, 0.125, 0.105], span: 0.2, yaw: TURNED - 0.75, weapon: false }),      // the pin, and the lavender
+  swatch(3, { bone: "lowerarm_l", at: [0.03, -0.1, 0], span: 0.3, yaw: TURNED - 0.9 }),      // a sleeve, and the linen on her forearm
   swatch(4, { gear: "satchel", turn: [0, 0, 0], at: [0.0, -0.01, 0], span: 0.13 }),  // the leather of her satchel, tooled
   swatch(5, { gear: "staff", turn: [0, 0.55, 0], at: [0, 0.645, 0], span: 0.14 }),       // the stone
 ];

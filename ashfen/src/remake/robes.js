@@ -156,6 +156,30 @@ export class Laid {
   }
 }
 
+/* the skirts of a coat, or its petals. They lie on the skirt under them and go
+   where it goes, and their lower edges lift and stir a little, more so when she
+   moves. reach(th) says how far down it comes at each way round, and how freely it
+   lifts there; u is how much of the way round it goes */
+export class Petals extends Laid {
+  constructor({ reach, u = [0, 1], cols = 120, ...o }) { super({ ...o, u, v: [0, 1], cols, rows: 14 }); this.reach = reach; this.time = 0; this.was = V(0, 0, 0); this.stir = 0; }
+  step(dt) {
+    const at = this.on.centre; this.time += dt;
+    this.stir += (min(1, at.distanceTo(this.was) / max(dt, 1e-3) / 3) - this.stir) * min(1, dt * 5); this.was.copy(at);
+    this.write();
+  }
+  write() {
+    const { cols, rows, off, on, u0, u1 } = this, P = this.mesh.geometry.attributes.position, N = this.mesh.geometry.attributes.normal, from = on.mesh.geometry.attributes;
+    for (let r = 0, i = 0; r <= rows; r++) for (let c = 0; c <= cols; c++, i++) {
+      const u = mix(u0, u1, c / cols), t = r / rows, [far, k] = this.reach((u - 0.5) * 2 * PI), v = far * t;
+      this.read(from.position.array, u, v, a); this.read(from.normal.array, u, v, b).normalize();
+      const lift = pow(t, 2.4) * k * (0.022 + 0.05 * this.stir + (0.007 + 0.014 * this.stir) * sin(this.time * (2 + 3 * this.stir) + u * 21));
+      a.addScaledVector(b, off * (0.5 + 0.5 * min(1, t * 6)) + lift);
+      P.setXYZ(i, a.x, a.y, a.z); N.setXYZ(i, b.x, b.y + 0.25 * t * k, b.z);
+    }
+    P.needsUpdate = N.needsUpdate = true;
+  }
+}
+
 /* what hangs from the head and down over the back: a long veil, or long hair.
    On the map a head is three times too large for the rest of the body, so this
    is cut by two measures, the upper rows by the head and the lower ones by the

@@ -1,125 +1,75 @@
-/* Mira, a healer. She is covered from her brow to the floor: a scarf close
-   round her face, a veil over it that comes down over her shoulders to her
-   elbows, a longer one behind it, pinned under a silver band, and a loose robe.
-   The robe and its sleeves come from robes.js, as Ilya's do. The veil, her
-   satchel and her staff are made here. fighter.js has her in its WARDROBE. */
+/* Mira, a doctor who goes where the fighting is. She is dressed for the road and
+   for her work: a scarf close about her face and wound over that a long ivory
+   cloth, pinned with silver and a sprig of lavender, whose end falls down her
+   back; a saffron coat, split so that she can ride and run, over a tunic, trousers
+   and boots; linen wound round her forearms, and medicines within reach, in vials
+   across her chest and a satchel at her hip. Her staff is made here too. What the
+   coat is cut from is in robes.js. fighter.js has her in its WARDROBE. */
 
 import * as THREE from "three";
 import { cut, sheet } from "./armour.js";
-import { MIDDLE, MOODS, carve, cast, neck, through } from "./face.js";
-import { lift, stitched, tailor, wrap } from "./nessa.js";
+import { MIDDLE, MOODS, WOMAN, carve, cast, neck, through } from "./face.js";
+import { stitched, tailor, wrap } from "./nessa.js";
 import { crest, gilding, scroll, seeded } from "./ornament.js";
-import { Laid, Train, armOf, bell, bump, drape, ease, fingers, mix, skirt, trunkOf, upright } from "./robes.js";
+import { Petals, Train, armOf, bell, bump, drape, ease, fingers, mix, skirt, trunkOf, upright } from "./robes.js";
 
 const { PI, abs, cos, max, min, pow, sin } = Math;
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 
-const CREAM = "#aaa292", IVORY = 0xd6cfc0, BLUE = "#5c7a96", VEIL = "#6f8aa3", THREAD = "#d5dde2", SILVER = 0xccd1d6, LEATHER = 0x5d4227, HIDE = 0x3b291a, WOOD = 0x9a8262, SHOE = 0x4a3a2c, SKIN = "#ba9072";
+const IVORY = "#a49a86", LINEN = 0xa79f8e, MADDER = "#5a2a31", WINE = 0x5a2a31, SAFFRON = "#79573a", UMBER = "#3a1c1e", THREAD = "#dcd3bd", SILVER = 0xb8bec4, LEATHER = 0x5d4227, HIDE = 0x3b291a, WOOD = 0x9a8262, BOOT = 0x40291c, TROUSERS = 0x2a2c3a, SKIN = "#c0926f";
 /* for her sheet, which takes some of her apart: what goes with her head */
-export const VEILED = [IVORY, SILVER, 0xffffff].map((c) => new THREE.Color(c).getHexString());
+export const VEILED = [LINEN, SILVER, WINE, 0xffffff].map((c) => new THREE.Color(c).getHexString());
 
 /* ------------------------------------------------------------------ head */
 
-/* a softer face than Nessa's and a few years older: rounder in the cheek, the
-   brows straighter, and the upper lids a little heavy, for she sleeps too little */
-const shape = {
-  wide: through([[-22, 16], [-16, 23], [-8, 32.5], [4, 44], [15, 53], [28, 61.5], [45, 68.5], [62, 72], [84, 73.5], [104, 72.5], [122, 69.5], [150, 58]]),
-  fore: through([[-24, 80], [-18, 87], [-12, 91], [-4, 93], [8, 94.5], [18, 96.5], [30, 99.5], [42, 99.5], [62, 97], [84, 93], [98, 89], [106, 89.5], [111, 91], [117, 94.5], [123, 96], [130, 94.5], [142, 87.5], [160, 68]]),
-  jawline: through([[-26, 62], [-16, 45], [-4, 28], [10, 12], [28, 2], [50, -6.5], [74, -14], [92, -17.5]]),
-  wings: 11.8, flank: 0.9, bridge: 0.34, parting: through([[0, 28.2], [4, 28.5], [11, 28], [21, 28.3]]), mouth: 22, ridge: [16, 111, 82], hues: ["#1c100a", "#432a17", "#6f4a2a"],
-};
-const lid = through([[19, 95.6], [27, 98.5], [38, 100.4], [51, 99.8], [63, 96.8]]), under = through([[19, 95.0], [29, 92.2], [41, 91.2], [53, 92.3], [63, 96.2]]), lips = [[[0, 32, 99.4], [16.5, 29, 84], 3, 0.6], [[0, 24.8, 98.4], [15, 26.4, 84], 3.6, 0.6]];
+/* older than the others by some years and gentle: the brows straight and dark, the lids a little heavy, for she sleeps too little */
+const shape = { ...WOMAN, jawline: through([[-26, 60], [-16, 45], [-4, 29], [10, 14], [28, 4.5], [50, -3.8], [74, -11.4], [92, -15]]), hues: ["#160c08", "#3e2412", "#7a4c26"], rouge: 0.42, blush: 0.14 };
+const lid = through([[18, 95.8], [26, 101.4], [36, 105], [48, 104.8], [58, 101.6], [65, 97.6]]), under = through([[18, 95], [28, 90.6], [40, 88.4], [52, 89.6], [65, 96]]);
 const moods = {
   calm: {
-    ...MOODS.calm, ...shape, lid, under, iris: 11.4, lips,
-    lash: [[17, 94.6, 0.4], [27, 99, 1.6], [38, 101.2, 2.5], [51, 100.8, 2.7], [61, 98.4, 2.1], [70, 98, 0.2]],
-    low: [[30, 91.4, 0.1], [43, 90.6, 0.5], [54, 91.9, 0.8], [63, 95.6, 0.5]],
-    crease: [[24, 103.2, 0.2], [40, 106, 0.7], [62, 103.6, 0.2]],
-    brow: [[13, 109.8, 0.2], [15.5, 110.4, 1.3], [28, 112.8, 2.1], [43, 113.8, 1.9], [57, 112.6, 1.1], [68, 109.6, 0.2]],
+    ...MOODS.calm, ...shape, lid, under, iris: 13.6, spark: 100.6,
+    lash: [[15, 94.2, 0.4], [25, 101.8, 2], [36, 106, 3.1], [48, 105.8, 3.4], [59, 102.8, 2.9], [66, 99.6, 1.9], [74, 100, 0.2]],
+    low: [[32, 88.2, 0.1], [45, 87.8, 0.6], [55, 89.7, 1], [66, 95.6, 0.7]],
+    crease: [[24, 108.4, 0.2], [40, 111.2, 0.7], [63, 107, 0.2]],
+    brow: [[13, 116.2, 0.2], [16, 116.8, 1.3], [28, 119.2, 1.9], [43, 120.4, 1.7], [57, 119, 1], [69, 115.2, 0.2]],
   },
   lowered: {
-    ...MOODS.lowered, ...shape, lid, under, lips,
-    brow: [[13, 107, 0.2], [15.5, 107.8, 1.3], [28, 110.8, 2.1], [43, 112.4, 1.9], [57, 112, 1.1], [68, 109.6, 0.2]],
+    ...MOODS.lowered, ...shape, lid, under,
+    lash: [[17, 95.4, 0.3], [27, 92.6, 1.6], [38, 91, 2.4], [51, 91.4, 2.8], [62, 94.2, 2.2], [73, 96, 0.2]],
+    crease: [[22, 101, 0.2], [34, 102.2, 0.5], [48, 102.4, 0.6], [64, 100.2, 0.2]],
+    brow: [[12.5, 112.6, 0.2], [15.5, 113.4, 1.5], [28, 116, 2.2], [43, 117.4, 2], [57, 116.4, 1.2], [69, 113, 0.2]],
   },
   /* someone is hurt: the brows go up in the middle and draw together, the eyes are wide, and her jaw is set */
   fierce: {
-    ...MOODS.fierce, ...shape, ridge: [15, 109, 84], jaw: 2, iris: 10.4, spark: 98,
-    lid: through([[19, 96.2], [27, 101], [38, 103.8], [51, 102.8], [63, 98.2]]), under: through([[19, 94.6], [29, 91.4], [41, 90.2], [53, 91.6], [63, 96.2]]),
-    lash: [[16, 94.6, 0.4], [27, 101.6, 1.6], [38, 104.6, 2.5], [51, 103.8, 2.7], [61, 100.4, 2.2], [71, 100.2, 0.2]],
-    low: [[26, 91.8, 0.2], [41, 89.8, 0.7], [53, 91.2, 1.0], [63, 95.8, 0.5]],
-    brow: [[10, 112.8, 0.2], [12.5, 113, 1.8], [20, 112.8, 2.4], [31, 113.4, 2.3], [44, 115.4, 2], [57, 115.4, 1.2], [69, 113, 0.2]],
-    lips: [[[0, 32.6, 99.4], [16, 27.4, 83.5], 2.9, 0.7], [[0, 22.4, 97.4], [14.5, 24, 83], 3.4, 0.7]],
-    gape: [through([[0, 30], [6, 30.4], [12, 29], [18, 26.6], [23, 25.4]]), through([[0, 25.2], [7, 25], [13, 25.2], [18, 25.6], [23, 25.3]])],
+    ...MOODS.fierce, ...shape, ridge: [16, 111, 81], jaw: 2, iris: 11.6, spark: 100,
+    lid: through([[18, 96], [26, 102], [36, 105.8], [48, 105.6], [58, 102], [65, 98]]), under: through([[18, 94.6], [28, 90.4], [40, 88.4], [52, 89.8], [65, 96]]),
+    lash: [[15, 94.2, 0.4], [25, 102.2, 2], [36, 106.8, 3.1], [48, 106.8, 3.4], [59, 103.4, 2.9], [66, 100.4, 1.9], [75, 101.6, 0.2]],
+    low: [[28, 90.2, 0.2], [41, 88, 0.8], [54, 89.7, 1.1], [66, 95.6, 0.7]],
+    brow: [[11, 119.6, 0.2], [14, 119.8, 1.4], [22, 119.4, 2], [32, 119.8, 1.9], [44, 121, 1.7], [57, 120, 1], [69, 116.4, 0.2]],
+    lips: [[[0, 32.6, 97.4], [12, 28.4, 86], 3.1, 0.7], [[0, 21.6, 95.6], [11, 24.8, 86], 3.7, 0.7]],
+    gape: [through([[0, 30.2], [5, 30.4], [10, 28.8], [14, 26.8], [22, 26]]), through([[0, 23.6], [5, 23.8], [10, 25], [14, 26.2], [22, 25.9]])],
   },
 };
 
-/* ------------------------------------------------------------------ veil */
+/* ------------------------------------------------------------- headdress */
 
-/* how far off her head the veil lies in each direction: there is hair under
-   it, gathered behind, though none of it is ever seen */
-const full = (d) => 6.5 + 15 * ease(-0.05, -0.95, d.z) * ease(-0.75, 0.1, d.y) + 5 * ease(0.2, 0.9, d.y);
-const M = MIDDLE.map((k) => k / 1000);
-const over = (at, d, off = 0) => { const p = cast(d.x, d.y, d.z, moods.calm), l = Math.hypot(...p.map((k, i) => k - MIDDLE[i])) + full(d) + off; return V(M[0] + d.x * l / 1000 + at.x, M[1] + d.y * l / 1000 + at.y, M[2] + d.z * l / 1000 + at.z); };
+/* a point so many millimetres off her head, in the direction d from the middle of it. Her hair
+   is long and tied up high at the back under what she wears, though none of it is ever seen */
+const KNOT = V(0, 0.46, -0.89);
+const full = (d) => 4 + 3 * ease(0.2, 0.9, d.y) + 36 * pow(max(0, d.dot(KNOT)), 2.6) + 6 * ease(-0.05, -0.95, d.z) * ease(-0.75, 0.1, d.y);
+const over = (at, d, off = 0) => { const p = cast(d.x, d.y, d.z, moods.calm), l = Math.hypot(...p.map((k, i) => k - MIDDLE[i])) + full(d) + off; return V(...["x", "y", "z"].map((k, i) => (MIDDLE[i] + d[k] * l) / 1000)).add(at); };
+const toward = (th, e) => V(sin(th) * cos(e), sin(e), cos(th) * cos(e));
 
-/* the edge of the veil round her face, a finger outside that of the scarf: how
-   far off straight ahead it is, for each way round it. 0 is at the top */
-const edge = through([[0, 1.02], [0.5, 1.12], [1.0, 1.3], [1.5, 1.45], [2.0, 1.48], [2.5, 1.36], [2.85, 1.2], [PI, 1.14]]);
-/* the ways from her face to her neck that the cloth takes over her head. Seen
-   on a map of the head with her neck at the rim of the world, they are straight
-   lines out from the middle of her face */
-const LOW = -0.25, START = cos(LOW) / (1 + sin(LOW));
-const course = (th) => {
-  const x = sin(th), z = cos(th), to = (r) => { const X = x * r, Z = START + z * r, q = X * X + Z * Z; return V(2 * X, 1 - q, 2 * Z).divideScalar(1 + q); };
-  let r = 0.02; while (r < 9) { const d = to(r); if (Math.acos(max(-1, min(1, d.z))) > edge(abs(Math.atan2(d.x, d.y)))) break; r += 0.004; }
-  return { from: r, to };
+/* the long cloth, wound about her head from the brow to the knot of hair behind.
+   Each turn goes up on one side and down on the other, so that they cross over her
+   brow. [how high it lies in front, and behind, how far it tips to her left, how
+   broad it is, how far out] */
+const TURNS = [[1.02, -0.02, -0.17, 0.36, 2], [1.06, 0.2, 0.19, 0.38, 6], [1.27, 0.44, -0.12, 0.44, 5], [1.42, 0.76, 0.12, 0.56, 4]];
+const turnOf = (at, [front, back, tip, broad, off]) => (u, v) => {
+  const th = (u - 0.5) * 2 * PI + PI, c = cos(th), e = mix(back, front, (1 + c) / 2) + tip * sin(th) + (0.5 - v) * broad * mix(1.25, 1, (1 + c) / 2), roll = sin(PI * min(1, max(0, v)));
+  // gathered as it goes round, in folds that run with it
+  return over(at, toward(th, e), off + 10 * pow(max(0, roll), 0.6) + 0.4 * sin(v * 15 + 0.7 * sin(th * 2 + off)) * roll);
 };
-/* the whole of it, sewn up behind: th round from the front to her left, v from
-   her face to the hem. Over her head it is as her head is, then it falls clear of
-   her neck to her shoulders, and from there on it is a drape */
-const HEAD = 0.42, DOWN = 0.64, ON = 0.45, LONG = (th) => mix(0.95, 1.02, (1 + cos(th)) / 2) - 0.15 * sin(th) ** 2;      // shorter at the sides, clear of her elbows
-function veil(at, joint) {
-  const hung = drape({ joint, side: 0.302, front: 0.208, back: 0.178, deep: 0.292, high: 1.572, folds: 1.15 }), down = lift(joint), N = 73, lines = [];
-  const mean = V(0, 0, 0), bez = new THREE.CubicBezierCurve3();
-  for (let i = 0; i < N; i++) {
-    const th = i / (N - 1) * 2 * PI - PI, c = course(th), pts = [];
-    // it leaves her head where that begins to go in again below
-    let r = c.from, was = 0; const axis = at.z - 0.012;
-    const reach = (p) => p.x * sin(th) + (p.z - axis) * cos(th);
-    for (;;) { const p = over(at, c.to(r)), k = reach(p); pts.push(p); if ((p.y < at.y + 0.05 && k < was) || pts.length > 400) break; was = k; r *= 1.03; }
-    if (pts.length < 3) pts.push(over(at, c.to(r * 1.02)), over(at, c.to(r * 1.04)));
-    const line = new THREE.CatmullRomCurve3(pts), D = pts.at(-1), t = line.getTangent(1), A = hung.hung(th, ON), B = hung.hung(th, ON + 0.03).sub(A).normalize(), L = D.distanceTo(A);
-    bez.v0.copy(D); bez.v1.copy(D).addScaledVector(t, L * 0.42); bez.v2.copy(A).addScaledVector(B, -L * 0.36); bez.v3.copy(A);
-    lines.push(Array.from({ length: 41 }, (_, k) => { const v = k / 40; return v <= HEAD ? line.getPointAt(v / HEAD) : v <= DOWN ? bez.getPoint((v - HEAD) / (DOWN - HEAD)) : hung.hung(th, mix(ON, LONG(th), (v - DOWN) / (1 - DOWN))); }));
-  }
-  // drawn smooth, along and across, where one part of it goes over into the next
-  for (let pass = 0; pass < 10; pass++) for (let i = 0; i < N; i++) for (let k = 1; k < 40; k++) {
-    const l = lines[(i + N - 2) % (N - 1)][k], q = lines[(i + 1) % (N - 1)][k], v = k / 40, w = 0.6 * bump(v - (HEAD + DOWN) / 2, 0.13);
-    mean.copy(l).add(q).add(lines[i][k - 1]).add(lines[i][k + 1]).multiplyScalar(0.25); lines[i][k].lerp(mean, w);
-  }
-  const a = V(0, 0, 0), b = V(0, 0, 0);
-  const lie = (th, v) => {
-    const x = min(N - 1.001, max(0, (th + PI) / (2 * PI) * (N - 1))), y = min(39.999, max(0, v * 40)), i = Math.floor(x), k = Math.floor(y), s = x - i, t = y - k;
-    return a.copy(lines[i][k]).lerp(lines[i + 1][k], s).lerp(b.copy(lines[i][k + 1]).lerp(lines[i + 1][k + 1], s), t).clone();
-  };
-  /* folds: they set out from under her chin and from her temples, run down, and open */
-  const fold = (th, v) => {
-    const k = ease(HEAD * 0.75, DOWN, v) * ease(1.05, DOWN + 0.05, v) + 0.25 * ease(0.1, 0.35, v) * abs(sin(th)), g = abs(th);
-    return k * (0.0062 * sin(th * 9 + 1.2 * sin(v * 5 + 1)) + 0.0035 * sin(th * 15 + 0.8)) + 0.008 * bump(g - 0.55 - 0.5 * (v - DOWN), 0.13) * ease(HEAD * 0.6, HEAD * 1.1, v) * ease(1, 0.6, v);
-  };
-  const on = (th, v, off = 0) => {
-    const h = 0.012, p = lie(th, v), n = lie(th + h, v).sub(lie(th - h, v)).cross(lie(th, min(1, v + h)).sub(lie(th, max(0, v - h)))).normalize();
-    return p.addScaledVector(n, -(fold(th, v) + off));
-  };
-  const arm = (th, v) => (v < DOWN ? 0 : hung.by(th, mix(ON, LONG(th), (v - DOWN) / (1 - DOWN)))[0][1]) , soft = (th, v) => arm(th, DOWN + 0.002) * ease(HEAD, DOWN, v);
-  const share = (th, v) => {
-    const head = 1 - ease(HEAD - 0.02, DOWN - 0.03, v), S = sin(th) > 0 ? "l" : "r", k = v < DOWN ? soft(th, v) : arm(th, v), cl = v < DOWN ? hung.by(th, ON)[1][1] * ease(HEAD, DOWN, v) : hung.by(th, mix(ON, LONG(th), (v - DOWN) / (1 - DOWN)))[1][1], nk = (1 - head) * (1 - ease(HEAD + 0.05, DOWN, v)) * 0.8;
-    const rest = max(0, 1 - head - nk);
-    return [["Head", head], ["neck_01", nk], [`upperarm_${S}`, k * rest], [`clavicle_${S}`, cl * rest], ...upright(lie(th, v).y).map(([n, w]) => [n, w * max(0, 1 - k - cl) * rest])];
-  };
-  return {
-    on: (th, v, off) => down(on(th, v, off), share(th, v)[2][1]), hung: on, by: share,
-  };
-}
 
 /* ------------------------------------------------------------------ gear */
 
@@ -189,115 +139,155 @@ function satchel(m) {
   return g;
 }
 
-/* -------------------------------------------------------------- dressing */
+/* ------------------------------------------------------------- dressing */
+
+/* a small bottle, stoppered, hanging from its neck at the origin */
+function vial(m, filled, long = 0.062) {
+  const g = new THREE.Group(), r = 0.0135;
+  g.add(lathe([[0.0001, -long], [r * 0.8, -long], [r, -long + 0.004], [r, -0.022], [r * 0.52, -0.012], [r * 0.52, -0.002]], filled, 14), lathe([[r * 0.66, -0.004], [r * 0.66, 0.005], [0.0001, 0.006]], m.cork, 10));
+  g.add(lathe([[r + 0.0005, -0.026], [r + 0.0026, -0.0245], [r + 0.0026, -0.0215], [r * 0.8, -0.019]], m.silver, 14));
+  return g;
+}
 
 const BODY = {
-  wide: through([[0.88, 0.21], [0.96, 0.19], [1.04, 0.158], [1.12, 0.14], [1.2, 0.147], [1.3, 0.16], [1.38, 0.162], [1.46, 0.15], [1.53, 0.1], [1.57, 0.074]]),
-  front: through([[0.88, 0.17], [0.96, 0.15], [1.04, 0.13], [1.12, 0.126], [1.2, 0.136], [1.3, 0.144], [1.38, 0.136], [1.46, 0.11], [1.53, 0.078], [1.57, 0.066]]),
-  back: through([[0.88, 0.164], [0.96, 0.15], [1.04, 0.126], [1.12, 0.114], [1.2, 0.12], [1.3, 0.13], [1.4, 0.134], [1.46, 0.128], [1.53, 0.092], [1.57, 0.074]]),
+  wide: through([[0.88, 0.192], [0.96, 0.172], [1.04, 0.13], [1.12, 0.108], [1.2, 0.117], [1.3, 0.136], [1.38, 0.142], [1.46, 0.134], [1.53, 0.09], [1.57, 0.066]]),
+  front: through([[0.88, 0.16], [0.96, 0.142], [1.04, 0.12], [1.12, 0.114], [1.2, 0.125], [1.3, 0.138], [1.38, 0.13], [1.46, 0.105], [1.53, 0.076], [1.57, 0.064]]),
+  back: through([[0.88, 0.158], [0.96, 0.144], [1.04, 0.118], [1.12, 0.106], [1.2, 0.114], [1.3, 0.127], [1.4, 0.132], [1.46, 0.126], [1.53, 0.09], [1.57, 0.072]]),
   z: through([[0.88, -0.036], [0.98, -0.03], [1.08, -0.01], [1.2, 0.002], [1.34, -0.006], [1.46, -0.03], [1.57, -0.038]]),
 };
 const trunk = trunkOf(BODY);
 
 export const mira = {
-  skin: 0xb08361, skinShade: 0x6b3f48,
-  dye: { cloth: 0xaaa292, leather: SHOE, metal: 0x8a8a80 },
-  build: [0.86, 1.03, 0.9], head: 0.78,
-  thick: { hand: 0.86, neck: 0.78 },
+  skin: 0xb58863, skinShade: 0x6b3f48,
+  dye: { cloth: 0x79573a, leather: BOOT, metal: 0x8a8a80 },
+  build: [0.86, 1.03, 0.9], head: 0.81,
+  thick: { hand: 0.82, neck: 0.8, upperarm: 0.94, lowerarm: 0.94, calf: 0.9 },
   // the staff upright beside her
   stance: { from: "Idle_Loop", turn: -0.5, arm: {} },
   brace: { arm: {} },
   chin: -0.05,
   dress(f, { ink, legs, parts, bones }) {
-    for (const s of ["l", "r"]) bones[`upperarm_${s}`].position.multiplyScalar(0.87);
+    for (const s of ["l", "r"]) bones[`upperarm_${s}`].position.multiplyScalar(0.77);
     f.rig.updateMatrixWorld(true);
-    for (const [n, o] of Object.entries(parts)) o.visible = /_Arms_2$|_Boots$|_Legs$/.test(n);
-
     f.grip = fingers(bones, "l", [0.3, 0.42, 0.3], [0, 0.15, 0.15]);      // the one that holds nothing
 
-    const { at, wear, hem } = tailor(f, bones), cloth = (o) => ink({ kind: "cloth", ...o });
+    const { at, wear, cord, hem } = tailor(f, bones), cloth = (o) => ink({ kind: "cloth", ...o });
     const m = {
-      cream: cloth({ color: CREAM }), ivory: cloth({ color: IVORY }), blue: cloth({ color: BLUE }), veil: cloth({ color: VEIL }), shoe: cloth({ color: SHOE }), dark: cloth({ color: 0x2a2620 }), thread: cloth({ color: THREAD }),
-      silver: ink({ kind: "metal", lit: true, color: SILVER }), hide: cloth({ color: HIDE }),
+      ivory: cloth({ color: IVORY }), linen: cloth({ color: LINEN }), wine: cloth({ color: WINE }), saffron: cloth({ color: SAFFRON }), umber: cloth({ color: UMBER }), thread: cloth({ color: THREAD }), boot: cloth({ color: BOOT }),
+      silver: ink({ kind: "metal", lit: true, color: SILVER }), hide: cloth({ color: HIDE }), cork: cloth({ color: 0x8a6a45 }),
     };
-    // her hands are bare; the glove that goes with them is only their palms and backs, so it is given her skin
-    const bare = ink({ kind: "skin", color: 0xb08361, shade: 0x6b3f48 });
-    for (const [n, o] of Object.entries(parts)) if (/_Arms/.test(n)) { const wrist = abs(at("hand_l").x) - 0.02; if (/_Arms_1$/.test(n)) cut(o, (p) => abs(p.x) > wrist); o.visible = /_Arms_[12]$/.test(n); o.material = bare; } else if (/_Boots$/.test(n)) o.material = m.shoe;
-    // the robe hangs close to her shins, so what is in it is made thinner
-    cut(legs, (p) => p.y < 0.4); legs.material = m.dark;
-    for (const o of [legs, ...Object.entries(parts).filter(([n]) => /_Boots$/.test(n)).map(([, o]) => o)]) {
-      const P = o.geometry.attributes.position, knee = at("calf_l"), ankle = at("foot_l");
-      for (let i = 0; i < P.count; i++) { const y = P.getY(i), k = 0.42 * ease(0.13, 0.3, y), t = ease(ankle.y, knee.y, y); P.setX(i, mix(P.getX(i), Math.sign(P.getX(i)) * mix(ankle.x, knee.x, t), k)); P.setZ(i, mix(P.getZ(i), mix(ankle.z, knee.z, t), k)); }
-    }
+    const bare = ink({ kind: "skin", color: 0xb58863, shade: 0x6b3f48 }), wrist = abs(at("hand_l").x) - 0.02;
+    for (const [n, o] of Object.entries(parts)) { o.visible = /_Arms_[12]$|_Boots$|_Legs$/.test(n); if (/_Arms/.test(n)) { if (/_Arms_1$/.test(n)) cut(o, (p) => abs(p.x) > wrist); o.material = bare; } else if (/_Boots$/.test(n)) o.material = m.boot; }
+    cut(legs, (p) => p.y < 0.6); legs.material = cloth({ color: TROUSERS, normalMap: legs.material.normalMap, normalScale: 1.1 });
 
-    /* her head, and the scarf close about it */
+    /* her head, the scarf close about it, and the long cloth over that */
     const head = at("Head"), pale = (o) => ink({ kind: "skin", drawn: true, facing: f.facing, ...o });
-    const { head: skull } = carve({ at: head, skin: SKIN, ink: "#24140d", moods, make: (map, crease) => pale({ map, crease }) });
+    const { head: skull } = carve({ at: head, skin: SKIN, ink: "#1c100c", moods, make: (map, crease) => pale({ map, crease }) });
     for (const ear of skull.children.filter((o) => o.userData.light)) ear.removeFromParent();
     f.bolt("Head", skull);
-    const put = (g) => { const o = f.bolt("Head", new THREE.Mesh(g, m.ivory)); o.userData.light = true; return o; }, scarf = wrap(head, 2.6, moods.calm);
-    put(sheet((u, v) => scarf(u, v * 0.2), 72, 6, 0.0002));
-    put(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(Array.from({ length: 48 }, (_, i) => scarf(i / 48, 0)), true), 120, 0.0022, 7, true));
-    f.rig.add(neck({ bones: [bones.neck_01, bones.Head], foot: at("neck_01"), at: head, make: () => m.veil, skin: SKIN }));
-
-    /* the veil. Its seam is behind, under the longer one */
-    const cover = veil(head, at("upperarm_l")), th = (u) => (u - 0.5) * 2 * PI, on = (u, v) => cover.on(th(u), v), by = (u, v) => cover.by(th(u), v);
-    wear(on, by, cloth({ map: stitched({ field: VEIL, dark: BLUE, thread: THREAD, w: 2048, h: 1024, deep: 104, n: 16, climb: 0, seed: 3 }) }), { nu: 144, nv: 66, thick: 0.0024, round: true });
-    hem(on, by, 0, 0.0028, m.veil, { n: 70, round: true });
-    hem(on, by, 1, 0.0042, m.thread, { n: 220, round: true });
-
-    /* the band, and the train that hangs from under it */
-    const about = (t, off = 0) => { const e = mix(1.03, 0.52, (1 - cos(t)) / 2); return over(head, V(sin(t) * cos(e), sin(e), cos(t) * cos(e)), off); };
-    const flat = (u, v) => { const t = (u - 0.5) * 2 * PI, a = about(t, 4.4), b = about(t, 6); a.y += mix(0.0105, -0.0105, v); a.x = mix(a.x, b.x, sin(v * PI)); a.z = mix(a.z, b.z, sin(v * PI)); return a; };
-    f.bolt("Head", new THREE.Mesh(sheet((u, v) => flat(u, 1 - v), 96, 6, 0.003), m.silver));
-    const cols = 17, rows = 19, SIDE = 1.75, rest = Array.from({ length: rows }, (_, r) => Array.from({ length: cols }, (_, c) => {
-      const w = c / (cols - 1) * 2 - 1, p = about(PI + w * SIDE, 3), t = r / (rows - 1);
-      return V(p.x * (1 + 0.62 * ease(0, 0.6, t) + 0.75 * t), mix(p.y, 0.5 + 0.1 * abs(w) ** 3, t), p.z - 0.05 * ease(0, 0.3, t) - 0.1 * t);
-    }));
-    const train = new Train({
-      size: () => f.head / mira.head, rest, bones: Array(cols).fill(bones.Head), skull: [[bones.neck_01, bones.Head, 0.1, 1.15]],
-      back: [["pelvis", 0.255], ["spine_01", 0.235], ["spine_02", 0.23], ["spine_03", 0.22], ["neck_01", 0.17], ["Head", 0.11]].map(([n, k]) => [bones[n], k]), quick: true, wind: 0.8, scale: 1.0,
-      material: cloth({ map: stitched({ field: VEIL, dark: BLUE, thread: THREAD, w: 1024, h: 1200, deep: 110, sides: 40, n: 8, seed: 8 }), lining: 0x4c627a }),
-    });
-    train.clear = train.flare = 0.1;
-    f.cloths.push(f.cape = train);
-
-    /* the robe */
-    const round = (u) => (u - 0.5) * 2 * PI, chest = (u, v) => trunk(round(u), mix(1.505, 1.03, v)), spine = (u, v) => upright(mix(1.505, 1.03, v));
-    wear(chest, spine, m.cream, { nu: 64, nv: 34, thick: 0.002, round: true });
-    const thickness = through([[-0.06, 0.05], [0, 0.055], [0.1, 0.055], [0.2, 0.053], [0.27, 0.055], [0.34, 0.046], [0.44, 0.036], [0.5, 0.033]]);
-    for (const s of [1, -1]) {
-      const S = s > 0 ? "l" : "r", J = at(`upperarm_${S}`), E = at(`lowerarm_${S}`), W = at(`hand_${S}`), arm = armOf({ s, J, E, W, r: thickness, end: 0.004 });
-      // close-fitting blue down to her wrists, and over that the cream, as far as the elbow
-      wear(arm.on, arm.by, m.blue, { nu: 28, nv: 54, thick: 0.002, round: true });
-      const upper = armOf({ s, J, E, W, r: (t) => thickness(t) + 0.004, end: abs(W.x - E.x) - 0.02 });
-      wear(upper.on, upper.by, m.cream, { nu: 28, nv: 30, thick: 0.002, round: true });
-      const cuff = (u, v) => { const a = s * u * 2 * PI, r = 0.0355 + 0.002 * v; return V(W.x - s * mix(0.04, -0.006, v), W.y + cos(a) * r, W.z + sin(a) * r); }, its = () => [[`lowerarm_${S}`, 1]];
-      wear(cuff, its, m.blue, { nu: 28, nv: 4, round: true });
-      for (const v of [0, 1]) hem(cuff, its, v, 0.0026, m.thread, { n: 24, round: true });
-      f.cloths.push(bell({ bones, s, E, W, long: 0.262, drop: 0.2, wide: 0.142, r: 0.064, material: cloth({ map: stitched({ field: CREAM, dark: BLUE, thread: THREAD, w: 1024, h: 512, deep: 112, n: 7, climb: 0, seed: 6 + s }), lining: 0x5b6d7e }) }));
+    const put = (g, mat) => { const o = f.bolt("Head", new THREE.Mesh(g, mat)); o.userData.light = true; return o; }, scarf = wrap(head, 3, moods.calm);
+    put(sheet(scarf, 72, 26, 0.0002), m.wine);
+    put(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(Array.from({ length: 48 }, (_, i) => scarf(i / 48, 0)), true), 120, 0.0024, 7, true), m.wine);
+    // what is behind her ears, down to the nape
+    put(sheet((u, v) => over(head, toward(PI + (u - 0.5) * 3.7, mix(0.9, -0.75, v)), 1), 40, 24, 0.0002), m.wine);
+    f.rig.add(neck({ bones: [bones.neck_01, bones.Head], foot: at("neck_01"), at: head, make: () => m.wine, skin: SKIN }));
+    f.bolt("Head", new THREE.Mesh(sheet((u, v) => over(head, toward((u - 0.5) * 2 * PI + PI, mix(1.5707, 0.75, 1 - v)), 6), 48, 14, 0.0002), m.linen));
+    for (const t of TURNS) f.bolt("Head", new THREE.Mesh(sheet(((g) => (u, v) => g(u, 1 - v))(turnOf(head, t)), 96, 18, 0.0002), m.linen));
+    // what holds it: a silver tulip with a blue stone over her left temple, lavender behind that, and a string of small leaves across her brow
+    const herbs = { stem: cloth({ color: 0x4a5a38 }), bloom: ink({ kind: "hair", loose: true, color: 0x6f6296, shade: 0x37305c }) }, stone = ink({ kind: "metal", lit: true, color: 0x4a93bd, emissive: 0x0a2438 });
+    const PIN = [0.9, 0.7];
+    {
+      const pin = new THREE.Group(), p = over(head, toward(...PIN), 15), petal = (long, wide) => new THREE.Mesh(sheet((u, v) => { const s = u * 2 - 1, half = wide * pow(sin(PI * min(0.999, pow(v, 0.75) * 0.96 + 0.03)), 0.9) + 0.0004; return V(s * half, v * long, 0.003 + long * 0.16 * v * v); }, 6, 12, 0.002), m.silver);
+      for (const [r, l] of [[0, 0.038], [0.66, 0.033], [-0.66, 0.033], [2.3, 0.02], [-2.3, 0.02]]) { const o = petal(l, 0.0095); o.rotation.z = r; pin.add(o); }
+      const gem = new THREE.Mesh(new THREE.SphereGeometry(0.0092, 14, 10), stone); gem.position.z = 0.007; pin.add(gem);
+      const rnd = seeded(5);
+      for (const [r, long] of [[-0.95, 0.1], [-1.22, 0.125], [-1.5, 0.11]]) {      // it lies along the cloth and follows it round
+        const sprig = new THREE.Group(), z = (t) => 0.003 - pow(long * t, 2) / 0.23; sprig.add(tube([0, 0.33, 0.66, 1].map((t) => V(0, long * t, z(t))), 0.0018, herbs.stem, { n: 14, sides: 5 }));
+        for (let i = 0; i < 22; i++) { const t = 0.36 + i / 22 * 0.68, a = i * 2.4, b = new THREE.Mesh(new THREE.SphereGeometry(1, 6, 5), herbs.bloom); b.scale.set(0.0046, 0.0066, 0.0046).multiplyScalar(1.2 - t * 0.35 + rnd() * 0.2); b.position.set(cos(a) * 0.006, long * t, z(t) + sin(a) * 0.005 + 0.002); sprig.add(b); }
+        sprig.rotation.z = r; pin.add(sprig);
+      }
+      pin.rotation.set(-0.42, PIN[0], 0.35, "YXZ"); f.bolt("Head", pin, p.x, p.y, p.z);
+      const line = (t) => { const th = mix(PIN[0], -1.25, t); return over(head, toward(th, mix(PIN[1], 0.56, t) + 0.3 * sin(PI * t) - 0.035 * abs(sin(PI * t * 4))), 13.5); }, pts = Array.from({ length: 61 }, (_, i) => line(i / 60));
+      f.bolt("Head", tube(pts, 0.0019, m.silver, { n: 120, sides: 6 }));
+      for (let i = 1; i < 8; i++) { const t = i / 8, q = line(t), o = petal(i % 2 ? 0.0165 : 0.0125, 0.0052); o.rotation.set(-0.16, mix(PIN[0], -1.25, t), PI, "YXZ"); f.bolt("Head", o, q.x, q.y + 0.001, q.z); }
     }
-    const robe = skirt({ bones, trunk, wide: 0.315, deep: 0.3, scale: 1.025, pleats: [10, 0.02], material: cloth({ map: stitched({ field: CREAM, dark: BLUE, thread: THREAD, w: 2048, h: 1100, deep: 190, n: 12, seed: 5 }), lining: 0x5a5346 }) });
-    f.cloths.push(robe);
+    const tail = (o) => {
+      const { from, to, cols, foot, spread, w, ...rest } = o, rows = 17, pins = Array.from({ length: cols }, (_, c) => over(head, toward(mix(from, to, c / (cols - 1)), 0.2), 9));
+      return new Train({ size: () => f.head / mira.head, bones: Array(cols).fill(bones.Head), quick: true, scale: 1,
+        rest: Array.from({ length: rows }, (_, r) => pins.map((p, c) => { const t = r / (rows - 1), k = c / (cols - 1) * 2 - 1; return V(p.x + spread(t, k), mix(p.y, foot + w * k, t), p.z - 0.07 * ease(0, 0.3, t) - 0.06 * t); })), ...rest });
+    };
+    const fall = cloth({ map: stitched({ field: IVORY, dark: MADDER, thread: THREAD, w: 512, h: 1200, deep: 150, sides: 26, n: 4, climb: 0, seed: 8 }), lining: 0x6f6758 });
+    const spine = (gaps) => ["pelvis", "spine_01", "spine_02", "spine_03", "neck_01", "Head"].map((n, i) => [bones[n], gaps[i]]);
+    const long = tail({ from: PI - 0.5, to: PI + 0.5, cols: 9, foot: 0.74, w: 0.07, spread: (t, k) => -k * (0.06 * t - 0.02 * bump(t - 0.12, 0.1)), skull: [[bones.neck_01, bones.Head, 0.1, 1.15]], back: spine([0.24, 0.215, 0.205, 0.205, 0.14, 0.118]), wind: 0.9, material: fall });
+    long.clear = long.flare = 0.12;
+    f.cloths.push(f.cape = long);
 
-    /* the sash, knotted at her right hip */
-    const wound = (u, v) => { const t = round(u) + PI, y = mix(1.118, 1.036, v) - 0.01 * sin(t + 2.4); return trunk(t, y, 0.013 + 0.004 * sin(v * PI * 3 + 0.4 * sin(t * 3))); };
-    wear(wound, (u, v) => upright(wound(u, v).y), m.blue, { nu: 64, nv: 14, thick: 0.002, round: true });
-    const knot = new THREE.Mesh(new THREE.SphereGeometry(0.024, 18, 12), m.blue), k = trunk(-0.5, 1.07, 0.024); knot.scale.set(1, 1.15, 0.62); knot.rotation.y = -0.5; f.bolt("pelvis", knot, k.x, k.y, k.z);
-    const ends = cloth({ map: stitched({ field: BLUE, dark: "#4a6680", thread: THREAD, w: 128, h: 512, deep: 90, n: 1, climb: 0, seed: 4 }), lining: 0x3f566c });
-    for (const [u, w, foot] of [[0.396, 0.029, 0.46], [0.365, 0.025, 0.36]]) f.cloths.push(new Laid({ on: robe, u: [u, u + w], v: [0.0, foot], material: ends }));
+    /* the scarf's lower edge lies over her shoulders */
+    const round = (u) => (u - 0.5) * 2 * PI, hung = drape({ joint: at("upperarm_l"), side: 0.226, front: 0.168, back: 0.162, deep: 0.2, folds: 1.1 }), low = (th) => 0.53 + 0.32 * pow(max(0, cos(th - 0.5)), 3) + 0.03 * sin(th * 2 + 1), shawl = (u, v) => hung.at(round(u), 0.02 + v * (low(round(u)) - 0.02), 0.006), holds = (u, v) => hung.by(round(u), 0.02 + v * (low(round(u)) - 0.02));
+    wear(shawl, holds, cloth({ map: stitched({ field: MADDER, dark: UMBER, thread: THREAD, w: 2048, h: 512, deep: 100, n: 14, climb: 0, seed: 3 }) }), { nu: 120, nv: 22, thick: 0.003, round: true });
+    hem(shawl, holds, 1, 0.004, m.thread, { n: 180, round: true });
+    const cowl = (u, v) => {      // and the rest of it lies in a roll round her neck
+      const th = round(u) + PI, c = cos(th), roll = abs(sin((v * 1.9 + 0.14 * sin(th * 2 + 0.6)) * PI)), r = mix(0.074, 0.118, pow(v, 0.8)) + 0.017 * pow(roll, 0.7);
+      return V(sin(th) * r, mix(1.594 - 0.024 * c, 1.518 - 0.016 * c, v), -0.026 - 0.004 * v + c * r * 0.97);
+    }, neckline = (u, v) => [["Head", 0.5 * (1 - ease(0, 0.5, v))], ["neck_01", 0.5 * (1 - ease(0.5, 1, v))], ["spine_03", ease(0, 1, v)]];
+    wear(cowl, neckline, m.wine, { nu: 64, nv: 22, thick: 0.0004, round: true });
 
-    /* her satchel, on a strap from the other shoulder */
-    const leather = { leather: cloth({ color: LEATHER }), hide: m.hide, silver: m.silver, linen: cloth({ color: 0xa8a294 }), herb: cloth({ color: 0x3f5a34 }), herb2: cloth({ color: 0x5b6d44 }),
+    /* the tunic, and the coat open over it */
+    const chest = (u, v) => trunk((u - 0.5) * 1.9, mix(1.52, 1.05, v)), spines = (u, v) => upright(mix(1.52, 1.05, v));
+    wear(chest, spines, m.ivory, { nu: 22, nv: 30, thick: 0.002 });
+    const open = (v) => mix(0.5, 0.3, pow(v, 0.8)), coat = (u, v) => { const g = open(v); return trunk(mix(g, 2 * PI - g, u), mix(1.5, 1.04, v), 0.009 + 0.003 * (bump(u, 0.05) + bump(u - 1, 0.05))); }, its = (u, v) => upright(mix(1.5, 1.04, v));
+    wear(coat, its, m.saffron, { nu: 72, nv: 30, thick: 0.003 });
+    const facing = (s) => (u, v) => { const g = open(v); return trunk(s * mix(g - 0.02, g + 0.2, s > 0 ? u : 1 - u), mix(1.5, 1.04, v), 0.0135); };
+    for (const s of [1, -1]) { const on = facing(s); wear(on, its, m.umber, { nu: 6, nv: 30, thick: 0.002 }); for (const u of [0, 1]) { const vs = Array.from({ length: 31 }, (_, i) => i / 30); cord(vs.map((v) => on(u, v)), vs.map((v) => its(u, v)), 0.0027, m.thread, { n: 80 }); } }
+    const thickness = through([[-0.06, 0.05], [0, 0.056], [0.1, 0.054], [0.2, 0.05], [0.27, 0.05], [0.34, 0.043], [0.44, 0.034], [0.5, 0.032]]);
+    for (const s of [1, -1]) {
+      const S = s > 0 ? "l" : "r", J = at(`upperarm_${S}`), E = at(`lowerarm_${S}`), W = at(`hand_${S}`);
+      // linen wound round her forearms, each turn over the last, down over the back of the hand
+      const x0 = E.x + s * 0.03, bound = (u, v) => { const a = s * u * 2 * PI, x = mix(x0, W.x + s * 0.028, v), t = (x - J.x) * s, turns = v * 10 - u, k = ((turns % 1) + 1) % 1, r = thickness(min(t, 0.47)) + 0.0014 + 0.0034 * pow(k, 0.7) * (1 - pow(k, 9)); return V(x, W.y + cos(a) * r * 0.94, mix(J.z, W.z, ease(0, abs(W.x - J.x), t)) + sin(a) * r * mix(1, 1.12, ease(0.9, 1, v))); };
+      wear(bound, (u, v) => { const h = ease(0.86, 0.97, v); return [[`lowerarm_${S}`, 1 - h], [`hand_${S}`, h]]; }, m.linen, { nu: 30, nv: 90, thick: 0.0005, round: true });
+      const upper = armOf({ s, J, E, W, r: (t) => thickness(t) + 0.004, end: abs(W.x - E.x) - 0.02 });
+      wear(upper.on, upper.by, m.saffron, { nu: 28, nv: 30, thick: 0.002, round: true });
+      f.cloths.push(bell({ bones, s, E, W, from: 0.05, long: 0.165, drop: 0.12, wide: 0.09, r: 0.063, rows: 7, material: cloth({ map: stitched({ field: SAFFRON, dark: UMBER, thread: THREAD, w: 1024, h: 512, deep: 170, n: 6, climb: 0, seed: 6 + s }), lining: MADDER }) }));
+    }
+    const under = skirt({ bones, trunk, top: 1.05, foot: 0.4, wide: 0.25, deep: 0.235, rows: 11, scale: 1.02, pleats: [12, 0.014], material: cloth({ map: stitched({ field: IVORY, dark: MADDER, thread: THREAD, w: 2048, h: 800, deep: 74, n: 20, climb: 0, seed: 5 }), lining: 0x5a5346 }) });
+    f.cloths.push(under);
+    // the skirts of the coat, in three: one on each side of the front, and one behind
+    const skirts = (n, seed) => cloth({ map: stitched({ field: SAFFRON, dark: UMBER, thread: THREAD, w: n * 230, h: 1024, deep: 150, sides: 46, n, climb: 1, seed }), lining: MADDER });
+    for (const [a, b, n, seed] of [[0.548, 0.775, 3, 11], [0.225, 0.452, 3, 12]]) f.cloths.push(new Petals({ on: under, u: [a, b], cols: 26, reach: (th) => [0.9 - 0.1 * ease(1.2, 0.3, abs(th)), 0.7], off: 0.013, material: skirts(n, seed) }));
+    for (const [a, b] of [[0.782, 1], [0, 0.218]]) f.cloths.push(new Petals({ on: under, u: [a, b], cols: 26, reach: () => [0.97, 0.9], off: 0.013, material: skirts(3, 13) }));
+
+    /* boots, bound with cord, and the trousers gathered into them */
+    for (const s of [1, -1]) {
+      const S = s > 0 ? "l" : "r", K = at(`calf_${S}`), A = at(`foot_${S}`), leg = (off) => (u, v) => { const a = u * 2 * PI, y = mix(0.55, 0.36, v), t = (y - A.y) / (K.y - A.y), r = 0.066 + 0.02 * sin(PI * pow(v, 0.7)) + 0.003 * sin(a * 5 + v * 4) + off; return V(mix(A.x, K.x, t) + sin(a) * r, y, mix(A.z, K.z, t) + cos(a) * r); };
+      wear(leg(0), (u, v) => { const k = ease(0.2, 0.7, v); return [[`thigh_${S}`, 1 - k], [`calf_${S}`, k]]; }, cloth({ color: TROUSERS }), { nu: 28, nv: 12, thick: 0.002, round: true });
+      for (const y of [0.36, 0.3, 0.235, 0.17]) { const t = (y - A.y) / (K.y - A.y), r = mix(0.052, 0.068, ease(0.13, 0.33, y)); const pts = Array.from({ length: 24 }, (_, i) => { const a = i / 24 * 2 * PI; return V(mix(A.x, K.x, t) + sin(a) * r, y + 0.012 * sin(a + s), mix(A.z, K.z, t) + cos(a) * r); }); cord(pts, pts.map(() => [[`calf_${S}`, 1]]), 0.0048, y === 0.36 ? m.hide : m.linen, { closed: true, n: 48 }); }
+    }
+
+    /* the sash, a belt over it, and what hangs there */
+    const wound = (u, v) => { const t = round(u) + PI, y = mix(1.112, 1.024, v) - 0.01 * sin(t + 2.4); return trunk(t, y, 0.018 + 0.004 * sin(v * PI * 3 + 0.4 * sin(t * 3))); };
+    wear(wound, (u, v) => upright(wound(u, v).y), m.wine, { nu: 64, nv: 14, thick: 0.002, round: true });
+    const belt = (u, v) => { const t = round(u) + PI; return trunk(t, 1.062 + mix(0.011, -0.011, v) - 0.01 * sin(t + 2.4), 0.027); }; wear(belt, (u, v) => upright(belt(u, v).y), m.hide, { nu: 64, nv: 3, thick: 0.004, round: true });
+    { const p = trunk(0.12, 1.06, 0.034), o = new THREE.Mesh(new THREE.TorusGeometry(0.021, 0.0042, 8, 24), m.silver); o.rotation.y = 0.12; f.bolt("pelvis", o, p.x, p.y, p.z); }
+
+    /* medicines: vials on a strap across her chest, and a satchel at her hip */
+    const leather = { leather: cloth({ color: LEATHER }), hide: m.hide, silver: m.silver, linen: m.linen, herb: cloth({ color: 0x3f5a34 }), herb2: cloth({ color: 0x5b6d44 }),
       tooled: cloth({ color: LEATHER, gilt: 0x2e1e12, gild: gilding((x, w, h) => { x.save(); x.scale(1, 1.1); crest(x, w / 2, h * 0.36, w * 0.085); for (const d of [1, -1]) scroll(x, w / 2 + d * w * 0.1, h * 0.4, d > 0 ? -0.4 : PI + 0.4, w * 0.12, -d, 1); x.restore(); x.lineWidth = 3; x.setLineDash([9, 7]); x.strokeRect(w * 0.05, h * 0.05, w * 0.9, h * 0.66); }, 1024) }) };
-    const HIP = 1.05, bag = satchel(leather), p = trunk(HIP, 0.92, 0.07);
-    bag.scale.setScalar(1.12);
-    bag.rotation.set(-0.12, HIP, 0, "YXZ"); f.bolt("pelvis", bag, p.x, p.y, p.z);
+    const HIP = 1.12, bag = satchel(leather), p = trunk(HIP, 0.9, 0.085);
+    bag.scale.setScalar(1.08); bag.rotation.set(-0.14, HIP, 0, "YXZ"); f.bolt("pelvis", bag, p.x, p.y, p.z);
     const strap = (u, v) => {      // round her in a loop that slopes, from the bag up over the far shoulder
-      const t = HIP + 0.16 + u * (2 * PI - 0.32), low = (1 + cos(t - HIP)) / 2, y = mix(1.5, 0.985, pow(low, 0.9)) + (0.5 - v) * 0.036;
-      return trunk(t, y, 0.005 + 0.021 * ease(1.2, 1.06, y) + 0.02 * ease(1.05, 0.97, y));
+      const t = HIP + 0.16 + u * (2 * PI - 0.32), far = (1 + cos(t - HIP)) / 2, y = mix(1.5, 0.965, pow(far, 0.9)) + (0.5 - v) * 0.04;
+      return trunk(t, y, 0.0175 + 0.016 * ease(1.16, 1.06, y) + 0.022 * ease(1.05, 0.97, y));
     };
     wear(strap, (u, v) => upright(strap(u, v).y), m.hide, { nu: 90, nv: 3, thick: 0.004 });
+    const glass = [0x2f7f8f, 0x7d8f2c, 0xa0521c, 0x2f7f8f, 0x8a3040].map((c) => ink({ kind: "metal", lit: true, color: c }));
+    for (const [i, u] of [0.775, 0.812, 0.849, 0.886, 0.923].entries()) {
+      const q = strap(u, 0.62), th = Math.atan2(q.x, q.z), b = vial(m, glass[i], 0.056 + 0.006 * (i % 2)); b.rotation.set(-0.06, th, 0, "YXZ"); b.position.set(0, 0, 0);
+      const out = V(sin(th), 0, cos(th)).multiplyScalar(0.013); f.bolt(q.y > 1.26 ? "spine_03" : q.y > 1.16 ? "spine_02" : "spine_01", b, q.x + out.x, q.y, q.z + out.z);
+    }
+    // and a bunch of herbs drying at her other hip
+    { const bunch = new THREE.Group(), rnd = seeded(14); for (let i = 0; i < 9; i++) { const a = (rnd() - 0.5) * 0.5, long = 0.1 + rnd() * 0.05, s = new THREE.Group(); s.add(tube([V(0, 0.02, 0), V(0, -long, 0)], 0.0016, herbs.stem, { n: 3, sides: 5 })); for (let k = 0; k < 9; k++) { const l = new THREE.Mesh(new THREE.SphereGeometry(1, 6, 5), i % 3 ? leather.herb : herbs.bloom), t = 0.35 + k / 13; l.scale.set(0.005, 0.0105, 0.0035); l.position.set(cos(k * 2.4) * 0.008, -long * t, sin(k * 2.4) * 0.008); l.rotation.set(sin(k * 2.4) * 0.7, 0, cos(k * 2.4) * 0.7); s.add(l); } s.rotation.set((rnd() - 0.5) * 0.35, 0, a); bunch.add(s); }
+      for (const y of [0.004, -0.004]) { const o = new THREE.Mesh(new THREE.TorusGeometry(0.0095, 0.0028, 6, 14), m.linen); o.rotation.x = PI / 2; o.position.y = y; bunch.add(o); }
+      const q = trunk(-1.15, 1.02, 0.05); f.bolt("pelvis", bunch, q.x, q.y, q.z); }
 
     /* her staff */
     const gear = { wood: cloth({ color: WOOD }), silver: m.silver, stone: ink({ kind: "metal", lit: true, color: 0x5f9cc4, emissive: 0x0c2c44 }) };
