@@ -31,8 +31,8 @@ export const trunkOf = ({ wide, front, back, z, n = 2.4 }) => {
   return (th, y, off = 0) => { const s = sin(th), c = cos(th), r = pow(pow(abs(s) / W(y), n) + pow(abs(c) / (c > 0 ? F : B)(y), n), -1 / n) + off; return V(s * r, y, Z(y) + c * r); };
 };
 /* which of his spine a point at that height goes with */
-const SPINE = [["pelvis", 1.02, 1.1], ["spine_01", 1.12, 1.2], ["spine_02", 1.23, 1.34], ["spine_03", 1.5, 1.58], ["neck_01", 9, 10]];
-export const upright = (y) => { let left = 1; return SPINE.map(([b, from, to]) => { const k = left * (1 - ease(from, to, y)); left -= k; return [b, k]; }); };
+export const SPINE = [["pelvis", 1.02, 1.1], ["spine_01", 1.12, 1.2], ["spine_02", 1.23, 1.34], ["spine_03", 1.5, 1.58], ["neck_01", 9, 10]];
+export const upright = (y, spine = SPINE) => { let left = 1; return spine.map(([b, from, to]) => { const k = left * (1 - ease(from, to, y)); left -= k; return [b, k]; }); };
 
 /* an arm, by how far out along it from the shoulder joint, t, in metres, and
    th, which way round it: up, which is the outside of it once it hangs, at 0,
@@ -142,24 +142,26 @@ export function chest({ skin, slit = 1.385, shade = "#7a3b22", ink = "#4a2318", 
     x.globalAlpha = 1;
   }));
 }
-/* draws a neck in at its foot, so that it goes down into his chest and not in front of it */
-export function rooted(neck, foot) {
+/* draws a neck in at its foot, so that it goes down into his chest and not in front of it. nape: and behind at its
+   top, by so much, where no hair hides how it goes up into his skull. at: the head's joint */
+export function rooted(neck, foot, nape = 0, at = foot) {
   const P = neck.geometry.attributes.position;
-  for (let i = 0; i < P.count; i++) { const k = mix(0.5, 1, ease(foot.y - 0.03, foot.y + 0.045, P.getY(i))); P.setX(i, P.getX(i) * mix(k, 1, 0.35)); if (P.getZ(i) > foot.z) P.setZ(i, foot.z + (P.getZ(i) - foot.z) * k); }
+  for (let i = 0; i < P.count; i++) { const k = mix(0.5, 1, ease(foot.y - 0.03, foot.y + 0.045, P.getY(i))); P.setX(i, P.getX(i) * mix(k, 1, 0.35)); if (P.getZ(i) > foot.z) P.setZ(i, foot.z + (P.getZ(i) - foot.z) * k);
+    const up = nape * ease(at.y - 0.025, at.y + 0.03, P.getY(i)); if (up && P.getZ(i) < at.z + 0.01) { P.setZ(i, mix(P.getZ(i), at.z + 0.01, up)); P.setX(i, P.getX(i) * (1 - up * 0.6)); } }
   neck.geometry.computeVertexNormals();
   return neck;
 }
 /* a sleeveless tunic, down to the belt. neck: how far down its slit goes at his throat.
    lie(th, y): what stands out from under it */
-export function tunic(kit, trunk, { cloth, edge, slit = 1.4, throat = 0.62, belt = 1.04, lie = () => 0, bare }) {
+export function tunic(kit, trunk, { cloth, edge, slit = 1.4, throat = 0.62, belt = 1.04, lie = () => 0, bare, spine, sink = 0.02 }) {
   const { wear, hem, cord } = kit;
   const top = (th) => { const a = abs(th); return mix(slit, 1.532, pow(min(1, a / throat), 0.75)) + 0.012 * bump(a - 1.57, 0.6); };
   // folds: drawn in at the belt, and from under the arms toward it
   const fold = (th, y) => 0.0075 * sin(th * 13 + 1.7 * sin(th * 4) + 6 * (y - belt)) * ease(belt + 0.2, belt + 0.02, y) + 0.007 * sin(y * 74 + abs(sin(th)) * 7 + sin(th * 3)) * bump(abs(sin(th)) - 0.85, 0.36) * ease(belt + 0.02, belt + 0.12, y) * ease(1.45, 1.32, y);
-  const on = (u, v) => { const th = (u - 0.5) * 2 * PI, y = mix(top(th), belt, v); return trunk(th, y, 0.007 + fold(th, y) + lie(th, y) + 0.004 * ease(0.06, 0, v)); }, by = (u, v) => upright(on(u, v).y);
+  const on = (u, v) => { const th = (u - 0.5) * 2 * PI, y = mix(top(th), belt, v); return trunk(th, y, 0.007 + fold(th, y) + lie(th, y) + 0.004 * ease(0.06, 0, v)); }, by = (u, v) => upright(on(u, v).y, spine);
   wear(on, by, cloth, { nu: 96, nv: 44, thick: 0.004, round: true });
   hem(on, by, 0, 0.0042, edge, { n: 90, round: true });
-  if (bare) wear((u, v) => { const th = (0.5 - u) * 2 * PI, y = mix(1.575, slit - 0.05, v), a = abs(th); return trunk(th, y, -0.002 - 0.02 * ease(1.508, 1.562, y) + 0.012 * bump(y - 1.492, 0.022) * ease(0.42, 0.1, a) + 0.007 * bump(a - 0.42, 0.24) * bump(y - 1.39, 0.05) - 0.003 * bump(a, 0.07) * ease(1.47, 1.42, y) + 0.0045 * bump(y - 1.492 - 0.02 * a, 0.0085) * ease(0.12, 0.3, a) * ease(1.35, 1.0, a) * ease(PI, 2, a)); }, (u, v) => upright(mix(1.575, slit - 0.05, v)), bare, { nu: 72, nv: 40, thick: 0, round: true });
+  if (bare) wear((u, v) => { const th = (0.5 - u) * 2 * PI, y = mix(1.575, slit - 0.05, v), a = abs(th); return trunk(th, y, -0.002 - sink * ease(1.508, 1.562, y) + 0.012 * bump(y - 1.492, 0.022) * ease(0.42, 0.1, a) + 0.007 * bump(a - 0.42, 0.24) * bump(y - 1.39, 0.05) - 0.003 * bump(a, 0.07) * ease(1.47, 1.42, y) + 0.0045 * bump(y - 1.492 - 0.02 * a, 0.0085) * ease(0.12, 0.3, a) * ease(1.35, 1.0, a) * ease(PI, 2, a)); }, (u, v) => upright(mix(1.575, slit - 0.05, v), spine), bare, { nu: 72, nv: 40, thick: 0, round: true });
   return { on, by, cord };
 }
 /* the hole his arm comes out of: a band of the tunic's cloth, standing off it a little */
@@ -194,8 +196,8 @@ export function trousers(legs, { at }, mat, { low = 0.5, high = 0.83 } = {}) {
 }
 
 /* a belt round him between two heights */
-export const belt = ({ wear, hem }, trunk, y0, y1, mat, { off = 0.016, edge, tip = 0, thick = 0.005, sag = 0 } = {}) => {
-  const on = (u, v) => { const th = (u - 0.5) * 2 * PI, y = mix(y0, y1, v) + tip * sin(th) - sag * max(0, cos(th)); return trunk(th, y, off + 0.002 * sin(v * PI)); }, by = (u, v) => upright(min(1.06, on(u, v).y));
+export const belt = ({ wear, hem }, trunk, y0, y1, mat, { off = 0.016, edge, tip = 0, thick = 0.005, sag = 0, spine } = {}) => {
+  const on = (u, v) => { const th = (u - 0.5) * 2 * PI, y = mix(y0, y1, v) + tip * sin(th) - sag * max(0, cos(th)); return trunk(th, y, off + 0.002 * sin(v * PI)); }, by = (u, v) => upright(min(1.06, on(u, v).y), spine);
   wear(on, by, mat, { nu: 72, nv: 6, thick, round: true });
   if (edge) for (const v of [0, 1]) hem(on, by, v, 0.0034, edge, { n: 72, round: true });
   return on;

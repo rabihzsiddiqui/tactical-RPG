@@ -93,7 +93,7 @@ function form(x, y, z, m) {
     d = scoop(d, egg(a, y, z, 14, 101, 104, 6, 6, 8), 10);                            // the hollow by the bridge of the nose
     d = join(d, egg(a, y, z, 32, 84, 50, 23, 30, 29), 22);                            // cheekbone, a swelling and no more
     // the nose: a straight ridge, a small tip, and wings no wider than they must be
-    let nose = (z - RIDGE(y) + (m.wall ?? WALL)(y) * (sqrt(a * a + 7) - 2.646)) * 0.55;
+    let nose = (z - (m.profile ?? RIDGE)(y) + (m.wall ?? WALL)(y) * (sqrt(a * a + 7) - 2.646)) * 0.55;
     nose = join(nose, egg(a, y, z, 7, 50, 101, 4.2, 5, 7), 4);
     nose = both(nose, a - (m.wings ?? 14), 5);
     nose = both(nose, (KEEL(z) - y) * 0.75, 3);                                  // cut off underneath, in a curve from the tip to the lip
@@ -137,8 +137,8 @@ const EYEBALL = (a) => 81 + 5.6 * bell(a - 38, 7);
    the CORNER of it. age is the lines of his years. scar is one stroke, on
    the one side it is drawn on: x is not mirrored there. right is whatever is
    different on the right half of his face, for a crooked smile or one brow up.
-   wide, fore, jawline and wall stand in for WIDE, FORE, JAW
-   and WALL in a head that is not Kaelen's; see carve(). So do hues, the
+   wide, fore, jawline, wall and profile stand in for WIDE, FORE, JAW, WALL
+   and RIDGE in a head that is not Kaelen's; see carve(). So do hues, the
    colours of the iris from its rim to its lower half, freckles, how many
    there are to a cheek, flank, how wide the nose is drawn, bridge, how
    strongly, and parting and mouth, where the lips meet and how far out to

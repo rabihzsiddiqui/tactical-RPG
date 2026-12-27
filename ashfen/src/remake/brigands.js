@@ -1,0 +1,170 @@
+/* The two Brigands. They wear the crimson of Garrick's army, but what they
+   have on is worn out, patched and torn, and bound up with whatever was to
+   hand. One is short, with a belly like a barrel, a shaved head and a great
+   black beard. The other is tall and bony, with long tangled hair, and has
+   lost an ear. What they have in common with Doran is in rough.js.
+   fighter.js has them in its WARDROBE. */
+
+import * as THREE from "three";
+import { sheet } from "./armour.js";
+import { MIDDLE, MOODS, carve, cast, neck, through } from "./face.js";
+import { crop } from "./hair.js";
+import { tailor } from "./nessa.js";
+import { briar, canvas, gilding, seeded, texture } from "./ornament.js";
+import { arms, axe, beard, belt, boots, buckle, chest, coarse, ease, flesh, hands, hairline, loose, mix, rooted, scalp, skirt, trousers, trunkOf, tunic, upright } from "./rough.js";
+
+const { PI, abs, cos, hypot, max, min, sin } = Math;
+const V = (x, y, z) => new THREE.Vector3(x, y, z);
+
+const CRIMSON = 0x4f141a, HEM = 0x2c0b10, LEATHER = 0x35231a, STRAP = 0x21150f, TROUSERS = 0x2f2622, RAG = 0x6b5a46, WOOD = 0x4a3222, IRON = 0x54545a, SOLE = 0x17100d;
+
+/* ------------------------------------------------------- what both have */
+
+/* bare iron that has been left out in the rain. streaks run from the haft out, u, to the edge */
+const rusted = (seed, much = 1) => texture(canvas(512, 512, (x, w, h) => {
+  const rnd = seeded(seed);
+  x.fillStyle = "#5d5c60"; x.fillRect(0, 0, w, h);
+  for (let i = 0; i < 150 * much; i++) {
+    const cx = rnd() * w, cy = rnd() * h, r = 6 + rnd() * rnd() * 60, g = x.createRadialGradient(cx, cy, 0, cx, cy, r), c = rnd() > 0.45 ? "110,52,24" : "66,32,20";
+    g.addColorStop(0, `rgba(${c},0.75)`); g.addColorStop(0.7, `rgba(${c},0.4)`); g.addColorStop(1, `rgba(${c},0)`); x.fillStyle = g; x.fillRect(cx - r, cy - r, r * 2, r * 2);
+  }
+  for (let i = 0; i < 260; i++) { x.fillStyle = rnd() > 0.5 ? "rgba(30,16,12,0.7)" : "rgba(150,82,40,0.6)"; x.beginPath(); x.arc(rnd() * w, rnd() * h, 0.8 + rnd() * 2.4, 0, 7); x.fill(); }
+}));
+
+/* a scrap of cloth sewn on over a knee. The trousers are the kit's, so it lies on whatever of them is near */
+function patch({ wear }, legs, S, mat, { x, y, z, wide, high, tilt = 0 }) {
+  const n = legs.geometry.attributes.position.count, s = S === "l" ? 1 : -1, near = [], p = V(0, 0, 0);
+  for (let i = 0; i < n; i++) { legs.getVertexPosition(i, p); if (p.x * s > 0) near.push([Math.atan2(p.x - x * s, p.z - z), p.y, hypot(p.x - x * s, p.z - z)]); }
+  const lie = (th, h) => { let sum = 0, all = 0; for (const [a, b, r] of near) { const k = Math.exp(-(((a - th) / 0.45) ** 2) - ((b - h) / 0.045) ** 2); sum += k * r; all += k; } return all ? sum / all : 0.07; };
+  const on = (u, v) => { const a = (u - 0.5) * wide, b = (0.5 - v) * high, th = a * cos(tilt) + (b / 0.075) * sin(tilt), h = y + b * cos(tilt) - a * 0.075 * sin(tilt), r = lie(th, h) + 0.005; return V(x * s + sin(th) * r, h, z + cos(th) * r); };
+  wear(on, (u, v) => { const k = ease(0.5, 0.58, on(0.5, v).y); return [[`thigh_${S}`, k], [`calf_${S}`, 1 - k]]; }, mat, { nu: 12, nv: 12, thick: 0.0015 });
+}
+const scrap = (color, thread = "#a08a6c") => texture(canvas(256, 256, (x, w, h) => {
+  const rnd = seeded(8);
+  x.fillStyle = color; x.fillRect(0, 0, w, h); for (let i = 0; i < 90; i++) { x.fillStyle = rnd() > 0.5 ? "rgba(255,225,200,0.04)" : "rgba(0,0,0,0.12)"; x.fillRect(rnd() * w, rnd() * h, rnd() * 60, 2); }
+  x.strokeStyle = thread; x.lineWidth = 7; x.lineCap = "round";
+  for (let i = 0; i < 9; i++) for (const e of [0, 1]) { const t = (i + 0.5) / 9 * w, d = e ? w - 14 : 14, j = (rnd() - 0.5) * 10; x.beginPath(); x.moveTo(t, d - 13); x.lineTo(t + j, d + 13); x.stroke(); x.beginPath(); x.moveTo(d - 13, t); x.lineTo(d + 13, t + j); x.stroke(); }
+}));
+
+/* strips of cloth wound round and round a boot, each over the last */
+const bound = (turns, thick) => (u, v) => { const t = v * turns + u + 0.12 * sin(v * 17), k = t - Math.floor(t); return 0.002 + thick * ease(0, 0.12, k) * (1 - 0.72 * k); };
+
+/* thorns scratched into leather with the point of a knife */
+const thorned = (n, tall) => gilding((x, w, h) => { for (let i = 0; i < n; i++) briar(x, w * (i + 0.05) / n, h * (0.5 + (i % 2 ? 0.05 : -0.05)), 0.12 * (i % 2 ? -1 : 1), w * 0.92 / n, h * tall, i % 2 ? -1 : 1); }, 1024);
+
+/* round-headed iron nails over a belt, on(u, v) with each bone's share by(u, v) */
+function studs({ bind }, on, by, mat, { rows, n, r = 0.0062, clear = 0 }) {
+  const pos = [], idx = [], uv = [], roots = [], e = 0.004, A = 9, B = 3;
+  for (const v of rows) for (let i = 0; i < n; i++) {
+    const u = (i + 0.5) / n; if (abs(u - 0.5) < clear) continue;
+    const p = on(u, v), across = on(u + e, v).sub(on(u - e, v)).normalize(), down = on(u, v + 0.05).sub(on(u, v - 0.05)).normalize(), out = across.clone().cross(down).normalize(), b = pos.length / 3;
+    if (out.dot(V(p.x, 0, p.z)) < 0) out.negate();
+    for (let j = 0; j <= B; j++) for (let k = 0; k < A; k++) { const a = k / A * 2 * PI, t = j / B * PI / 2, q = p.clone().addScaledVector(across, cos(a) * cos(t) * r).addScaledVector(down, sin(a) * cos(t) * r).addScaledVector(out, sin(t) * r * 0.75); pos.push(q.x, q.y, q.z); uv.push(k / A, j / B); roots.push([u, v]); }
+    for (let j = 0; j < B; j++) for (let k = 0; k < A; k++) { const a = b + j * A + k, c = b + j * A + (k + 1) % A; idx.push(a, a + A, c, c, a + A, c + A); }
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
+  const P = g.attributes.normal, d = V(0, 0, 0); d.fromBufferAttribute(P, B * A); const o = V(pos[B * A * 3], 0, pos[B * A * 3 + 2]); if (d.dot(o) < 0) { for (let k = 0; k < idx.length; k += 3) [idx[k], idx[k + 1]] = [idx[k + 1], idx[k]]; g.setIndex(idx); g.computeVertexNormals(); }
+  return bind(g, (i) => by(...roots[i]), mat);
+}
+
+/* ------------------------------------------------------------- the heavy one */
+
+const SKIN = "#a9745a", BARE = 0xa9745a, BLACK = 0x2b2126;
+const TRUNK = trunkOf({
+  wide: [[0.76, 0.205], [0.86, 0.212], [0.96, 0.216], [1.06, 0.224], [1.14, 0.226], [1.22, 0.22], [1.32, 0.207], [1.4, 0.197], [1.45, 0.182], [1.49, 0.152], [1.53, 0.108], [1.58, 0.075]],
+  front: [[0.76, 0.165], [0.86, 0.175], [0.96, 0.2], [1.04, 0.236], [1.12, 0.256], [1.2, 0.248], [1.28, 0.216], [1.36, 0.18], [1.42, 0.154], [1.47, 0.124], [1.51, 0.096], [1.55, 0.078], [1.58, 0.068]],
+  back: [[0.76, 0.16], [0.86, 0.168], [0.96, 0.156], [1.06, 0.144], [1.16, 0.142], [1.28, 0.153], [1.4, 0.16], [1.46, 0.146], [1.5, 0.12], [1.54, 0.098], [1.58, 0.08]],
+  z: [[0.88, -0.03], [1.0, -0.02], [1.1, -0.006], [1.2, 0], [1.34, -0.01], [1.46, -0.034], [1.56, -0.04]],
+  n: 2.15,
+});
+
+/* his belly stands so far out from his spine that it has to go with more of it at once, or it would fold over whenever he leans */
+const STOUT = [["pelvis", 0.96, 1.16], ["spine_01", 1.04, 1.3], ["spine_02", 1.14, 1.44], ["spine_03", 1.5, 1.58], ["neck_01", 9, 10]];
+
+/* broad and jowly, with a nose that has been broken flat and small deep eyes */
+const broad = {
+  wide: through([[-22, 38], [-16, 48], [-8, 59.5], [4, 69], [15, 75], [28, 79], [45, 81], [62, 80.5], [84, 79], [104, 76.5], [122, 73], [150, 61]]),
+  jawline: through([[-26, 58], [-16, 38], [-4, 19], [10, 3], [28, -9], [50, -16], [74, -21], [92, -23]]),
+  profile: through([[40, 121], [50, 120.6], [53.5, 119.4], [58, 116.8], [64, 112.8], [70, 108.6], [77, 106.6], [84, 105], [92, 101], [111, 93.4], [118, 89.5]]),
+  wall: through([[42, 0.95], [56, 1.1], [80, 1.5], [100, 1.3]]), wings: 18.5, flank: 1.42, bridge: 0.9,
+  hues: ["#120d0c", "#2a1c14", "#4a3324"], iris: 8.6, mouth: 25,
+  age: [[[17, 47, 0.2], [27, 37, 0.8], [31, 26, 0.2]], [[25, 88.5, 0.2], [38, 86.4, 0.6], [52, 88.4, 0.2]]],
+};
+const lid = through([[19, 94.9], [27, 96.4], [38, 97.4], [49, 96.9], [58, 95.3], [63, 94.9]]), under = through([[19, 94.7], [29, 93.7], [41, 93.2], [51, 93.8], [59, 94.9], [63, 94.8]]);
+const slab = (down, fat) => [[7, 101.4 - down, 0.4], [10, 101.8 - down, 3.4 * fat], [18, 103.6 - down, 4.9 * fat], [30, 106.6 - down, 5.2 * fat], [44, 108.8 - down, 4.6 * fat], [57, 108.9 - down, 3 * fat], [67, 107 - down, 0.4]];
+const glower = {
+  calm: { ...MOODS.calm, ...broad, lid, under, spark: 96, lash: [[19, 94.4, 0.6], [27, 96.8, 1.6], [38, 98, 2.3], [49, 97.6, 2.3], [58, 95.8, 1.5], [65, 95.2, 0.2]], low: [[30, 93.4, 0.1], [41, 92.7, 0.7], [52, 93.6, 0.9], [59, 94.9, 0.3]], crease: [[24, 99.4, 0.2], [40, 101.2, 0.5], [58, 99.6, 0.2]], brow: slab(1.6, 1),
+    lips: [[[0, 32, 99], [20, 24.6, 82], 3.2, 0.6], [[0, 25, 98], [18, 22.8, 82], 3.6, 0.6]], parting: through([[0, 28.4], [6, 28], [15, 25.8], [26, 21.8]]) },
+  lowered: { ...MOODS.lowered, ...broad, brow: slab(3, 1) },
+  fierce: { ...MOODS.fierce, ...broad, iris: 8, brow: MOODS.fierce.brow.map(([x, y, w]) => [x, y - 1, w * 1.25]) },
+};
+
+/* what is left of his hair after shaving: a shadow on the skin */
+function stubble(at, mood, mat) {
+  const on = (u, v) => { const s = u * 2 - 1, a = s * 1.36, b = mix(hairline(a, 0.02) + 0.02, 1.95 - 0.35 * abs(s), v), q = scalp(a, b), d = V(q.x * 1000, (q.y - 1.6) * 1000 - MIDDLE[1], (q.z + 0.017) * 1000 - MIDDLE[2]).normalize(), p = cast(d.x, d.y, d.z, mood); return V(at.x + (p[0] + d.x * 0.5) / 1000, at.y + (p[1] + d.y * 0.5) / 1000, at.z + (p[2] + d.z * 0.5) / 1000); };
+  const m = new THREE.Mesh(sheet((u, v) => on(u, 1 - v), 48, 40, 0.0002), mat);
+  Object.assign(m.userData, { light: true, grown: true });
+  return m;
+}
+const shaved = (skin) => texture(canvas(1024, 1024, (x, w, h) => {
+  const rnd = seeded(12); x.fillStyle = skin; x.fillRect(0, 0, w, h);
+  const g = x.createLinearGradient(0, 0, 0, h * 0.12); g.addColorStop(0, SKIN); g.addColorStop(1, SKIN + "00"); x.fillStyle = g; x.fillRect(0, 0, w, h * 0.12);
+  for (let i = 0; i < 15000; i++) { x.fillStyle = rnd() > 0.35 ? "rgba(24,16,22,0.55)" : "rgba(150,100,80,0.35)"; x.fillRect(rnd() * w, rnd() * h, 1.6 + rnd() * 1.6, 2 + rnd() * 5); }
+}));
+
+export const brigand = {
+  skin: BARE, skinShade: 0x5c3038,
+  dye: { cloth: CRIMSON, leather: LEATHER, metal: IRON },
+  build: [1.16, 0.93, 1.16], head: 1.03,
+  thick: { hand: 1.12, thigh: 1.12, calf: 1.08, foot: 1.04, neck: 1.22 },
+  stance: { from: "Idle_Loop", turn: 0.5, arm: {} },
+  brace: { arm: {} },
+  chin: -0.12,
+  dress(f, { ink, legs, parts, bones }) {
+    for (const [n, o] of Object.entries(parts)) if (!/_Legs$|_Arms_[12]$/.test(n)) o.visible = false;
+    const kit = tailor(f, bones), { at, wear, hem } = kit, cloth = (color, o = {}) => ink({ kind: "cloth", color, ...o }), metal = (color, o = {}) => ink({ kind: "metal", lit: true, color, gloss: 0.7, ...o }), pale = (o) => ink({ kind: "skin", drawn: true, facing: f.facing, ...o });
+    const m = { crimson: cloth(CRIMSON), edge: cloth(HEM), leather: cloth(LEATHER), strap: cloth(STRAP), sole: cloth(SOLE), rag: cloth(RAG), iron: metal(0xffffff, { map: rusted(4) }) };
+    hands(parts, pale({ color: BARE }));
+    const build = { size: 1.2, muscle: 0.8 }, bare = flesh(build, { skin: SKIN }), arm = arms(kit, build, (s) => pale({ map: bare(s < 0) }));
+
+    /* a tunic with nothing left of its sleeves, stretched over his belly */
+    tunic(kit, TRUNK, { cloth: m.crimson, edge: m.edge, slit: 1.4, throat: 0.7, belt: 0.98, spine: STOUT, sink: 0.045, bare: pale({ map: chest({ skin: SKIN, slit: 1.4, hair: "#17121a" }), color: 0xfefefe }) });
+    skirt(f, bones, TRUNK, { ink, lining: 0x2a0a0e, top: 0.985, long: 0.43, flare: 0.42, open: -0.1, torn: true, legs: [0.13, 0.12], map: coarse({ field: CRIMSON, foot: 0.55, seed: 7, frayed: 0.075, rents: [[0.14, 0.02, 0.4], [0.62, 0.016, 0.3], [0.9, 0.014, 0.22]], patches: [[0.25, 0.42, 0.075, 0.24, "#4a3a30"], [0.76, 0.5, 0.06, 0.2, "#3a2228"]] }) });
+    trousers(legs, kit, cloth(TROUSERS, { normalMap: legs.material.normalMap, normalScale: 1.2 }), { low: 0.44 });
+    patch(kit, legs, "l", cloth(0xffffff, { map: scrap("#57442f") }), { x: 0.1, y: 0.525, z: 0.0, wide: 1.25, high: 0.1, tilt: 0.12 });
+
+    /* his belt, as wide as two hands and set with nails, under the belly */
+    const share = (u, v) => upright(min(1.05, wide(u, v).y), STOUT), wide = belt(kit, TRUNK, 1.055, 0.93, m.leather, { off: 0.018, edge: m.strap, sag: 0.03, spine: STOUT });
+    studs(kit, wide, share, m.iron, { rows: [0.2, 0.8], n: 34, clear: 0.055 });
+    buckle(f, wide, m.iron, { wide: 0.085, high: 0.095, r: 0.008 });
+
+    const scored = cloth(LEATHER, { gild: thorned(3, 0.3), gilt: 0x6e563c }), cuffs = [1, -1].map((s) => arm.wrap(s, 0.33, 0.476, (u, v) => 0.006 + 0.003 * ease(0.15, 0, v), scored, { nu: 40, nv: 16, thick: 0.005 }));
+    for (const [on, by] of cuffs) for (const v of [0, 1]) hem(on, by, v, 0.0045, m.strap, { n: 40, round: true });
+
+    boots(kit, f, { mat: m.leather, sole: m.sole, shaft: m.rag, top: 0.43, wide: 1.1, calf: 1.08, round: bound(8, 0.0085) });
+    void wear;
+
+    /* his head */
+    const spot = at("Head"), { head, face } = carve({ at: spot, skin: SKIN, ink: "#120d10", moods: glower, make: (map, crease) => pale({ map, crease }) });
+    f.rig.add(rooted(neck({ bones: [bones.neck_01, bones.Head], foot: at("neck_01"), at: spot, make: (map) => pale({ map }), skin: "#a16c53" }), at("neck_01"), 0.7, spot));
+    f.bolt("Head", head);
+    f.bolt("Head", stubble(spot, glower.calm, ink({ kind: "hair", loose: true, map: shaved("#5b423b"), color: 0xffffff, shade: 0x54404a })));
+    const black = ink({ kind: "hair", loose: true, color: BLACK, shade: 0x3a3040 }), under = ink({ kind: "hair", loose: true, color: 0x0f0c12, shade: 0x2a2434 });
+    const grown = beard({ at: spot, face, seed: 5, out: 0.42, up: 13, around: 120, reach: 1.62, wide: [0.0022, 0.0052], moustache: 1.5, strands: 34, wave: 0.0035, gather: 0.22,
+      upper: [[0, 14], [0.16, 16], [0.3, 25], [0.44, 38], [0.62, 44], [0.9, 50], [1.15, 64], [1.35, 90], [1.5, 104], [1.75, 108]],
+      lower: [[0, -15], [0.5, -13], [0.8, -9], [1.05, -2], [1.25, 14], [1.45, 40], [1.6, 66], [1.75, 84]],
+      long: (a, t) => mix(mix(0.088, 0.062, t) * mix(1.05, 0.55, ease(0.3, 1.15, a)), 0.014, ease(1.1, 1.4, a)) });
+    f.bolt("Head", grown.shell(under));
+    f.bolt("Head", crop({ bone: bones.Head, neck: bones.neck_01, material: black, locks: grown.locks }));
+
+    /* an axe that some smith knocked out in an afternoon */
+    const gear = { wood: cloth(WOOD), grip: m.strap, iron: metal(0xffffff, { map: rusted(9, 1.4) }), blade: metal(0xffffff, { map: rusted(21) }), blade2: metal(0xffffff, { map: rusted(22) }) };
+    const make = () => axe(gear, { haft: [-0.2, 0.55, 0.0175], head: 0.46, out: 0.15, top: [[0, 0.045], [0.4, 0.052], [1, 0.1]], foot: [[0, -0.045], [0.4, -0.055], [1, -0.115]], bow: 0.02, poll: 0.034, bend: 0.018, chips: [[0.2, 0.035, 0.013], [0.37, 0.022, 0.008], [0.66, 0.04, 0.016], [0.86, 0.02, 0.007]], turns: 7 });
+    f.arm(make(), { edge: 1, turns: true });
+    f.reach = [[0, 0.3, 0.03], [0, 0.52, 0.14]];
+    f.gear = () => { const b = loose(cuffs[0][0], scored, m.strap), band = loose(wide, m.leather, m.strap, { nu: 90 }); b.children[0].applyMatrix4(new THREE.Matrix4().makeRotationZ(-PI / 2)); return { axe: make(), bracer: b, belt: band }; };
+    void max;
+  },
+};
+
+export const brigand2 = { ...brigand };

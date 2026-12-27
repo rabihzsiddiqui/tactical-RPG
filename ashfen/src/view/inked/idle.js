@@ -71,7 +71,7 @@ const MAP = {
 };
 
 MAP.mercenary = MAP.kaelen;
-MAP.doran = MAP.bram;
+MAP.doran = MAP.brigand = MAP.brigand2 = MAP.bram;
 
 /* a clip's value at one time, for a bone */
 const reader = (clip) => {
