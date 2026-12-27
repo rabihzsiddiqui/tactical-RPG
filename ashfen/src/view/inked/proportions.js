@@ -195,7 +195,7 @@ export class Proportions {
       }
     });
     const [sx, sy] = [f.rig.scale.x / R.scale[0], f.rig.scale.y / R.scale[1]];
-    for (const c of f.cloths) { c.tailor?.(sx, sy, lerp(C.cloth, 1, k)); c.flare = lerp(C.flare, c.clear ?? 0, k); }
+    for (const c of f.cloths) { c.tailor?.(sx, sy, lerp(C.cloth, 1, k)); c.flare = lerp(C.flare, c.held ?? 0, k); }
     // only the face he is wearing, until he is done changing
     const done = k <= 0 || k >= 1;
     for (const { mesh, attr, from, to } of this.features) {

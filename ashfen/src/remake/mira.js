@@ -228,7 +228,7 @@ export const mira = {
     const fall = cloth({ map: stitched({ field: IVORY, dark: MADDER, thread: THREAD, w: 512, h: 1200, deep: 150, sides: 26, n: 4, climb: 0, seed: 8 }), lining: 0x6f6758 });
     const spine = (gaps) => ["pelvis", "spine_01", "spine_02", "spine_03", "neck_01", "Head"].map((n, i) => [bones[n], gaps[i]]);
     const long = tail({ from: PI - 0.5, to: PI + 0.5, cols: 9, foot: 0.74, w: 0.07, spread: (t, k) => -k * (0.06 * t - 0.02 * bump(t - 0.12, 0.1)), skull: [[bones.neck_01, bones.Head, 0.1, 1.15]], back: spine([0.24, 0.215, 0.205, 0.205, 0.14, 0.118]), wind: 0.9, material: fall });
-    long.clear = long.flare = 0.12;
+    long.held = long.flare = 0.12;
     f.cloths.push(f.cape = long);
 
     /* the scarf's lower edge lies over her shoulders */

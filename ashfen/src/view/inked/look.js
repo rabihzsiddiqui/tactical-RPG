@@ -16,7 +16,8 @@
      proportions.js  chibi and real, and every build between
      light.js        how little of it is drawn on the map
      exchange.js     the walk up, the camera's way down and back, the blows
-     moves.js        the swordplay
+     moves.js        the swordplay, and the bow, the fire and the healing
+     magic.js        what the arms do for those last two
      paper.js        ink lines, motion blur, paper grain, the passes of a frame
      finish.js       how finely all of it is drawn
 

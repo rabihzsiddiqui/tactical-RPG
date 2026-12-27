@@ -241,7 +241,7 @@ export const ilya = {
         return V(sin(a) * 0.088 * k, mix(1.715, 1.0, t), -0.026 + cos(a) * 0.106 * k - 0.05 * ease(0, 0.35, t));
       }));
       const mane = new Mane({ heart: bones.Head, size, rest, bones: Array(cols).fill(bones.Head), skull: [[bones.neck_01, bones.Head, 0.092, 1.15]], back: spine([0.225, 0.2, 0.2, 0.218, 0.135, 0.104]), quick: true, wind: 0.9, material: gold, locks: 120, under: 14, seed: 4 });
-      mane.clear = mane.flare = 0.12;
+      mane.held = mane.flare = 0.12;
       f.cloths.push(mane);
     }
     // and what falls before her shoulders, on either side, with a plait in it
