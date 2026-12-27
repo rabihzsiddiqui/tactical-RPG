@@ -6,13 +6,14 @@
    fighter.js has them in its WARDROBE. */
 
 import * as THREE from "three";
-import { sheet } from "./armour.js";
+import { plate, sheet } from "./armour.js";
+import { girt, hanging } from "./drapery.js";
 import { MIDDLE, MOODS, carve, cast, fitted, neck, through } from "./face.js";
 import { NAPE, breadth, eyes, jawline, profile } from "./features.js";
 import { CAP, Hair, SKULL, bodyOf, cap, crop } from "./hair.js";
 import { tailor } from "./nessa.js";
 import { briar, canvas, gilding, seeded, texture } from "./ornament.js";
-import { arms, axe, beard, belt, boots, buckle, chest, clasp, coarse, ease, flesh, hands, hairline, locksOf, loose, mix, pelt, rooted, scalp, sew, skirt, trousers, trunkOf, tunic, upright } from "./rough.js";
+import { arms, axe, beard, belt, boots, buckle, chest, clasp, coarse, ease, flesh, hands, hairline, locksOf, loose, mix, pelt, rooted, scalp, sew, skirt, trousers, trunkOf, tunic, upright, knife, strapped } from "./rough.js";
 
 const { PI, abs, cos, hypot, max, min, sin } = Math;
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -119,7 +120,7 @@ const shaved = (skin) => texture(canvas(1024, 1024, (x, w, h) => {
 export const brigand = {
   skin: BARE, skinShade: 0x5c3038,
   dye: { cloth: CRIMSON, leather: LEATHER, metal: IRON },
-  build: [1.16, 0.93, 1.16], head: 1.03,
+  build: [1.21, 0.93, 1.21], head: 1.03,
   thick: { hand: 1.12, thigh: 1.12, calf: 1.08, foot: 1.04, neck: 1.22 },
   // legs wide, the axe low at his side, and an open hand held out: come on, then
   stance: { from: "Spell_Simple_Idle_Loop", grip: "Sword_Idle", turn: 0.4, arm: {
@@ -138,8 +139,8 @@ export const brigand = {
     const build = { size: 1.2, muscle: 0.8 }, bare = flesh(build, { skin: SKIN }), arm = arms(kit, build, (s) => pale({ map: bare(s < 0) }));
 
     /* a tunic with nothing left of its sleeves, stretched over his belly */
-    tunic(kit, TRUNK, { cloth: m.crimson, edge: m.edge, slit: 1.4, throat: 0.7, belt: 0.98, spine: STOUT, sink: 0.045, bare: pale({ map: chest({ skin: SKIN, slit: 1.4, hair: "#17121a" }), color: 0xfefefe }) });
-    skirt(f, bones, TRUNK, { ink, lining: 0x2a0a0e, top: 0.985, long: 0.43, flare: 0.42, open: -0.1, torn: true, legs: [0.13, 0.12], map: coarse({ field: CRIMSON, foot: 0.55, seed: 7, frayed: 0.075, rents: [[0.14, 0.02, 0.4], [0.62, 0.016, 0.3], [0.9, 0.014, 0.22]], patches: [[0.25, 0.42, 0.075, 0.24, "#4a3a30"], [0.76, 0.5, 0.06, 0.2, "#3a2228"]] }) });
+    tunic(kit, TRUNK, { cloth: cloth(0xffffff, { map: coarse({ field: CRIMSON, foot: 0.85, seed: 2, folds: (x, w, h) => girt(x, w, h, { seed: 5, n: 13 }) }) }), edge: m.edge, slit: 1.4, throat: 0.7, belt: 0.98, spine: STOUT, sink: 0.045, bare: pale({ map: chest({ skin: SKIN, slit: 1.4, hair: "#17121a" }), color: 0xfefefe }) });
+    skirt(f, bones, TRUNK, { ink, lining: 0x2a0a0e, top: 0.985, long: 0.43, flare: 0.42, open: -0.1, torn: true, legs: [0.13, 0.12], map: coarse({ field: CRIMSON, foot: 0.55, seed: 7, folds: (x, w, h) => hanging(x, w, h, { n: 12, seed: 4 }), frayed: 0.075, rents: [[0.14, 0.02, 0.4], [0.62, 0.016, 0.3], [0.9, 0.014, 0.22]], patches: [[0.25, 0.42, 0.075, 0.24, "#4a3a30"], [0.76, 0.5, 0.06, 0.2, "#3a2228"]] }) });
     trousers(legs, kit, cloth(TROUSERS, { normalMap: legs.material.normalMap, normalScale: 1.2 }), { low: 0.44 });
     patch(kit, legs, "l", cloth(0xffffff, { map: scrap("#57442f") }), { x: 0.1, y: 0.525, z: 0.0, wide: 1.25, high: 0.1, tilt: 0.12 });
 
@@ -148,6 +149,16 @@ export const brigand = {
     const nails = studs(wide, { rows: [0.2, 0.8], n: 34, clear: 0.055 }), big = { wide: 0.085, high: 0.095, r: 0.008 };
     kit.bind(nails.g.clone(), (i) => share(...nails.roots[i]), m.iron);
     buckle(f, wide, m.iron, big);
+
+    /* one shoulder of iron that he took off somebody, riveted in three pieces, and the strap across him that holds it */
+    strapped(kit, TRUNK, [[0.98, 1.2, 0.012], [0.45, 1.29, 0.014], [-0.1, 1.38, 0.015], [-0.6, 1.455, 0.014], [-1.0, 1.5, 0.012], [-1.7, 1.515, 0.012], [-2.4, 1.47, 0.012], [-2.9, 1.39, 0.012], [-3.5, 1.3, 0.012], [-4.2, 1.21, 0.012], [-4.8, 1.17, 0.012], [-5.3, 1.2, 0.012]], m.strap, { wide: 0.046, n: 90, edge: m.leather, nails: m.iron, spine: STOUT, closed: true });
+    const shoulder = metal(0xffffff, { map: rusted(6, 0.7), wash: 0.022, sheen: 0.45 }), cap = (k) => (u, v) => { const th = -(u * 2 * PI - PI / 2), ph = mix([0.02, 0.95, 1.3][k], [1.12, 1.45, 1.78][k], v), out = -sin(th), size = 1 + 0.05 * k, x = sin(ph) * sin(th) * mix(0.095, 0.116, 0.5 + 0.5 * out) * size, y = cos(ph) * 0.1 * size - 0.02 * k, z = sin(ph) * cos(th) * 0.122 * size, lean = 0.55; return V(-0.186 + x * cos(lean) - y * sin(lean), 1.45 + y * cos(lean) + x * sin(lean), -0.055 + z); };
+    for (const k of [2, 1, 0]) {
+      f.bolt("clavicle_r", plate(cap(k), { mat: shoulder, trim: m.iron, edge: "foot", nu: 50, nv: k ? 8 : 16, bead: 0.0058, thick: 0.008 }));
+      for (let i = 0; i < 9; i++) { const p = cap(k)((i + 0.5) / 9, 0.8), o = new THREE.Mesh(new THREE.SphereGeometry(k ? 0.0066 : 0.0078, 8, 6), m.iron), c = cap(k)((i + 0.5) / 9, 0.6).sub(V(-0.186, 1.45, -0.055)).normalize(); f.bolt("clavicle_r", o, ...p.addScaledVector(c, 0.005).toArray()); }
+    }
+    // two knives at his belt, for when the axe is stuck in something
+    for (const [th, tip] of [[1.0, 0.18], [1.3, 0.06]]) { const p = TRUNK(th, 0.955, 0.034), k = knife(m.strap, cloth(WOOD), m.iron, 0.17); k.rotation.set(0.12, th - PI / 2, tip, "YXZ"); f.bolt("pelvis", k, p.x, p.y, p.z); }
 
     const scored = cloth(LEATHER, { gild: thorned(2, 0.2), gilt: 0x6e563c }), cuffs = [1, -1].map((s) => arm.wrap(s, 0.33, 0.476, (u, v) => 0.006 + 0.003 * ease(0.15, 0, v), scored, { nu: 40, nv: 16, thick: 0.005 }));
     for (const [on, by] of cuffs) for (const v of [0, 1]) hem(on, by, v, 0.0045, m.strap, { n: 40, round: true });
@@ -256,7 +267,7 @@ function tangled() {
 export const brigand2 = {
   skin: THIN, skinShade: 0x5c3a3c,
   dye: { cloth: CRIMSON, leather: LEATHER, metal: IRON },
-  build: [0.97, 1.15, 0.97], head: 0.86,
+  build: [0.94, 1.18, 0.94], head: 0.85,
   thick: { thigh: 0.9, calf: 0.94, hand: 1, foot: 0.96, neck: 0.92 },
   // crouched and stooping, one long arm out before him and the hatchet cocked behind it
   stance: { from: "Sword_Idle", turn: 0.4, arm: {
@@ -277,8 +288,8 @@ export const brigand2 = {
     hands(parts, pale({ color: THIN }));
     const build = { size: 0.86, muscle: 1.05 }, bare = flesh(build, { skin: SALLOW }), arm = arms(kit, build, (s) => pale({ map: bare(s < 0) }));
 
-    tunic(kit, LEAN, { cloth: m.crimson, edge: m.edge, slit: 1.355, throat: 0.66, bare: pale({ map: chest({ skin: SALLOW, slit: 1.355 }), color: 0xfefefe }) });
-    skirt(f, bones, LEAN, { ink, lining: 0x2a0a0e, top: 1.05, long: 0.47, flare: 0.6, open: -0.24, torn: true, legs: [0.112, 0.102], map: coarse({ field: CRIMSON, foot: 0.55, seed: 11, frayed: 0.1, rents: [[0.27, 0.05, 0.86], [0.12, 0.014, 0.3], [0.55, 0.02, 0.36], [0.8, 0.016, 0.42]], patches: [[0.9, 0.4, 0.06, 0.22, "#43362e"], [0.42, 0.36, 0.05, 0.2, "#381d22"]] }) });
+    tunic(kit, LEAN, { cloth: cloth(0xffffff, { map: coarse({ field: CRIMSON, foot: 0.85, seed: 12, folds: (x, w, h) => girt(x, w, h, { seed: 9, n: 13, wide: 0.24 }) }) }), edge: m.edge, slit: 1.355, throat: 0.66, bare: pale({ map: chest({ skin: SALLOW, slit: 1.355 }), color: 0xfefefe }) });
+    skirt(f, bones, LEAN, { ink, lining: 0x2a0a0e, top: 1.05, long: 0.47, flare: 0.6, open: -0.24, torn: true, legs: [0.112, 0.102], map: coarse({ field: CRIMSON, foot: 0.55, seed: 11, folds: (x, w, h) => hanging(x, w, h, { n: 11, seed: 6, wide: 0.24 }), frayed: 0.1, rents: [[0.27, 0.05, 0.86], [0.12, 0.014, 0.3], [0.55, 0.02, 0.36], [0.8, 0.016, 0.42]], patches: [[0.9, 0.4, 0.06, 0.22, "#43362e"], [0.42, 0.36, 0.05, 0.2, "#381d22"]] }) });
     trousers(legs, kit, cloth(TROUSERS, { normalMap: legs.material.normalMap, normalScale: 1.2 }), { low: 0.47, high: 0.98 });
     patch(kit, legs, "r", cloth(0xffffff, { map: scrap("#5a4a38") }), { x: 0.1, y: 0.535, z: 0.0, wide: 1.2, high: 0.1, tilt: -0.1 });
 

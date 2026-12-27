@@ -7,11 +7,15 @@
 
 import * as THREE from "three";
 import { cut, moulded, plate, sheet } from "./armour.js";
+import { Cloth } from "./cloth.js";
+import { hanging } from "./drapery.js";
 import { MOODS, carve, fitted, heightOn, neck, own as onKaelen, through } from "./face.js";
 import { NAPE, breadth, eyes, jawline, profile, ridge } from "./features.js";
+import { limbs, skirtRest } from "./fighter.js";
 import { fullPlate } from "./fullplate.js";
 import { CAP, SKULL, cap, crop } from "./hair.js";
 import { canvas, crest, gilding, scroll, seeded, texture } from "./ornament.js";
+import { coarse } from "./rough.js";
 
 const { PI, abs, cos, hypot, max, min, pow, sin } = Math;
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -19,7 +23,7 @@ const mix = (a, b, t) => a + (b - a) * t, mid = (u) => abs(u * 2 - 1), bump = (x
 const ease = (a, b, x) => { const t = min(1, max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const curve = (pts, n = 18) => new THREE.CatmullRomCurve3(pts).getSpacedPoints(n);
 
-const STEEL = 0x686b70, SILVER = 0xa4a199, DARK = 0x3a3b43, INLAY = 0x2c2b33, OLIVE = 0x3f3b2f, PADDING = 0x453b43, TROUSERS = 0x2d272e, BLUE = 0x2f4f86;
+const STEEL = 0x686b70, SILVER = 0xa4a199, DARK = 0x3a3b43, INLAY = 0x2c2b33, OLIVE = 0x3f3b2f, PADDING = 0x453b43, TROUSERS = 0x2d272e, BLUE = 0x2f4f86, GAMBESON = 0x2b3a5e;
 export const GORGET = 0x65686c;      // near enough to the rest of his steel, but its own, so that the heads can keep it
 
 /* ------------------------------------------------------------------ head */
@@ -143,7 +147,7 @@ function own(f, m, body) {
       return V(s * (0.186 + (x * s * cos(lean) + y * sin(lean)) * grow), 1.452 + (y * cos(lean) - x * s * sin(lean)) * grow, -0.052 + z * grow);
     };
     f.bolt(`clavicle_${S}`, plate(cap(1.0, 1.25, 1.95), { mat: m.plain, trim: m.gold, edge: "foot", nu: 44, nv: 8, bead: 0.0058 }));
-    f.bolt(`clavicle_${S}`, plate(cap(1.07, 0.06, 1.5), { mat: m.plain, trim: m.gold, edge: "foot", nu: 44, nv: 18, bead: 0.0066 }));
+    f.bolt(`clavicle_${S}`, plate(cap(1.07, 0.06, 1.5), { mat: m.shoulder, trim: m.gold, edge: "foot", nu: 44, nv: 18, bead: 0.0066 }));
     const stud = new THREE.Mesh(new THREE.SphereGeometry(0.017, 16, 10), m.gold); stud.scale.y = 0.5; stud.rotation.z = -s * 0.62;
     f.bolt(`clavicle_${S}`, stud, ...cap(1.08, 0, 0)(0, 0).toArray());
     const guard = (u, v) => { const th = (u - 0.5) * 2.3, c = 1 - cos(th); return V(s * (0.156 - 0.03 * v + 0.075 * c), 1.525 + 0.068 * (1 - v) * pow(max(0.02, cos(th * 0.95)), 0.35) - 0.07 * c, -0.05 - sin(th) * 0.115 * s); };
@@ -223,7 +227,7 @@ function helmet(m) {
 export const bram = {
   skin: 0xc4966f, skinShade: 0x6b3f48, gloves: 0x241f24,
   dye: { cloth: PADDING, leather: PADDING, metal: STEEL },
-  build: [1.15, 1.1, 1.15], head: 0.94,
+  build: [1.16, 1.08, 1.16], head: 0.96,
   // thicker in the limbs than the body he is made from
   thick: { upperarm: 1.08, lowerarm: 1.12, hand: 1.14, thigh: 1.12, calf: 1.17, foot: 1.1, ball: 1.1, neck: 1.22 },
   // behind his shield, the lance level at his hip
@@ -247,14 +251,19 @@ export const bram = {
     for (const n of ["_Belt_1", "_Belt_2", "_Bracer", "_Boots"]) part(n).visible = false;
     cut(body, (v) => v.y < 1.45);
     const steel = (o = {}) => ink({ kind: "metal", lit: true, color: STEEL, gilt: INLAY, gloss: 1.1, ...o }), plain = steel(), silver = steel({ color: SILVER });
+    /* what is cut into the steel: a fine line and a row of rivets inside the foot of a plate, and scrolls between two lines on the larger ones */
+    const lined = (x, w, h) => { x.fillRect(0, h * 0.8, w, h * 0.018); for (let i = 0; i < 9; i++) { x.beginPath(); x.arc(w * (i + 0.5) / 9, h * 0.885, w * 0.0095, 0, 7); x.fill(); } };
+    const banded = (n, tall, at = 0.8) => (x, w, h) => { x.fillRect(0, h * (at - tall * 0.62), w, 5); x.fillRect(0, h * (at + tall * 0.62), w, 5); x.save(); x.scale(1, tall * h / (w / n) * 1.5); const y = at * h / (tall * h / (w / n) * 1.5); for (let i = 0; i < n; i++) scroll(x, w * (i + 0.12) / n, y + (i % 2 ? -1 : 1) * w / n * 0.1, i % 2 ? 0.6 : -0.6, w / n * 0.52, i % 2 ? 1 : -1, 1); x.restore(); };
+    const rimmed = steel({ gild: gilding(lined) }), cut3 = (n, tall, at) => steel({ gild: gilding(banded(n, tall, at), 1024) });
     const m = {
-      steel: plain, gold: silver, edge: steel({ color: 0x85878b }), dark: steel({ color: DARK }), plain,
+      steel: rimmed, gold: silver, edge: steel({ color: 0x85878b }), dark: steel({ color: DARK }), plain,
       belt: ink({ kind: "cloth", color: OLIVE }), leather: ink({ kind: "cloth", color: OLIVE }),
       breast: steel(), wing: steel(), collar: steel(),      // none of these are left on him, see drop
       gorget: steel({ color: GORGET }), lip: steel({ color: 0x9f9b90 }),
       chest: steel({ gild: gilding((x, w, h) => engrave(x, w * 0.655, h * 0.4, w * 0.105, 1.45), 1024) }),
       tabard: steel({ gild: gilding((x, w, h) => { x.save(); x.scale(1, 0.5); engrave(x, w / 2, h * 1.0, w * 0.2, 1); for (const d of [1, -1]) for (let i = 0; i < 3; i++) scroll(x, w / 2 + d * w * 0.04, h * (1.8 - i * 0.2), d > 0 ? -0.7 : PI + 0.7, w * 0.17, d, 1); x.restore(); }, 1024) }),
-      elbow: plain, knee: plain, greave: plain,
+      elbow: cut3(5, 0.2, 0.74), knee: cut3(5, 0.22, 0.7), shoulder: cut3(11, 0.2, 0.76), back: cut3(7, 0.12, 0.84),
+      greave: steel({ gild: gilding((x, w, h) => { banded(6, 0.09, 0.12)(x, w, h); for (const d of [1, -1]) { for (let i = 0; i < 6; i++) scroll(x, w / 2 + d * 8, h * (0.3 + i * 0.075), d > 0 ? -0.6 : PI + 0.6, 54 - i * 5, d, 1); } x.fillRect(w / 2 - 2, h * 0.24, 4, h * 0.6); }, 1024) }),
     };
     // the gloves end at the first joint, and his fingers are bare from there
     const bare = ink({ kind: "skin", color: 0xc4966f, shade: 0x6b3f48 });
@@ -271,6 +280,16 @@ export const bram = {
     }
     own(f, m, body);
     cut(body, (v) => v.z > -0.05 || v.y < 1.27);      // his shoulder blades would come through the back plate
+    /* and under the plates about his hips a padded skirt, to the knee, sewn through in long ridges */
+    f.cloths.push(new Cloth({
+      rest: skirtRest({ cols: 27, rows: 8, y: 1.0, rx: 0.165, rz: 0.13, len: 0.4, flare: 0.42, gap: 0.5 }),
+      bones: Array(27).fill(bones.pelvis), capsules: limbs(bones, 1.06), wind: 0.25, scale: 1.05,
+      material: ink({ kind: "cloth", lining: 0x1c1f2c, map: coarse({ field: GAMBESON, foot: 0.75, w: 1536, seed: 5, folds: (x, w, h) => hanging(x, w, h, { n: 12, seed: 6, wide: 0.17 }), draw: (x, w, h) => {
+        x.fillStyle = "rgba(8,10,24,0.55)"; for (let i = 0; i < 36; i++) x.fillRect(w * i / 36, 0, 5, h);
+        x.fillStyle = "#171b2b"; x.fillRect(0, h - 78, w, 78); x.fillStyle = x.strokeStyle = "#8d8a80"; x.fillRect(0, h - 82, w, 5); x.fillRect(0, h - 9, w, 9);
+        for (let i = 0; i < 18; i++) scroll(x, w * (i + 0.15) / 18, h - 42 + (i % 2 ? -7 : 7), i % 2 ? 0.6 : -0.6, 42, i % 2 ? 1 : -1, 1);
+      } }) }),
+    }));
     legs.material = ink({ kind: "cloth", color: TROUSERS, normalMap: legs.material.normalMap, normalScale: 1.25 });
 
     const at = bones.Head.getWorldPosition(V(0, 0, 0)), pale = (o) => ink({ kind: "skin", drawn: true, facing: f.facing, ...o });

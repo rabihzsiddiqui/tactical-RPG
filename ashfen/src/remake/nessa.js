@@ -10,6 +10,7 @@
 import * as THREE from "three";
 import { Archery } from "./archery.js";
 import { cut, plate, sheet } from "./armour.js";
+import { hanging, rucked } from "./drapery.js";
 import { MIDDLE, MOODS, WOMAN, carve, cast, fitted, neck, through } from "./face.js";
 import { NAPE, breadth, eyes, jawline, profile, ridge } from "./features.js";
 import { Hair, SKULL, cap } from "./hair.js";
@@ -206,7 +207,7 @@ export const mantleOf = () => {
 /* cloth with a deep border along its foot, in pale gold thread: tulips, a
    vine curling between each two of them, and shoots that climb out of it.
    sides: a narrow one up both edges as well, and front: one up each side of the middle */
-export function stitched({ field, dark, thread = THREAD, w = 1024, h = 512, deep = 110, sides = 0, front = 0, n = 6, climb = 1, seed = 1 }) {
+export function stitched({ field, dark, thread = THREAD, w = 1024, h = 512, deep = 110, sides = 0, front = 0, n = 6, climb = 1, seed = 1, folds }) {
   const rnd = seeded(seed);
   return texture(canvas(w, h, (x) => {
     x.fillStyle = field; x.fillRect(0, 0, w, h);
@@ -236,8 +237,12 @@ export function stitched({ field, dark, thread = THREAD, w = 1024, h = 512, deep
       }
       x.fillStyle = "#080a0c"; x.fillRect(w / 2 - 4, 0, 8, h);      // where it closes
     }
+    folds?.(x, w, h);
   }));
 }
+
+/* one colour, and what lays the folds in it, from drapery.js */
+const plain = (field, w, h, folds) => texture(canvas(w, h, (x) => { x.fillStyle = new THREE.Color(field).getStyle(); x.fillRect(0, 0, w, h); folds(x, w, h); }));
 
 /* a tulip between two scrolls, for tooling in leather */
 const tooled = (x, cx, cy, s, tall = 1) => { x.save(); x.translate(cx, cy); x.scale(1, tall); crest(x, 0, 0, s); for (const d of [1, -1]) { const a = (t) => (d > 0 ? t : PI - t); scroll(x, d * s * 0.25, s * 0.5, a(-0.5), s * 0.8, -d, 1); } x.restore(); };
@@ -314,7 +319,7 @@ export const guardOf = (off = 0) => (u, v) => {
 export const nessa = {
   skin: 0xd8ab8c, skinShade: 0x6b3f48,
   dye: { cloth: COAT, leather: LEATHER, metal: 0x8a8a80 },
-  build: [0.86, 1.07, 0.88], head: 0.8,
+  build: [0.86, 1.03, 0.88], head: 0.79,
   thick: { hand: 0.82, neck: 0.8 },
   // at her ease, the bow before her and low: ARCHER.rest in archery.js, as it is on her
   stance: { from: "Idle_Loop", turn: -0.5, arm: {
@@ -376,7 +381,7 @@ export const nessa = {
         return V(x, J.y + cos(th) * r * 1.03 - 0.004 * ease(0, 0.1, t), mix(J.z, W.z, ease(0, 0.49, t)) - 0.004 * bump(t - elbow, 0.1) + sin(th) * r);
       };
       const by = (u, v) => { const t = (mix(x0, end, v) - J.x) * s, a = ease(0.215, 0.285, t), c = 1 - ease(-0.05, 0.045, t); return [[`clavicle_${S}`, c * 0.7], [`upperarm_${S}`, (1 - c * 0.7) * (1 - a)], [`lowerarm_${S}`, a]]; };
-      wear(sleeve, by, m.coat, { nu: 32, nv: 60, thick: 0, round: true });
+      wear(sleeve, by, cloth({ map: plain(COAT, 512, 512, (x, w, h) => rucked(x, w, h, { at: 0.54, n: 11, seed: 4 + s })) }), { nu: 32, nv: 60, thick: 0, round: true });
       if (s < 0) {   // a cuff of leather on the arm that draws. The other has the guard
         const cuff = (u, v) => { const th = u * 2 * PI, x = W.x - s * mix(0.115, -0.006, v) + s * -0.018 * pow(max(0, cos(th)), 2) * (1 - v), t = (x - J.x) * s, r = thick(t) + 0.005 + 0.003 * bump(v, 0.15); return V(x, W.y + cos(th) * r, W.z + sin(th) * r); };
         wear(cuff, own, m.leather, { nu: 32, nv: 12, thick: 0.003, round: true });
@@ -385,7 +390,7 @@ export const nessa = {
     }
     // they are sewn all round, short enough in front for a long step and longer behind
     f.cloths.push(skirt({ bones, trunk, top: 1.0, foot: (th) => 0.36 - 0.1 * pow(0.5 - 0.5 * cos(th), 1.5), wide: 0.262, deep: 0.25, back: 0.3, rows: 13, scale: 1.02, pleats: [11, 0.024], wind: 0.45,
-      material: cloth({ map: stitched({ field: COAT, dark: DUSK, w: 2048, h: 896, deep: 150, front: 60, n: 12, seed: 5 }), lining: WINE }) }));
+      material: cloth({ map: stitched({ field: COAT, dark: DUSK, w: 2048, h: 896, deep: 150, front: 60, n: 12, seed: 5, folds: (x, w, h) => hanging(x, w, h, { n: 14, seed: 10 }) }), lining: WINE }) }));
 
     /* over it a waist of leather, laced in front, and a breastplate that comes down to a point on it */
     const waist = (u, v) => { const th0 = (u - 0.5) * 2, y = mix(1.255 - 0.07 * bump(1 - abs(th0), 0.16), 0.968 + 0.014 * cos(th0 * PI), v), open = 0.085 + 0.2 * ease(1.05, 0.97, y); return trunk(mix(open, 2 * PI - open, u), y, 0.0065); }, bodice = (u, v) => upright(waist(u, v).y);
@@ -460,7 +465,7 @@ export const nessa = {
       }, share = (on) => (u, v) => by(on(u, v).y);
       const hose = tube(0, 0.92, 0.5); wear(hose, share(hose), m.under, { nu: 30, nv: 26, thick: 0, round: true });
       const peak = (th) => 0.612 + 0.05 * pow(max(0, cos(th)), 3) - 0.012 * max(0, -cos(th)), shaft = tube(0.0055, peak, low, 1);
-      wear(shaft, share(shaft), cloth({ color: HIDE }), { nu: 40, nv: 60, thick: 0.002, round: true });
+      wear(shaft, share(shaft), cloth({ map: plain(HIDE, 512, 512, (x, w, h) => rucked(x, w, h, { at: 0.8, n: 8, seed: 6 + s, deep: 0.8 })) }), { nu: 40, nv: 60, thick: 0.002, round: true });
       hem(shaft, share(shaft), 0, 0.0036, m.gold, { n: 44, round: true });
       // a plate on the shin, from the knee to the instep
       const shin = (u, v) => { const th = (u - 0.5) * 1.9 * s, e = abs(u - 0.5) * 2, y = mix(0.55 - 0.035 * e * e, 0.125 + 0.05 * e * e, v), p = tube(0.0125 + 0.003 * bump(e, 0.12), y, y)(0, 0), c = axis(y), r = p.z - c.z; return V(c.x + sin(th) * r * 0.98, y, c.z + cos(th) * r); };

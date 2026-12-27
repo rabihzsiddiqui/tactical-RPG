@@ -151,7 +151,7 @@ export const gilt = (x) => { x.strokeStyle = GILT; x.fillStyle = GILT; };
 /* cloth: a field colour, a gilt scroll border on the hem and both sides,
    and a scatter of small crests. u runs across the cloth and v down it.
    `mask` in the alpha channel is 1 where the thread is metal. */
-export function brocade({ field, field2, w = 512, h = 1024, sides = true, sprigs = true, torn = 0, seed = 1, band = "rgba(6,4,8,0.72)", deep = 0 }) {
+export function brocade({ field, field2, w = 512, h = 1024, sides = true, sprigs = true, torn = 0, seed = 1, band = "rgba(6,4,8,0.72)", deep = 0, folds }) {
   const rnd = seeded(seed);
   const c = canvas(w, h, (x) => {
     const g = x.createLinearGradient(0, 0, 0, h);
@@ -197,6 +197,7 @@ export function brocade({ field, field2, w = 512, h = 1024, sides = true, sprigs
       x.fillRect(m ? w - b * 0.72 : b * 0.72 - 3, 0, 3, h - b);
       x.fillRect(m ? w - 5 : 0, 0, 5, h);
     }
+    folds?.(x, w, h);
     if (torn) {
       x.globalCompositeOperation = "destination-out";
       for (let i = 0; i < torn; i++) {

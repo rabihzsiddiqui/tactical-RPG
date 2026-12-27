@@ -12,9 +12,11 @@
 import * as THREE from "three";
 import { Archery } from "./archery.js";
 import { cut, plate, sheet } from "./armour.js";
+import { fallen, girt, hanging, rucked } from "./drapery.js";
 import { MIDDLE, MOODS, carve, cast, fitted, neck, through } from "./face.js";
 import { NAPE, breadth, eyes, jawline, profile, ridge } from "./features.js";
 import { SKULL, cap, crop } from "./hair.js";
+import { coarse } from "./rough.js";
 import { arrow, guardOf, lift, mantleOf, tailor, upright } from "./nessa.js";
 import { briar, canvas, gilding, seeded, texture } from "./ornament.js";
 import { cropped } from "./soldier.js";
@@ -114,7 +116,10 @@ const worn = (k, seed) => texture(canvas(1024, 512, (x, w, h) => {
   g.addColorStop(0, css(1)); g.addColorStop(0.55, css(0.9)); g.addColorStop(1, css(0.42));
   x.fillStyle = g; x.fillRect(0, 0, w, h);
   for (let i = 0; i < 160; i++) { x.fillStyle = rnd() > 0.6 ? "rgba(255,215,200,0.025)" : "rgba(10,0,8,0.09)"; x.fillRect(rnd() * w, h * (0.2 + rnd() * 0.5), 2 + rnd() * 4, h * (0.3 + rnd() * 0.5)); }
+  fallen(x, w, h, { n: 15, seed });
 }));
+/* the leather of his coat, creased above the belt and in long folds below it */
+const creased = (girdle) => coarse({ field: LEATHER, foot: 0.85, w: 2048, h: 2048, seed: 8, folds: (x, w, h) => { girt(x, w, h * girdle, { n: 13, seed: 6, high: 0.34 }); x.save(); x.translate(0, h * girdle); hanging(x, w, h * (1 - girdle), { n: 11, seed: 14 }); x.restore(); } });
 /* thorns pressed into the coat, up both front edges and along the hem. Its picture lies on it as it is cut: u from the one front edge round to the other */
 const pressed = () => gilding((x, w, h) => {
   const hem = h * 0.93;
@@ -190,7 +195,7 @@ const wing = (u, v) => {
 export const sniper = {
   skin: BARE, skinShade: SHADE,
   dye: { cloth: LEATHER, leather: LEATHER, metal: IRON },
-  build: [0.94, 1.15, 0.94], head: 0.79,
+  build: [0.9, 1.12, 0.9], head: 0.77,
   thick: { hand: 0.98, thigh: 0.93, calf: 0.94, neck: 0.95 },
   stance: { from: "Idle_Loop", turn: -0.5, arm: {
     upperarm_l: [-0.2809, 0.4785, -0.4063, 0.726], lowerarm_l: [0.3574, -0.1444, -0.056, 0.921], hand_l: [0.046, -0.157, -0.0756, 0.9836],
@@ -245,7 +250,7 @@ export const sniper = {
     f.bolt("Head", new THREE.Mesh(sheet(mask, 90, 50, 0.0002), m.veil));
     rim(line(mask, 0), 0.0017, m.veil, false);
     const cowl = hood(head);
-    f.bolt("Head", new THREE.Mesh(sheet(cowl, 76, 46, 0.003), m.hood));
+    f.bolt("Head", new THREE.Mesh(sheet(cowl, 76, 46, 0.003), cloth(0xffffff, { map: coarse({ field: HOOD, foot: 0.8, seed: 5, folds: (x, w, h) => hanging(x, w, h, { n: 11, wide: 0.15, seed: 3, sway: 0.9, from: 0.12 }) }) })));
     rim(line(cowl, 0), 0.0046, m.hood);
 
     /* the same cloth round his neck, and the mantle over his shoulders, in rags and in two layers */
@@ -283,7 +288,7 @@ export const sniper = {
       const th = -u * 2 * PI, front = ease(0.45, 0.95, cos(th)), left = mix(ease(-0.75, 0.75, sin(th)), u > 0.5 ? 1 : 0, front);
       return [["pelvis", 1 - k], ["thigh_l", k * left], ["thigh_r", k * (1 - left)]];
     };
-    const hide = cloth(LEATHER, { gilt: PRESSED, gild: pressed(), lining: 0x2a1116 });
+    const hide = cloth(0xffffff, { map: creased((TOPS - 1.075) / (TOPS - FOOTS)), gilt: PRESSED, gild: pressed(), lining: 0x2a1116 });
     wear(coat(), goes, hide, { nu: 96, nv: 80, thick: 0 });
     const side = (u) => { const vs = Array.from({ length: 50 }, (_, i) => mix(0.14, 1, i / 49)); return [vs.map((v) => coat(0.001)(u, v)), vs.map((v) => goes(u, v))]; };
     for (const u of [0, 1]) cord(...side(u), 0.0046, m.strap, { n: 90 });
@@ -311,7 +316,7 @@ export const sniper = {
       const S = s > 0 ? "l" : "r", J = at(`upperarm_${S}`), W = at(`hand_${S}`), end = W.x - s * 0.012, x0 = J.x - s * 0.05, elbow = 0.251;
       const along = (from, to, r) => (u, v) => { const th = s * u * 2 * PI, x = mix(from, to, v), t = (x - J.x) * s, R = r(t, th, v); return V(x, J.y + cos(th) * R - 0.004 * bump(t - elbow - 0.12, 0.1), mix(J.z, W.z, ease(0, 0.49, t)) - 0.004 * bump(t - elbow, 0.1) + sin(th) * R); };
       const by = (from, to) => (u, v) => { const t = (mix(from, to, v) - J.x) * s, a = ease(0.215, 0.285, t), c = 1 - ease(-0.05, 0.045, t); return [[`clavicle_${S}`, c * 0.7], [`upperarm_${S}`, (1 - c * 0.7) * (1 - a)], [`lowerarm_${S}`, a]]; };
-      wear(along(x0, end, (t, th) => mix(mix(0.06, 0.0525, ease(0, 0.2, t)), 0.0385, ease(0.29, 0.46, t)) + 0.006 * bump(t - elbow - 0.025, 0.07) + 0.0042 * sin(t * 150 + 1.6 * cos(th)) * bump(t - elbow, 0.05) + 0.0024 * sin(t * 120 + 1.3 * sin(th + 1)) * ease(0.34, 0.4, t)), by(x0, end), m.leather, { nu: 30, nv: 60, thick: 0, round: true });
+      wear(along(x0, end, (t, th) => mix(mix(0.06, 0.0525, ease(0, 0.2, t)), 0.0385, ease(0.29, 0.46, t)) + 0.006 * bump(t - elbow - 0.025, 0.07) + 0.0042 * sin(t * 150 + 1.6 * cos(th)) * bump(t - elbow, 0.05) + 0.0024 * sin(t * 120 + 1.3 * sin(th + 1)) * ease(0.34, 0.4, t)), by(x0, end), cloth(0xffffff, { map: coarse({ field: LEATHER, foot: 0.9, w: 512, h: 512, seed: 3, folds: (x, w, h) => rucked(x, w, h, { at: 0.56, n: 11, seed: 8 + s }) }) }), { nu: 30, nv: 60, thick: 0, round: true });
       const lower = () => [[`lowerarm_${S}`, 1]];
       const cuff = along(W.x - s * 0.062, W.x + s * 0.008, (t, th, v) => mix(0.0465, 0.042, v) + 0.002 * bump(v - 0.05, 0.1));
       wear(cuff, lower, m.strap, { nu: 28, nv: 6, thick: 0.004, round: true });

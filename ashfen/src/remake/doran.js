@@ -7,12 +7,13 @@
 
 import * as THREE from "three";
 import { plate } from "./armour.js";
+import { girt, hanging, rucked } from "./drapery.js";
 import { MOODS, carve, fitted, neck, through } from "./face.js";
 import { NAPE, breadth, eyes, jawline, profile, ridge } from "./features.js";
 import { CAP, Hair, SKULL, cap, crop } from "./hair.js";
 import { tailor } from "./nessa.js";
 import { crest, gilding, scroll } from "./ornament.js";
-import { armhole, arms, axe, beard, belt, boots, buckle, bump, chest, coarse, ease, flesh, hairline, hands, laced, locksOf, loose, mix, pelt, rooted, scalp, sew, skirt, trousers, trunkOf, tunic } from "./rough.js";
+import { armhole, arms, axe, beard, belt, boots, buckle, bump, chest, coarse, ease, flesh, hairline, hands, laced, locksOf, loose, mix, pelt, rooted, scalp, sew, skirt, trousers, trunkOf, tunic, knife, pouch, strapped, lathe } from "./rough.js";
 
 const { PI, abs, cos, hypot, max, min, pow, sin } = Math;
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -127,7 +128,7 @@ const TRUNK = trunkOf({
 export const doran = {
   skin: BARE, skinShade: SHADE,
   dye: { cloth: RUSSET, leather: LEATHER, metal: BRONZE },
-  build: [1.1, 1.1, 1.1], head: 0.9,
+  build: [1.17, 1.01, 1.17], head: 0.93,
   thick: { hand: 1.1, thigh: 1.06, calf: 1.05 },
   // the axe upright before him and his other fist up
   stance: { from: "Idle_Shield_Loop", turn: -0.35, arm: {
@@ -150,9 +151,9 @@ export const doran = {
     const build = { size: 1.06, muscle: 1.15 }, bare = flesh(build, { skin: SKIN }), arm = arms(kit, build, (s) => pale({ map: bare(s < 0) }));
 
     /* the tunic, and his chest in the opening of it */
-    tunic(kit, TRUNK, { cloth: m.russet, edge: m.edge, slit: 1.385, bare: pale({ map: chest({ skin: SKIN, hair: "#5a2c18" }), color: 0xfefefe }) });
+    tunic(kit, TRUNK, { cloth: cloth(0xffffff, { map: coarse({ field: RUSSET, foot: 0.9, seed: 6, folds: (x, w, h) => girt(x, w, h, { seed: 3 }) }) }), edge: m.edge, slit: 1.385, bare: pale({ map: chest({ skin: SKIN, hair: "#5a2c18" }), color: 0xfefefe }) });
     for (const s of [1, -1]) armhole(kit, arm, s, { cloth: m.russet, edge: m.edge, from: -0.035, off: 0.002, lifts: 1 });
-    skirt(f, bones, TRUNK, { ink, lining: 0x33180c, map: coarse({ field: RUSSET, foot: 0.7, seed: 4, draw: (x, w, h) => {
+    skirt(f, bones, TRUNK, { ink, lining: 0x33180c, map: coarse({ field: RUSSET, foot: 0.7, seed: 4, folds: (x, w, h) => hanging(x, w, h, { n: 13, seed: 8 }), draw: (x, w, h) => {
       x.fillStyle = "#2e1409"; x.fillRect(0, h - 74, w, 74); x.fillStyle = x.strokeStyle = "#a8794a"; x.fillRect(0, h - 78, w, 5); x.fillRect(0, h - 10, w, 10); x.scale(0.5, 1); vine(x, 0, h - 41, w * 2, 58);
     } }) });
     trousers(legs, kit, cloth(TROUSERS, { normalMap: legs.material.normalMap, normalScale: 1.2 }));
@@ -161,6 +162,10 @@ export const doran = {
     const wide = belt(kit, TRUNK, 1.128, 1.03, m.leather, { off: 0.02, edge: m.strap });
     buckle(f, wide, m.bronze, { wide: 0.074, high: 0.074, r: 0.0065 });
 
+    /* a harness of two straps that cross on his chest and his back, with a bronze disc where they meet */
+    for (const s of [1, -1]) strapped(kit, TRUNK, [[-s * 1.0, 1.13, 0.012], [-s * 0.62, 1.2, 0.014], [0, 1.315, 0.016 + (s > 0 ? 0.003 : 0)], [s * 0.62, 1.425, 0.016], [s * 0.95, 1.49, 0.014], [s * 1.7, 1.512, 0.012], [s * 2.35, 1.47, 0.013], [s * 2.75, 1.38, 0.013], [PI * s, 1.29, 0.013 + (s > 0 ? 0.003 : 0)], [s * (2 * PI - 2.65), 1.2, 0.013], [s * (2 * PI - 2.2), 1.13, 0.012]], m.strap, { wide: 0.04, n: 90, edge: m.leather, nails: m.bronze });
+    for (const back of [0, 1]) { const p = back ? TRUNK(PI, 1.29, 0.022) : TRUNK(0, 1.315, 0.025), disc = new THREE.Group(); disc.add(lathe([[0.0002, 0.013], [0.012, 0.011], [0.016, 0.006], [0.026, 0.0075], [0.034, 0.003], [0.036, -0.004]], m.bronze, 28), new THREE.Mesh(new THREE.TorusGeometry(0.034, 0.0045, 7, 30).rotateX(PI / 2), m.bronze)); disc.rotation.x = back ? -PI / 2 : PI / 2; f.bolt("spine_03", disc, p.x, p.y, p.z); }
+
     /* the hide about his hips, fur inward, and turned over at the edges so that it shows. It leaves his right side free */
     const wrapped = (u, v) => { const th = mix(-0.5, 3.75, u), low = mix(0.86, 0.79, bump(u - 0.45, 0.3)) + 0.05 * bump(u, 0.12) + 0.05 * bump(u - 1, 0.12), y = mix(1.05, low, v); return TRUNK(th, y, 0.03 + 0.05 * pow(v, 0.8) + 0.004 * sin(th * 6) * v); };
     const hangs = (u, v) => { const x = wrapped(u, v).x, k = 0.55 * ease(0.1, 1, v) * ease(0.02, 0.1, abs(x)); return [["pelvis", 1 - k], [x > 0 ? "thigh_l" : "thigh_r", k]]; };
@@ -168,6 +173,9 @@ export const doran = {
     const fur = ink({ kind: "hair", loose: true, color: FUR, shade: 0x54404a }), down = V(0, -1, 0);
     pelt(kit, fur, { on: (u, v) => wrapped(u, mix(0.84, 1, v)), by: (u, v) => hangs(u, mix(0.84, 1, v)), rows: 4, n: 170, long: 0.052, wide: 0.0052, lie: () => down });
     for (const e of [0, 1]) pelt(kit, fur, { on: (u, v) => wrapped(mix(e, abs(e - 0.028), u), v), by: (u, v) => hangs(e, v), rows: 34, n: 5, long: 0.045, wide: 0.005, seed: 5 + e, lie: () => V(e ? 0.2 : -0.35, -1, e ? -0.8 : 0.3) });
+
+    /* on his right side, that the hide leaves free, a pouch and a knife */
+    { const p = TRUNK(-0.85, 1.0, 0.026), bag = pouch(m.leather, m.strap, m.bronze); bag.rotation.set(-0.1, -0.85, 0, "YXZ"); f.bolt("pelvis", bag, p.x, p.y, p.z); const q = TRUNK(-1.62, 1.03, 0.034), k = knife(m.strap, cloth(0x6b4a2c), m.bronze, 0.21); k.rotation.set(0.1, -1.62 + PI / 2, 0.16, "YXZ"); f.bolt("pelvis", k, q.x, q.y, q.z); }
 
     /* shoulder guards */
     const art = (deep) => gilding((x, w, h) => { for (let i = 0; i < 5; i++) tooled(x, w * (0.5 + (i - 2) * 0.2), h * 0.56, h * deep, 1); }, 2048);
@@ -182,8 +190,10 @@ export const doran = {
     for (const [on, by] of worn) for (const v of [0, 1]) hem(on, by, v, 0.0048, m.bronze, { n: 40, round: true });
 
     /* boots, laced up the front */
-    const shod = boots(kit, f, { mat: m.boot, sole: m.sole, top: 0.47, cuff: m.strap, round: () => 0.003 });
-    for (const s of [1, -1]) laced(kit, shod[s], 0.15, 0.445, 0.47, m.lace, m.strap);
+    const shod = boots(kit, f, { mat: m.boot, shaft: cloth(0xffffff, { map: coarse({ field: BOOT, foot: 0.85, w: 512, h: 512, seed: 3, folds: (x, w, h) => rucked(x, w, h, { at: 0.75, n: 8, seed: 2 }) }) }), sole: m.sole, top: 0.47, cuff: m.strap, round: () => 0.003 });
+    for (const s of [1, -1]) laced(kit, shod[s], 0.15, 0.4, 0.47, m.lace, m.strap);
+    // and turned down at the top, fur outward
+    for (const s of [1, -1]) { const { leg, share } = shod[s]; pelt(kit, fur, { on: (u, v) => leg(u, v * 0.13), by: share, rows: 4, n: 44, long: 0.05, wide: 0.0062, seed: 12 + s, lie: () => down, lift: 0.42 }); }
 
     /* his head */
     const spot = at("Head");

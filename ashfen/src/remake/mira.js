@@ -8,9 +8,11 @@
 
 import * as THREE from "three";
 import { cut, sheet } from "./armour.js";
+import { fallen, girt, hanging, rucked } from "./drapery.js";
 import { MIDDLE, MOODS, WOMAN, carve, cast, neck, through } from "./face.js";
 import { NAPE, breadth, eyes, jawline, profile, ridge } from "./features.js";
 import { stitched, tailor, wrap } from "./nessa.js";
+import { coarse } from "./rough.js";
 import { crest, gilding, scroll, seeded } from "./ornament.js";
 import { Petals, Train, armOf, bell, bump, drape, ease, fingers, mix, skirt, trunkOf, upright } from "./robes.js";
 
@@ -156,7 +158,7 @@ const trunk = trunkOf(BODY);
 export const mira = {
   skin: 0xb58863, skinShade: 0x6b3f48,
   dye: { cloth: 0x79573a, leather: BOOT, metal: 0x8a8a80 },
-  build: [0.86, 1.03, 0.9], head: 0.81,
+  build: [0.86, 0.97, 0.9], head: 0.81,
   thick: { hand: 0.82, neck: 0.8, upperarm: 0.94, lowerarm: 0.94, calf: 0.9 },
   // the staff upright beside her
   stance: { from: "Idle_Loop", turn: -0.5, arm: {
@@ -221,7 +223,7 @@ export const mira = {
       return new Train({ size: () => f.head / mira.head, bones: Array(cols).fill(bones.Head), quick: true, scale: 1,
         rest: Array.from({ length: rows }, (_, r) => pins.map((p, c) => { const t = r / (rows - 1), k = c / (cols - 1) * 2 - 1; return V(p.x + spread(t, k), mix(p.y, foot + w * k, t), p.z - 0.07 * ease(0, 0.3, t) - 0.06 * t); })), ...rest });
     };
-    const fall = cloth({ map: stitched({ field: IVORY, dark: MADDER, thread: THREAD, w: 512, h: 1200, deep: 150, sides: 26, n: 4, climb: 0, seed: 8 }), lining: 0x6f6758 });
+    const fall = cloth({ map: stitched({ field: IVORY, dark: MADDER, thread: THREAD, w: 512, h: 1200, deep: 150, sides: 26, n: 4, climb: 0, seed: 8, folds: (x, w, h) => hanging(x, w, h, { n: 4, wide: 0.13, seed: 6, deep: 0.8 }) }), lining: 0x6f6758 });
     const spine = (gaps) => ["pelvis", "spine_01", "spine_02", "spine_03", "neck_01", "Head"].map((n, i) => [bones[n], gaps[i]]);
     const long = tail({ from: PI - 0.5, to: PI + 0.5, cols: 9, foot: 0.74, w: 0.07, spread: (t, k) => -k * (0.06 * t - 0.02 * bump(t - 0.12, 0.1)), skull: [[bones.neck_01, bones.Head, 0.1, 1.15]], back: spine([0.24, 0.215, 0.205, 0.205, 0.14, 0.118]), wind: 0.9, material: fall });
     long.held = long.flare = 0.12;
@@ -229,7 +231,7 @@ export const mira = {
 
     /* the scarf's lower edge lies over her shoulders */
     const round = (u) => (u - 0.5) * 2 * PI, hung = drape({ joint: at("upperarm_l"), side: 0.226, front: 0.168, back: 0.162, deep: 0.2, folds: 1.1 }), low = (th) => 0.53 + 0.32 * pow(max(0, cos(th - 0.5)), 3) + 0.03 * sin(th * 2 + 1), shawl = (u, v) => hung.at(round(u), 0.02 + v * (low(round(u)) - 0.02), 0.006), holds = (u, v) => hung.by(round(u), 0.02 + v * (low(round(u)) - 0.02));
-    wear(shawl, holds, cloth({ map: stitched({ field: MADDER, dark: UMBER, thread: THREAD, w: 2048, h: 512, deep: 100, n: 14, climb: 0, seed: 3 }) }), { nu: 120, nv: 22, thick: 0.003, round: true });
+    wear(shawl, holds, cloth({ map: stitched({ field: MADDER, dark: UMBER, thread: THREAD, w: 2048, h: 512, deep: 100, n: 14, climb: 0, seed: 3, folds: (x, w, h) => fallen(x, w, h, { n: 17, seed: 9 }) }) }), { nu: 120, nv: 22, thick: 0.003, round: true });
     hem(shawl, holds, 1, 0.004, m.thread, { n: 180, round: true });
     const cowl = (u, v) => {      // and the rest of it lies in a roll round her neck
       const th = round(u) + PI, c = cos(th), roll = abs(sin((v * 1.9 + 0.14 * sin(th * 2 + 0.6)) * PI)), r = mix(0.074, 0.118, pow(v, 0.8)) + 0.017 * pow(roll, 0.7);
@@ -239,9 +241,9 @@ export const mira = {
 
     /* the tunic, and the coat open over it */
     const chest = (u, v) => trunk((u - 0.5) * 1.9, mix(1.52, 1.05, v)), spines = (u, v) => upright(mix(1.52, 1.05, v));
-    wear(chest, spines, m.ivory, { nu: 22, nv: 30, thick: 0.002 });
+    wear(chest, spines, cloth({ map: coarse({ field: IVORY, foot: 0.92, w: 512, seed: 5, folds: (x, w, h) => girt(x, w, h, { n: 5, seed: 2, arms: [0.02, 0.98], deep: 0.8 }) }) }), { nu: 22, nv: 30, thick: 0.002 });
     const open = (v) => mix(0.5, 0.3, pow(v, 0.8)), coat = (u, v) => { const g = open(v); return trunk(mix(g, 2 * PI - g, u), mix(1.5, 1.04, v), 0.009 + 0.003 * (bump(u, 0.05) + bump(u - 1, 0.05))); }, its = (u, v) => upright(mix(1.5, 1.04, v));
-    wear(coat, its, m.saffron, { nu: 72, nv: 30, thick: 0.003 });
+    wear(coat, its, cloth({ map: coarse({ field: SAFFRON, foot: 0.9, seed: 9, folds: (x, w, h) => girt(x, w, h, { n: 12, seed: 7, arms: [0.2, 0.8] }) }) }), { nu: 72, nv: 30, thick: 0.003 });
     const facing = (s) => (u, v) => { const g = open(v); return trunk(s * mix(g - 0.02, g + 0.2, s > 0 ? u : 1 - u), mix(1.5, 1.04, v), 0.0135); };
     for (const s of [1, -1]) { const on = facing(s); wear(on, its, m.umber, { nu: 6, nv: 30, thick: 0.002 }); for (const u of [0, 1]) { const vs = Array.from({ length: 31 }, (_, i) => i / 30); cord(vs.map((v) => on(u, v)), vs.map((v) => its(u, v)), 0.0027, m.thread, { n: 80 }); } }
     const thickness = through([[-0.06, 0.05], [0, 0.056], [0.1, 0.054], [0.2, 0.05], [0.27, 0.05], [0.34, 0.043], [0.44, 0.034], [0.5, 0.032]]);
@@ -251,13 +253,13 @@ export const mira = {
       const x0 = E.x + s * 0.03, bound = (u, v) => { const a = s * u * 2 * PI, x = mix(x0, W.x + s * 0.028, v), t = (x - J.x) * s, turns = v * 10 - u, k = ((turns % 1) + 1) % 1, r = thickness(min(t, 0.47)) + 0.0014 + 0.0034 * pow(k, 0.7) * (1 - pow(k, 9)); return V(x, W.y + cos(a) * r * 0.94, mix(J.z, W.z, ease(0, abs(W.x - J.x), t)) + sin(a) * r * mix(1, 1.12, ease(0.9, 1, v))); };
       wear(bound, (u, v) => { const h = ease(0.86, 0.97, v); return [[`lowerarm_${S}`, 1 - h], [`hand_${S}`, h]]; }, m.linen, { nu: 30, nv: 90, thick: 0.0005, round: true });
       const upper = armOf({ s, J, E, W, r: (t) => thickness(t) + 0.004, end: abs(W.x - E.x) - 0.02 });
-      wear(upper.on, upper.by, m.saffron, { nu: 28, nv: 30, thick: 0.002, round: true });
-      f.cloths.push(bell({ bones, s, E, W, from: 0.05, long: 0.165, drop: 0.12, wide: 0.09, r: 0.063, rows: 7, material: cloth({ map: stitched({ field: SAFFRON, dark: UMBER, thread: THREAD, w: 1024, h: 512, deep: 170, n: 6, climb: 0, seed: 6 + s }), lining: MADDER }) }));
+      wear(upper.on, upper.by, cloth({ map: coarse({ field: SAFFRON, foot: 0.9, w: 512, seed: 6, folds: (x, w, h) => rucked(x, w, h, { at: 0.6, seed: 3 + s }) }) }), { nu: 28, nv: 30, thick: 0.002, round: true });
+      f.cloths.push(bell({ bones, s, E, W, from: 0.05, long: 0.165, drop: 0.12, wide: 0.09, r: 0.063, rows: 7, material: cloth({ map: stitched({ field: SAFFRON, dark: UMBER, thread: THREAD, w: 1024, h: 512, deep: 170, n: 6, climb: 0, seed: 6 + s, folds: (x, w, h) => hanging(x, w, h, { n: 7, seed: 5 + s }) }), lining: MADDER }) }));
     }
-    const under = skirt({ bones, trunk, top: 1.05, foot: 0.4, wide: 0.25, deep: 0.235, rows: 11, scale: 1.02, pleats: [12, 0.014], material: cloth({ map: stitched({ field: IVORY, dark: MADDER, thread: THREAD, w: 2048, h: 800, deep: 74, n: 20, climb: 0, seed: 5 }), lining: 0x5a5346 }) });
+    const under = skirt({ bones, trunk, top: 1.05, foot: 0.4, wide: 0.25, deep: 0.235, rows: 11, scale: 1.02, pleats: [12, 0.014], material: cloth({ map: stitched({ field: IVORY, dark: MADDER, thread: THREAD, w: 2048, h: 800, deep: 74, n: 20, climb: 0, seed: 5, folds: (x, w, h) => hanging(x, w, h, { n: 17, seed: 11, deep: 0.85 }) }), lining: 0x5a5346 }) });
     f.cloths.push(under);
     // the skirts of the coat, in three: one on each side of the front, and one behind
-    const skirts = (n, seed) => cloth({ map: stitched({ field: SAFFRON, dark: UMBER, thread: THREAD, w: n * 230, h: 1024, deep: 150, sides: 46, n, climb: 1, seed }), lining: MADDER });
+    const skirts = (n, seed) => cloth({ map: stitched({ field: SAFFRON, dark: UMBER, thread: THREAD, w: n * 230, h: 1024, deep: 150, sides: 46, n, climb: 1, seed, folds: (x, w, h) => hanging(x, w, h, { n: 4, wide: 0.17, seed }) }), lining: MADDER });
     for (const [a, b, n, seed] of [[0.548, 0.775, 3, 11], [0.225, 0.452, 3, 12]]) f.cloths.push(new Petals({ on: under, u: [a, b], cols: 26, reach: (th) => [0.9 - 0.1 * ease(1.2, 0.3, abs(th)), 0.7], off: 0.013, material: skirts(n, seed) }));
     for (const [a, b] of [[0.782, 1], [0, 0.218]]) f.cloths.push(new Petals({ on: under, u: [a, b], cols: 26, reach: () => [0.97, 0.9], off: 0.013, material: skirts(3, 13) }));
 

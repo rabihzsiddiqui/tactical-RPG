@@ -11,13 +11,14 @@ import * as SkeletonUtils from "three/addons/utils/SkeletonUtils.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { inkMaterial } from "./ink.js";
 import { Cloth } from "./cloth.js";
-import { brocade, chasing, gilding, crest, scroll } from "./ornament.js";
+import { brocade, gilding, crest, scroll } from "./ornament.js";
 import { fullPlate, circlet, COLLAR } from "./fullplate.js";
 import { Hair, cap } from "./hair.js";
 import { Feet } from "./feet.js";
 import { bearing } from "./bearing.js";
 import { carve, neck } from "./face.js";
-import { cut, harness, pauldron, warHelm, fur, shamshir, greatAxe } from "./armour.js";
+import { cut, shamshir } from "./armour.js";
+import { garrick } from "./garrick.js";
 import { bram } from "./bram.js";
 import { nessa } from "./nessa.js";
 import { ilya } from "./ilya.js";
@@ -256,12 +257,6 @@ export class Fighter {
       const w = bones.length === 2 ? by.neck : by[part(b)];      // the neck is made with a skeleton of its own, of two bones
       if (w) boneInverses[i].premultiply(wide.makeScale(w, 1, w));
     });
-  }
-
-  harness({ chest, back, thighL, thighR }) {
-    this.bolt("spine_03", chest);
-    if (back) this.bolt("spine_03", back);
-    this.bolt("thigh_l", thighL); this.bolt("thigh_r", thighR);
   }
 
   /* puts a weapon in his fist. The fingers close round a line that comes out
@@ -508,15 +503,15 @@ export const limbs = (b, s = 1) => [
 /* what holds the top edge of a cape: his collarbones at the ends, his spine in
    the middle, and between those both, so that it is not torn apart when he
    lifts an arm */
-const shoulderLine = (b, cols) => Array.from({ length: cols }, (_, c) => {
+export const shoulderLine = (b, cols) => Array.from({ length: cols }, (_, c) => {
   const u = 1 - (c / (cols - 1)) * 2, k = THREE.MathUtils.smoothstep(Math.abs(u), 0.1, 1);
   return [[u > 0 ? b.clavicle_l : b.clavicle_r, k], [b.spine_03, 1 - k]];
 });
 /* his back, for a cape to lie on: how far off his hips, his waist and so on up to his neck */
-const spine = (b, gaps) => ["pelvis", "spine_01", "spine_02", "spine_03", "neck_01"].map((k, i) => [b[k], gaps[i]]);
+export const spine = (b, gaps) => ["pelvis", "spine_01", "spine_02", "spine_03", "neck_01"].map((k, i) => [b[k], gaps[i]]);
 
 /* a cape's rest shape: a fan from the shoulder line, wider at the hem */
-function capeRest({ cols, rows, half, top, len, flare, z = -0.15, curve = 0.06 }) {
+export function capeRest({ cols, rows, half, top, len, flare, z = -0.15, curve = 0.06 }) {
   const rest = [];
   for (let r = 0; r < rows; r++) {
     const row = [];
@@ -635,44 +630,6 @@ export const WARDROBE = {
     },
   },
 
-  garrick: {
-    masked: true, gloves: 0x241a1a,
-    dye: { cloth: 0x3c1418, leather: 0x1c1514, metal: 0x8a7a66 },
-    build: [1.17, 1.13, 1.17], head: 1.0,
-    // crouched, axe upright before him, the big bit toward the enemy
-    stance: { from: "Sword_Idle", arm: { upperarm_r: [0.2979, -0.5118, 0.7303, 0.3382], lowerarm_r: [0.6913, 0.2407, 0.1364, 0.6675], hand_r: [0.0396, -0.0077, -0.035, 0.9986] } },
-    // the axe up beside his helm
-    brace: { arm: { upperarm_r: [0.2567, -0.5025, 0.7536, 0.3346], lowerarm_r: [0.5037, 0.2749, 0.3007, 0.7618], hand_r: [0.4156, 0.0104, -0.0161, 0.9087] }, lean: -0.12, turn: 0.45 },
-    dress(f, { ink, body, legs, bones }) {
-      const chased = chasing({ big: 0.3, rim: 30 });
-      const iron = ink({ kind: "metal", color: 0x3b3438, gild: chased, gilt: 0x9c6a34 });
-      const dark = ink({ kind: "metal", color: 0x443c40 });
-      const brass = ink({ kind: "metal", color: 0xa8763a });
-      const edge = ink({ kind: "metal", color: 0xb9b4b4, gloss: 1.2 });
-      const bone = ink({ kind: "cloth", color: 0x8d7a62 });
-      const haft = ink({ kind: "cloth", color: 0x2a1a14 });
-      f.coal = new THREE.MeshBasicMaterial();
-      const plates = harness(body, legs, { mat: iron, trim: brass, bulk: 1.7 });
-      delete plates.back;   // his cape lies flat over it, and its edge would only cut through
-      f.harness(plates);
-      for (const s of [1, -1]) f.bolt(s > 0 ? "upperarm_l" : "upperarm_r", pauldron(s, { mat: iron, trim: brass, lames: 4, size: 1.28, flare: 0.09, spikes: 3 }), s * 0.165, 1.452, -0.018);
-      f.bolt("Head", warHelm({ mat: dark, trim: brass, bone, glow: f.coal }), 0, 1.632, 0.0);
-      f.bolt("spine_03", new THREE.Mesh(fur({ y: 1.53, r0: 0.085, r1: 0.2 }), ink({ kind: "hair", color: 0x4a3a34, shade: 0x2a2028 })), 0, 0, 0);
-      const shoulders = 13;
-      f.cloths.push(new Cloth({
-        rest: capeRest({ cols: shoulders, rows: 17, half: 0.18, top: 1.44, len: 1.22, flare: 1.1, z: -0.17 }),
-        bones: shoulderLine(bones, shoulders), capsules: limbs(bones, 1.15), back: spine(bones, [0.17, 0.17, 0.17, 0.17, 0.16]), wind: 1.3, scale: 1.14,
-        material: ink({ kind: "cloth", map: brocade({ field: "#4a0c12", field2: "#1c0508", torn: 13, sides: false, seed: 23 }), alphaTest: 0.5, lining: 0x1d0a0c }),
-      }));
-      f.cloths.push(new Cloth({
-        rest: skirtRest({ cols: 23, rows: 9, y: 1.0, rx: 0.178, rz: 0.15, len: 0.46, flare: 0.6, gap: 0.3 }),
-        bones: Array(23).fill(bones.pelvis), capsules: limbs(bones, 1.15), wind: 0.6, scale: 1.14,
-        material: ink({ kind: "cloth", map: brocade({ field: "#33090d", field2: "#120406", h: 512, torn: 8, sides: false, sprigs: false, seed: 31 }), alphaTest: 0.5, lining: 0x140708 }),
-      }));
-      f.arm(greatAxe({ steel: edge, trim: brass, haft, gildMat: ink({ kind: "metal", color: 0x8f8a8c, gild: chasing({ big: 0.2, rim: 4 }), gilt: 0x8a5a2c, gloss: 1.2 }) }), { edge: -1, turns: true });
-      f.reach = [[0, 0.45, 0], [0, 0.95, 0]];
-    },
-  },
-  bram, nessa, ilya, mira, doran,
+  garrick, bram, nessa, ilya, mira, doran,
   mercenary, brigand, brigand2, soldier, sniper,
 };

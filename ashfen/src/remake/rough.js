@@ -121,8 +121,8 @@ export function hands(parts, skin, wrist = 0.655) {
 
 /* coarse cloth: long uneven threads, darker toward the hem. frayed: how far up the edge
    is torn, against its height; rents: [across, how wide, how high] torn out of the edge;
-   patches: [x, y, wide, high, colour], sewn on; draw: anything more */
-export function coarse({ field, foot = 0.6, w = 1024, h = 512, frayed = 0, rents = [], patches = [], seed = 1, draw }) {
+   patches: [x, y, wide, high, colour], sewn on; draw: anything more; folds: what lays the folds in, from drapery.js */
+export function coarse({ field, foot = 0.6, w = 1024, h = 512, frayed = 0, rents = [], patches = [], seed = 1, draw, folds }) {
   const rnd = seeded(seed), css = (k) => `#${new THREE.Color(field).multiplyScalar(k).getHexString()}`;
   return texture(canvas(w, h, (x) => {
     const g = x.createLinearGradient(0, 0, 0, h);
@@ -136,7 +136,8 @@ export function coarse({ field, foot = 0.6, w = 1024, h = 512, frayed = 0, rents
       for (const [ax, ay, bx, by] of [[-1, -1, 1, -1], [1, -1, 1, 1], [1, 1, -1, 1], [-1, 1, -1, -1]]) { const n = Math.round(hypot((bx - ax) * pw * w, (by - ay) * ph * h) / 2 / 17); for (let i = 0; i < n; i++) { const t = (i + 0.5) / n, cx = mix(ax, bx, t) * pw * w / 2, cy = mix(ay, by, t) * ph * h / 2, nx = (by - ay) / 2, ny = -(bx - ax) / 2; x.beginPath(); x.moveTo(cx - nx * 7, cy - ny * 7); x.lineTo(cx + nx * 7, cy + ny * 7); x.stroke(); } }
       x.restore();
     }
-    draw?.(x, w, h);
+    x.save(); draw?.(x, w, h); x.restore();
+    folds?.(x, w, h);
     if (!frayed && !rents.length) return;
     // the edge is torn out of it: strands of every length, and here and there a rent
     x.globalCompositeOperation = "destination-out"; x.fillStyle = "#000"; x.beginPath(); x.moveTo(0, h + 2);
@@ -229,6 +230,31 @@ export function clasp(on, mat, { u = 0.5, wide = 0.05, high = 0.05, r = 0.0055 }
   return g;
 }
 export const buckle = (f, on, mat, o) => { const g = clasp(on, mat, o); f.bolt("pelvis", g, ...g.position.toArray()); };
+
+/* a strap over his trunk, along places on it, [th, y, how far off]. wide: how wide it is, edge: a bead of that down both
+   sides, nails: heads of that every so many metres */
+export function strapped({ wear, cord, bind }, trunk, line, mat, { wide = 0.036, thick = 0.005, n = 60, edge, nails, every = 0.034, spine, closed = false } = {}) {
+  const c = new THREE.CatmullRomCurve3(line.map(([th, y, off]) => trunk(th, y, off)), closed, "centripetal");
+  const on = (u, v) => { const p = c.getPointAt(min(0.9999, v)), d = c.getTangentAt(min(0.9999, v)), out = V(p.x, max(0, p.y - 1.44) * 1.7, p.z + 0.02).normalize(); return p.addScaledVector(d.cross(out).normalize(), (u - 0.5) * wide); }, by = (u, v) => upright(on(0.5, v).y, spine);
+  wear(on, by, mat, { nu: 3, nv: n, thick });
+  if (edge) for (const u of [0, 1]) { const vs = Array.from({ length: n + 1 }, (_, i) => i / n); cord(vs.map((v) => on(u, v)), vs.map((v) => by(u, v)), thick * 0.62, edge, { n: n * 2, sides: 5 }); }
+  if (nails) { const k = Math.floor(c.getLength() / every), at = Array.from({ length: k }, (_, i) => (i + 0.5) / k), balls = at.map((v) => { const g = new THREE.SphereGeometry(0.0056, 7, 5), p = on(0.5, v), q = c.getPointAt(v), out = V(q.x, max(0, q.y - 1.44) * 1.7, q.z + 0.02).normalize(); return g.translate(...p.addScaledVector(out, thick * 0.9).toArray()); }), each = balls[0].attributes.position.count; bind(mergeGeometries(balls), (i) => by(0.5, at[Math.floor(i / each)]), nails); }
+  return [on, by];
+}
+/* a pouch for his belt, its flap buttoned down: its back against him at the origin, facing +z */
+export function pouch(mat, trim, button, { wide = 0.075, high = 0.085, deep = 0.036 } = {}) {
+  const g = new THREE.Group(), body = sheet((u, v) => { const a = u * 2 * PI, k = pow(sin(PI * mix(0.04, 0.96, v)), 0.22), c = cos(a), s = sin(a), r = pow(pow(abs(c), 3.4) + pow(abs(s), 3.4), -1 / 3.4); return V(c * r * wide / 2 * k * mix(0.9, 1.06, v), high * (0.5 - v), deep / 2 + s * r * deep / 2 * k); }, 30, 14, 0.0002);
+  const flap = sheet((u, v) => { const x = (u - 0.5) * wide * 1.08, t = v * 1.35, low = (1 - 0.35 * pow(abs(u - 0.5) * 2, 2)); return V(x, high * 0.5 + 0.004 - high * 0.58 * max(0, t - 0.35) * low, t < 0.35 ? deep * t / 0.35 : deep + 0.005); }, 16, 14, 0.003);
+  const knob = new THREE.Mesh(new THREE.SphereGeometry(0.0075, 9, 7), button); knob.position.set(0, -high * 0.02, deep + 0.009);
+  g.add(new THREE.Mesh(body, mat), new THREE.Mesh(flap, trim), knob);
+  return g;
+}
+/* a knife in its sheath, hung by the top */
+export function knife(sheath, grip, metal, long = 0.2) {
+  const g = new THREE.Group(), blade = sheet((u, v) => { const a = u * 2 * PI, w = 0.0185 * (1 - 0.7 * pow(v, 3)); return V(cos(a) * w, -long * v, sin(a) * 0.009 * (1 - 0.6 * v * v)); }, 16, 14, 0.0002);
+  g.add(new THREE.Mesh(blade, sheath), lathe([[0.0105, 0.012], [0.012, 0.05], [0.0125, 0.085], [0.0095, 0.105], [0.0002, 0.112]], grip, 12), lathe([[0.02, -0.006], [0.022, 0.004], [0.02, 0.012], [0.011, 0.014]], metal, 14), lathe([[0.0002, -long - 0.012], [0.0085, -long + 0.004], [0.0115, -long + 0.03]], metal, 12));
+  return g;
+}
 
 /* his boots: a foot in one skin from heel to toe on a sole, and a shaft up to top. round(u, v) is
    anything that goes round the shaft, by how much it stands off it: strips of cloth, or laces */

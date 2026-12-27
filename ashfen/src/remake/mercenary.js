@@ -10,9 +10,11 @@
 import * as THREE from "three";
 import { collar, cut, moulded, plate, sheet } from "./armour.js";
 import { Cloth } from "./cloth.js";
+import { girt, hanging, seam } from "./drapery.js";
 import { MOODS, carve, fitted, heightOn, neck, own, through } from "./face.js";
 import { NAPE, breadth, eyes, jawline, profile, ridge } from "./features.js";
 import { CAP, Hair, SKULL, cap, crop } from "./hair.js";
+import { tailor, upright } from "./nessa.js";
 import { briar, canvas, seeded, texture } from "./ornament.js";
 
 const { PI, abs, acos, atan2, cos, hypot, max, min, pow, sin } = Math;
@@ -162,7 +164,17 @@ const skirts = () => texture(canvas(1024, 1024, (x, w, h) => {
   briar(x, 10, h - hem / 2 - 3, 0, w - 24, 58);
   for (const e of [side / 2, w - side / 2]) briar(x, e, h - hem - 6, -PI / 2, h - hem - 60, 34, e < w / 2 ? 1 : -1);
   x.fillRect(0, h - 9, w, 9); x.fillRect(0, 0, 8, h); x.fillRect(w - 8, 0, 8, h);
+  hanging(x, w, h, { n: 7, seed: 9 });
 }));
+/* the upper part of it. Its picture goes across whatever piece it is on; back: with the seam down his spine and the yoke over his shoulders */
+const upper = (seed, back) => texture(canvas(1024, 1024, (x, w, h) => {
+  x.fillStyle = `#${new THREE.Color(CRIMSON).getHexString()}`; x.fillRect(0, 0, w, h);
+  girt(x, w, h, { n: back ? 8 : 5, wide: back ? 0.17 : 0.2, seed, arms: back ? [0.03, 0.97] : [seed % 2 ? 0.98 : 0.02], high: 0.34 });
+  if (!back) return;
+  const yoke = Array.from({ length: 21 }, (_, i) => [w * i / 20, h * (0.2 + 0.07 * sin(PI * i / 20))]);
+  for (const [pts, d] of [[yoke, 0], [yoke.map(([a, b]) => [a, b + 13]), 1], [[[w / 2 - 6, h * 0.27], [w / 2 - 6, h]], 1], [[[w / 2 + 6, h * 0.27], [w / 2 + 6, h]], 0]]) seam(x, pts, d ? css2(SILVER, 0.5) : "rgba(20,4,10,0.8)", d ? 3 : 6, d ? [12, 9] : []);
+}));
+const css2 = (c, k) => `#${new THREE.Color(c).multiplyScalar(k).getHexString()}`;
 
 /* ----------------------------------------------------------------- plates */
 
@@ -211,7 +223,7 @@ function longsword(m) {
 export const mercenary = {
   skin: BARE, skinShade: SHADE, gloves: 0x2a2024,
   dye: { cloth: BOOTS, leather: BOOTS, metal: SILVER },
-  build: [1.0, 1.115, 1.0], head: 0.835,
+  build: [0.97, 1.14, 0.97], head: 0.82,
   thick: { upperarm: 1.1, lowerarm: 1.04, thigh: 1.02, neck: 1.08 },
   // side on, the way one waits for somebody who is late: the point of his sword at the other's chest and his left hand on his hip
   stance: { from: "Idle_Loop", turn: 0.8, arm: {
@@ -255,7 +267,7 @@ export const mercenary = {
       const S = s > 0 ? "l" : "r", side = (u) => (s > 0 ? u : 1 - u);
       const front = moulded(body, { from: s > 0 ? 0.42 : -1.62, to: s > 0 ? 1.62 : -0.42, z: -0.01, smooth: 30, nu: 30, top: (u) => 1.468 - 0.13 * pow(max(0, side(u) - 0.42) / 0.58, 1.5), bottom: () => 1.045, lift: (u, v) => 0.021 * (1 - ease(0.6, 1, side(u))) + 0.004 });
       const at = (k, v) => front(side(k), v);       // k: 0 at its front edge
-      f.bolt("spine_03", plate(front, { mat: m.coat, trim: m.silver, edge: "none", nu: 30, nv: 24, thick: 0.006 }));
+      f.bolt("spine_03", plate(front, { mat: cloth(0xffffff, { map: upper(s > 0 ? 3 : 4) }), trim: m.silver, edge: "none", nu: 30, nv: 24, thick: 0.006 }));
       f.bolt("spine_03", tubeOn((t) => at(0, t), 0.0046, m.silver));
       const wide = (v) => 0.36 * pow(1 - v, 0.8) + 0.01, lapel = (u, v) => { const p = at(wide(v) * (s > 0 ? u : 1 - u), v * 0.66), o = V(p.x, 0, p.z + 0.01).normalize(); return p.addScaledVector(o, 0.008 + 0.01 * (s > 0 ? u : 1 - u)); };
       f.bolt("spine_03", plate(lapel, { mat: m.facing, trim: m.silver, nu: 14, nv: 20, bead: 0.0036, thick: 0.005 }));
@@ -271,7 +283,10 @@ export const mercenary = {
       f.bolt(`lowerarm_${S}`, plate(ring(0.648, 0.664, () => 0.0455), { mat: m.strap, trim: m.strap, edge: "none", nu: 28, nv: 3, thick: 0.004 }));
     }
 
-    cut(body, (v) => v.z < -0.015);      // the coat and the leather have all of his front
+    // its back, cut in two with a yoke across the shoulders
+    const behind = moulded(body, { from: 1.5, to: 2 * PI - 1.5, z: -0.01, smooth: 30, nu: 40, top: () => 1.46, bottom: () => 1.05, lift: () => 0.012 });
+    tailor(f, bones).wear(behind, (u, v) => upright(mix(1.46, 1.05, v)), cloth(0xffffff, { map: upper(6, true) }), { nu: 44, nv: 26, thick: 0.004 });
+    cut(body, (v) => v.z < -0.015 && v.y > 1.4);      // the coat and the leather have all of his front
 
     // the collar, and a black scarf that fills the throat of it
     const up = collar({ mat: m.coat, trim: m.silver, h: COLLAR.h, open: 0.72 });

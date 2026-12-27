@@ -11,6 +11,7 @@
 
 import * as THREE from "three";
 import { cut, plate, sheet } from "./armour.js";
+import { girt as gathered, hanging } from "./drapery.js";
 import { MIDDLE, MOODS, carve, cast, fitted, neck, through } from "./face.js";
 import { NAPE, breadth, eyes, jawline, profile, ridge } from "./features.js";
 import { CAP, SKULL, cap, crop } from "./hair.js";
@@ -149,13 +150,14 @@ const trunk = (th, y, off = 0) => {
 /* ----------------------------------------------------------------- cloth */
 
 /* padded cloth: crimson, sewn through in diamonds. nx, ny: how many of them; band: a plain hem, in parts of the height */
-function quilted(nx, ny, { w = 1024, h = 512, band = 0 } = {}) {
+function quilted(nx, ny, { w = 1024, h = 512, band = 0, folds } = {}) {
   return { map: texture(canvas(w, h, (x) => {
     x.fillStyle = CRIMSON; x.fillRect(0, 0, w, h);
     const cw = w / nx, ch = h / ny;
     x.strokeStyle = STITCH; x.lineWidth = 6; x.lineCap = "round";
     for (let i = -ny - 1; i <= nx + ny + 1; i++) for (const d of [1, -1]) { x.beginPath(); x.moveTo(i * cw + cw / 2, 0); x.lineTo((i + d * ny) * cw + cw / 2, ny * ch); x.stroke(); }
     if (band) { x.fillStyle = "#33211b"; x.fillRect(0, h * (1 - band), w, h * band); x.fillStyle = "#1c100e"; x.fillRect(0, h * (1 - band) - 3, w, 5); }
+    folds?.(x, w, h);
   })), gloss: 0 };
 }
 /* mail: rows of open rings, each row half a ring on from the last */
@@ -234,7 +236,7 @@ const board = () => texture(canvas(1024, 1024, (x, w) => {
 export const soldier = {
   skin: BARE, skinShade: SHADE,
   dye: { cloth: LEATHER, leather: LEATHER, metal: IRON },
-  build: [1.04, 1.055, 1.04], head: 0.875,
+  build: [1.02, 1.03, 1.02], head: 0.88,
   thick: { upperarm: 1.02, lowerarm: 1.05, hand: 1.08, thigh: 1.05, calf: 1.08, foot: 1.04, ball: 1.04, neck: 1.15 },
   // his shield before his belly, the spear drawn back at his hip and its point at the other's throat
   stance: { from: "Idle_Shield_Loop", turn: 0.4, arm: {
@@ -319,12 +321,12 @@ export const soldier = {
     const back = (u) => (u - 0.5) * 2 * PI - PI, plated = (u, y) => -0.012 * ease(1.2, 0.95, abs((u - floor(u + 0.5)) * 2 * PI)) * ease(1.13, 1.2, y) * ease(1.47, 1.43, y);
     // it lies closer to him under the plate, or it would come out below that when he bends
     const tunic = (u, v) => { const y = mix(1.52, 1.05, v); return trunk(back(u), y, plated(u, y)); }, share = (u, v) => upright(mix(1.52, 1.05, v));
-    wear(tunic, share, cloth(0xffffff, quilted(14, 6)), { nu: 80, nv: 40, thick: 0.003, round: true });
+    wear(tunic, share, cloth(0xffffff, quilted(14, 6, { folds: (x, w, h) => gathered(x, w, h, { n: 12, seed: 4, deep: 0.8, arms: [0.25, 0.75] }) })), { nu: 80, nv: 40, thick: 0.003, round: true });
     /* its skirt is too thick with padding to fly about, so it is no Cloth but goes with his thighs, each side with the one under it */
     const skirt = (u, v) => { const th = -u * 2 * PI, p = trunk(th, 1.05, -0.01), k = 1 + 0.64 * pow(v, 0.8); return V(p.x * k, 1.05 - 0.5 * v, (p.z + 0.02) * k - 0.02); };
     const strides = (u, v) => { const k = 0.94 * ease(0, 0.42, v), left = ease(-0.75, 0.75, -sin(u * 2 * PI)); return [["pelvis", 1 - k], ["thigh_l", k * left], ["thigh_r", k * (1 - left)]]; };
     // a stride pulls it flat between his legs, which the normals it was made with know nothing of, so it is lit by the way it really lies
-    const padded = cloth(0xffffff, { ...quilted(17, 5, { w: 1536, h: 640, band: 0.075 }), lining: LINING });
+    const padded = cloth(0xffffff, { ...quilted(17, 5, { w: 1536, h: 640, band: 0.075, folds: (x, w, h) => hanging(x, w, h, { n: 11, wide: 0.19, seed: 9, deep: 0.85 }) }), lining: LINING });
     padded.flatShading = true;
     wear(skirt, strides, padded, { nu: 84, nv: 24, thick: 0, round: true });
     hem(skirt, strides, 1, 0.0056, m.leather, { n: 60, round: true });
