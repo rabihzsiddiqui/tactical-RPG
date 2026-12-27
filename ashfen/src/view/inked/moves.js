@@ -16,10 +16,12 @@
    become one. */
 
 import * as THREE from "three";
+import { HIP } from "../../remake/archery.js";
 import { RISE } from "../../remake/fighter.js";
 import { track, tracks } from "../../remake/track.js";
 import { tween, hitStop, easeOutCubic, easeOutQuart, easeInOutQuad } from "../anim.js";
-import { playCritCharge, playCritLightning } from "../audio.js";
+import { playBowDraw, playBowLoose, playCritCharge, playCritLightning } from "../audio.js";
+import { CAST, MEND, touch } from "./magic.js";
 import { TILE, land } from "./figure.js";
 import { rise } from "./relief.js";
 
@@ -29,6 +31,8 @@ const { lerp, smoothstep, clamp } = THREE.MathUtils;
 const easeOutQuad = (k) => 1 - (1 - k) * (1 - k);
 const wait = (ms) => tween(ms, () => {});
 const on = V(0, 0, 0), on2 = V(0, 0, 0), lean = new THREE.Matrix4();
+
+const GLARE = 660, GLARE_S = GLARE / 1000;   // how long the critical close-up lasts once he has looked up, ms
 
 /* the arms of someone who thrusts instead of swinging, over the legs and the
    back of a stock swing, as poses for Fighter.hold(). Times are in seconds
@@ -62,9 +66,22 @@ const THRUST = {
     [1.3, guard],
   ]),
 };
+/* when an archer is in each of her poses, ARCHER or HIP, in seconds. draw: when she begins to pull the string. loose: when the arrow goes. down: when her arms are back at her sides */
+const shots = ({ rest, reach, pull, nock, full, held, gone, after }) => {
+  const shot = (at, loose, down) => ({ draw: at.at(-2)[0], loose, down, at: tracks([...at, [loose, held], [loose + 0.09, gone], [loose + 0.42, after], [down, rest]]) });
+  return {
+    first: shot([[0, rest], [0.31, reach], [0.38, reach], [0.52, pull], [0.8, nock], [1.14, full]], 1.32, 2.25),
+    again: shot([[0, rest], [0.24, reach], [0.3, reach], [0.42, pull], [0.64, nock], [0.92, full]], 1.04, 1.95),
+    on: shot([[0, after], [0.22, reach], [0.28, reach], [0.4, pull], [0.62, nock], [0.9, full]], 1.02, 1.93),      // one that follows upon another, with the bow still up
+    crit: shot([[0, nock], [RISE, full]], RISE + GLARE_S + 0.16, RISE + GLARE_S + 1.15),      // from the string on, for the rest of it is not seen
+  };
+};
 const HOME = 0.75, LETGO = 0.3;    // seconds he keeps his guard after the blow has run out, on the way home, and how many more it takes him to let go of it
 
-/* see SWING in duel.js for what each of these is. arms: one of THRUST */
+/* see SWING in duel.js for what each of these is. arms: one of THRUST.
+   shot: for someone who strikes from afar instead, one of these for each blow, see shoot().
+   cast: and for someone who does it with a spell, see cast(). mend: for someone who heals, see mend().
+   slips: whether he gets out of the way of a blow he is not hit by, for want of anything to stop it with */
 const SWING = {
   kaelen: {
     first: { clip: "Dash_Cut", go: 0.18, at: 0.33, close: 1.2, coil: 0.75, hold: 0.18, rot: -0.12 },
@@ -84,10 +101,12 @@ const SWING = {
     crit: { clip: "Sword_Regular_C", at: 0.66, close: 4.6, hold: 0.26, rot: 0, arms: THRUST.leap },
     back: { sink: 0.12, coil: 130, kick: 170, high: 0.03, clear: 0.1, give: 0.22, rise: 440 }, trail: 0xc4ccd8, ghost: 0x50688c, bolt: 0x8fb0e8, near: [0.05, 14],
   },
+  ilya: { cast: CAST, slips: true, trail: 0xffa04a, ghost: 0x8a2c10, bolt: 0xff7a2c, near: [0.03, 15] },
+  mira: { mend: MEND, slips: true, trail: 0xbfe6ff, ghost: 0x3a6c86, bolt: 0x8fd0ff, near: [0.03, 15] },
+  nessa: { shot: shots(HIP), slips: true, trail: 0xdfe8bc, ghost: 0x3f7a4c, bolt: 0x5fce7e, near: [0.03, 15] },
 };
 const SLIP = 0.13;   // how far he slides on over the floor after a blow lands, in metres
 const AIM = 0.75;    // how much of the way up or down to the enemy his back bends into a blow, the rest is in his arm
-const GLARE = 660;   // how long the critical close-up lasts once he has looked up, ms
 
 /* where a fight is fought. a stands at x 0 and d at x len */
 class Line {
@@ -110,7 +129,7 @@ class Line {
   tipped(out) { return out.copy(this.out).multiply(lean.makeShear(this.step / this.len, 0, 0, 0, 0, 0)); }
   /* a figure's own left, up and ahead, along the line */
   own(f, v) { const w = v.clone().applyQuaternion(f.root.quaternion); return V(w.dot(this.x), w.y, w.dot(this.z)); }
-  put(fig, x, y) { fig.shift.copy(this.world(x, y)).sub(land.place(fig.root.position)); }
+  put(fig, x, y, z = 0) { fig.shift.copy(this.world(x, y, z)).sub(land.place(fig.root.position)); }
 }
 
 /* leaves afterimages behind while something moves */
@@ -281,8 +300,8 @@ async function closeUp({ fx, cam }, line, A) {
   f.glare();
   playCritLightning();
   fx.lightning(f.point("Head", h).clone().setY(h.y + 0.07), S.bolt, GLARE / 1000 + 0.2, right);
-  const [heel, tip] = f.reach.map((p) => f.blade.localToWorld(V(...p)));
-  fx.glint(heel, tip, 0.2, S.trail, 1);
+  const [heel, tip] = f.archery ? f.archery.head() : f.reach.map((p) => f.blade.localToWorld(V(...p)));
+  fx.glint(heel, tip, f.archery ? 1 : 0.2, S.trail, 1);
   cam.shake(0.5);
   cam.move(shot([1.25, 0.03, 1.1], [0.09, up], lens * 1.12, 0.05), 110, easeOutCubic).then(() => cam.move(shot([1.2, 0.03, 1.06], [0.09, up], lens, 0.07), GLARE - 110));
   await wait(GLARE);
@@ -294,8 +313,10 @@ async function closeUp({ fx, cam }, line, A) {
    and next is how long until the blow after this one, in seconds from the
    end of it, if that is a critical: its buildup begins while they stand.
    onImpact runs at the frame of contact. */
-export async function strike(stage, A, D, { hit, crit, dead, again, next, onImpact }) {
-  const { fx, cam } = stage, line = new Line(A, D), S = SWING[A.key], a = A.fighter, d = D.fighter;
+export async function strike(stage, A, D, how) {
+  if (SWING[A.key].shot) return shoot(stage, A, D, how);
+  if (SWING[A.key].cast) return cast(stage, A, D, how);
+  const { hit, crit, dead, again, next, onImpact } = how, { fx, cam } = stage, line = new Line(A, D), S = SWING[A.key], a = A.fighter, d = D.fighter;
   const near = crit && cam.live, sw = S[near ? "crit" : again ? "again" : "first"], { step } = line;
   const barred = !hit && d.shield ? 0.32 : 0;      // a shield he fails to get past keeps him that much further off
   const spot = line.len - sw.close - barred, lead = 0.13, at = V(0, 0, 0);   // lead: the ribbon only draws the blow, not the windup
@@ -327,18 +348,44 @@ export async function strike(stage, A, D, { hit, crit, dead, again, next, onImpa
     fx.streak(-0.3, spot + 0.5, S.trail);
     fx.trail(a, S.trail, 0.6);
     haunt(fx, a, ms, 3, S.ghost, 1);
+    if (!hit && SWING[D.key].slips) wait(ms - SLIPS * 1000).then(() => slip(stage, line, D));
     await tween(ms, (k) => { const e = easeOutQuad(k); line.put(A, spot * e, line.rise(spot * e)); });
   }
 
   // contact
-  const yd = step, back = (x, ms) => { const x0 = line.local(d.root.position).x; return tween(ms, (k) => line.put(D, x0 + (x - x0) * easeOutCubic(k), yd)); };
   d.point("spine_03", at); at.addScaledVector(line.x, -0.22 - barred).addScaledVector(cam.toward, 0.1); at.y += hit ? 0.08 : 0.2;
   const spray = line.way(1, 0.25).addScaledVector(cam.toward, 0.2);
   onImpact();
   a.follow({ loose: sw.loose, straight: !!sw.arms });
   tween(sw.hold * 1000 - 20, (k) => { const x = spot + SLIP * easeOutCubic(k); line.put(A, x, line.rise(x)); });      // his weight is still going forward
+  take(stage, line, D, { hit, crit, dead, at, spray, rot: sw.rot });
+  await wait(80);
+  fx.endTrail();
+  await wait(sw.hold * 1000 - 80);
+  if (dead) await wait(220);
+  else recover(line, D);
+  pitch(0, 260);
+  await (S.back.light ? dashBack : springBack)(stage, line, A);
+  A.shift.set(0, 0, 0);
+  if (next != null && cam.live) playCritCharge(0.15 + next + RISE);
+  if (!dead) await wait(150);
+  A.busy = false; D.busy = false;
+}
+
+/* what a blow does to whoever it was meant for, from the frame of contact on. at: where it lands, spray: which way the sparks go */
+const shove = (line, D, x, ms, z = 0) => { const from = line.local(D.fighter.root.position); return tween(ms, (k) => { const e = easeOutCubic(k); line.put(D, lerp(from.x, x, e), line.step, lerp(from.z, z, e)); }); };
+const SLIPS = 0.15;      // how long before the blow would land someone who slips is on the way out of it, in seconds
+/* back and to the side, low, while it goes by */
+function slip({ fx, cam }, line, D) {
+  D.fighter.play("NinjaJump_Land", { fade: 0.09, from: 0.08, speed: 0.45 });
+  fx.puff(line.len, 0, -1, 10);
+  shove(line, D, line.len + 0.75, 320, -0.3 * cam.right(line.x));
+}
+const recover = (line, D) => { D.fighter.idle(0.35); shove(line, D, line.len, 430); };
+function take({ fx, cam }, line, D, { hit, crit, dead, at, spray, rot, slash = true }) {
+  const d = D.fighter, { step } = line;
   if (hit) {
-    fx.burst(at, spray, { n: crit ? 70 : 34, crit, rot: sw.rot * cam.right(line.x) });
+    fx.burst(at, spray, { n: crit ? 70 : 34, crit, rot: rot * cam.right(line.x), slash });
     cam.shake(crit ? 1.5 : 0.95);
     cam.hit(D.team === "player" ? 0.5 : 0.14);
     d.flash(0.13, 0.065, 0.035);
@@ -349,27 +396,256 @@ export async function strike(stage, A, D, { hit, crit, dead, again, next, onImpa
       cam.shot("fall", line.x, false, 1300);
       // his feet go from under him, toward us, so that he comes to rest on his own tile
       const x0 = line.local(d.root.position).x;
-      tween(760, (k) => line.put(D, lerp(x0 + 0.2 * Math.sin(Math.PI * Math.min(1, k * 1.6)) * (1 - k), line.len - (step ? 0.1 : 0.5), smoothstep(k, 0.25, 1)), yd));      // and not down the steps
+      tween(760, (k) => line.put(D, lerp(x0 + 0.2 * Math.sin(Math.PI * Math.min(1, k * 1.6)) * (1 - k), line.len - (step ? 0.1 : 0.5), smoothstep(k, 0.25, 1)), step));      // and not down the steps
       d.play("Death01", { fade: 0.08, speed: 0.92 });
     } else {
       d.play(crit ? "Hit_Head" : "Hit_Chest", { fade: 0.05, speed: 0.75 });
-      back(line.len + (crit ? 0.3 : 0.16), 220);
+      shove(line, D, line.len + (crit ? 0.3 : 0.16), 220);
     }
-  } else {
+  } else if (!SWING[D.key].slips) {
     // turned aside on the flat of the blade, or taken on the shield
     if (d.shield) d.play("Shield_OneShot", { fade: 0.05, speed: 0.9, from: 0.06 }); else d.play("Sword_Block", { fade: 0.04, speed: 1.1 });
-    fx.burst(at, spray, { n: 14, rot: 1.1 });
-    back(line.len + 0.28, 200);
+    fx.burst(at, spray, { n: 14, rot: 1.1, slash });
+    shove(line, D, line.len + 0.28, 200);
   }
-  await wait(80);
-  fx.endTrail();
-  await wait(sw.hold * 1000 - 80);
-  if (dead) await wait(220);
-  else { d.idle(0.35); back(line.len, 430); }
-  pitch(0, 260);
-  await (S.back.light ? dashBack : springBack)(stage, line, A);
-  A.shift.set(0, 0, 0);
+}
+
+/* arms that aim ahead, aimed up by an angle instead, as far as they are up at all */
+const raise = (pose, by) => {
+  const c = Math.cos(by * pose.arrow), s = -Math.sin(by * pose.arrow);
+  for (const [side, ways] of [["l", ["upper", "fore", "blade", "edge"]], ["r", ["upper", "fore"]]]) for (const n of ways) pose[side][n] = nod(pose[side][n], c, s);
+  return pose;
+};
+const QUICK = 30, SOONEST = 0.17, LATEST = 0.36;   // how fast an arrow goes, metres a second, and the least and the most time it is given, seconds
+const ARC = 0.022;                                  // how high it rises on the way, by how far it goes
+const EDGE = 0.24;                                  // how far before the middle of someone's chest it strikes
+
+/* One shot, from the hand to the quiver until her arms are down again. She
+   stays where she stands, and so does the one she shoots at. The camera
+   watches her draw, goes over with the arrow, and is there when it strikes.
+   more: whether the next blow is one of hers as well. What each of the other
+   arguments means, see strike(). exchange.js has the arrows
+   taken away again, on the camera's way back up */
+async function shoot(stage, A, D, { hit, crit, dead, again, more, next, onImpact }) {
+  const { fx, cam } = stage, line = new Line(A, D), S = SWING[A.key], a = A.fighter, d = D.fighter, { archery } = a;
+  const near = crit && cam.live, going = a.pose.on > 0.9, sw = S.shot[near ? "crit" : going ? "on" : again ? "again" : "first"], from = V(0, 0, 0), to = V(0, 0, 0), p = V(0, 0, 0), way = V(0, 0, 0);
+  const up = Math.atan2(line.step, line.len) + ARC * 4;
+  line.tipped(fx.frame);
+  A.busy = D.busy = true;
+  const end = more ? sw.loose + 0.55 : sw.down;      // with another to come the bow stays up
+  tween(end * 1000, (k) => {
+    const t = k * end;
+    a.pose = { on: (near || going ? 1 : smoothstep(t, 0, 0.1)) * (more ? 1 : 1 - smoothstep(k, 0.86, 1)), ...raise(sw.at(t), up) };
+    a.pitch = -up * 0.6 * a.pose.arrow * a.pose.on;
+  });
+  if (sw.draw) wait(sw.draw * 1000).then(playBowDraw); else playBowDraw();
+  if (near) { await closeUp(stage, line, A); cam.shot("behind", line.x, true); await wait((sw.loose - RISE) * 1000 - GLARE); }
+  else { cam.shot("aim", line.x, false, 520); await wait(sw.loose * 1000); }
+
+  // it goes
+  playBowLoose();
+  const one = archery.loose(), long = 0.7 * one.scale.y;
+  from.copy(one.position);
+  d.point("spine_03", to); to.addScaledVector(line.x, -EDGE); to.y += 0.06;
+  const slips = !hit && SWING[D.key].slips, past = slips ? 5 : 0;      // one that nothing stops flies on
+  way.subVectors(to, from); const whole = way.length(), fly = clamp(whole / QUICK, SOONEST, LATEST), at = to.clone();
+  const place = (k, out) => { out.lerpVectors(from, to, k).addScaledVector(way.clone().normalize(), -long * Math.min(1, k)); out.y += ARC * whole * 4 * k * (1 - k); return out; };
+  const nose = V(0, 0, 0);
+  fx.streak(0.5, Math.min(4, line.len * 0.5), S.trail);
+  cam.shake(crit ? 0.7 : 0.35);
+  if (near) a.mood("fierce");
+  cam.follow(line.x, fly * 1000);
+  const total = 1 + past / whole;
+  const flight = tween(fly * total * 1000, (e) => {
+    const k = e * total;
+    place(k, p); place(k + 0.01, nose);
+    archery.lay(one, p, way.subVectors(nose, p).normalize());
+    fx.wake(p.clone().addScaledVector(way, -Math.min(crit ? 4.5 : 3, whole * k)), nose.copy(p).addScaledVector(way, long), S.trail, crit ? 1.6 : 1);
+    way.subVectors(to, from);
+  });
+  if (slips) wait(Math.max(0, fly - SLIPS) * 1000).then(() => slip(stage, line, D));
+  await wait(fly * 1000);
+
+  // and is there
+  onImpact();
+  const spray = line.way(1, 0.25).addScaledVector(cam.toward, 0.2);
+  if (hit) spray.addScaledVector(line.x, -1.6);
+  take(stage, line, D, { hit, crit, dead, at, spray, rot: 0.15 });
+  if (slips) flight.then(() => { one.visible = false; });
+  else if (hit) d.bones.spine_03.attach(one);      // it stays in him
+  else glance(line, one, at, cam.toward);
+  fx.endWake();
+  await wait(crit ? 420 : 330);
+  if (dead) await wait(260); else recover(line, D);
+  if (near) a.idle(0.4);
+  if (more) { cam.shot("aim", line.x, false, 520); await wait(360); }
+  else {
+    const left = (end - sw.loose - fly) * 1000 - (crit ? 420 : 330) - (dead ? 260 : 0);
+    cam.home(Math.max(500, left));
+    await wait(Math.max(dead ? 0 : 430, left));
+    a.pose = { on: 0 }; a.pitch = 0;
+  }
   if (next != null && cam.live) playCritCharge(0.15 + next + RISE);
-  if (!dead) await wait(150);
+  if (!dead && !more) await wait(150);
+  if (!cam.live) archery.gather();
+  A.busy = false; D.busy = false;
+}
+
+/* an arrow turned aside: up and away, over and over, until it lies on the ground */
+function glance(line, one, at, toward) {
+  const v = line.way(-2.4, 4.2).addScaledVector(toward, 1.5), p = at.clone(), q0 = one.quaternion.clone(), turn = new THREE.Quaternion(), flat = new THREE.Quaternion().setFromUnitVectors(UP, line.way(-0.6, 0.02, 0.8).normalize());
+  const floor = line.low + line.step + 0.03, air = (v.y + Math.sqrt(v.y * v.y + 19.6 * Math.max(0, at.y - floor))) / 9.8, half = 0.36 * one.scale.y, mid = V(0, 0, 0);
+  return tween(air * 1000, (k) => {
+    const t = k * air;
+    p.copy(at).addScaledVector(v, t); p.y = Math.max(floor, at.y + v.y * t - 4.9 * t * t);
+    one.quaternion.copy(q0).premultiply(turn.setFromAxisAngle(line.z, 15 * t)).slerp(flat, smoothstep(k, 0.75, 1));
+    one.position.copy(p).sub(mid.set(0, half, 0).applyQuaternion(one.quaternion));      // it turns about its middle
+    one.position.y = Math.max(one.position.y, floor);
+  });
+}
+
+/* the fire is in her hand, or at the end of her branch, and gives off sparks */
+const FLY = 15, LEAST = 0.2, MOST = 0.62;      // how fast it goes once it is thrown, metres a second, and the least and the most time it is given, seconds
+const palm = (f, out) => { f.point("hand_r", out); return out.lerp(f.point("middle_01_r", on2), 1.25); };
+
+/* One spell of fire. She reaches up to the coal in the crook of her branch,
+   takes the flame out of it, winds up and throws it, and it bursts where it
+   lands, or goes by and burns out. From two tiles off or from one, it is the
+   same, and she stays where she stands. For what each of the arguments
+   means, see strike() and shoot() */
+async function cast(stage, A, D, { hit, crit, dead, again, more, next, onImpact }) {
+  const { fx, cam } = stage, { spells } = fx, line = new Line(A, D), S = SWING[A.key], a = A.fighter, d = D.fighter;
+  const near = crit && cam.live, sw = S.cast[near ? "crit" : again ? "again" : "first"], big = crit ? 1.5 : 1;
+  const from = V(0, 0, 0), to = V(0, 0, 0), p = V(0, 0, 0), was = V(0, 0, 0), tail = V(0, 0, 0), coal = V(0, 0, 0);
+  const up = Math.atan2(line.step, line.len);
+  line.tipped(fx.frame);
+  A.busy = D.busy = true;
+  let gone = false, spark = 0;
+  if (!near) a.play("Spell_Simple_Enter", { fade: 0.25, speed: 0.53 / sw.take });
+  const end = more ? sw.loose + 0.5 : sw.down;
+  const arms = tween(end * 1000, (k) => {
+    const t = k * end, pose = sw.at(t);
+    if (pose.touch > 0.001) { const { upper, fore } = touch(a, a.blade.localToWorld(coal.copy(a.fire))); pose.r.upper = pose.r.upper.map((x, i) => lerp(x, upper[i], pose.touch)); pose.r.fore = pose.r.fore.map((x, i) => lerp(x, fore[i], pose.touch)); }
+    a.pose = { on: (near ? 1 : smoothstep(t, 0, 0.16)) * (more ? 1 : 1 - smoothstep(t, end - 0.4, end)), ...pose };
+    a.pitch = pose.lean - up * 0.5 * smoothstep(t, sw.take, sw.loose) * a.pose.on;
+    /* the flame: it wakes on the coal, goes over into her hand and grows there until she lets go of it */
+    a.blade.localToWorld(coal.copy(a.fire));
+    const lit = smoothstep(t, sw.take - 0.26, sw.take), held = smoothstep(t, sw.take, sw.take + 0.12);
+    spells.halo(coal, 0.42 * big, 0xff7a2a, lit * (gone ? Math.max(0, 1 - (t - sw.loose) * 4) : 1) * (near && t < sw.loose - 0.35 ? 0.3 : 0.8));
+    if (gone) return;
+    palm(a, p); p.y += 0.05 * held;
+    p.lerpVectors(coal, p, held);
+    // its tongues go up, and are left behind by a hand that moves
+    tail.set(0, 0.26 * big, 0); if (t > 0.05) tail.addScaledVector(on.subVectors(was, p).clampLength(0, 0.12), 3.2);
+    was.copy(p);
+    spells.flame(p, lit * lerp(0.05, near ? 0.12 : 0.115, smoothstep(t, near ? sw.loose - 0.4 : sw.take, sw.loose - 0.1)), tail, near ? 0.6 : 1);
+    const warm = lit * (0.8 + 0.2 * Math.sin(t * 40)) * big; a.flash(0.016 * warm, 0.006 * warm, 0.001 * warm);
+    if (t > spark && lit > 0.5) { spark = t + 0.03; spells.scatter(p, { n: 1, spread: 0.05, wild: 0.35, lift: 2.4, life: 0.6 }); }
+  });
+  if (near) { await closeUp(stage, line, A); a.play("Spell_Simple_Idle_Loop", { fade: 0.12, loop: true }); if (cam.far) cam.shot("behind", line.x, true); else cam.shot("low", line.x, true); await wait((sw.loose - RISE) * 1000 - GLARE - 70); }
+  else { cam.shot(cam.far ? "aim" : again ? "low" : "close", line.x, false, 520); await wait(sw.loose * 1000 - 70); }
+  a.play("Spell_Simple_Shoot", { fade: 0.07, speed: 0.9 });
+  haunt(fx, a, 160, 2, S.ghost, 0.6);
+  await wait(70);
+
+  // it goes
+  gone = true; a.flash(0, 0, 0);
+  if (near) a.mood("fierce");
+  palm(a, from);
+  d.point("spine_03", to); to.addScaledVector(line.x, -EDGE); to.y += 0.04;
+  const slips = !hit && SWING[D.key].slips, past = slips ? 4.5 : 0, whole = from.distanceTo(to), fly = clamp(whole / FLY, LEAST, MOST), total = 1 + past / whole, size = 0.15 * big, at = to.clone();
+  const place = (k, out) => { out.lerpVectors(from, to, k); out.y += 0.05 * whole * k * (1 - k) + 0.05 * Math.sin(k * 9) * (1 - k); out.addScaledVector(line.z, 0.06 * Math.sin(k * 7) * (1 - k)); return out; };
+  spells.scatter(from, { n: 10, v: line.way(2.2, 0.6), wild: 0.9 });
+  cam.shake(crit ? 0.8 : 0.4);
+  if (cam.far) cam.follow(line.x, fly * 1000);
+  let shed = 0;
+  const flight = tween(fly * total * 1000, (e) => {
+    const k = e * total, left = k <= 1 ? 1 : 1 - (k - 1) / (total - 1);      // what has gone by burns out
+    if (k >= 1 && !slips) return;
+    place(k, p); place(Math.max(0, k - 0.03), was);
+    tail.subVectors(was, p).normalize().multiplyScalar(size * lerp(1.5, 5.5, smoothstep(k, 0, 0.3)));
+    spells.flame(p, size * lerp(0.8, 1, smoothstep(k, 0, 0.3)) * Math.sqrt(left), tail);
+    if (left > 0.3) fx.wake(on.copy(p).addScaledVector(tail, Math.min(3, k * whole / tail.length())).clone(), p, S.trail, 0.9 * big * left);
+    if (k * whole > shed) { shed = k * whole + 0.22; spells.scatter(p, { n: 2, spread: size * 0.6, wild: 0.5, lift: 1.6, life: 0.55, size: 0.014 * big }); }
+  });
+  if (slips) { wait(Math.max(0, fly - SLIPS) * 1000).then(() => slip(stage, line, D)); flight.then(() => spells.douse()); }
+  await wait(fly * 1000);
+
+  // and is there
+  onImpact();
+  const spray = line.way(0.7, 0.5).addScaledVector(cam.toward, 0.3);
+  if (hit) {
+    spells.douse(); fx.endWake();
+    spells.blast(at, crit ? 1.7 : 1.1, crit ? 0.74 : 0.56);
+    spells.scatter(at, { n: crit ? 46 : 26, spread: 0.16, v: line.way(1.1, 1.2), wild: crit ? 2.6 : 1.9, lift: 1.5, drag: 2.6, life: 0.95, size: 0.02 });
+  } else if (!slips) {
+    // caught on whatever he holds: it breaks on that, and what is left of it goes up and out
+    spells.douse(); fx.endWake();
+    spells.blast(at, 0.62, 0.36);
+    spells.scatter(at, { n: 22, spread: 0.08, v: line.way(-1.2, 2.2), wild: 1.5, lift: 1.2, drag: 2, life: 0.8 });
+  } else fx.endWake();
+  take(stage, line, D, { hit, crit, dead, at, spray, rot: 0.4, slash: false });
+  if (hit) tween(620, (k) => { const w = (1 - k) * (0.75 + 0.25 * Math.sin(k * 50)) * big; if (k > 0.3) d.flash(0.05 * w, 0.017 * w, 0.004 * w); if (k < 0.7 && Math.random() < 0.4) spells.scatter(d.point("spine_02", p), { n: 1, spread: 0.2, wild: 0.3, lift: 2.6, life: 0.7 }); });
+  const stay = crit ? 460 : 360;
+  await wait(stay);
+  if (dead) await wait(260); else recover(line, D);
+  if (more) { cam.shot(cam.far ? "aim" : "close", line.x, false, 480); await arms; if (cam.far) await wait(340); }      // it has all the way back to her to go
+  else {
+    a.idle(0.45);
+    const left = (end - sw.loose - fly) * 1000 - stay - (dead ? 260 : 0);
+    cam.home(Math.max(500, left));
+    await wait(Math.max(dead ? 0 : 430, left));
+    a.pose = { on: 0 }; a.pitch = 0;
+  }
+  spells.halo(coal, 0, 0, 0); d.flash(0, 0, 0);
+  if (next != null && cam.live) playCritCharge(0.15 + next + RISE);
+  if (!dead && !more) await wait(150);
+  A.busy = false; D.busy = false;
+}
+
+/* Healing. She lifts her staff over the two of them, the stone in it wakes,
+   and its light goes across and comes down on whoever is hurt. onImpact runs
+   when it is there */
+const BALM = 0x7fe8b4, STONE = 0x8fd4ff;
+export async function mend(stage, A, D, { onImpact }) {
+  const { fx, cam } = stage, { spells } = fx, line = new Line(A, D), sw = SWING[A.key].mend, a = A.fighter, d = D.fighter, stone = V(0, 0, 0), p = V(0, 0, 0), up = V(0, 0, 0);
+  line.tipped(fx.frame);
+  A.busy = D.busy = true;
+  let spark = 0;
+  a.play("Spell_Simple_Enter", { fade: 0.3, speed: 0.7 });
+  cam.shot("mend", line.x, false, 760);
+  const arms = tween(sw.down * 1000, (k) => {
+    const t = k * sw.down, pose = sw.at(t), lit = smoothstep(t, 0.25, sw.send) * (1 - smoothstep(t, sw.there + 0.5, sw.down - 0.2));
+    a.pose = { on: smoothstep(t, 0, 0.2) * (1 - smoothstep(t, sw.down - 0.45, sw.down)), ...pose }; a.pitch = pose.lean;
+    a.blade.localToWorld(stone.copy(a.stone));
+    const flare = 1 + 1.1 * Math.exp(-(((t - sw.send) / 0.13) ** 2));
+    spells.halo(stone, lerp(0.35, 0.8, lit) * (0.8 + 0.2 * flare), STONE, lit * 0.9 * flare);
+    a.flash(0.002 * lit * flare, 0.006 * lit * flare, 0.01 * lit * flare);
+    if (t > spark && t < sw.send && lit > 0.05) {      // motes come together at the stone
+      spark = t + 0.035; const w = Math.random() * 6.3, r = 0.35 + Math.random() * 0.3;
+      spells.scatter(p.copy(stone).add(up.set(Math.cos(w) * r, (Math.random() - 0.6) * 0.6, Math.sin(w) * r)), { n: 1, spread: 0.02, to: stone, life: 0.4, color: STONE, bright: 1.6, size: 0.012 });
+    }
+  });
+  await wait(sw.send * 1000);
+  d.point("spine_03", p); p.y += 0.1;
+  for (const [n, late] of [[26, 0.05], [22, 0.22]]) spells.scatter(stone, { n, spread: 0.08, to: p, late, life: sw.there - sw.send, color: n === 26 ? BALM : STONE, bright: 2.2, size: 0.026 });
+  cam.shot("mended", line.x, false, (sw.there - sw.send) * 1000 + 160);
+  await wait((sw.there - sw.send) * 1000);
+
+  // it is there, and goes through whoever it is meant for
+  onImpact();
+  const feet = d.root.position.clone();
+  spells.grace(feet, BALM, 1.5);
+  spells.scatter(p, { n: 22, spread: 0.12, wild: 1.3, lift: 0.8, drag: 2.4, life: 0.9, color: BALM, bright: 2.2, size: 0.022 });
+  let rise = 0;
+  await tween(1050, (k) => {
+    const w = smoothstep(k, 0, 0.1) * (1 - smoothstep(k, 0.35, 1));
+    d.flash(0.01 * w, 0.024 * w, 0.017 * w); d.pitch = -0.13 * smoothstep(k, 0, 0.3) * (1 - smoothstep(k, 0.55, 1));      // a breath, and their back straightens
+    if (k * 1050 > rise && k < 0.75) { rise = k * 1050 + 24; const at = Math.random() * 6.3; spells.scatter(up.set(feet.x + Math.cos(at) * 0.42, feet.y + 0.1 + Math.random() * 0.5, feet.z + Math.sin(at) * 0.42), { n: 1, spread: 0.03, v: V(-Math.sin(at) * 0.5, 0.6, Math.cos(at) * 0.5), wild: 0.1, lift: 1.7, drag: 0.7, life: 1.1, sway: 2.2, color: BALM, bright: 2.2, size: 0.024 }); }
+  });
+  d.pitch = 0; d.flash(0, 0, 0);
+  a.idle(0.5); cam.home(620);
+  await arms;
+  a.pose = { on: 0 }; a.pitch = 0; a.flash(0, 0, 0); spells.halo(stone, 0, 0, 0);
   A.busy = false; D.busy = false;
 }

@@ -7,9 +7,12 @@ A page that draws one of the remake's 3D units as a reference sheet for an image
 - `sheet.js` draws one picture at a time and lays them all on one page
 - `kaelen.js` says which pictures, and where each goes
 - `bram.js` does the same for Bram, opened with `/tools/sheet/?unit=bram`
+- `nessa.js` for Nessa, `?unit=nessa`
+- `ilya.js` for Ilya, `?unit=ilya`
+- `mira.js` for Mira, `?unit=mira`
 
 The units themselves are in `src/remake`.
 
-`&shots=0,4` draws only those pictures of a sheet, which is quicker while something is being changed.
+`&shots=0,4` draws only those pictures of a sheet, which is quicker while something is being changed, and `&fine=1` draws them roughly in about half the time.
 
 The light is one plain lamp from the upper left instead of candles, so that the colours read true.

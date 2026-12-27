@@ -17,7 +17,7 @@
    line is at y 99, the point of the chin at -19, the crown at 199. */
 
 import * as THREE from "three";
-import { canvas, texture } from "./ornament.js";
+import { canvas, seeded, texture } from "./ornament.js";
 
 const { abs, max, min, hypot, pow, exp, sqrt, cos, sin, PI } = Math;
 const mix = (a, b, t) => a + (b - a) * t;
@@ -93,7 +93,7 @@ function form(x, y, z, m) {
     d = scoop(d, egg(a, y, z, 14, 101, 104, 6, 6, 8), 10);                            // the hollow by the bridge of the nose
     d = join(d, egg(a, y, z, 32, 84, 50, 23, 30, 29), 22);                            // cheekbone, a swelling and no more
     // the nose: a straight ridge, a small tip, and wings no wider than they must be
-    let nose = (z - RIDGE(y) + (m.wall ?? WALL)(y) * (sqrt(a * a + 7) - 2.646)) * 0.55;
+    let nose = (z - (m.nose ?? RIDGE)(y) + (m.wall ?? WALL)(y) * (sqrt(a * a + 7) - 2.646)) * 0.55;
     nose = join(nose, egg(a, y, z, 7, 50, 101, 4.2, 5, 7), 4);
     nose = both(nose, a - (m.wings ?? 14), 5);
     nose = both(nose, (KEEL(z) - y) * 0.75, 3);                                  // cut off underneath, in a curve from the tip to the lip
@@ -128,12 +128,29 @@ const UNDER = through([[19, 95.8], [29, 94], [41, 93.4], [53, 94.2], [63, 96.5]]
    iris from the side */
 const EYEBALL = (a) => 81 + 5.6 * bell(a - 38, 7);
 
+/* a woman's head, for a mood to begin with: a rounder brow, a short fine nose
+   that dips a little on its way down, full cheeks over a small chin, and eyes
+   half as tall again as Kaelen's. Every one of them changes some of it */
+export const WOMAN = {
+  wide: through([[-22, 11], [-16, 18], [-8, 27], [4, 39.5], [15, 50], [28, 60], [45, 68.5], [62, 72.5], [84, 73.5], [104, 72], [122, 69], [150, 58]]),
+  fore: through([[-24, 78], [-18, 86], [-12, 90.5], [-4, 92.5], [8, 93.5], [18, 95], [30, 97.5], [42, 98], [62, 96.5], [84, 93.5], [98, 90.5], [106, 91.5], [111, 93], [117, 95], [123, 95.5], [130, 93.5], [142, 86.5], [160, 67]]),
+  jawline: through([[-26, 60], [-16, 45], [-4, 29.5], [10, 15], [28, 5.5], [50, -2.5], [74, -10], [92, -13.5]]),
+  nose: through([[40, 119], [50, 119], [53.5, 118.2], [58, 115.8], [64, 112.4], [72, 108.2], [82, 104], [92, 100.4], [111, 93.4], [118, 90]]),
+  ridge: [16, 112, 80], wings: 9.8, flank: 0.8, bridge: 0.12, mouth: 19.5, parting: through([[0, 28.6], [4, 29], [11, 28.4], [20, 28.4]]), rouge: 0.3, blush: 0.16,
+  lips: [[[0, 32, 97.4], [13.5, 29, 85], 3.3, 0.6], [[0, 25, 96.6], [12, 26.4, 85], 3.9, 0.6]],
+};
+
 /* what changes from one mood to the next. lid and under are the edges of the
    eye, and brow, lash and low the brush strokes round it: [x, y, half the
    width]. gape is an open mouth, its upper edge and its lower one, out to
    the CORNER of it. age is the lines of his years.
    wide, fore, jawline and wall stand in for WIDE, FORE, JAW
-   and WALL in a head that is not Kaelen's; see carve(). */
+   and WALL in a head that is not Kaelen's; see carve(). So do hues, the
+   colours of the iris from its rim to its lower half, freckles, how many
+   there are to a cheek, flank, how wide the nose is drawn, bridge, how
+   strongly, and parting and mouth, where the lips meet and how far out to
+   the side they do. nose stands in for RIDGE, and rouge is how much colour
+   there is on the lips and blush how much on the cheeks. */
 const CORNER = 25;
 export const MOODS = {
   calm: {
@@ -163,8 +180,8 @@ export const MOODS = {
 };
 
 /* the skin along a ray from the middle of the head */
-const MIDDLE = [0, 62, 26];
-function cast(dx, dy, dz, m) {
+export const MIDDLE = [0, 62, 26];
+export function cast(dx, dy, dz, m) {
   let far = 210, near = 20;
   for (let t = 185; t > 20; t -= 7) { if (form(MIDDLE[0] + dx * t, MIDDLE[1] + dy * t, MIDDLE[2] + dz * t, m) < 0) { near = t; far = t + 7; break; } }
   for (let i = 0; i < 11; i++) { const t = (near + far) / 2; if (form(MIDDLE[0] + dx * t, MIDDLE[1] + dy * t, MIDDLE[2] + dz * t, m) < 0) near = t; else far = t; }
@@ -206,11 +223,11 @@ function folds(m) {
     const tip = (off, reach, deep) => 128 - 127 * Math.sign(off) * clamp(1 - abs(off) / reach) * deep;
     for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
       const x = (i + 0.5 - w / 2) / mm, y = SHEET.y0 + (N - y0 - j - 0.5) / mm, a = abs(x), k = (j * w + i) * 4, nose = y > 41;
-      if (nose) im.data[k] = tip((a - FLANK(y)) * Math.sign(x), 7, clamp((y - 42) / 3) * clamp((104 - y) / 2) * mix(1, 0.7, clamp((y - 55) / 30)));
+      if (nose) im.data[k] = tip((a - FLANK(y) * (m.flank ?? 1)) * Math.sign(x), 7, clamp((y - 42) / 3) * clamp((104 - y) / 2) * mix(1, 0.7, clamp((y - 55) / 30)) * (m.bridge ?? 1));
       // under the tip of the nose, as far as the nostrils
       if (nose) im.data[k + 1] = tip(y - UNDERSIDE(a), 5, clamp((9 - a) / 4) * 0.8);
       else if (m.gape) im.data[k + 1] = tip(y - m.gape[y > 26 ? 0 : 1](a), 3, clamp((CORNER + 1 - a) / 3));
-      else im.data[k + 1] = tip(y - PARTING(a), 8, sqrt(clamp(1 - pow(a / 27, 3))));
+      else im.data[k + 1] = tip(y - (m.parting ?? PARTING)(a), 8, sqrt(clamp(1 - pow(a / (m.mouth ?? 27), 3))));
       im.data[k + 2] = nose ? 190 + 65 * clamp((y - 64) / 16) : 0;
       if (m.gape && y > 100 && a < 8) { im.data[k] = tip((a - 4 - (y - 101) * 0.16) * Math.sign(x), 4, clamp((y - 100) / 3) * clamp((117 - y) / 9)); im.data[k + 2] = 0; }
     }
@@ -252,8 +269,8 @@ function paint({ skin, ink }, m, PX) {
         g.fill(); g.save(); g.clip();
         const disc = (x, y, r, fill) => { g.fillStyle = fill; g.beginPath(); g.arc(...px(x * s, y), (r / 160) * PX, 0, 7); g.fill(); };
         // the iris, half as wide as the eye, so that the lids cut off the top and bottom of it. Paler low down, where light comes through
-        const R = m.iris ?? 10.6;
-        disc(40.5, 97, R, "#24100d"); disc(40.5, 96.8, R - 1.3, "#4a281b"); disc(40.5, 94.4, R * 0.62, "#6d4128"); disc(40.5, 97.4, R * 0.44, "#120a0a");
+        const R = m.iris ?? 10.6, [rim, dark, pale] = m.hues ?? ["#24100d", "#4a281b", "#6d4128"];
+        disc(40.5, 97, R, rim); disc(40.5, 96.8, R - 1.3, dark); disc(40.5, 94.4, R * 0.62, pale); disc(40.5, 97.4, R * 0.44, "#120a0a");
         disc(37.6 + (s < 0 ? 5.8 : 0), m.spark ?? 97.4, m.spark ? 1.4 : 1.3, "#efe6da");
         g.restore();
       }
@@ -262,6 +279,17 @@ function paint({ skin, ink }, m, PX) {
       if (m.crease) stroke(at(m.crease), line, 0.75);
       stroke(at(m.brow), ink);
       for (const l of m.age ?? []) stroke(at(l), line, 0.5);
+    }
+    if (m.blush) for (const s of [1, -1]) wash([[s * 34, 70, 2], [s * 46, 72, 9], [s * 60, 76, 3]], "#c0563c", m.blush);
+    // over the nose and the tops of the cheeks, closest together in the middle
+    if (m.freckles) {
+      const rnd = seeded(7);
+      g.fillStyle = "#8a4a2c";
+      for (const s of [1, -1]) for (let i = 0; i < m.freckles; i++) {
+        const x = 6 + 50 * pow(rnd(), 0.85), y = 73 + 5 * bell(x - 6, 14) + (rnd() - 0.5) * 20 * (0.45 + 0.55 * bell(x - 34, 20)), r = 0.55 + rnd() * 0.55;
+        g.globalAlpha = 0.34 + rnd() * 0.3; g.beginPath(); g.ellipse(...px(x * s, y), (r / 160) * PX, (r * 0.85 / 160) * PX, 0, 0, 7); g.fill();
+      }
+      g.globalAlpha = 1;
     }
     // the shade inside the ears
     const shade = g.createLinearGradient(0, 0, INNER[0] * PX, 0);
@@ -280,6 +308,7 @@ function paint({ skin, ink }, m, PX) {
       return;
     }
     // the lips have a little colour and no line: that is the ink pass's
+    if (m.rouge) for (const [y, w] of [[31.4, 2.4], [25.4, 3.2]]) wash([[-16, y - 1.6, 0.4], [-7, y, w], [0, y - 0.6, w], [7, y, w], [16, y - 1.6, 0.4]], "#a83c34", m.rouge);
     wash([[-14, 25.5, 1], [0, 24.6, 3], [14, 25.5, 1]], "#a8664a", 0.22);
     wash([[-10, 18.5, 0.5], [0, 17.6, 2], [10, 18.5, 0.5]], rust, 0.5);
   }));

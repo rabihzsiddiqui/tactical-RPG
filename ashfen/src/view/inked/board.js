@@ -221,12 +221,12 @@ export function buildBoard() {
   };
   /* the ground keeps its height while the rest of the land grows, see land in figure.js */
   const lie = [add(tops(), paint.ground), add(banks(), paint.wall), add(steps(), paint.step)];
-  board.userData.level = (s) => { for (const m of [...lie, water]) m.scale.y = 1 / s; };
+  board.userData.level = (s) => { for (const m of [...lie, water]) m.scale.y = 1 / s; for (const keep of low) keep(s); };
 
   const water = add(place(new THREE.PlaneGeometry(MW + FAR * 2, 1), { at: [0, WATER, RIVER - CZ], turn: [-Math.PI / 2, 0, 0] }), paint.water, { cast: false });
   water.renderOrder = -1;
 
-  const still = [], bushes = [];
+  const still = [], bushes = [], low = [];
   for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) {
     const t = cell(x, y), X = x - CX, Z = y - CZ, stand = (geo, mat, off, size = 1) => { const m = add(geo, mat); (mat === paint.leaf ? bushes : still).push(m); m.position.set(X + (rnd() - 0.5) * off, t.h, Z + (rnd() - 0.5) * off); m.rotation.y = rnd() * 6.28; m.scale.setScalar(size); return m; };
     // a unit can stand in a wood, so its trees keep to the back and the sides of the tile
@@ -239,8 +239,20 @@ export function buildBoard() {
     const P = m.geometry.attributes.position, stir = new Float32Array(P.count * 4), at = m.position, c = Math.cos(m.rotation.y), s = Math.sin(m.rotation.y);
     for (let i = 0; i < P.count; i++) { const far = P.getY(i) ** 2 * 0.1 * m.scale.x; stir.set([far * c, -far * s, at.x * 2 + P.getX(i) * 5, at.z * 2.2], i * 4); }
     m.geometry.setAttribute("stir", new THREE.BufferAttribute(stir, 4));
+    m.geometry.setAttribute("root", new THREE.BufferAttribute(new Float32Array(P.count * 3).map((_, i) => at.getComponent(i % 3)), 3));
   }
-  fuse(bushes, board);
+  /* brush is knee high wherever it grows. Were it to spread with the land as the
+     trees do, it would stand over the heads of two who fight in it */
+  for (const { geometry: g } of fuse(bushes, board)) {
+    const { position: P, stir, root } = g.attributes, at = P.array.slice(), sway = stir.array.slice(); let was = 1;
+    g.deleteAttribute("root");
+    low.push((s) => {
+      if (s === was) return; was = s;
+      for (let i = 0; i < at.length; i++) P.array[i] = root.array[i] + (at[i] - root.array[i]) / s;
+      for (let i = 0; i < sway.length; i += 4) { stir.array[i] = sway[i] / s; stir.array[i + 1] = sway[i + 1] / s; }
+      P.needsUpdate = stir.needsUpdate = true;
+    });
+  }
 
   /* fallen rock at the foot of the hills, and round the map a scatter of
      rock and trees, thicker with distance, so that it does not end at a line */

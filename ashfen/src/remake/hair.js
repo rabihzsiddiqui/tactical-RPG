@@ -293,7 +293,7 @@ export class Hair {
   cut(every, rows, cols, wide) {
     const of = this.locks.map((_, k) => k).filter((k) => k % every === 0), uv = [], idx = [], R = N / rows, C = ACROSS / cols, shape = new THREE.BufferGeometry();
     of.forEach((k, n) => {
-      for (let i = 0; i <= R; i++) for (let j = 0; j <= C; j++) uv.push((j / C) * 0.35 + this.locks[k].tint, i / R);
+      for (let i = 0; i <= R; i++) for (let j = 0; j <= C; j++) uv.push((j / C) * 0.35 + this.locks[k].tint, i / R * (this.locks[k].grain ?? 1));
       for (let i = 0; i < R; i++) for (let j = 0; j < C; j++) { const v = (n * (R + 1) + i) * (C + 1) + j; idx.push(v, v + 1, v + C + 1, v + 1, v + C + 2, v + C + 1); }
     });
     for (const k of ["position", "normal"]) shape.setAttribute(k, new THREE.BufferAttribute(new Float32Array(uv.length / 2 * 3), 3));

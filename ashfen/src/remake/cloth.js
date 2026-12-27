@@ -32,11 +32,18 @@ export class Cloth {
      more as a whole, or it would be pressed against him and crumple up to his
      waist, and the wind of the dash before that leaves it sooner
      low: for a tabard. A knee that comes up fast would toss it over his belt,
-     and it would hang there in a bunch, so it stays below that and falls fast */
-  constructor({ rest, bones, capsules, material, back = null, quick = false, low = false, closed = false, wind = 1, scale = 1 }) {
+     and it would hang there in a bunch, so it stays below that and falls fast
+     spread: how much wider each row is let down than the one above when it is
+     hung on him. A long skirt has to start out wide, or it falls between his legs
+     about: [[bone, bone], ...] from the hips down, for a skirt long enough to
+     get caught between his legs: it is kept outside both of them, whichever
+     way they go, by pushing it off the line half way between each pair */
+  constructor({ rest, bones, capsules, material, back = null, quick = false, low = false, closed = false, wind = 1, scale = 1, spread = 0.03, about = null }) {
     this.rows = rest.length; this.cols = rest[0].length;
     this.capsules = capsules.map(([A, B, r, ext = 0]) => ({ A, B, r: r * scale, ext, a: new THREE.Vector3(), b: new THREE.Vector3() }));
     this.rest = rest; this.scale = scale; this.floor = 0;   // the height of the ground it may not sink into
+    this.spread = spread;
+    this.about = about?.map(([A, B]) => ({ A, B, at: new THREE.Vector3() }));
     this.ease = false;   // for when he is seen from far off: fewer rounds of pulling the threads to length, which leaves them a little looser
     this.flare = 0;      // how much further off him a cape hangs for each metre below his hips, to clear a skirt that stands out from them
     this.wind = wind; this.quick = quick; this.low = low; this.carried = quick ? 0.98 : back ? 0.62 : 0.9; this.time = 0; this.left = 0;
@@ -115,7 +122,7 @@ export class Cloth {
       let y = w.y;
       for (let r = 0; r < this.rows; r++) {
         const i = (r * this.cols + c) * 3;
-        const flare = r * 0.03;
+        const flare = r * this.spread;
         this.pos.set([w.x + (w.x - this.centre.x) * flare, y, w.z + (w.z - this.centre.z) * flare], i);
         y -= 0.05;
       }
@@ -143,6 +150,7 @@ export class Cloth {
       });
       this.level.copy(this.back[0].n).setY(0).normalize();   // below the hips it hangs, however far he leans
     }
+    for (const k of this.about ?? []) k.at.setFromMatrixPosition(k.A.matrixWorld).add(a.setFromMatrixPosition(k.B.matrixWorld)).multiplyScalar(0.5);
     for (const k of this.capsules) {
       k.a.setFromMatrixPosition(k.A.matrixWorld);
       k.b.setFromMatrixPosition(k.B.matrixWorld);
@@ -151,7 +159,7 @@ export class Cloth {
   }
 
   substep() {
-    const { pos, old, cols, links: { from, to, long, stiff }, pins, back, low, floor } = this, n = pos.length, first = cols * 3;
+    const { pos, old, cols, links: { from, to, long, stiff }, pins, back, low, floor, about } = this, n = pos.length, first = cols * 3;
     this.time += STEP;
     const t = this.time, g = GRAVITY * (low ? 2.5 : back ? 1.7 : 1) * STEP * STEP;   // a cape is lined, and falls like it
     const gust = (0.55 + 0.45 * sin(t * 0.9) * sin(t * 0.37 + 1)) * this.wind * 1.5 * STEP * STEP;
@@ -189,6 +197,7 @@ export class Cloth {
         for (let i = first; i < n; i += 3) {
           const px = pos[i] - ax, py = pos[i + 1] - ay, pz = pos[i + 2] - az, u = min(1, max(0, (px * dx + py * dy + pz * dz) / ll));
           const x = px - dx * u, y = py - dy * u, z = pz - dz * u, m = x * x + y * y + z * z;
+          if (about) { const slim = r * (0.7 + 0.3 * min(1, max(0, (about[0].at.y - pos[i + 1]) / 0.12 - 0.5))); if (abs(y) < slim) this.clear(i, pos[i] - x, pos[i + 2] - z, slim * slim - y * y); continue; }      // slimmer at the hips, where it goes in under a coat or a belt
           if (m >= r * r) continue;
           const by = r / (sqrt(m) || 1e-6) - 1;
           this.shove(i, x * by, y * by, z * by);
@@ -210,6 +219,20 @@ export class Cloth {
     pos[i] += x; pos[i + 1] += y; pos[i + 2] += z;
     const v = ((pos[i] - old[i]) * x + (pos[i + 1] - old[i + 1]) * y + (pos[i + 2] - old[i + 2]) * z) / ll;
     old[i] += x * v; old[i + 1] += y * v; old[i + 2] += z * v;
+  }
+
+  /* brings a point out past a leg that is at (x, z) at its height, straight away from the middle between the two */
+  clear(i, x, z, rr) {
+    const { pos, about } = this, y = pos[i + 1];
+    let k = 0; while (k + 2 < about.length && about[k + 1].at.y > y) k++;
+    const A = about[k].at, B = about[k + 1].at, t = min(1, max(0, (A.y - y) / (A.y - B.y || 1))), hx = A.x + (B.x - A.x) * t, hz = A.z + (B.z - A.z) * t;
+    let ex = pos[i] - hx, ez = pos[i + 2] - hz; const l = sqrt(ex * ex + ez * ez) || 1e-6;
+    ex /= l; ez /= l; x -= hx; z -= hz;
+    const on = ex * x + ez * z, left = rr - x * x - z * z + on * on;
+    if (left <= 0) return;
+    const by = on + sqrt(left) - l;
+    const k2 = min(1, left / (rr * 0.3));      // less and less toward the side of the leg, or the last of it would be torn from the next
+    if (by > 0) this.shove(i, ex * by * k2, 0, ez * by * k2);
   }
 
   /* threads do not stretch. Pulling two points together a little at a time

@@ -65,7 +65,7 @@ export class Feet {
   /* Runs in the bind pose, before the figure is stretched */
   constructor(rig, bones, weapon, blade) {
     this.rig = rig;
-    this.hand = bones.hand_r;
+    this.hand = weapon.parent;
     this.pelvis = bones.pelvis;
     this.leant = false; this.upright = Q();
     this.push = null;   // see mark()

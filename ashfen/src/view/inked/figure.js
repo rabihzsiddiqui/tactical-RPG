@@ -35,7 +35,7 @@ export const land = {
   lay(out) { return out.set(this.at.x, 0, this.at.z, 0).multiplyScalar(TILE * (1 - this.s)).setW(TILE * this.s); },
 };
 
-const STRIDE = { kaelen: 0.98, garrick: 1.21, bram: 1.19 };   // metres a second the walk covers as it was made, on their legs
+const STRIDE = { kaelen: 0.98, garrick: 1.21, bram: 1.19, nessa: 0.95, ilya: 0.98, mira: 0.93 };   // metres a second the walk covers as it was made, on their legs
 const BRISK = 1.9;                                // and how much quicker than that it may go before it stops looking like walking
 const WIND = 3;                                   // the most wind walking may blow through his cape and hair, in metres a second
 const CLOSE = 0.3;                                // how far along from chibi to real he is when he takes on all his detail: halfway down, in the thick of the blur
@@ -54,7 +54,7 @@ export class Figure {
     this.fighter.feet.under = under;
     this.picked = false;           // whether he is the one the player has selected
     // his weapon is made of twenty pieces that never move against each other
-    const { blade } = this.fighter, still = (of, but) => { const out = []; const look = (o) => { if (o === but) return; if (o.isMesh && !o.isSkinnedMesh) out.push(o); o.children.forEach(look); }; look(of); return out; };
+    const { blade } = this.fighter, still = (of, but) => { const out = []; const look = (o) => { if (o === but || o.userData.moves) return; if (o.isMesh && !o.isSkinnedMesh) out.push(o); o.children.forEach(look); }; look(of); return out; };
     fuse(still(blade), blade, { apart: true }); fuse(still(blade.parent, blade), blade.parent, { apart: true });
     if (this.fighter.shield) fuse(still(this.fighter.shield), this.fighter.shield, { apart: true });
     this.wear = lighten(this.fighter);
@@ -80,7 +80,7 @@ export class Figure {
   reset() {
     const { fighter: f } = this;
     mend(f); this.group.visible = true;
-    f.feet.push = null; f.pose = { on: 0 }; f.pitch = 0; f.flash(0, 0, 0);
+    f.feet.push = null; f.pose = { on: 0 }; f.pitch = 0; f.flash(0, 0, 0); f.archery?.gather();
     f.mixer.stopAllAction(); f.now = null; f.restless = "Stance";
     this.gait = "idle"; this.busy = this.fallen = this.picked = false; this.led = 0; this.shift.set(0, 0, 0);
     this.ready.reset();

@@ -44,7 +44,9 @@ const KIND = { cloth: 0, skin: 1, metal: 2, hair: 3 };
    o.loose      hair only: strands too fine to be drawn round, so no outline
    o.lining     colour of the back faces, for capes
    o.lit        metal only: shade it like blue steel in a watercolour, lit from
-                the upper left of the picture, instead of by its reflections */
+                the upper left of the picture, instead of by its reflections
+   o.wash       with lit: how unsteady the edges of its washes are. A broad smooth
+                plate wants less of it, or it comes out in blots */
 export function inkMaterial(o) {
   const m = new THREE.MeshStandardMaterial({
     color: o.color ?? 0xffffff,
@@ -83,6 +85,7 @@ export function inkMaterial(o) {
       uDyeCloth: col(o.dye?.cloth), uDyeLeather: col(o.dye?.leather), uDyeMetal: col(o.dye?.metal),
       uShade: col(o.shade ?? 0x2a1c34),
       uGloss: { value: o.gloss ?? 0.5 },
+      uWash: { value: o.wash ?? 0.06 },
       uFacing: { value: o.facing || null },
     });
     sh.vertexShader = sh.vertexShader
@@ -93,7 +96,7 @@ export function inkMaterial(o) {
         varying vec2 vInkUv;
         uniform sampler2D uOrm, uGild;
         uniform vec3 uFlash, uGilt, uLining, uDyeCloth, uDyeLeather, uDyeMetal, uShade, uMoonDir, uMoonCol, uFacing;
-        uniform float uGloss, uPx;
+        uniform float uGloss, uPx, uWash;
         float inkHash(vec2 p){ return fract(sin(dot(p, vec2(41.3, 289.1)))*43758.5453); }
         float inkNoise(vec2 p){
           vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f);
@@ -202,7 +205,7 @@ export function inkMaterial(o) {
           vec3 chrome = inkChrome(R.y + (inkNoise(vInkUv*38.)-.5)*.10) * alb * (0.22 + .95*clamp(l,0.,1.5));
           chrome += alb * pow(max(dot(R, uMoonDir),0.), 18.) * uMoonCol * 1.6;
           #ifdef INK_LIT
-            float lay = dot(normal, normalize(vec3(-.46,.52,.72))) - .06 + (inkNoise(fc*vec2(.12,.05))-.5)*.06;
+            float lay = dot(normal, normalize(vec3(-.46,.52,.72))) - .06 + (inkNoise(fc*vec2(.12,.05))-.5)*uWash;
             // turned edges go dark, as if the pen had gone round them
             lay -= .55*smoothstep(.55,.95, 1.-abs(dot(N,Vw)));
             // the dark band of a reflection survives, only thinner

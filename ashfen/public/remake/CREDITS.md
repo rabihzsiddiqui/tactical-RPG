@@ -31,3 +31,9 @@ too: roars, thunder, a whip, a drum, a slam and an electric arc by authors on
 [FSD50K](https://zenodo.org/records/4060432) dataset. They were fetched from the
 npm package `game-sound-effects` 0.2, which collects them. They were slowed
 down, layered and cut to the timing of the close-up.
+
+## The sound of a bow
+
+`public/audio/Bow Draw.wav`, `Bow Loose 1.wav` and `Bow Loose 2.wav` are mixed
+from the same collection, all CC0 as well: an arrow and a whoosh by authors on
+OpenGameArt, and leather from [Kenney](https://kenney.nl)'s RPG Audio.

@@ -11,6 +11,7 @@
    idle or a blow. */
 
 import * as THREE from "three";
+import { HIP, bowPose } from "../../remake/archery.js";
 import { tracks } from "../../remake/track.js";
 import { mapClip } from "./idle.js";
 
@@ -81,13 +82,80 @@ READY.bram = {
   ring: 0.12, round: 2.8,
 };
 
+/* she has an arrow out of her quiver and on the string, half drawn, and the bow looks about for its mark */
+const { rest, reach, pull, nock } = HIP;
+const half = (upper, fore, blade) => bowPose(-0.45, upper, fore, blade, { upper: [1, 0.05, -0.2], fore: [0, 0, 1], thumb: [0, 1, 0], hook: 1, draw: 0.2 }, 1);
+const archer = (last) => [[0, rest], [0.36, reach], [0.44, reach], [0.66, pull], [0.98, nock], [1.4, last]];
+READY.nessa = {
+  body: {
+    from: "Idle_Loop", turn: -0.5, rounds: 1,
+    hips: (s) => [0.01 * wave(s), 0, -0.06 - 0.01 * wave(s, 0.1)],
+    add: (s) => ({
+      spine_01: [0.05 + 0.02 * wave(s), 0, 0], spine_03: [-0.02 - 0.03 * wave(s, 0.15), 0, 0], neck_01: [-0.03, 0, 0],
+      thigh_l: [0, 0, -0.14], foot_l: [0, 0, 0.14], thigh_r: [0, 0, 0.14], foot_r: [0, 0, -0.14],
+    }),
+  },
+  toward: archer(half([0.5, -0.1, 1], [0.25, 0.15, 1], [0.5, 1, 0])),
+  across: archer(half([0.1, 0, 1], [-0.05, 0.1, 1], [0.16, 1, 0.05])),
+  ring: 0.1, round: 3,
+};
+
+/* her branch goes up over her head and comes down before her, its coal to the front, and her free hand opens beside it */
+const bough = (twist, upper, fore, blade, r) => ({ twist, l: { upper, fore, blade, edge: [0, -blade[2], blade[1]] }, r });
+const calm = (turn, sink) => ({
+  from: "Idle_Loop", turn, rounds: 1,
+  hips: (s) => [0.012 * wave(s), 0, sink - 0.01 * wave(s, 0.1)],
+  add: (s) => ({
+    spine_01: [0.05 + 0.02 * wave(s), 0, 0], spine_03: [-0.03 - 0.03 * wave(s, 0.15), 0, 0], neck_01: [-0.03, 0, 0],
+    thigh_l: [0, 0, -0.12], foot_l: [0, 0, 0.12], thigh_r: [0, 0, 0.12], foot_r: [0, 0, -0.12],
+  }),
+});
+const hang = bough(0, [0.8, -1, 0.25], [0.6, 0.05, 0.9], [0.28, 1, 0.12], { upper: [0.6, -1, 0.05], fore: [0.35, -0.75, 0.7], thumb: [-0.4, 0.6, 0.5] });
+READY.ilya = {
+  body: calm(-0.45, -0.05),
+  toward: [
+    [0, hang],
+    [0.42, bough(0.1, [1, 0.35, 0.2], [0.5, 1, 0.3], [0.55, 1, -0.05], { upper: [0.6, -0.9, 0.4], fore: [0, 0.2, 1], thumb: [-0.5, 0.7, 0] })],
+    [0.85, bough(-0.1, [1, 0, 0.45], [0.45, 0.8, 0.7], [0.5, 1, 0.2], { upper: [0.9, -0.7, 0.1], fore: [0.4, 0.5, 0.8], thumb: [-0.3, 0.7, -0.6] })],
+    [1.4, bough(-0.2, [0.95, -0.55, 0.5], [0.45, 0.35, 1], [0.42, 1, 0.3], { upper: [1, -0.65, -0.1], fore: [0.6, 0.65, 0.6], thumb: [-0.2, 0.6, -0.9] })],
+  ],
+  across: [
+    [0, hang],
+    [0.42, bough(0.1, [1, 0.35, 0.4], [0.35, 1, 0.4], [0.35, 1, 0.05], { upper: [0.6, -0.9, 0.4], fore: [0, 0.2, 1], thumb: [-0.5, 0.7, 0] })],
+    [0.85, bough(-0.1, [0.9, 0, 0.7], [0.25, 0.7, 0.9], [0.2, 1, 0.35], { upper: [0.9, -0.7, 0.1], fore: [0.4, 0.5, 0.8], thumb: [-0.3, 0.7, -0.6] })],
+    [1.4, bough(-0.25, [0.8, -0.5, 0.85], [0.2, 0.3, 1], [0.15, 1, 0.55], { upper: [1, -0.6, -0.35], fore: [0.5, 0.65, 0.5], thumb: [-0.2, 0.6, -0.9] })],
+  ],
+  ring: 0.14, round: 3.2,
+};
+
+/* her staff leaves the ground, goes up into the light and comes down to a slant across her, in both hands or nearly */
+const pole = (twist, upper, fore, blade, l) => ({ twist, l, r: { upper, fore, blade, edge: [0, -blade[2], blade[1]] } });
+const lean = pole(0, [0.85, -1, 0.15], [0.75, 0, 0.8], [0.1, 1, 0.04], { upper: [0.5, -1, 0.05], fore: [-0.45, -0.55, 0.75], thumb: [-0.4, 1, 0.2] });
+READY.mira = {
+  body: calm(-0.35, -0.045),
+  toward: [
+    [0, lean],
+    [0.42, pole(-0.05, [1, 0.25, 0.3], [0.55, 1, 0.4], [0.25, 1, 0], { upper: [0.55, -0.9, 0.4], fore: [-0.3, 0.1, 1], thumb: [-0.3, 1, 0] })],
+    [0.85, pole(-0.1, [1, 0, 0.35], [0.6, 0.8, 0.6], [0.4, 1, 0.1], { upper: [0.6, -0.7, 0.6], fore: [-0.3, 0.4, 1], thumb: [-0.3, 1, -0.2] })],
+    [1.4, pole(-0.1, [1, -0.6, 0.3], [0.6, 0.25, 0.9], [0.4, 1, 0.22], { upper: [0.6, -0.8, 0.5], fore: [-0.35, 0.45, 1], thumb: [-0.3, 0.9, -0.4] })],
+  ],
+  across: [
+    [0, lean],
+    [0.42, pole(-0.05, [1, 0.25, 0.5], [0.4, 1, 0.5], [0.15, 1, 0.05], { upper: [0.55, -0.9, 0.4], fore: [-0.3, 0.1, 1], thumb: [-0.3, 1, 0] })],
+    [0.85, pole(-0.05, [0.95, 0, 0.6], [0.4, 0.7, 0.8], [0.12, 1, 0.3], { upper: [0.6, -0.7, 0.6], fore: [-0.3, 0.4, 1], thumb: [-0.3, 1, -0.2] })],
+    [1.4, pole(-0.05, [0.9, -0.6, 0.55], [0.35, 0.2, 1], [0.1, 1, 0.42], { upper: [0.6, -0.8, 0.5], fore: [-0.35, 0.45, 1], thumb: [-0.3, 0.9, -0.4] })],
+  ],
+  ring: 0.09, round: 3.4,
+};
+
 const mix = (a, b, k) => (typeof a === "number" ? THREE.MathUtils.lerp(a, b, k) : Array.isArray(a) ? a.map((x, i) => mix(x, b[i], k)) : Object.fromEntries(Object.keys(a).map((n) => [n, mix(a[n], b[n], k)])));
-/* his arms with the ring laid over them, s of the way round it and so wide. The wrist leads, his forearm and
-   then his elbow come after it in smaller ones, and the other arm goes the other way to keep the balance */
+/* his arms with the ring laid over them, s of the way round it and so wide. The wrist of the arm with the weapon leads, its
+   forearm and then its elbow come after in smaller ones, and the other arm goes the other way to keep the balance */
 const by = ([out, up, ahead], x, y, z) => [out + x, up + y, ahead + z];
-const circle = ({ twist, l, r }, s, wide) => {
-  const at = (late, size) => [wide * size * wave(s + 0.25, late), wide * size * wave(s, late)], [a, b] = at(0, 1), [c, d] = at(0.1, 0.45), [e, f] = at(0.2, 0.3);
-  return { twist: twist - f * 0.5, l: { ...l, upper: by(l.upper, 0, -f, 0), fore: by(l.fore, 0, -d, e) }, r: { ...r, upper: by(r.upper, 0, f, e), fore: by(r.fore, c, d, 0), blade: by(r.blade, a, 0, b) } };
+const circle = (pose, s, wide) => {
+  const { twist, l, r } = pose, at = (late, size) => [wide * size * wave(s + 0.25, late), wide * size * wave(s, late)], [a, b] = at(0, 1), [c, d] = at(0.1, 0.45), [e, f] = at(0.2, 0.3);
+  const lead = (p) => ({ ...p, upper: by(p.upper, 0, f, e), fore: by(p.fore, c, d, 0), blade: by(p.blade, a, 0, b) }), other = (p) => ({ ...p, upper: by(p.upper, 0, -f, 0), fore: by(p.fore, 0, -d, e) });
+  return { ...pose, twist: twist - f * 0.5, l: l.blade ? lead(l) : other(l), r: r.blade ? lead(r) : other(r) };
 };
 
 export class Ready {

@@ -1,7 +1,8 @@
 /* a figure: a body and a head from the free packs, joined onto one
    skeleton, dressed, armed, and given cloth to wear. The WARDROBE table at
    the bottom is what makes one Kaelen and another Garrick, so another
-   unit is another entry there. Bram's is long enough for a file of its own. */
+   unit is another entry there. Bram's and Nessa's are long enough for files
+   of their own. */
 
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
@@ -18,6 +19,9 @@ import { bearing } from "./bearing.js";
 import { carve, neck } from "./face.js";
 import { cut, harness, pauldron, warHelm, fur, shamshir, greatAxe } from "./armour.js";
 import { bram } from "./bram.js";
+import { nessa } from "./nessa.js";
+import { ilya } from "./ilya.js";
+import { mira } from "./mira.js";
 
 /* figures draw on this layer as well as the usual one. paint.js renders
    the layer alone to find their outlines. */
@@ -152,6 +156,11 @@ export class Fighter {
     this.clips = { ...kit.clips, Dash_Cut: dash, Stance: posed(kit.clips, W.stance) };
     for (const [n, arm] of Object.entries(W.carry ?? {})) this.clips[n] = posed(kit.clips, { from: n, arm }, n);
     this.clips.Brace = brace(this.clips.Stance, W.brace);
+    if (this.grip) for (const t of this.clips.Stance.tracks) {      // and the hand with the staff stays closed on it, as it is while they stand, in clips made for empty hands
+      const bone = t.name.replace(".quaternion", "");
+      if (bone !== t.name && part({ name: bone }) === "hand" && !bone.startsWith("hand")) this.grip[bone] ??= t.values.slice(0, 4);
+    }
+    if (this.grip) for (const n in this.clips) this.clips[n] = posed(this.clips, { from: n, arm: this.grip }, n);      // fingers that are never a fist, see fingers() in robes.js
     this.now = null;
     this.restless = "Stance";
     this.twists = this.turns ? Object.fromEntries(BLOWS.map((n) => [n, this.whet(n)])) : {};
@@ -199,7 +208,7 @@ export class Fighter {
     this.rig.updateMatrixWorld(true);
     bones.forEach((bone, b) => {
       const gather = (o) => {
-        if (o.isBone || o === this.weapon || o === this.shield || o.userData.far) return;
+        if (o.isBone || o === this.weapon || o === this.shield || o === this.hat || o.userData.far) return;
         if (o.isMesh && !o.isSkinnedMesh && o.geometry.index && o.geometry.attributes.uv) {
           const key = o.material.uuid + !!o.userData.light;
           if (!sets.has(key)) sets.set(key, []);
@@ -258,17 +267,17 @@ export class Fighter {
      knuckles, away from him, and the curve sweeping back over his hand. It
      never rolls in his grip, so where the edge should look elsewhere it is
      the arm that has to move. turns is for a round haft, which may; see
-     whet(). */
-  arm(weapon, { lean = 0.4, edge = 1, at = 0, turns = false }) {
+     whet(). A bow goes in the other fist: hand is "l". */
+  arm(weapon, { lean = 0.4, edge = 1, at = 0, turns = false, hand = "r" }) {
     this.weapon = weapon;
     this.edge = edge;
     this.turns = turns;
     this.blade = weapon.getObjectByName("blade");
     const along = new THREE.Vector3(0, Math.sin(lean), Math.cos(lean)), sharp = new THREE.Vector3(0, Math.cos(lean), -Math.sin(lean)).multiplyScalar(edge);
     weapon.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3().crossVectors(along, sharp), along, sharp));
-    weapon.position.set(-0.031, 0.088, -0.004).addScaledVector(along, -at);
+    weapon.position.set(hand === "r" ? -0.031 : 0.031, 0.088, -0.004).addScaledVector(along, -at);
     this.along = along;
-    this.bones.hand_r.add(weapon);
+    this.bones[`hand_${hand}`].add(weapon);
   }
 
   /* a shield, held by a grip behind it, so that it goes wherever his left
@@ -437,7 +446,10 @@ export class Fighter {
      1. For each arm the pose has the ways its upper arm and its forearm point,
      and for the empty hand the way its thumb does, for the other the way the
      blade does and its edge. All of them are [out to that side, up, ahead].
-     twist is how far his shoulders turn to his left, radians */
+     twist is how far his shoulders turn to his left, radians. An archer's
+     right hand may have a hook, how far it has gone to the string of the bow
+     instead, from 0 to 1, and draw, how far back it has that, in metres; and
+     the pose an arrow, from 0 in the quiver to 1 on the bow. See archery.js */
   hold() {
     const { on } = this.pose;
     if (!on || on > 0.999) this.went.clear();
@@ -448,7 +460,9 @@ export class Fighter {
       const p = this.pose[s];
       const way = ([out, up, ahead]) => new THREE.Vector3(s === "l" ? out : -out, up, ahead).divide(rig.scale).normalize();   // as the rig has it before it is stretched
       const off = (v, from) => v.clone().addScaledVector(from, -v.dot(from)).normalize();   // squared up with from
-      const upper = way(p.upper), fore = way(p.fore), hinge = upper.clone().cross(fore).normalize();   // an elbow only bends the one way
+      const upper = way(p.upper), fore = way(p.fore);
+      if (p.hook) { const to = this.archery.reach({ upper, thumb: way(p.thumb), draw: p.draw }); upper.lerp(to[0], p.hook).normalize(); fore.lerp(to[1], p.hook).normalize(); }
+      const hinge = upper.clone().cross(fore).normalize();   // an elbow only bends the one way
       let hand;
       if (p.blade) {   // arm() has how it lies in the fist
         const along = way(p.blade), sharp = off(way(p.edge), along), lean = Math.atan2(this.along.y, this.along.z);
@@ -651,5 +665,5 @@ export const WARDROBE = {
       f.reach = [[0, 0.45, 0], [0, 0.95, 0]];
     },
   },
-  bram,
+  bram, nessa, ilya, mira,
 };

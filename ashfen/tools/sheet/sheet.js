@@ -8,11 +8,11 @@ import { Figure } from "../../src/view/inked/figure.js";
 import { ready } from "../../src/view/inked/light.js";
 import { createPaper } from "../../src/view/inked/paper.js";
 
-/* ?unit=bram draws another unit than Kaelen, and &shots=0,3 only those of its pictures */
+/* ?unit=bram draws another unit than Kaelen, &shots=0,3 only those of its pictures, and &fine=1 draws them roughly */
 const asked = new URLSearchParams(location.search), unit = asked.get("unit") ?? "kaelen", some = asked.get("shots")?.split(",").map(Number);
-const { PAGE, SHOTS } = await (unit === "bram" ? import("./bram.js") : import("./kaelen.js"));
+const { PAGE, SHOTS } = await import(`./${unit}.js`);
 
-const FINE = 2;               // every picture is drawn this many times too large and laid down smaller, for clean edges
+const FINE = Number(asked.get("fine") ?? 2);      // every picture is drawn this many times too large and laid down smaller, for clean edges
 const PEN = 2, GRAIN = 1.3;   // how thick the lines are on the sheet and how coarse its paper is, in pixels
 const WALL = 0x9a9aa0, HAIR = [41, 31, 40];
 const V = (...a) => new THREE.Vector3(...a);
@@ -54,7 +54,7 @@ f.rig.traverse((o) => {
 /* leaves only what rides on these bones, and of that only what keep says. Gives back how to undo it */
 function strip(only, keep = () => true, hide) {
   const undo = [], cloths = f.cloths.map((c) => c.mesh);
-  for (const c of f.cloths) if (c !== f.hair || !only.includes("Head")) hide(c.mesh);
+  for (const c of f.cloths) if ((c !== f.hair && !c.onHead) || !only.includes("Head")) hide(c.mesh);      // what hangs from his head stays with it
   f.rig.traverse((o) => {
     if (!o.isMesh || !o.visible || cloths.includes(o)) return;
     if (!o.isSkinnedMesh) { let b = o.parent; while (b && !b.isBone) b = b.parent; if (!only.includes(b?.name)) hide(o); return; }
@@ -79,12 +79,12 @@ function strip(only, keep = () => true, hide) {
      pose      his arms, as Fighter.hold() has them, or his idle stance
      steps     how many frames his hair and cloth get to settle
      only      the bones whose plates and flesh are shown, and keep, which of those
-     cape, weapon     whether he has them; capeOnly, sword: that and nothing else
+     cape, weapon, hat     whether he has them; capeOnly, sword: that and nothing else
      gear      only that piece of what he carries, turned so
      mood      his face
      power     of the lamp, and from, how far to the side it hangs
      shade     whether it casts shadows */
-function shot(w, h, left, top, { yaw = 0.5, at, bone, span, pose, steps = 60, only, keep, cape: worn = true, weapon = true, capeOnly, sword, gear, turn, mood = "calm", from = -4.6, shade = true, power = 330 }) {
+function shot(w, h, left, top, { yaw = 0.5, at, bone, span, pose, steps = 60, only, keep, cape: worn = true, weapon = true, hat = true, capeOnly, sword, gear, turn, mood = "calm", from = -4.6, shade = true, power = 330 }) {
   renderer.setSize(w, h, false); paper.size(w, h); inkShared.uPx.value = PEN * FINE;
   paper.sheet.uOff.value.set(left, PAGE[1] * FINE - top - h);       // so that the grain runs on from one picture into the next
   const hidden = [], hide = (o) => { if (o.visible) { o.visible = false; hidden.push(o); } }, undo = [];
@@ -94,11 +94,12 @@ function shot(w, h, left, top, { yaw = 0.5, at, bone, span, pose, steps = 60, on
   for (const c of f.cloths) if (c !== f.hair) c.wind = 0;
   f.pose = pose ? { on: 1, ...pose } : { on: 0 };
   f.mixer.stopAllAction(); f.now = null; f.idle(0); f.mixer.update(0.4);
-  f.settle(); for (let i = 0; i < steps; i++) f.step(1 / 60);
+  f.step(1 / 60); f.settle(); for (let i = 0; i < steps; i++) f.step(1 / 60);      // a step before he settles, for his legs to have come round with him
 
   f.mood(mood);
   if (!worn) hide(cape.mesh);
-  if (!weapon) { hide(f.weapon); if (f.shield) hide(f.shield); }
+  if (!hat && f.hat) hide(f.hat);
+  if (!weapon) { hide(f.weapon); if (f.archery) hide(f.archery.mesh); if (f.shield) hide(f.shield); }
   if (only) undo.push(...strip(only, keep, hide));
   if (capeOnly) group.traverse((o) => { if (o.isMesh && o !== cape.mesh) hide(o); });
   if (sword) {      // on its side, and tipped back a little so that the blade shines

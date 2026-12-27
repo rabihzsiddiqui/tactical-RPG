@@ -126,6 +126,14 @@ const CRIT_FILES = {
   critLightning: "/audio/Crit Lightning.wav",
 };
 
+/* a bow, which only the test battle shoots (/?duel). The hit is the game's
+   own. Mixed from recordings as well, see the same CREDITS.md. */
+const BOW_FILES = {
+  bowDraw: "/audio/Bow Draw.wav",
+  bowLoose1: "/audio/Bow Loose 1.wav",
+  bowLoose2: "/audio/Bow Loose 2.wav",
+};
+
 // four interchangeable takes for a plain (non-crit) landed hit, picked at
 // random each strike so normal attacks don't sound identical every time.
 const ATTACK_HIT_NAMES = ["attackHit1", "attackHit2", "attackHit3", "attackHit4"];
@@ -136,6 +144,7 @@ let sfxGain = null;
 const sfxBuffers = {};
 let sfxReady = null;
 let critReady = null;
+let bowReady = null;
 const musicBuffers = {}; // keyed by MUSIC_TRACKS name, each a decode promise
 let musicSource = null; // the currently-playing BufferSourceNode, if any
 let musicTrack = DEFAULT_MUSIC_TRACK;
@@ -183,6 +192,7 @@ const decodeAll = (c, files) => Promise.all(
 
 const loadSfx = (c) => (sfxReady ??= decodeAll(c, SFX_FILES));
 export const preloadCritical = () => (critReady ??= decodeAll(getContext(), CRIT_FILES));
+export const preloadBow = () => (bowReady ??= decodeAll(getContext(), BOW_FILES));
 
 // gain defaults to 1 (the shared sfxGain level); pass a multiplier to trim
 // one sound's volume without touching every other SFX on the same bus.
@@ -241,6 +251,8 @@ export function playCritCharge(lead) {
   src.start(ctx.currentTime + Math.max(0, lead - buf.duration), Math.max(0, buf.duration - lead));
 }
 export const playCritLightning = () => playSfx("critLightning");
+export const playBowDraw = () => playSfx("bowDraw");
+export const playBowLoose = () => playSfx(Math.random() < 0.5 ? "bowLoose1" : "bowLoose2");
 
 /* the pause menu's volume sliders, both taking 0 to 1. Safe to call before
    the audio context exists: the level is remembered here and getContext
