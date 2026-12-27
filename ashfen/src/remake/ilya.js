@@ -98,7 +98,7 @@ function locks() {
     // rows from the ear up to the parting, each over the last
     for (const [row, from, n] of [[0, 1.0, 20], [1, 0.72, 22], [2, 0.42, 22], [3, 0.12, 22]]) for (let i = 0; i < n; i++) {
       const t = (i + any(0, 0.7)) / n, back = mix([-0.35, -0.62, -0.85, -0.95][row], 1.75, t), front = ease(-0.3, -0.85, back);
-      lock(s, from + any(-0.08, 0.08), back, { fat: 0.0115 + row * 0.0022 + any(0, 0.002), end: mix(1.592, 1.578, ease(0, 1, t)) + any(-0.022, 0.026) + front * 0.012, curl: any(-0.004, 0.012), wide: any(0.008, 0.0135), sweep: front * -0.12 });
+      lock(s, from + any(-0.08, 0.08), back, { fat: 0.0115 + row * 0.0022 + any(0, 0.002), end: mix(1.6, 1.578, ease(0, 1, t)) + any(-0.03, 0.05) * mix(1, 0.4, ease(0.4, 0.8, t)) + front * 0.012, curl: any(-0.004, 0.012), wide: any(0.008, 0.0135), sweep: front * -0.12 });
     }
     // the front, from the hairline over the corner of his brow and down beside the eye
     for (let i = 0; i < 13; i++) {
@@ -237,7 +237,7 @@ export const ilya = {
         const a = PI + (c / (cols - 1) * 2 - 1) * 1.62, t = r / (rows - 1), k = 1 + 0.35 * ease(0.05, 0.5, t) + 0.12 * t;
         return V(sin(a) * 0.088 * k, mix(1.715, 1.0, t), -0.026 + cos(a) * 0.106 * k - 0.05 * ease(0, 0.35, t));
       }));
-      const mane = new Mane({ heart: bones.Head, size, rest, bones: Array(cols).fill(bones.Head), skull: [[bones.neck_01, bones.Head, 0.092, 1.15]], back: spine([0.225, 0.2, 0.2, 0.218, 0.135, 0.104]), quick: true, wind: 0.9, material: gold, locks: 120, under: 14, seed: 4 });
+      const mane = new Mane({ heart: bones.Head, size, rest, bones: Array(cols).fill(bones.Head), skull: [[bones.neck_01, bones.Head, 0.092, 1.15]], back: spine([0.225, 0.2, 0.2, 0.218, 0.135, 0.104]), quick: true, wind: 0.9, material: gold, locks: 128, under: 14, root: [0.085, 0.012], seed: 4 });
       mane.held = mane.flare = 0.12;
       f.cloths.push(mane);
     }

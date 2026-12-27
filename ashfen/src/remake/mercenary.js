@@ -100,12 +100,12 @@ function swept() {
     // the top, in rows from the crown to the brow: highest over the middle
     for (let r = 0; r < 7; r++) for (let i = 0, n = 11; i < n; i++) {
       const t = r / 7, a = s * ((i + any(0.1, 0.9)) / n) * 0.95, round = 1 - pow(abs(a) / 1.05, 2), b = mix(0.7, line(a), t) + any(-0.04, 0.04);
-      back(a, max(b, line(a)), { lies: mix(0.007, 0.014, t) * mix(0.5, 1.15, round) + any(-0.002, 0.003), lift: mix(0.2, 0.6, t) * round, end: any(1.608, 1.672), wide: any(0.0055, 0.0105), bunch: i % 3 + 1, lee: 0.6, flick: any(0, 0.5) });
+      back(a, max(b, line(a)), { lies: mix(0.007, 0.014, t) * mix(0.5, 1.15, round) + any(-0.002, 0.003), lift: mix(0.2, 0.6, t) * round, end: any(1.6, 1.625) + 0.09 * pow(rnd(), 2.2), wide: any(0.0055, 0.0105), bunch: i % 3 + 1, lee: 0.6, flick: any(0, 0.5) });
     }
     // and all along the edge, from the peak over his brow down the temple to the ear, where they show from root to tip
     for (let i = 0; i < 46; i++) {
       const t = (i + rnd() * 0.8) / 46, a = s * 1.42 * t, round = 1 - pow(t, 1.4);
-      back(a, line(a) + any(-0.015, 0.03), { lies: mix(0.004, 0.018, round) + any(-0.002, 0.003), lift: mix(0.15, 1.0, round) * any(0.8, 1.15), end: any(1.612, 1.67), wide: any(0.004, 0.0085), bunch: i % 3 + 1, lee: mix(0.35, 0.7, round), flick: any(0, 0.5) });
+      back(a, line(a) + any(-0.015, 0.03), { lies: mix(0.004, 0.018, round) + any(-0.002, 0.003), lift: mix(0.15, 1.0, round) * any(0.8, 1.15), end: any(1.6, 1.63) + 0.09 * pow(rnd(), 2), wide: any(0.004, 0.0085), bunch: i % 3 + 1, lee: mix(0.35, 0.7, round), flick: any(0, 0.5) });
     }
     // a few fine ones on the outside, that break up the outline
     for (let i = 0; i < 9; i++) { const a = s * any(0.05, 1.0); back(a, mix(line(a), 0.5, rnd()), { lies: any(0.013, 0.02), lift: any(0.4, 0.8), end: any(1.615, 1.65), wide: any(0.0018, 0.003), flick: any(0.2, 0.6), lee: 0.6 }); }

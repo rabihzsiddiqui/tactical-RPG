@@ -15,14 +15,17 @@ const c = new THREE.Vector3(), d = new THREE.Vector3(), n = new THREE.Vector3(),
 
 export class Mane extends Train {
   /* locks: how many. ends: between which parts of the way down they end. wide: of one lock, in metres, from and to.
-     deep: how far off the sheet the outermost lie. under: how many broad ones there are below those. plait: where across the sheet a plait hangs, if there is one, and how thick it is */
-  constructor({ heart, material, locks = 90, under = 0, ends = [0.72, 1], wide = [0.008, 0.017], deep = 0.02, plait = null, seed = 3, ...o }) {
+     deep: how far off the sheet the outermost lie. under: how many broad ones there are below those.
+     root: over how much of the way down they begin, one here and one there, and how far beneath the sheet, so that they come out from under what is over them. plait: where across the sheet a plait hangs, if there is one, and how thick it is */
+  constructor({ heart, material, locks = 90, under = 0, ends = [0.72, 1], wide = [0.008, 0.017], deep = 0.02, root = [0, 0], plait = null, seed = 3, ...o }) {
     super({ ...o, material });
-    this.sheet = this.mesh; this.heart = heart;
+    this.sheet = this.mesh; this.heart = heart; this.sunk = root[1];
     const rnd = seeded(seed), any = (a, b) => a + rnd() * (b - a);
     this.strands = Array.from({ length: locks }, (_, i) => ({ u: (i + any(0.1, 0.9)) / locks, off: deep * pow(rnd(), 1.3), wide: any(...wide), end: any(...ends), lean: any(-0.05, 0.05), wave: any(0.004, 0.014), beat: any(3, 6), at: any(0, 6), twist: any(-0.5, 0.5), tint: rnd() * 3, plait: 0 }));
+    const early = seeded(seed + 1);
+    for (const l of this.strands) l.from = root[0] * early();
     // broad ones beneath them all, so that nothing shows through
-    for (let i = 0; i < under; i++) this.strands.push({ u: (i + 0.5) / under, off: -0.003, wide: 0.9 / under * this.breadth(), end: ends[0] * 0.95, lean: 0, wave: 0.004, beat: 4, at: i, twist: 0, tint: rnd() * 3, plait: 0 });
+    for (let i = 0; i < under; i++) this.strands.push({ u: (i + 0.5) / under, off: -0.003, wide: 0.9 / under * this.breadth(), end: ends[0] * 0.95, from: root[0] * 0.6, lean: 0, wave: 0.004, beat: 4, at: i, twist: 0, tint: rnd() * 3, plait: 0 });
     if (plait) for (const s of [0, 1]) this.strands.push({ u: plait[0], off: deep + plait[1] * 0.8, wide: plait[1], end: 0.86, lean: 0, wave: 0, beat: 0, at: s * PI, twist: 0, tint: s * 1.4, plait: plait[1] });
     // they lie over one another in no order, or each would cover the next like a row of tiles
     for (let i = this.strands.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [this.strands[i], this.strands[j]] = [this.strands[j], this.strands[i]]; }
@@ -58,16 +61,16 @@ export class Mane extends Train {
     let v = 0;
     for (const l of this.strands) {
       for (let i = 0; i <= ROWS; i++) {
-        const t = i / ROWS, y = t * l.end, grow = mix(big, 1, min(1, t * 2.6)), coil = l.plait ? t * 46 * l.end + l.at : 0;
+        const t = i / ROWS, y = mix(l.from ?? 0, l.end, t), out = l.from === undefined || !this.sunk ? 1 : min(1, t * 7), grow = mix(big, 1, min(1, t * 2.6)), coil = l.plait ? t * 46 * l.end + l.at : 0;
         const u = min(1, max(0, l.u + l.lean * t + l.wave * sin(l.at + t * l.beat) * t));
         this.read(at, u, y, c); this.read(N, u, y, n).multiplyScalar(flip).normalize();
         this.read(at, u, min(1, y + 0.03), d).sub(this.read(at, u, max(0, y - 0.03), q));      // down it
         w.crossVectors(d, n).normalize();                                                       // and across it, the way that its face looks out
         if (l.plait) c.addScaledVector(w, sin(coil) * l.plait * 0.55 * grow);
-        c.addScaledVector(n, (l.off * (0.35 + 0.65 * min(1, t * 4)) + (l.plait ? cos(coil) * l.plait * 0.5 : 0)) * grow);
+        c.addScaledVector(n, (l.off * (0.35 + 0.65 * min(1, t * 4)) - this.sunk * pow(1 - out, 2) + (l.plait ? cos(coil) * l.plait * 0.5 : 0)) * grow);
         const by = l.twist * t + (l.plait ? 0.9 * cos(coil) : 0), C = cos(by), S = sin(by);
         q.copy(w).multiplyScalar(C).addScaledVector(n, S);
-        const width = l.wide * grow * (l.plait ? (t > 0.97 ? 0.3 : 0.62) : mix(0.75, 1, min(1, t * 5)) * max(0.05, 1 - pow(max(0, t - 0.45) / 0.55, 1.7)));
+        const width = l.wide * grow * (l.plait ? (t > 0.97 ? 0.3 : 0.62) : mix(0.75, 1, min(1, t * 5)) * mix(0.15, 1, out) * max(0.05, 1 - pow(max(0, t - 0.45) / 0.55, 1.7)));
         for (let j = 0; j <= ACROSS; j++, v += 3) {
           const s = j / ACROSS * 2 - 1, hump = (1 - s * s) * width * 0.35;
           for (let k = 0; k < 3; k++) { const N_ = n.getComponent(k); p[v + k] = c.getComponent(k) + q.getComponent(k) * s * width + N_ * hump; m[v + k] = N_ * 0.86 + q.getComponent(k) * s * 0.5; }

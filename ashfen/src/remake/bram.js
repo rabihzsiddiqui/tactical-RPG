@@ -7,15 +7,13 @@
 
 import * as THREE from "three";
 import { cut, moulded, plate, sheet } from "./armour.js";
-import { Cloth } from "./cloth.js";
 import { hanging } from "./drapery.js";
 import { MOODS, carve, fitted, heightOn, neck, own as onKaelen, through } from "./face.js";
 import { NAPE, breadth, eyes, jawline, profile, ridge } from "./features.js";
-import { limbs, skirtRest } from "./fighter.js";
 import { fullPlate } from "./fullplate.js";
 import { CAP, SKULL, cap, crop } from "./hair.js";
 import { canvas, crest, gilding, scroll, seeded, texture } from "./ornament.js";
-import { coarse } from "./rough.js";
+import { coarse, skirt, trousers } from "./rough.js";
 
 const { PI, abs, cos, hypot, max, min, pow, sin } = Math;
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -281,16 +279,15 @@ export const bram = {
     own(f, m, body);
     cut(body, (v) => v.z > -0.05 || v.y < 1.27);      // his shoulder blades would come through the back plate
     /* and under the plates about his hips a padded skirt, to the knee, sewn through in long ridges */
-    f.cloths.push(new Cloth({
-      rest: skirtRest({ cols: 27, rows: 8, y: 1.0, rx: 0.165, rz: 0.13, len: 0.4, flare: 0.42, gap: 0.5 }),
-      bones: Array(27).fill(bones.pelvis), capsules: limbs(bones, 1.06), wind: 0.25, scale: 1.05,
-      material: ink({ kind: "cloth", lining: 0x1c1f2c, map: coarse({ field: GAMBESON, foot: 0.75, w: 1536, seed: 5, folds: (x, w, h) => hanging(x, w, h, { n: 12, seed: 6, wide: 0.17 }), draw: (x, w, h) => {
+    skirt(f, bones, (th, y) => V(sin(th) * 0.158, y, cos(th) * 0.128), {
+      ink, lining: 0x1c1f2c, top: 1.0, long: 0.42, flare: 0.5, open: 0.5, cols: 29, rows: 9, legs: [0.142, 0.122],
+      map: coarse({ field: GAMBESON, foot: 0.75, w: 1536, seed: 5, folds: (x, w, h) => hanging(x, w, h, { n: 12, seed: 6, wide: 0.17 }), draw: (x, w, h) => {
         x.fillStyle = "rgba(8,10,24,0.55)"; for (let i = 0; i < 36; i++) x.fillRect(w * i / 36, 0, 5, h);
         x.fillStyle = "#171b2b"; x.fillRect(0, h - 78, w, 78); x.fillStyle = x.strokeStyle = "#8d8a80"; x.fillRect(0, h - 82, w, 5); x.fillRect(0, h - 9, w, 9);
         for (let i = 0; i < 18; i++) scroll(x, w * (i + 0.15) / 18, h - 42 + (i % 2 ? -7 : 7), i % 2 ? 0.6 : -0.6, 42, i % 2 ? 1 : -1, 1);
-      } }) }),
-    }));
-    legs.material = ink({ kind: "cloth", color: TROUSERS, normalMap: legs.material.normalMap, normalScale: 1.25 });
+      } }),
+    });
+    trousers(legs, { at: (n) => bones[n].getWorldPosition(V(0, 0, 0)) }, ink({ kind: "cloth", color: TROUSERS, normalMap: legs.material.normalMap, normalScale: 1.25 }), { low: 0.42, high: 0.69 });
 
     const at = bones.Head.getWorldPosition(V(0, 0, 0)), pale = (o) => ink({ kind: "skin", drawn: true, facing: f.facing, ...o });
     const fit = fitted(moods.calm, at, SKULL), { head, face } = carve({ at, skin: "#c4966f", ink: "#1a0f0d", moods, make: (map, crease) => pale({ map, crease }) });

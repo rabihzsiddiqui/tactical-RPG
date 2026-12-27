@@ -49,8 +49,11 @@ export class Ponytail extends Tail {
   write() {
     const { curve, pos, mesh, size, flat, line, time, few } = this, strands = few ? this.strands.slice(0, few) : this.strands, broad = few ? 1.75 : 1, P = mesh.geometry.attributes.position, Q = mesh.geometry.attributes.normal, p = P.array, m = Q.array, L = line.length - 1;
     curve.points.forEach((o, i) => o.fromArray(pos, i * 3));
+    // where it goes over from the knot it falls in a round, whatever corner the chain makes there
+    line.forEach((o, i) => { curve.getPoint(i / L, o.p); });
+    for (let k = 0; k < 30; k++) for (let i = 1; i < L * 0.45; i++) line[i].p.multiplyScalar(2).add(line[i - 1].p).add(line[i + 1].p).multiplyScalar(0.25);
+    line.forEach((o, i) => { o.d.subVectors(line[min(L, i + 1)].p, line[max(0, i - 1)].p).normalize(); });
     line.forEach((o, i) => {
-      curve.getPoint(i / L, o.p); curve.getTangent(i / L, o.d);
       o.side.copy(this.left3).addScaledVector(o.d, -this.left3.dot(o.d)).normalize(); o.up.crossVectors(o.d, o.side);
       const t = i / L, by = this.bow * size * min(1, t * 3); o.p.addScaledVector(o.side, by * sin(t * 7.5 - 1 + 0.2 * sin(time * 0.8))).addScaledVector(o.up, by * 0.7 * sin(t * 8.5 + 0.6));
     });
