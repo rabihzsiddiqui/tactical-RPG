@@ -28,6 +28,7 @@
 import * as THREE from "three";
 import { CX, CZ, lvlH } from "../../core/map.js";
 import { loadWardrobe } from "../../remake/fighter.js";
+import { createAsh } from "../../remake/ash.js";
 import { createFx } from "../../remake/fx.js";
 import { buildBoard } from "./board.js";
 import { createExchange } from "./exchange.js";
@@ -84,6 +85,8 @@ export function createLook({ renderer, scene, isEnabled }) {
 
   const paper = createPaper(renderer), finish = new Finish();
   const fx = createFx(paper.depth, hall.flames, { gone: wash.uGone });
+  const ash = createAsh(paper.depth);
+  fx.scene.add(ash.flakes);
   const cast = [];                                  // everyone on the board
   const { director, attacks } = createExchange({ fx, cast, isEnabled, onHit: (v) => { paper.sheet.uHit.value = v; } });
   const view = { w: 640, h: 420, dw: 640, dh: 420 }, middle = new THREE.Vector3(), head = new THREE.Vector3();
@@ -157,6 +160,9 @@ export function createLook({ renderer, scene, isEnabled }) {
       return f;
     },
 
+    /* whoever is beaten falls to ash where he lies, and is gone from the map */
+    crumble: (v) => ash.take(v.fighter),
+
     size(w, h) {
       const dpr = Math.min(window.devicePixelRatio || 1, 2, row.widest / w) * row.scale;
       Object.assign(view, { w, h, dw: Math.round(w * dpr), dh: Math.round(h * dpr) });
@@ -174,16 +180,17 @@ export function createLook({ renderer, scene, isEnabled }) {
       table.visible = mix < 0.15;                // rings, bars and washes belong to the map, and would grow with it
       for (const u of units) {
         const v = u.view, { state } = u.anim;
+        if (!v.group.visible) continue;         // he has fallen to ash
         if (state !== "led") v.led = state === "walk" ? PACE * TILE : 0;
         v.picked = state === "ready" && mix === 0;
         v.walk(v.led);
         if (dt > 0) v.step(dt); else v.place();
       }
-      if (dt > 0) fx.step(dt, time);
+      if (dt > 0) { fx.step(dt, time); ash.step(dt); }
       paper.sheet.uHit.value = Math.max(0, paper.sheet.uHit.value - Math.max(dtMs, 0) / 1000 * 2.6);
       director.between(wash.uGone.value);
       light(near, director.scene(middle), Math.exp(lerp(Math.log(26), Math.log(11), near)));
-      for (const f of cast) f.fighter.hair?.draw(2 * camera.position.distanceTo(f.fighter.point("Head", head)) * Math.tan(camera.fov * Math.PI / 360) / view.dh);
+      for (const f of cast) if (f.group.visible) f.fighter.hair?.draw(2 * camera.position.distanceTo(f.fighter.point("Head", head)) * Math.tan(camera.fov * Math.PI / 360) / view.dh);
       paper.render(scene, fx.scene, camera, { dist, near, lines: lines !== false, time, bars: table.visible, shut: mix > 0 && mix < 1 ? SHUTTER_MS / Math.max(dtMs, 1) : 0 });
     },
 
@@ -227,6 +234,10 @@ export function createLook({ renderer, scene, isEnabled }) {
       bare(true);
       for (let i = 0; i < 2; i++) paper.render(scene, fx.scene, camera, { dist: 30, near: 1, shut: 1, bars: true });      // it takes two for a smear
       bare(false);
+      const all = cast.map((f) => f.fighter);
+      ash.show(all, true);
+      paper.render(scene, fx.scene, camera, { dist: 30, near: 1 });
+      ash.show(all, false);
       for (const f of cast) f.detail(false);
       for (const o of hidden) o.visible = false;
     },

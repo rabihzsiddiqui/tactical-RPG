@@ -8,7 +8,7 @@ import * as THREE from "three";
 import { bearing } from "./bearing.js";
 import { seeded } from "./ornament.js";
 
-const SOFT = `
+export const SOFT = `
   uniform sampler2D tDepth; uniform vec2 uRes; uniform float uNear, uFar; varying float vZ;
   float clear(float soft){
     float d = texture2D(tDepth, gl_FragCoord.xy/uRes).r;

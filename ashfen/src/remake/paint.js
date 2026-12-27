@@ -15,6 +15,7 @@
    fantasy of the 1990s was made, and it is most of the look. */
 
 import * as THREE from "three";
+import { ASH, ashU } from "./ash.js";
 import { INK_LAYER } from "./fighter.js";
 import { inkShared } from "./ink.js";
 
@@ -185,7 +186,7 @@ export function pieces() {
       #include <skinning_pars_vertex>
       attribute float part;
       uniform vec3 uGone;
-      varying vec3 vN; varying float vZ, vSide; varying vec2 vU; flat varying float vPart;
+      varying vec3 vN, vAt; varying float vZ, vSide; varying vec2 vU; flat varying float vPart;
       void main(){ vU = uv; vPart = part;
         #include <beginnormal_vertex>
         #include <skinbase_vertex>
@@ -196,9 +197,10 @@ export function pieces() {
         #include <skinning_vertex>
         #include <project_vertex>
         vZ = -mvPosition.z;
-        vSide = dot((inverse(viewMatrix)*mvPosition).xz, uGone.xy) - uGone.z; }`,
-    fragmentShader: `varying vec3 vN; varying float vZ, vSide; varying vec2 vU; flat varying float vPart; uniform vec3 uFacing; uniform sampler2D uCut, uCrease; uniform float uHasCut, uHasCrease, uId, uFocus, uHair;
-      void main(){ if (vSide > 0.) discard;
+        vAt = (inverse(viewMatrix)*mvPosition).xyz;
+        vSide = dot(vAt.xz, uGone.xy) - uGone.z; }`,
+    fragmentShader: `varying vec3 vN, vAt; varying float vZ, vSide; varying vec2 vU; flat varying float vPart; uniform vec3 uFacing; uniform sampler2D uCut, uCrease; uniform float uHasCut, uHasCrease, uId, uFocus, uHair, uBurns; ${ASH}
+      void main(){ if (vSide > 0. || (uBurns > .5 && ashLeft(vAt) < 0.)) discard;
         if (uHasCut > .5 && texture2D(uCut, vU).a < .5) discard;
         vec3 n = normalize(vN) * (gl_FrontFacing ? 1. : -1.);
         if (uHasCrease > .5) {
@@ -210,7 +212,7 @@ export function pieces() {
           n = normalize(n + vec3(across/max(length(across), 1e-9)*fold.x + up/max(length(up), 1e-9)*fold.y, 0.)*2.);
         }
         gl_FragColor = vec4(n.xy, vZ - uFocus, uId > 0. ? 1. + mod(uId*37. + vPart*11., 509.) + uHair : uId); }`,
-    uniforms: { uCut: U(null), uHasCut: U(0), uCrease: U(null), uHasCrease: U(0), uFacing: U(new THREE.Vector3()), uId: U(0), uFocus: U(5), uHair: U(0), uGone: U(new THREE.Vector3(0, 0, 1)) }, side: THREE.DoubleSide,
+    uniforms: { uCut: U(null), uHasCut: U(0), uCrease: U(null), uHasCrease: U(0), uFacing: U(new THREE.Vector3()), uId: U(0), uFocus: U(5), uHair: U(0), uGone: U(new THREE.Vector3(0, 0, 1)), uBurns: U(0), ...ashU }, side: THREE.DoubleSide,
   });
   // torn cloth keeps its tears in this pass too, and every mesh its own number: above zero for a figure's, below for the rest
   const here = figMat.uniforms.uGone.value;
@@ -224,6 +226,7 @@ export function pieces() {
     figMat.uniforms.uId.value = obj.userData.figure ? 1 + (obj.id % 500) : -1 - (obj.id % 1000);
     figMat.uniforms.uHair.value = obj.material.defines?.INK_KIND !== 3 ? 0 : obj.material.userData.loose ? 0.75 : 0.5;   // and hair a part more, to be told apart
     figMat.uniforms.uGone.value = obj.material.userData.gone?.value ?? here;   // what has been lifted out of the picture has no lines either: see uGone in view/inked/gouache.js
+    figMat.uniforms.uBurns.value = obj.material.defines?.ASH ? 1 : 0;       // nor has what has fallen to ash
     figMat.uniformsNeedUpdate = true;
   };
   return figMat;

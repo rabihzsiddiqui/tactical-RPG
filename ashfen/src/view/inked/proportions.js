@@ -17,6 +17,7 @@
      the feet            how high he has to stand for his soles to touch */
 
 import * as THREE from "three";
+import { bearing } from "../../remake/bearing.js";
 import { part } from "../../remake/fighter.js";
 import { Idle } from "./idle.js";
 
@@ -50,7 +51,7 @@ const ONE = [1, 1];
 /* the row of a bone in a unit's bulk table */
 const bulkOf = (C, b) => C.bulk[part(b)];
 const STOPS = [0, 0.2, 0.4, 0.6, 0.8, 1]; // builds at which the feet are measured
-const m4 = new THREE.Matrix4();
+const m4 = new THREE.Matrix4(), along = new THREE.Vector3(), hips = new THREE.Vector3(), p = new THREE.Vector3(), arm = new THREE.Quaternion(), flat = new THREE.Quaternion(), DOWN = new THREE.Vector3(0, -1, 0);
 
 /* where a point of the face goes in the chibi, in millimetres from the head
    bone, the measure face.js is written in: x to his left, y up, z forward */
@@ -89,7 +90,10 @@ export class Proportions {
 
     this.neck = { bone: bones.Head, at: bones.Head.position.clone() };
     this.weapon = { at: weapon.position.clone() };
-    if (shield) this.shield = { at: shield.position.clone() };
+    if (shield) {
+      this.shield = { at: shield.position.clone(), turn: shield.quaternion.clone(), edge: [] };
+      for (const { geometry: { attributes: { position: P } } } of shield.children) for (let i = 0; i < P.count; i += 40) this.shield.edge.push(new THREE.Vector3().fromBufferAttribute(P, i));
+    }
     this.soles = feet.legs.map((l) => ({ heel: l.heel.map((p) => p.clone()), toes: l.toes.map((p) => p.clone()) }));
     this.features = C.eyes ? this.warp() : [];
     this.k = 1;
@@ -149,6 +153,39 @@ export class Proportions {
     this.f.chin = lerp(this.chibi.chin * smoothstep(Math.cos(yaw), 0.4, 0.95), this.real.chin + this.tilt, this.k);
   }
 
+  /* once he has fallen. The rig is stretched the way he stands, so on his back
+     a chibi would come out long and flat, like a tall man. Here the stretch
+     goes down with his spine, and he lies there as short and as stout as he
+     stood. The nearer he is to his real build the less there is to put right */
+  lie() {
+    const { f: { rig, bones }, k, chibi: { scale: C }, real: { scale: R } } = this;
+    along.setFromMatrixPosition(bones.neck_01.matrixWorld).sub(hips.setFromMatrixPosition(bones.pelvis.matrixWorld)).transformDirection(m4.copy(rig.matrixWorld).invert());
+    const [wide, tall, deep] = C.map((s, i) => lerp(s, R[i], k)), turned = (a, stood) => lerp(lerp(deep, tall, a * a), stood, k);
+    rig.scale.set(turned(along.x, wide), turned(along.y, tall), turned(along.z, deep));
+    if (this.shield) this.drop();
+  }
+
+  /* his shield is under his arm by then, and would be in the ground. It comes
+     to lie flat on its face there, with the arm in the hollow of it */
+  drop() {
+    const { f: { shield, root }, shield: { turn, edge } } = this, hand = shield.parent, under = bearing(hand, arm).clone().invert();
+    this.hold();
+    p.set(0, 0, 1).applyQuaternion(arm.multiply(turn));
+    flat.identity().slerp(new THREE.Quaternion().setFromUnitVectors(p, DOWN), smoothstep(-p.y, 0.3, 0.9));
+    shield.quaternion.copy(under).multiply(flat).multiply(arm);
+    shield.updateMatrix();
+    const low = Math.min(...edge.map((e) => p.copy(e).applyMatrix4(shield.matrix).applyMatrix4(hand.matrixWorld).y)) - root.position.y;
+    if (low < 0) { m4.copy(hand.matrixWorld).setPosition(0, 0, 0).invert(); shield.position.add(p.set(0, -low, 0).applyMatrix4(m4)); }
+  }
+
+  /* his shield on his arm, as large as this build has it */
+  hold() {
+    const { f: { shield }, k, chibi: C } = this, [w, l] = (C.bulk.hand ?? ONE).map((s) => lerp(s, 1, k));
+    shield.position.copy(this.shield.at).multiply({ x: w, y: l, z: w });
+    shield.quaternion.copy(this.shield.turn);
+    shield.scale.set(lerp(C.shield[0], 1, k), lerp(C.shield[1], 1, k), 1);
+  }
+
   shape(k) {
     const { f, chibi: C, real: R } = this;
     this.k = k;
@@ -169,10 +206,7 @@ export class Proportions {
     f.weapon.position.copy(this.weapon.at).multiply({ x: w, y: l, z: w });
     const thick = lerp(C.weapon[0], 1, k);
     f.weapon.scale.set(thick, lerp(C.weapon[1], 1, k), thick);
-    if (f.shield) {
-      f.shield.position.copy(this.shield.at).multiply({ x: w, y: l, z: w });
-      f.shield.scale.set(lerp(C.shield[0], 1, k), lerp(C.shield[1], 1, k), 1);
-    }
+    if (f.shield) this.hold();
     f.feet.legs.forEach((leg, n) => {
       for (const [part, bone] of [["heel", "foot"], ["toes", "ball"]]) {
         const [fw, fl] = (C.bulk[bone] ?? ONE).map((s) => lerp(s, 1, k));
