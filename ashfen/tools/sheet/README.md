@@ -10,6 +10,8 @@ A page that draws one of the remake's 3D units as a reference sheet for an image
 - `nessa.js` for Nessa, `?unit=nessa`
 - `ilya.js` for Ilya, `?unit=ilya`
 - `mira.js` for Mira, `?unit=mira`
+- `soldier.js` for the Soldier, `?unit=soldier`
+- `sniper.js` for the Sniper, `?unit=sniper`
 
 The units themselves are in `src/remake`.
 

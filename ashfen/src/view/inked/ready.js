@@ -11,7 +11,7 @@
    idle or a blow. */
 
 import * as THREE from "three";
-import { HIP, bowPose } from "../../remake/archery.js";
+import { ARCHER, HIP, bowPose } from "../../remake/archery.js";
 import { tracks } from "../../remake/track.js";
 import { mapClip } from "./idle.js";
 
@@ -83,9 +83,9 @@ READY.bram = {
 };
 
 /* she has an arrow out of her quiver and on the string, half drawn, and the bow looks about for its mark */
-const { rest, reach, pull, nock } = HIP;
 const half = (upper, fore, blade) => bowPose(-0.45, upper, fore, blade, { upper: [1, 0.05, -0.2], fore: [0, 0, 1], thumb: [0, 1, 0], hook: 1, draw: 0.2 }, 1);
-const archer = (last) => [[0, rest], [0.36, reach], [0.44, reach], [0.66, pull], [0.98, nock], [1.4, last]];
+const archer = ({ rest, reach, pull, nock }, last) => [[0, rest], [0.36, reach], [0.44, reach], [0.66, pull], [0.98, nock], [1.4, last]];
+const bowUp = (poses) => ({ toward: archer(poses, half([0.5, -0.1, 1], [0.25, 0.15, 1], [0.5, 1, 0])), across: archer(poses, half([0.1, 0, 1], [-0.05, 0.1, 1], [0.16, 1, 0.05])) });
 READY.nessa = {
   body: {
     from: "Idle_Loop", turn: -0.5, rounds: 1,
@@ -95,10 +95,11 @@ READY.nessa = {
       thigh_l: [0, 0, -0.14], foot_l: [0, 0, 0.14], thigh_r: [0, 0, 0.14], foot_r: [0, 0, -0.14],
     }),
   },
-  toward: archer(half([0.5, -0.1, 1], [0.25, 0.15, 1], [0.5, 1, 0])),
-  across: archer(half([0.1, 0, 1], [-0.05, 0.1, 1], [0.16, 1, 0.05])),
+  ...bowUp(HIP),
   ring: 0.1, round: 3,
 };
+READY.soldier = READY.bram;
+READY.sniper = { ...READY.nessa, ...bowUp(ARCHER) };
 
 /* her branch goes up over her head and comes down before her, its coal to the front, and her free hand opens beside it */
 const bough = (twist, upper, fore, blade, r) => ({ twist, l: { upper, fore, blade, edge: [0, -blade[2], blade[1]] }, r });

@@ -22,6 +22,8 @@ import { bram } from "./bram.js";
 import { nessa } from "./nessa.js";
 import { ilya } from "./ilya.js";
 import { mira } from "./mira.js";
+import { sniper } from "./sniper.js";
+import { soldier } from "./soldier.js";
 
 /* figures draw on this layer as well as the usual one. paint.js renders
    the layer alone to find their outlines. */
@@ -666,4 +668,5 @@ export const WARDROBE = {
     },
   },
   bram, nessa, ilya, mira,
+  soldier, sniper,
 };

@@ -38,6 +38,8 @@ if it cannot keep up.
 | `robes.js` | what Ilya and Mira are both dressed with: a long skirt that stays on their legs when they fall, the skirts of a coat over it, wide sleeves, a sash's hanging ends, cloth over the shoulders, and what hangs from the head |
 | `tresses.js` | hair down to the waist |
 | `spells.js` | the light of magic: a flame, a burst of fire, sparks and motes, and the ring and shafts of a healing. `fx.js` has it as `fx.spells` |
+| `soldier.js` | The Soldier: his face, stubble and cropped hair, his kettle hat, mail and quilted tunic, chest plate, spear and round shield |
+| `sniper.js` | The Sniper: his hood and face veil, ragged mantle, the iron on his bow arm, buckled coat, bow and quiver. He shoots as Nessa does |
 | `fullplate.js` | Kaelen's harness and circlet, after his character sheet |
 | `face.js` | his head, sculpted from solid forms after the sheet, once for each expression in `MOODS`. Only colour is painted on it; its lines come from `paint.js` |
 | `bearing.js` | which way a bone is turned in the world, without the figure's stretch getting into it |

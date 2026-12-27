@@ -59,6 +59,16 @@ const CHIBI = {
     bulk: { upperarm: [1.15, 1.05], lowerarm: [1.2, 1.05], hand: [1.5, 1.4], thigh: [1.15, 1], calf: [1.15, 1], foot: [0.86, 0.82], ball: [0.86, 0.82] },
     eyes: 1,
   },
+  soldier: {
+    scale: [1.66, 0.9, 1.66], head: 2.6, neck: 1.45, weapon: [1.35, 1.08], shield: [0.72, 0.72], chin: 0.55, cloth: 1.5, flare: 0,
+    bulk: { upperarm: [1.2, 1.05], lowerarm: [1.3, 1.05], hand: [1.5, 1.4], thigh: [1.2, 1], calf: [1.2, 1], foot: [0.84, 0.8], ball: [0.84, 0.8] },
+    eyes: 1,
+  },
+  sniper: {
+    scale: [1.5, 0.92, 1.5], head: 2.45, neck: 1.4, weapon: [1.2, 0.95], chin: 0.4, cloth: 1.5, flare: 0,
+    bulk: { upperarm: [1.15, 1.05], lowerarm: [1.2, 1.05], hand: [1.6, 1.5], thigh: [1.15, 1], calf: [1.15, 1], foot: [0.86, 0.82], ball: [0.86, 0.82] },
+    eyes: 1,
+  },
 };
 
 const { lerp, smoothstep } = THREE.MathUtils;
@@ -109,6 +119,8 @@ export class Proportions {
       this.shield = { at: shield.position.clone(), turn: shield.quaternion.clone(), edge: [] };
       for (const { geometry: { attributes: { position: P } } } of shield.children) for (let i = 0; i < P.count; i += 40) this.shield.edge.push(new THREE.Vector3().fromBufferAttribute(P, i));
     }
+    // what he wears that has another place on the map: a bone of its own, and where that is then
+    if (fighter.hung) { const { bone, at, turn } = fighter.hung; this.hung = { bone, at: [at, bone.position.clone()], turn: [turn, bone.quaternion.clone()] }; }
     this.soles = feet.legs.map((l) => ({ heel: l.heel.map((p) => p.clone()), toes: l.toes.map((p) => p.clone()) }));
     this.features = C.eyes ? this.warp() : [];
     this.k = 1;
@@ -119,14 +131,16 @@ export class Proportions {
     this.to(1);
   }
 
-  /* both sets of points for everything that rides the head alone. Of the hair only what grows on his face, see crop() in hair.js */
+  /* both sets of points for everything that rides the head alone. Of the hair only what grows on his face, see crop() in hair.js.
+     What is on his head and not of it, a hat, says by its material how it goes: userData.chibi, a function like caricature(),
+     from the head bone as the mesh itself was made with it */
   warp() {
-    const head = this.f.bones.Head, out = [], centre = new THREE.Vector3().setFromMatrixPosition(this.binds.head.clone().invert());
-    const both = (mesh, { position }) => {
+    const head = this.f.bones.Head, out = [], middle = new THREE.Vector3().setFromMatrixPosition(this.binds.head.clone().invert());
+    const both = (mesh, { position }, bend = caricature, centre = middle) => {
       const from = position.array.slice(), to = from.slice(), p = new THREE.Vector3();
       for (let i = 0; i < position.count; i++) {
         p.fromArray(from, i * 3).sub(centre).multiplyScalar(1000);
-        p.fromArray(caricature(p.toArray())).multiplyScalar(0.001).add(centre).toArray(to, i * 3);
+        p.fromArray(bend(p.toArray())).multiplyScalar(0.001).add(centre).toArray(to, i * 3);
       }
       out.push({ mesh, attr: position, from: to, to: from });
     };
@@ -136,7 +150,8 @@ export class Proportions {
       if (!o.isSkinnedMesh) { if (grown) for (const g of [o.geometry, far]) both(o, g.attributes); return; }
       const { skinIndex, skinWeight } = o.geometry.attributes, at = o.skeleton.bones.indexOf(head);
       for (let i = 0; i < skinIndex.count; i += 97) if (skinIndex.getX(i) !== at || skinWeight.getX(i) < 0.99) return;
-      both(o, o.geometry.attributes);
+      const { chibi } = o.material.userData;
+      if (chibi) both(o, o.geometry.attributes, chibi, new THREE.Vector3().setFromMatrixPosition(o.skeleton.boneInverses[at].clone().invert())); else both(o, o.geometry.attributes);
     });
     return out;
   }
@@ -222,6 +237,7 @@ export class Proportions {
     const thick = lerp(C.weapon[0], 1, k);
     f.weapon.scale.set(thick, lerp(C.weapon[1], 1, k), thick);
     if (f.shield) this.hold();
+    if (this.hung) { this.hung.bone.position.lerpVectors(...this.hung.at, k); this.hung.bone.quaternion.slerpQuaternions(...this.hung.turn, k); }
     f.feet.legs.forEach((leg, n) => {
       for (const [part, bone] of [["heel", "foot"], ["toes", "ball"]]) {
         const [fw, fl] = (C.bulk[bone] ?? ONE).map((s) => lerp(s, 1, k));

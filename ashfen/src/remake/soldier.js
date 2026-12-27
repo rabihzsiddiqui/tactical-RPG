@@ -1,0 +1,383 @@
+/* The Soldier, one of Garrick's men, about thirty: the plainest of all who
+   wear iron. He has a wide-brimmed kettle hat, a quilted crimson tunic over
+   mail, one plate on his chest that is held on with straps, a round wooden
+   shield and a spear. The head and the body are the ones everybody is made
+   from. His garments are cut with tailor() from nessa.js, so that they bend
+   with him, and only what is iron rides one bone. fighter.js has him in its
+   WARDROBE.
+
+   Enemies wear thorns where allies wear tulips. His are painted round the
+   edge of his shield, and that is all the ornament he has. */
+
+import * as THREE from "three";
+import { cut, plate, sheet } from "./armour.js";
+import { MIDDLE, MOODS, carve, cast, neck, through } from "./face.js";
+import { CAP, SKULL, cap, crop } from "./hair.js";
+import { tailor, upright } from "./nessa.js";
+import { briar, canvas, seeded, texture } from "./ornament.js";
+
+const { PI, abs, acos, cos, floor, hypot, max, min, pow, sign, sin, sqrt } = Math;
+const V = (x, y, z) => new THREE.Vector3(x, y, z);
+const mix = (a, b, t) => a + (b - a) * t, mid = (u) => abs(u * 2 - 1), bump = (x, w) => Math.exp(-(x / w) * (x / w));
+const ease = (a, b, x) => { const t = min(1, max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+
+const SKIN = "#b98a63", BARE = 0xb98a63, SHADE = 0x6b3f48;
+const CRIMSON = "#5b131b", STITCH = "#2a0a11", LINING = 0x2a1016, IRON = 0x3c3c43, EDGE = 0x7c7a78, MAIL = "#24242b", RING = "#77777d", LEATHER = 0x3a2a22, STRAP = 0x2a1e1a, TROUSERS = 0x2a262c, WRAP = 0x3b312c, BOOT = 0x35271f, WOOD = 0x4d3522;
+/* the iron of his hat, by itself, so that his sheet can take it off him */
+export const HAT = 0x3a3a41, BRIM = 0x7d7b79;
+/* and his mail, which is all in its picture. This is only as good as white */
+export const MAILED = 0xfefefe;
+
+/* ------------------------------------------------------------------ face */
+
+/* square: as wide at the jaw as Kaelen's is at the cheek, with a blunt chin */
+const shape = {
+  wide: through([[-22, 32], [-16, 40], [-8, 50], [4, 60.5], [15, 66.5], [28, 70.5], [45, 73.5], [62, 75.5], [84, 76.5], [104, 75.5], [122, 73], [150, 61]]),
+  jawline: through([[-26, 58], [-16, 37], [-4, 19], [10, 4], [28, -6.5], [50, -13.5], [74, -18.6], [92, -21]]),
+  wall: through([[42, 1.35], [56, 1.65], [80, 1.7], [100, 1.25]]), wings: 15.5,
+};
+/* tired: his lids hang, there are bags under his eyes and lines down from his nose */
+const lid = through([[19, 96], [27, 97.2], [38, 97.9], [51, 97.6], [63, 96.2]]);
+const lash = [[18, 95.2, 0.6], [27, 97.7, 1.9], [38, 98.9, 2.8], [51, 98.6, 2.8], [62, 97, 1.6], [69, 95.8, 0.2]];
+const age = [[[25, 88, 0.1], [36, 85.4, 0.55], [50, 86.6, 0.5], [58, 89.4, 0.1]], [[18, 46, 0.1], [23.5, 40, 0.5], [27, 33, 0.1]], [[5, 104, 0.1], [5.6, 109, 0.5], [7, 114, 0.1]]];
+const flat = [[[0, 32.2, 99.6], [21, 25, 82], 2.8, 0.6], [[0, 25.6, 98.6], [19, 23.6, 82], 3.1, 0.6]];
+const parting = through([[0, 28.8], [5, 28.8], [15, 27], [27, 23.2]]);
+const moods = {
+  calm: { ...MOODS.calm, ...shape, lid, lash, age, lips: flat, parting, low: [[27, 93, 0.2], [41, 92.2, 0.8], [53, 92.8, 1], [62, 95, 0.4]], brow: [[9.5, 101.6, 0.2], [12, 102.4, 2.1], [18, 103.8, 3.7], [29, 106.4, 4.2], [43, 108.6, 3.6], [57, 109, 2.2], [69, 107.6, 0.3]] },
+  lowered: { ...MOODS.lowered, ...shape, age: age.slice(0, 2), lips: flat, parting },
+  fierce: { ...MOODS.fierce, ...shape, jaw: 9, age: age.slice(0, 2) },
+};
+
+/* two days of beard, painted on the skin: a flat shade with a clear edge, and short strokes in it */
+function stubble(map) {
+  const c = map.image, x = c.getContext("2d"), P = c.width, rnd = seeded(8), px = (a, b) => [(a + 80) / 160 * P, (130 - b) / 160 * P];
+  const upper = through([[0, 12], [9, 14], [17, 22], [25, 27], [33, 24], [44, 27], [56, 40], [64, 62], [72, 88], [80, 96]]);
+  const inside = (a, y) => y < upper(abs(a)) || (y > 33.5 && y < 41 - 0.12 * abs(a) && abs(a) < 27);
+  x.save();
+  x.fillStyle = "#4d3a3c"; x.globalAlpha = 0.3;
+  x.beginPath(); x.moveTo(...px(-80, -30)); for (let a = -80; a <= 80; a += 2) x.lineTo(...px(a, upper(abs(a)))); x.lineTo(...px(80, -30)); x.fill();
+  x.beginPath(); for (let a = -27; a <= 27; a++) x.lineTo(...px(a, 41 - 0.12 * abs(a) - 3 * bump(a, 4))); for (let a = 27; a >= -27; a--) x.lineTo(...px(a, 33.6 - pow(abs(a) / 27, 3) * 5)); x.fill();
+  x.strokeStyle = "#2a1d20"; x.lineCap = "round"; x.globalAlpha = 0.5; x.lineWidth = P / 160 * 0.42;
+  for (let i = 0; i < 1500; i++) { const a = (rnd() * 2 - 1) * 74, y = -26 + rnd() * 118; if (!inside(a, y + 1)) continue; const [p, q] = px(a, y); x.beginPath(); x.moveTo(p, q); x.lineTo(p + (rnd() - 0.5 + a * 0.012) * P / 160, q + P / 160 * (1.1 + rnd())); x.stroke(); }
+  x.restore();
+  // the edges of the picture are what the rest of his head is painted with
+  x.fillStyle = SKIN; x.fillRect(0, 0, P * 0.012, P * 0.96); x.fillRect(P * 0.988, 0, P * 0.012, P);
+  return map;
+}
+
+/* ------------------------------------------------------------------ hair */
+
+/* black and cropped, as an army barber leaves it: close all over, a little longer in front. long: how much longer than that */
+export function cropped({ seed = 23, long: more = 1 } = {}) {
+  const rnd = seeded(seed), out = [], any = (a, b) => a + rnd() * (b - a), k = V(0, 0, 0);
+  const scalp = (a, b, fat = CAP) => V(sin(a), cos(a) * cos(b), -cos(a) * sin(b)).multiply(SKULL.r.clone().addScalar(fat)).add(SKULL.c);
+  const outward = (p) => p.clone().sub(SKULL.c).divide(SKULL.r).divide(SKULL.r).normalize(), depth = (p, fat) => k.copy(p).sub(SKULL.c).divide(SKULL.r.clone().addScalar(fat)).length();
+  const lock = (a, b, long, comb, { stand = 0.2, top = 0.012, wide = 0.003 }) => {
+    const p = [scalp(a, b, CAP - 0.003)], d = comb.clone().addScaledVector(outward(p[0]), stand).normalize();
+    for (let i = 0; i < 5; i++) {
+      d.addScaledVector(outward(p.at(-1)), -0.22).normalize();
+      const q = p.at(-1).clone().addScaledVector(d, long / 5), low = depth(q, CAP + 0.001), high = depth(q, CAP + top);
+      if (low < 1) q.sub(SKULL.c).divideScalar(low).add(SKULL.c); if (high > 1) q.sub(SKULL.c).divideScalar(high).add(SKULL.c);
+      p.push(q);
+    }
+    out.push({ path: new THREE.CatmullRomCurve3(p).getSpacedPoints(18), wide, twist: any(-0.25, 0.25), over: false, brow: null, dip: 0, hold: 1, cheek: 0, hang: 1, lee: 0, ear: false, tint: rnd() * 3 });
+  };
+  // the top, brushed forward
+  for (let r = 0; r < 12; r++) for (let i = 0; i < 24; i++) {
+    const t = r / 11, a = mix(-0.98, 0.98, (i + any(0.1, 0.9)) / 24), b = max(mix(0.95, -1.12, t) + any(-0.06, 0.06), -acos(min(1, 0.45 / cos(a))));
+    lock(a, b, any(0.03, 0.044) * more, V(-sin(a) * 0.2 + any(-0.35, 0.35), mix(0.2, -0.35, t), 1), { stand: mix(0.3, 0.5, t), top: 0.011, wide: any(0.0026, 0.005) });
+  }
+  // the sides and the back, down
+  for (const s of [1, -1]) for (let r = 0; r < 8; r++) for (let i = 0; i < 46; i++) {
+    const t = (i + any(0.1, 0.9)) / 46, back = mix(-1.35, 1.95, t), a = s * mix(0.82, 1.52, r / 7) * mix(1, 0.94, ease(0.5, 1, t)) + any(-0.03, 0.03), p = scalp(a, back);
+    if (p.y < (p.z > -0.05 ? 1.722 : mix(1.722, 1.614, ease(-0.045, -0.1, p.z))) || p.z > 0.066) continue;
+    lock(a, back, any(0.022, 0.032), V(0, -1, mix(0.15, -0.35, t)), { stand: 0.06, top: 0.0065, wide: any(0.002, 0.0036) });
+  }
+  for (let i = 0; i < 200; i++) { const a = any(-1, 1), b = any(1.05, 2.25); if (scalp(a, b).y > 1.614) lock(a, b, any(0.022, 0.034), V(any(-0.2, 0.2), -1, -0.2), { stand: 0.06, top: 0.0065, wide: any(0.002, 0.004) }); }
+  return out;
+}
+
+/* ------------------------------------------------------------------- hat */
+
+/* the kettle hat, in metres from the head bone: a high round crown with a low ridge
+   to it, and a brim that slopes down all round, least in front */
+const FIT = { wide: 0.105, deep: 0.126, z: 0.003, base: 0.134, top: 0.241 };
+const crown = (th, v) => {      // v from the brim up
+  const s = sin(th), c = cos(th), r = pow(max(0, 1 - pow(v, 2.5)), 1 / 2.1), ridge = 0.006 * bump(s, 0.13) * ease(0.1, 0.5, v);
+  return V(s * FIT.wide * r, mix(FIT.base, FIT.top, v) + ridge * v, FIT.z + c * FIT.deep * r);
+};
+const brim = (th, v) => {      // v from the crown out
+  const s = sin(th), c = cos(th), out = 0.063 * v + 0.004, drop = mix(0.027, 0.0145, ease(-0.9, 0.9, c));
+  return V(s * (FIT.wide + out), FIT.base - drop * pow(v, 1.25) + 0.004 * (1 - v), FIT.z + c * (FIT.deep + out * 0.98));
+};
+/* on the map he is seen from above, and under this brim he would have no face. There it is
+   cut shorter and sits further back on his head; see warp() in proportions.js */
+const pushedBack = ([x, y, z]) => {
+  const w = FIT.wide * 1000, d = FIT.deep * 1000, dz = z - FIT.z * 1000, r = hypot(x / w, dz / d), k = r > 1 ? (1 + (r - 1) * 0.42) / r : 1, a = 0.24, low = y - FIT.base * 1000, up = r > 1 ? low * 0.3 : low, out = dz * k;
+  return [x * k, FIT.base * 1000 + up * cos(a) + out * sin(a), FIT.z * 1000 + out * cos(a) - up * sin(a)];
+};
+function hat(m) {
+  const g = new THREE.Group(), round = (u) => u * 2 * PI - PI, mesh = (geo, mat) => { const o = new THREE.Mesh(geo, mat); g.add(o); return o; };
+  const ring = (f, r, mat, n = 90) => mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(Array.from({ length: n }, (_, i) => f(i / n * 2 * PI)), true), n * 2, r, 7, true), mat);
+  mesh(sheet((u, v) => crown(round(u), v * 0.9995), 72, 26, 0.004), m.hat);
+  mesh(sheet((u, v) => brim(round(u), 1 - v), 90, 12, 0.004), m.hat);
+  ring((th) => brim(th, 1), 0.0052, m.brim);
+  // a band round the foot of the crown, held with rivets
+  mesh(sheet((u, v) => { const p = crown(round(u), 0.015 + v * 0.16), n = V(p.x, 0, p.z).normalize(); return p.addScaledVector(n, 0.0035); }, 72, 3, 0.004), m.hat);
+  for (let i = 0; i < 12; i++) { const th = (i + 0.5) / 12 * 2 * PI, p = crown(th, 0.095), o = mesh(new THREE.SphereGeometry(0.0062, 10, 7), m.brim); o.position.copy(p.addScaledVector(V(sin(th), 0, cos(th)), 0.004)); }
+  mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(Array.from({ length: 25 }, (_, i) => { const t = i / 24 * 2 - 1, p = crown(t > 0 ? 0 : PI, 0.2 + 0.8 * (1 - abs(t)) * 0.9995); return p.add(V(0, 0.001, 0)); })), 60, 0.0044, 7), m.brim);
+  return g;
+}
+
+/* ------------------------------------------------------------------ body */
+
+/* his trunk with the padding on it, as in nessa.js: how wide and how deep at each height, and where its middle is */
+const TRUNK = {
+  wide: through([[0.88, 0.2], [0.96, 0.188], [1.04, 0.166], [1.1, 0.158], [1.2, 0.17], [1.3, 0.186], [1.38, 0.19], [1.44, 0.178], [1.5, 0.128], [1.56, 0.082]]),
+  front: through([[0.88, 0.166], [0.96, 0.154], [1.04, 0.138], [1.1, 0.134], [1.2, 0.14], [1.3, 0.144], [1.38, 0.134], [1.44, 0.114], [1.5, 0.088], [1.56, 0.072]]),
+  back: through([[0.88, 0.16], [0.96, 0.15], [1.04, 0.13], [1.1, 0.12], [1.2, 0.126], [1.3, 0.138], [1.4, 0.143], [1.46, 0.136], [1.5, 0.118], [1.56, 0.078]]),
+  z: through([[0.88, -0.03], [0.98, -0.024], [1.08, -0.008], [1.2, 0], [1.34, -0.01], [1.46, -0.032], [1.56, -0.04]]),
+};
+const trunk = (th, y, off = 0) => {
+  const s = sin(th), c = cos(th), n = 2.3, r = pow(pow(abs(s) / TRUNK.wide(y), n) + pow(abs(c) / (c > 0 ? TRUNK.front : TRUNK.back)(y), n), -1 / n) + off;
+  return V(s * r, y, TRUNK.z(y) + c * r);
+};
+
+/* ----------------------------------------------------------------- cloth */
+
+/* padded cloth: crimson, sewn through in diamonds. nx, ny: how many of them; band: a plain hem, in parts of the height */
+function quilted(nx, ny, { w = 1024, h = 512, band = 0 } = {}) {
+  return { map: texture(canvas(w, h, (x) => {
+    x.fillStyle = CRIMSON; x.fillRect(0, 0, w, h);
+    const cw = w / nx, ch = h / ny;
+    x.strokeStyle = STITCH; x.lineWidth = 6; x.lineCap = "round";
+    for (let i = -ny - 1; i <= nx + ny + 1; i++) for (const d of [1, -1]) { x.beginPath(); x.moveTo(i * cw + cw / 2, 0); x.lineTo((i + d * ny) * cw + cw / 2, ny * ch); x.stroke(); }
+    if (band) { x.fillStyle = "#33211b"; x.fillRect(0, h * (1 - band), w, h * band); x.fillStyle = "#1c100e"; x.fillRect(0, h * (1 - band) - 3, w, 5); }
+  })), gloss: 0 };
+}
+/* mail: rows of open rings, each row half a ring on from the last */
+const rings = (nx, ny) => {
+  const t = texture(canvas(128, 128, (x, w, h) => {
+    x.fillStyle = MAIL; x.fillRect(0, 0, w, h);
+    x.strokeStyle = RING; x.lineWidth = 13; x.lineCap = "round";
+    for (const [cx, cy] of [[32, 0], [96, 0], [0, 64], [64, 64], [128, 64], [32, 128], [96, 128]]) { x.beginPath(); x.arc(cx, cy, 27, 0.25, PI - 0.25); x.stroke(); }
+  }), { repeat: true });
+  t.repeat.set(nx, ny); return t;
+};
+
+/* ------------------------------------------------------------------ gear */
+
+const lathe = (pts, mat, n = 24) => new THREE.Mesh(new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(r, y)), n), mat);
+const tube = (pts, r, mat, { closed = false, n = 60, sides = 7 } = {}) => new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, closed), n, r, sides, closed), mat);
+
+/* his spear: along +y, his fist at the origin. As long as Bram's lance, so that the same thrusts reach */
+function spear(m) {
+  const g = new THREE.Group(), blade = new THREE.Group();
+  g.add(lathe([[0.0145, -0.78], [0.0165, -0.7], [0.0175, 0.1], [0.0165, 0.78]], m.wood), lathe([[0.0005, -0.86], [0.012, -0.815], [0.0195, -0.775], [0.0195, -0.72], [0.017, -0.715]], m.iron, 10));
+  // where the socket goes over the shaft it is bound with crimson cord
+  for (let i = 0; i < 5; i++) { const r = new THREE.Mesh(new THREE.TorusGeometry(0.019, 0.0052, 7, 18), m.cord); r.rotation.x = PI / 2; r.position.y = 0.655 + i * 0.0092; g.add(r); }
+  g.add(lathe([[0.017, 0.7], [0.0225, 0.704], [0.0225, 0.722], [0.0205, 0.726], [0.0175, 0.83], [0.0145, 0.868]], m.iron, 14));
+  // two short wings below the head, so that it goes in no further
+  for (const s of [1, -1]) { const w = sheet((u, v) => { const a = u * 2 * PI, k = 1 - 0.72 * v; return V(s * (0.012 + 0.052 * v), 0.79 + 0.022 * v * v + sin(a) * 0.0145 * k, cos(a) * 0.006 * k); }, 10, 8, 0.0002); g.add(new THREE.Mesh(w, m.iron)); }
+  // the head: straight-sided, from square shoulders to the point, with a ridge down the middle
+  const leaf = sheet((u, v) => { const wide = 0.0385 * (v < 0.16 ? mix(0.36, 1, ease(0, 0.16, v)) : pow(1 - (v - 0.16) / 0.84, 0.86)) + 0.0004, a = u * 2 * PI, c = cos(a), s = sin(a); return V(c * wide * pow(abs(c), 0.2), 0.86 + 0.265 * v, sign(s) * 0.0105 * pow(1 - v, 0.4) * pow(max(0, 1 - abs(c * pow(abs(c), 0.2))), 1.1)); }, 40, 30, 0.0002);
+  blade.name = "blade"; blade.add(new THREE.Mesh(leaf, m.bright)); g.add(blade);
+  return g;
+}
+
+/* his shield, its face toward +z: a round of planks, bulging a little, with an iron rim and an iron boss */
+const ROUND = 0.285;
+function shield(m) {
+  const g = new THREE.Group(), out = (r) => 0.048 * (1 - pow(r / ROUND, 2));
+  const face = sheet((u, v) => { const a = u * 2 * PI, r = ROUND * v; return V(sin(a) * r, cos(a) * r, out(r)); }, 72, 14, 0.014), P = face.attributes.position, U = face.attributes.uv;
+  for (let i = 0; i < P.count; i++) U.setXY(i, 0.5 + P.getX(i) / ROUND / 2, 0.5 + P.getY(i) / ROUND / 2);
+  g.add(new THREE.Mesh(face, m.board));
+  const rim = (off, r, mat) => tube(Array.from({ length: 60 }, (_, i) => { const a = i / 60 * 2 * PI; return V(sin(a) * (ROUND + off), cos(a) * (ROUND + off), -0.004); }), r, mat, { closed: true, n: 140, sides: 8 });
+  g.add(rim(-0.002, 0.0145, m.edge));
+  for (let i = 0; i < 4; i++) {      // clamps over the rim
+    const a = (i + 0.5) * PI / 2, c = sheet((u, v) => { const r = ROUND + 0.012 - 0.05 * v, b = a + (u - 0.5) * 0.12 * (1 - 0.35 * v); return V(sin(b) * r, cos(b) * r, out(min(r, ROUND)) + 0.0065 + 0.004 * (1 - v)); }, 6, 6, -0.006);
+    g.add(new THREE.Mesh(c, m.iron));
+  }
+  const boss = lathe([[0.083, 0.0], [0.083, 0.005], [0.06, 0.008], [0.055, 0.014], [0.05, 0.03], [0.038, 0.046], [0.02, 0.055], [0.0005, 0.058]], m.iron, 36); boss.rotation.x = PI / 2; boss.position.z = out(0.07); g.add(boss);
+  g.add(tube(Array.from({ length: 30 }, (_, i) => { const a = i / 30 * 2 * PI; return V(sin(a) * 0.083, cos(a) * 0.083, out(0.083) + 0.004); }), 0.0048, m.edge, { closed: true, n: 70 }));
+  for (let i = 0; i < 6; i++) { const a = (i + 0.5) * PI / 3, o = new THREE.Mesh(new THREE.SphereGeometry(0.0062, 10, 7), m.edge); o.position.set(sin(a) * 0.0705, cos(a) * 0.0705, out(0.07) + 0.0075); g.add(o); }
+  return g;
+}
+/* the paint on it: planks under crimson, bare wood where that has worn off, and one briar round the edge */
+const board = () => texture(canvas(1024, 1024, (x, w) => {
+  const c = w / 2, R = w / 2, css = (k) => `#${new THREE.Color(k).getHexString()}`, rnd = seeded(14);
+  x.fillStyle = css(WOOD); x.fillRect(0, 0, w, w);
+  x.fillStyle = CRIMSON; x.fillRect(0, 0, w, w);
+  // worn down to the wood along the edge and round the boss, in a few large patches
+  x.fillStyle = css(WOOD);
+  for (const [a, far, long, deep] of [[0.7, 1, 0.34, 0.12], [2.5, 1, 0.24, 0.09], [3.9, 1, 0.42, 0.14], [5.3, 1, 0.2, 0.07]]) {
+    x.beginPath();
+    for (let i = 0; i <= 14; i++) { const t = i / 14 * 2 - 1, b = a + t * long, r = R * far * (1 - deep * sqrt(max(0, 1 - t * t)) * (0.75 + 0.5 * rnd())); x.lineTo(c + sin(b) * r, c - cos(b) * r); }
+    for (let i = 14; i >= 0; i--) { const b = a + (i / 14 * 2 - 1) * long; x.lineTo(c + sin(b) * R * 1.05, c - cos(b) * R * 1.05); }
+    x.fill();
+  }
+  x.fillStyle = "#1d0d0e"; for (let i = 1; i < 6; i++) x.fillRect(i * w / 6 - 3, 0, 6, w);
+  // the briar goes round in three lengths, each growing out over the thin end of the last. It is drawn straight and laid
+  // along the edge a slice at a time, with most of its own sway taken out again, or the round would look like a square
+  const at = R * 0.83, long = 2 * PI * at, high = 180, wide = 92, thin = 0.6, strip = canvas(Math.ceil(long), high, (y) => { y.fillStyle = y.strokeStyle = "#15080b"; y.scale(thin, 1); for (const i of [0, 1, 2]) briar(y, i * long / 3 / thin, high / 2, 0, (long / 3 - 2) / thin, wide); });
+  for (let i = 0; i < 900; i++) {
+    const a = i / 900 * 2 * PI, sway = sin((i / 900 * long % (long / 3)) / thin / wide * 1.15) * wide * 0.36;
+    x.save(); x.translate(c, c); x.rotate(a); x.drawImage(strip, i / 900 * long, 0, long / 900 + 1, high, 0, -at - high / 2 - sway, long / 900 + 1.6, high); x.restore();
+  }
+}));
+
+/* -------------------------------------------------------------- dressing */
+
+export const soldier = {
+  skin: BARE, skinShade: SHADE,
+  dye: { cloth: LEATHER, leather: LEATHER, metal: IRON },
+  build: [1.04, 1.055, 1.04], head: 0.875,
+  thick: { upperarm: 1.02, lowerarm: 1.05, hand: 1.08, thigh: 1.05, calf: 1.08, foot: 1.04, ball: 1.04, neck: 1.15 },
+  // his shield before his belly, the spear drawn back at his hip and its point at the other's throat
+  stance: { from: "Idle_Shield_Loop", turn: 0.4, arm: {
+    upperarm_r: [0.2149, 0.7492, -0.3063, -0.5465], lowerarm_r: [0.9055, 0.07, 0.1648, 0.3846], hand_r: [-0.513, 0.1313, 0.1276, 0.8386],
+    upperarm_l: [-0.0446, 0.5222, -0.6247, 0.5788], lowerarm_l: [0.5895, -0.1105, -0.0818, 0.796], hand_l: [0, -0.1375, 0, 0.9905],
+  } },
+  // over his head before a critical blow
+  brace: { arm: {
+    upperarm_r: [-0.0573, -0.1918, -0.2013, -0.9589], lowerarm_r: [0.5205, 0.4102, 0.3141, 0.6797], hand_r: [-0.8107, 0.1335, 0.4995, 0.2743],
+    upperarm_l: [-0.0151, 0.3866, -0.583, 0.7145], lowerarm_l: [0.5895, -0.1105, -0.0818, 0.796], hand_l: [0, -0.1375, 0, 0.9905],
+  }, lean: 0.1, twist: -0.2 },
+  // on the move he has it upright beside him, and he keeps hold of it level while he takes a blow on the shield
+  carry: {
+    Walk_Loop: {
+      upperarm_r: [0.2152, 0.4248, -0.5688, -0.6706], lowerarm_r: [0.4915, 0.0683, 0.0387, 0.8674], hand_r: [0.2917, 0.192, 0.3922, 0.851],
+      upperarm_l: [-0.1127, 0.681, -0.5621, 0.4555], lowerarm_l: [0.7819, -0.0493, -0.0623, 0.6183], hand_l: [0, -0.0795, 0, 0.9968],
+    },
+    Shield_OneShot: { upperarm_r: [-0.0348, 0.7873, -0.3951, -0.472], lowerarm_r: [0.9056, 0.07, 0.1648, 0.3846], hand_r: [-0.513, 0.1314, 0.1276, 0.8386] },
+  },
+  chin: -0.12,
+  dress(f, { ink, legs, parts, bones }) {
+    const { at, wear, cord, hem } = tailor(f, bones), cloth = (color, o = {}) => ink({ kind: "cloth", color, ...o }), iron = (color, o = {}) => ink({ kind: "metal", lit: true, color, gloss: 1, ...o });
+    const m = { iron: iron(IRON, { sheen: 0.42 }), edge: iron(EDGE), hat: iron(HAT, { sheen: 0.32 }), brim: iron(BRIM, { sheen: 0.5 }), leather: cloth(LEATHER), strap: cloth(STRAP), wrap: cloth(WRAP), boot: cloth(BOOT), sole: cloth(0x1f1715), crimson: cloth(CRIMSON) };
+    for (const [n, o] of Object.entries(parts)) if (!/_Legs$|_Arms_[12]$/.test(n)) o.visible = false;
+
+    // gloves, from the wrist down, and the trousers above his boots, drawn in under the tunic
+    const wrist = abs(at("hand_l").x) - 0.02;
+    for (const [n, o] of Object.entries(parts)) if (/_Arms_[12]$/.test(n)) { if (n.endsWith("1")) cut(o, (p) => abs(p.x) > wrist); o.visible = true; o.material = m.strap; }
+    cut(legs, (p) => p.y > 0.4 && p.y < 0.93);
+    const seat = legs.geometry.attributes.position, hip = at("thigh_l"), knee = at("calf_l");
+    for (let i = 0; i < seat.count; i++) { const y = seat.getY(i), k = 0.5 * ease(0.48, 0.68, y) + 0.16 * ease(0.68, 0.88, y), t = ease(knee.y, hip.y, y); seat.setX(i, mix(seat.getX(i), sign(seat.getX(i)) * mix(knee.x, hip.x, t), k)); seat.setZ(i, mix(seat.getZ(i), mix(knee.z, hip.z, t), k)); }
+    legs.material = cloth(TROUSERS, { normalMap: legs.material.normalMap, normalScale: 1.1 });
+
+    /* head, hair and hat */
+    const head = at("Head"), pale = (o) => ink({ kind: "skin", drawn: true, facing: f.facing, ...o });
+    const { head: skull } = carve({ at: head, skin: SKIN, ink: "#170e0d", moods, make: (map, crease) => pale({ map: stubble(map), crease }) });
+    f.rig.add(neck({ bones: [bones.neck_01, bones.Head], foot: at("neck_01"), at: head, make: (map) => pale({ map }), skin: "#b08059" }));
+    f.bolt("Head", skull);
+    const black = ink({ kind: "hair", loose: true, color: 0x211d22, shade: 0x352f48 });
+    f.bolt("Head", cap(black)).userData.grown = true;
+    f.bolt("Head", crop({ bone: bones.Head, neck: bones.neck_01, material: black, locks: cropped() }));
+    m.hat.userData.chibi = m.brim.userData.chibi = pushedBack;
+    const kettle = hat(m);
+    f.bolt("Head", kettle, ...head.toArray());
+    // its strap, from under the brim before the ears round under his chin
+    const under = (u, v) => {
+      const a = mix(-1, 1, u) * 2.2 + PI, dz = 0.1 + 0.3 * bump(a - PI, 0.8) + (v - 0.5) * 0.19, d = V(sin(a), cos(a), dz).normalize(), p = cast(d.x, d.y, d.z, moods.calm), k = 3.4 + 2.5 * bump(a - PI, 0.7);
+      const l = hypot(p[0] - MIDDLE[0], p[1] - MIDDLE[1], p[2] - MIDDLE[2]) + k;
+      return V(MIDDLE[0] + d.x * l, MIDDLE[1] + d.y * l, MIDDLE[2] + d.z * l).multiplyScalar(0.001).add(head);
+    };
+    f.bolt("Head", new THREE.Mesh(sheet(under, 60, 3, 0.002), cloth(0x453024)));
+
+    /* the mail: its collar, and its sleeves down to the gloves */
+    const collar = (u, v) => { const th = (u - 0.5) * 2 * PI, r = mix(0.079, 0.165, pow(v, 1.5)) + 0.004 * sin(v * PI * 3); return V(sin(th) * r * mix(1, 1.05, v), mix(1.588 - (cos(th) > 0 ? 0.022 : 0.047) * cos(th), 1.49 - 0.012 * cos(th), pow(v, 0.85)), -0.03 - 0.004 * v + cos(th) * (r * mix(0.95, 0.74, v) + (cos(th) > 0 ? 0.014 * bump(v - 0.5, 0.3) : 0))); };
+    wear(collar, (u, v) => { const k = ease(0.05, 0.6, v); return [["neck_01", 1 - k], ["spine_03", k]]; }, cloth(MAILED, { map: rings(26, 5) }), { nu: 60, nv: 14, thick: 0.004, round: true });
+    const chain = cloth(MAILED, { map: rings(13, 21) });
+    for (const s of [1, -1]) {
+      const S = s > 0 ? "l" : "r", J = at(`upperarm_${S}`), W = at(`hand_${S}`), x0 = J.x - s * 0.05, elbow = 0.251;
+      const along = (from, to, r) => (u, v) => { const th = s * u * 2 * PI, x = mix(from, to, v), t = (x - J.x) * s, R = r(t, th, v); return V(x, J.y + cos(th) * R - 0.004 * bump(t - elbow - 0.12, 0.1), mix(J.z, W.z, ease(0, 0.49, t)) - 0.004 * bump(t - elbow, 0.1) + sin(th) * R); };
+      const by = (from, to) => (u, v) => { const t = (mix(from, to, v) - J.x) * s, a = ease(elbow - 0.036, elbow + 0.034, t), c = 1 - ease(-0.05, 0.045, t); return [[`clavicle_${S}`, c * 0.7], [`upperarm_${S}`, (1 - c * 0.7) * (1 - a)], [`lowerarm_${S}`, a]]; };
+      const a0 = J.x + s * 0.12, a1 = W.x - s * 0.02;
+      wear(along(a0, a1, (t, th) => mix(0.054, 0.043, ease(0.28, 0.48, t)) + 0.006 * bump(t - elbow - 0.03, 0.07) + 0.0025 * sin(t * 130 + 1.5 * cos(th))), by(a0, a1), chain, { nu: 30, nv: 50, thick: 0, round: true });
+      // the quilted sleeve over it, to just above the elbow, and wide there
+      const b1 = J.x + s * 0.215, sleeve = along(x0, b1, (t) => mix(0.066, 0.0675, ease(0, 0.2, t)) + 0.004 * ease(0.16, 0.215, t));
+      wear(sleeve, by(x0, b1), cloth(0xffffff, quilted(7, 4, { w: 512, h: 320 })), { nu: 34, nv: 26, thick: 0.004, round: true });
+      hem(sleeve, by(x0, b1), 1, 0.0056, m.leather, { n: 30, round: true });
+      // the cuff of his glove, flared
+      const c0 = W.x - s * 0.088, c1 = W.x + s * 0.012, cuff = along(c0, c1, (t, th, v) => mix(0.061, 0.0405, pow(v, 0.8)));
+      wear(cuff, () => [[`lowerarm_${S}`, 1]], m.leather, { nu: 30, nv: 8, thick: 0.004, round: true });
+      hem(cuff, () => [[`lowerarm_${S}`, 1]], 0, 0.004, m.strap, { n: 26, round: true });
+      wear(along(W.x - s * 0.03, W.x - s * 0.012, () => 0.048), () => [[`lowerarm_${S}`, 1]], m.strap, { nu: 28, nv: 2, thick: 0.004, round: true });
+
+      /* a small round plate on each shoulder. In the bind pose it lies on top of the arm, for that is the side that faces out when the arm hangs */
+      const disc = (u, v) => { const a = u * 2 * PI, r = 0.076 * v, x = J.x + s * 0.048 + sin(a) * r * s, z = J.z + cos(a) * r * 0.96; return V(x, J.y + 0.0955 - 0.036 * pow(r / 0.076, 2) - 0.1 * pow(z - J.z, 2) / 0.076 - 0.006 * ease(0, -0.06, (x - J.x) * s), z); };
+      const rides = () => [[`upperarm_${S}`, 0.75], [`clavicle_${S}`, 0.25]];
+      wear(disc, rides, m.iron, { nu: 40, nv: 10, thick: 0.005, round: true });
+      hem(disc, rides, 1, 0.0056, m.edge, { n: 40, round: true });
+      wear((u, v) => disc(u, v * 0.2).add(V(0, 0.008 * (1 - v * v), 0)), rides, m.edge, { nu: 18, nv: 4, thick: 0, round: true });
+    }
+
+    /* the tunic: the body of it, and its skirt to the knee */
+    const back = (u) => (u - 0.5) * 2 * PI - PI, plated = (u, y) => -0.012 * ease(1.2, 0.95, abs((u - floor(u + 0.5)) * 2 * PI)) * ease(1.13, 1.2, y) * ease(1.47, 1.43, y);
+    // it lies closer to him under the plate, or it would come out below that when he bends
+    const tunic = (u, v) => { const y = mix(1.52, 1.05, v); return trunk(back(u), y, plated(u, y)); }, share = (u, v) => upright(mix(1.52, 1.05, v));
+    wear(tunic, share, cloth(0xffffff, quilted(14, 6)), { nu: 80, nv: 40, thick: 0.003, round: true });
+    /* its skirt is too thick with padding to fly about, so it is no Cloth but goes with his thighs, each side with the one under it */
+    const skirt = (u, v) => { const th = -u * 2 * PI, p = trunk(th, 1.05, -0.01), k = 1 + 0.64 * pow(v, 0.8); return V(p.x * k, 1.05 - 0.5 * v, (p.z + 0.02) * k - 0.02); };
+    const strides = (u, v) => { const k = 0.94 * ease(0, 0.42, v), left = ease(-0.75, 0.75, -sin(u * 2 * PI)); return [["pelvis", 1 - k], ["thigh_l", k * left], ["thigh_r", k * (1 - left)]]; };
+    // a stride pulls it flat between his legs, which the normals it was made with know nothing of, so it is lit by the way it really lies
+    const padded = cloth(0xffffff, { ...quilted(17, 5, { w: 1536, h: 640, band: 0.075 }), lining: LINING });
+    padded.flatShading = true;
+    wear(skirt, strides, padded, { nu: 84, nv: 24, thick: 0, round: true });
+    hem(skirt, strides, 1, 0.0056, m.leather, { n: 60, round: true });
+
+    /* the plate on his chest, and the straps that hold it there */
+    const chest = (u, v) => { const k = mid(u), th = (u - 0.5) * 2 * 1.22, top = 1.462 - 0.022 * bump(k, 0.35) - 0.1 * pow(max(0, k - 0.55) / 0.45, 1.6), low = 1.168 - 0.03 * bump(k, 0.5) + 0.03 * k, y = mix(top, low, v); return trunk(th, y, 0.013 + 0.012 * sin(v * PI) * (1 - 0.6 * k) + 0.004 * bump(k, 0.07) + 0.02 * v * v); };
+    // it goes with the cloth behind it, or that would come out from under it whenever he bends
+    const goes = (u, v) => upright(chest(u, v).y), around = [...Array(22).keys()].flatMap((i) => [[i / 22, 0, 0], [1, i / 22, 1], [1 - i / 22, 1, 2], [0, 1 - i / 22, 3]]).sort((a, b) => a[2] - b[2]);
+    wear(chest, goes, m.iron, { nu: 50, nv: 34, thick: 0.007 });
+    cord(around.map(([u, v]) => chest(u, v)), around.map(([u, v]) => goes(u, v)), 0.0066, m.edge, { closed: true, n: 150 });
+    const band = (pts, wide, mat, thick = 0.004, n = 40) => { const c = new THREE.CatmullRomCurve3(pts.map(([th, y, off]) => trunk(th, y, off)), false, "centripetal"); return wear((u, v) => { const p = c.getPoint(v), d = c.getTangent(v), out = V(p.x, max(0, p.y - 1.44) * 1.6, p.z + 0.02).normalize(); return p.addScaledVector(d.cross(out).normalize(), (u - 0.5) * wide); }, (u, v) => upright(c.getPoint(v).y), mat, { nu: 4, nv: n, thick }); };
+    for (const s of [1, -1]) {
+      band([[s * 0.66, 1.405, 0.03], [s * 0.74, 1.45, 0.02], [s * 0.95, 1.492, 0.014], [s * 1.6, 1.505, 0.013], [s * 2.25, 1.48, 0.012], [s * 2.52, 1.42, 0.011], [s * 2.62, 1.3, 0.011], [s * 2.62, 1.21, 0.012]], 0.034, m.strap);
+      const c = trunk(s * 0.665, 1.412, 0.036), clasp = new THREE.Mesh(new THREE.TorusGeometry(0.0225, 0.0046, 6, 4), m.edge); clasp.rotation.set(0, s * 0.62, 0); clasp.rotateZ(PI / 4); clasp.scale.y = 0.82; f.bolt("spine_03", clasp, ...c.toArray());
+      const stud = new THREE.Mesh(new THREE.SphereGeometry(0.0068, 10, 7), m.edge); f.bolt("spine_03", stud, ...trunk(s * 1.02, 1.225, 0.028).toArray());
+    }
+    band([1.1, 1.5, 2, 2.5, PI, 2 * PI - 2.5, 2 * PI - 2, 2 * PI - 1.5, 2 * PI - 1.1].map((th) => [th, 1.21, 0.012]), 0.036, m.strap, 0.004, 60);
+
+    /* the belt */
+    const belt = (u, v) => trunk(back(u), mix(1.086, 1.042, v), 0.012), girt = () => [["pelvis", 0.35], ["spine_01", 0.65]];
+    wear(belt, girt, m.leather, { nu: 70, nv: 4, thick: 0.005, round: true });
+    const buckle = new THREE.Mesh(new THREE.TorusGeometry(0.037, 0.0062, 6, 4), m.edge); buckle.rotation.z = PI / 4;
+    f.bolt("spine_01", buckle, 0, 1.064, trunk(0, 1.064, 0.024).z);
+    f.bolt("spine_01", tube([V(0.022, 0, 0.003), V(0, 0, 0.007), V(-0.024, 0, 0.004)], 0.0036, m.edge, { n: 8 }), 0, 1.064, trunk(0, 1.064, 0.024).z);
+    f.bolt("pelvis", plate((u, v) => { const p = trunk(0.4 + 0.02 * v, 1.05, 0.004 + 0.02 * v); return V(p.x + (u - 0.5) * 0.034, mix(1.055, 0.9 - 0.012 * (1 - mid(u)), v), p.z + 0.02 * v); }, { mat: m.leather, trim: m.leather, edge: "none", nu: 6, nv: 10, thick: 0.004 }));
+
+    /* his legs, wound with strips of cloth from the knee to the ankle, and his boots */
+    for (const s of [1, -1]) {
+      const S = s > 0 ? "l" : "r", K = at(`calf_${S}`), A = at(`foot_${S}`), z = (y) => mix(A.z + 0.004, K.z - 0.004, ease(0.08, 0.52, y)), calf = through([[0.05, 0.053], [0.1, 0.05], [0.16, 0.052], [0.26, 0.0635], [0.36, 0.0715], [0.44, 0.072], [0.52, 0.076]]);
+      const by = (y) => { const k = ease(0.15, 0.06, y); return [[`calf_${S}`, 1 - k], [`foot_${S}`, k]]; };
+      const wound = (u, v) => { const th = u * 2 * PI * s, y = mix(0.478, 0.1, v), t = ((y / 0.052 + u * 1) % 1 + 1) % 1, r = calf(y) + 0.0065 * (1 - t) + 0.008 * max(0, -cos(th)) * bump(y - 0.33, 0.1); return V(K.x + sin(th) * r, y, z(y) + cos(th) * r * 1.05); };
+      wear(wound, (u, v) => by(mix(0.478, 0.1, v)), m.wrap, { nu: 40, nv: 88, thick: 0.002, round: true });
+      const knot = (y) => cord(Array.from({ length: 24 }, (_, i) => { const th = i / 24 * 2 * PI, r = calf(y) + 0.011; return V(K.x + sin(th) * r, y + 0.006 * sin(th * 2), z(y) + cos(th) * r * 1.05); }), Array(24).fill([[`calf_${S}`, 1]]), 0.0052, m.strap, { closed: true });
+      knot(0.462); knot(0.45);
+      const ankle = (u, v) => { const th = u * 2 * PI * s, y = mix(0.165, 0.05, v), r = calf(y) + 0.013 + 0.004 * (1 - v) + 0.003 * sin(y * 190 + 2 * sin(th)) * bump(y - 0.1, 0.03); return V(K.x + sin(th) * r, y, z(y) + cos(th) * r * 1.08); };
+      wear(ankle, (u, v) => by(mix(0.165, 0.05, v)), m.boot, { nu: 34, nv: 18, thick: 0.004, round: true });
+      hem(ankle, () => by(0.165), 0, 0.0045, m.strap, { n: 30, round: true });
+      // the foot, one skin from heel to toe, with a round toe
+      const foot = (u, v) => {
+        const th = (u - 0.5) * PI * 1.03, zed = mix(-0.15, 0.184, v), heel = sqrt(max(0, 1 - pow(max(0, 1 - v / 0.17), 2))), shut = min(1, v * 44), toe = max(0, (v - 0.68) / 0.32);
+        const wide = (0.047 + 0.008 * bump(v - 0.72, 0.2)) * sqrt(max(0.01, 1 - pow(toe, 2.6))) * mix(0.75, 1, heel) * shut, high = mix(0.112, 0.058, ease(0.2, 0.72, v)) * mix(1, 0.56, ease(0.84, 1, v)) * mix(0.72, 1, heel) * shut;
+        return V(K.x + sin(th) * wide, max(0.012, 0.012 + cos(th) * high + 0.0025 * sin(v * 60) * bump(v - 0.6, 0.1) * cos(th)), zed);
+      };
+      const step = (zed) => { const k = ease(0.03, 0.085, zed); return [[`foot_${S}`, 1 - k], [`ball_${S}`, k]]; };
+      wear(foot, (u, v) => step(mix(-0.15, 0.184, v)), m.boot, { nu: 26, nv: 44, thick: 0.002 });
+      const slab = (u, v) => { const a = u * 2 * PI, t = (1 - cos(a)) / 2, edge = a < PI ? 1 : -1, p = foot(edge > 0 ? 1 : 0, min(0.997, max(0.003, t))); return V(p.x + edge * 0.003, mix(0.017, 0, v), mix(-0.153, 0.188, t)); };
+      wear(slab, (u, v) => step(slab(u, v).z), m.sole, { nu: 60, nv: 2, thick: 0 });
+      const over = (u, v) => { const p = foot(mix(0.05, 0.95, u), 0.36 + 0.08 * v); return V(p.x + (p.x - K.x) * 0.07, p.y + 0.005, p.z); };
+      wear(over, () => [[`foot_${S}`, 1]], m.strap, { nu: 20, nv: 4, thick: 0.004 });
+    }
+
+    const gear = { iron: m.iron, edge: m.edge, wood: cloth(WOOD), cord: m.crimson, bright: iron(0x85868a), board: cloth(0xffffff, { map: board() }), hat: m.hat, brim: m.brim };
+    f.arm(spear(gear), {});
+    f.reach = [[0, 0.7, 0], [0, 1.1, 0]];
+    f.strap(shield(gear));
+    f.gear = () => ({ spear: spear(gear), shield: shield(gear), hat: hat(gear) });      // by themselves, for his sheet
+    bones.Head.position.multiplyScalar(0.93);
+  },
+};

@@ -16,7 +16,7 @@
    become one. */
 
 import * as THREE from "three";
-import { HIP } from "../../remake/archery.js";
+import { ARCHER, HIP } from "../../remake/archery.js";
 import { RISE } from "../../remake/fighter.js";
 import { track, tracks } from "../../remake/track.js";
 import { tween, hitStop, easeOutCubic, easeOutQuart, easeInOutQuad } from "../anim.js";
@@ -66,6 +66,11 @@ const THRUST = {
     [1.3, guard],
   ]),
 };
+/* the Soldier thrusts the same way, but he is seen from his shield's side, and behind that there would be nothing to see
+   of it. So his goes out behind him as the spear goes in, for the balance. when: draws back, is in, comes out, is done */
+const FRONT = { upper: [0.5, -1, 0.5], fore: [-0.3, -0.02, 1], thumb: [0, 1, -0.05] }, BEHIND = { upper: [0.6, -0.75, -0.8], fore: [0.45, -0.9, -0.25], thumb: [0.2, 0.3, 1] };
+const flung = (arms, when) => { const l = tracks(when.map((t, i) => [t, i % 3 ? BEHIND : FRONT])); return (t) => ({ ...arms(t), l: l(t) }); };
+const STAB = { under: flung(THRUST.under, [0.16, 0.42, 0.68, 0.98]), over: flung(THRUST.over, [0.16, 0.42, 0.68, 0.98]), leap: flung(THRUST.leap, [0.42, 0.66, 0.92, 1.28]) };
 /* when an archer is in each of her poses, ARCHER or HIP, in seconds. draw: when she begins to pull the string. loose: when the arrow goes. down: when her arms are back at her sides */
 const shots = ({ rest, reach, pull, nock, full, held, gone, after }) => {
   const shot = (at, loose, down) => ({ draw: at.at(-2)[0], loose, down, at: tracks([...at, [loose, held], [loose + 0.09, gone], [loose + 0.42, after], [down, rest]]) });
@@ -78,7 +83,7 @@ const shots = ({ rest, reach, pull, nock, full, held, gone, after }) => {
 };
 const HOME = 0.75, LETGO = 0.3;    // seconds he keeps his guard after the blow has run out, on the way home, and how many more it takes him to let go of it
 
-/* see SWING in duel.js for what each of these is. arms: one of THRUST.
+/* see SWING in duel.js for what each of these is. arms: one of THRUST or STAB.
    shot: for someone who strikes from afar instead, one of these for each blow, see shoot().
    cast: and for someone who does it with a spell, see cast(). mend: for someone who heals, see mend().
    slips: whether he gets out of the way of a blow he is not hit by, for want of anything to stop it with */
@@ -104,6 +109,13 @@ const SWING = {
   ilya: { cast: CAST, slips: true, trail: 0xffa04a, ghost: 0x8a2c10, bolt: 0xff7a2c, near: [0.03, 15] },
   mira: { mend: MEND, slips: true, trail: 0xbfe6ff, ghost: 0x3a6c86, bolt: 0x8fd0ff, near: [0.03, 15] },
   nessa: { shot: shots(HIP), slips: true, trail: 0xdfe8bc, ghost: 0x3f7a4c, bolt: 0x5fce7e, near: [0.03, 15] },
+  soldier: {
+    first: { clip: "Sword_Attack", go: 0.24, at: 0.44, close: 2.2, coil: 0.8, hold: 0.24, rot: 0, arms: STAB.over },
+    again: { clip: "Sword_Attack", go: 0.24, at: 0.44, close: 2.3, coil: 0.75, hold: 0.24, rot: 0, arms: STAB.under },
+    crit: { clip: "Sword_Regular_C", at: 0.66, close: 4.6, hold: 0.26, rot: 0, arms: STAB.leap },
+    back: { sink: 0.12, coil: 120, kick: 160, high: 0.03, clear: 0.1, give: 0.2, rise: 410 }, trail: 0xffb8b4, ghost: 0x801024, bolt: 0xe8204a, near: [0.05, 14],
+  },
+  sniper: { shot: shots(ARCHER), slips: true, trail: 0xffb0a8, ghost: 0x7a1020, bolt: 0xe01c40, near: [0.03, 15.5] },
 };
 const SLIP = 0.13;   // how far he slides on over the floor after a blow lands, in metres
 const AIM = 0.75;    // how much of the way up or down to the enemy his back bends into a blow, the rest is in his arm

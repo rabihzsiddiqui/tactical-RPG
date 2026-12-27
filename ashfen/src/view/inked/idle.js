@@ -4,7 +4,9 @@
    cape. So each has an idle of its own there, drawn for its chibi build: Kaelen
    upright and light, rocking on his feet, Garrick planted wide, heaving
    with every breath, Bram square and steady, his lance stood beside him like a
-   post, putting his weight on the one leg and then on the other.
+   post, putting his weight on the one leg and then on the other, the Soldier
+   propped on his spear and half asleep on his feet, the Sniper dead still but
+   for his head, which turns slowly as he looks for someone.
 
    There is still only one clip. It has two sets of values, the map's and the
    fight's, and to() mixes them, so a unit goes from the one way of standing
@@ -26,6 +28,12 @@ const turnBy = (x, y, z) => Q().setFromEuler(EULER.set(x, y, z, "YXZ"));
    fight */
 const AT = 0.32;
 const wave = (s, n = 1, late = 0) => Math.sin((s * n - late) * Math.PI * 2), dip = (s, n) => (1 - Math.cos(s * n * Math.PI * 2)) / 2;
+/* the Soldier's long watch: he sinks slowly onto his spear until his chin is nearly on his chest, is up again with a start, and looks to the one side and the other */
+const { smoothstep } = THREE.MathUtils;
+const nod = (s) => smoothstep(s, 0.02, 0.52) * (1 - smoothstep(s, 0.56, 0.64));
+const peer = (s) => smoothstep(s, 0.6, 0.68) * (1 - smoothstep(s, 0.72, 0.82) * 2) + smoothstep(s, 0.72, 0.82) * smoothstep(s, 0.88, 0.99);
+/* the Sniper keeps so still that only his head is seen to move, slowly round to the one side, where it stays, and round to the other */
+const watch = (s) => smoothstep(s, 0.14, 0.27) - 2 * smoothstep(s, 0.46, 0.66) + smoothstep(s, 0.86, 0.99);
 const MAP = {
   kaelen: {
     from: "Idle_Loop", turn: -0.22, rounds: 1,
@@ -99,6 +107,28 @@ const MAP = {
     /* mira */ arm: {
       upperarm_l: [-0.1713, 0.6471, -0.6236, 0.4039], lowerarm_l: [0.4257, -0.0371, -0.0175, 0.904], hand_l: [0, -0.041, 0, 0.9992],
       upperarm_r: [0.1859, 0.41, -0.6694, -0.591], lowerarm_r: [0.5672, 0.0743, 0.0515, 0.8186], hand_r: [0.0537, 0.0922, 0.3617, 0.9262],
+    },
+  },
+  soldier: {
+    from: "Idle_Loop", turn: 0.2, rounds: 2,
+    hips: (s) => [-0.03 - 0.01 * nod(s), 0, -0.012 - 0.016 * nod(s)],
+    add: (s) => ({
+      spine_01: [0.02 + 0.04 * nod(s), 0, 0.05 + 0.02 * nod(s)], spine_03: [0.02 + 0.07 * nod(s) - 0.02 * wave(s, 2, 0.2), 0.05, 0.03],
+      upperarm_l: [0.03 * wave(s, 2, 0.25), 0, 0], upperarm_r: [-0.06 * nod(s), 0, 0],
+      neck_01: [0.04 + 0.2 * nod(s), 0.24 * peer(s), 0.03],
+    }),
+    arm: {
+      upperarm_r: [0.2008, 0.2222, -0.496, -0.815], lowerarm_r: [0.6705, 0.1665, 0.1582, 0.7055], hand_r: [-0.0706, 0.1821, 0.2906, 0.9367],
+      upperarm_l: [-0.2161, 0.6287, -0.5866, 0.4625], lowerarm_l: [0.1829, -0.1059, -0.0198, 0.9772], hand_l: [0, -0.1077, 0, 0.9942],
+    },
+  },
+  sniper: {
+    from: "Idle_Loop", turn: -0.22, rounds: 2,
+    hips: (s) => [0.006 * watch(s), 0, -0.004 * dip(s, 2)],
+    add: (s) => ({ spine_03: [0.02 + 0.015 * wave(s, 2), 0.06 * watch(s - 0.02), 0], neck_01: [0.03, 0.42 * watch(s), 0.05 * watch(s)] }),
+    arm: {
+      upperarm_l: [-0.326, 0.4678, -0.5382, 0.6206], lowerarm_l: [0.2641, -0.0834, -0.0229, 0.9606], hand_l: [0.3403, -0.1011, -0.0262, 0.9345],
+      upperarm_r: [-0.1962, 0.7151, -0.6655, -0.0851], lowerarm_r: [0.1555, 0.0533, 0.0084, 0.9864], hand_r: [0, 0.054, 0, 0.9985],
     },
   },
 };

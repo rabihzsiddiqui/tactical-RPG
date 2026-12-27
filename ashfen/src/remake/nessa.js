@@ -135,7 +135,7 @@ const trunk = (th, y, off = 0) => {
 };
 /* which of her spine a point at that height goes with */
 const SPINE = [["pelvis", 1.03, 1.1], ["spine_01", 1.12, 1.2], ["spine_02", 1.23, 1.34], ["spine_03", 9, 10]];
-const upright = (y) => { let left = 1; return SPINE.map(([b, from, to]) => { const k = left * (1 - ease(from, to, y)); left -= k; return [b, k]; }); };
+export const upright = (y) => { let left = 1; return SPINE.map(([b, from, to]) => { const k = left * (1 - ease(from, to, y)); left -= k; return [b, k]; }); };
 
 /* what a garment is made with: her bones as they are now, and a way to bind to them */
 export function tailor(f, bones) {
@@ -188,6 +188,20 @@ export const lift = (joint) => (p, arm) => {
   // p = (1 - arm) q + arm (J + R (q - J)), solved for q
   const x = p.x - J.x, y = p.y - J.y, A = 1 + arm * c, B = arm * d, D = A * A + B * B;
   return V(J.x + (A * x - B * y) / D, J.y + (B * x + A * y) / D, p.z);
+};
+
+/* the mantle that goes with her hood, from her neck out over the shoulders.
+   th is round from the front to her left, v from the neck to the hem */
+export const mantleOf = () => {
+  const arm = (th, v) => 0.82 * ease(0.3, 1, abs(sin(th))) * ease(0.22, 0.92, v), clav = (th, v) => 0.6 * ease(0.35, 0.9, abs(sin(th))) * ease(0.05, 0.4, v);
+  const at = (th, v, off = 0) => {
+    const s = sin(th), c = cos(th), side = abs(s), phi = v * mix(1.72, 1.98, side), far = 1 / pow(pow(side / 0.28, 3) + pow(abs(c) / (c > 0 ? 0.186 : 0.16), 3), 1 / 3);
+    // a few heavy folds that open toward the hem, none of them alike
+    const fall = pow(v, 1.7), fold = fall * (0.0085 * sin(th * 7 + 0.7) + 0.005 * sin(th * 11 + 2.1)) * mix(1, 0.6, side);
+    const r = 0.076 + (far - 0.076) * pow(sin(min(phi, 1.72)), 0.92) + fold + off * sin(min(phi, PI / 2));
+    return V(s * r, 1.566 - (1 - cos(phi)) * mix(0.172, 0.166, side) + 0.006 * fall * sin(th * 5 + 1) + off * cos(phi), -0.036 + 0.006 * v + c * r);
+  };
+  return { at, by: (th, v) => { const a = arm(th, v), k = clav(th, v) * (1 - a), S = sin(th) > 0 ? "l" : "r"; return [[`upperarm_${S}`, a], [`clavicle_${S}`, k], ["spine_03", 1 - a - k]]; }, arm };
 };
 
 /* ------------------------------------------------------------ needlework */
@@ -265,7 +279,7 @@ function bow(m, strung = true) {
 }
 
 /* an arrow, its nock at the origin and its point along +y */
-function arrow(m, { long = 0.72, spin = 0 } = {}) {
+export function arrow(m, { long = 0.72, spin = 0 } = {}) {
   const g = new THREE.Group();
   g.add(lathe([[0.0036, 0], [0.0036, long]], m.shaft, 8), lathe([[0.001, -0.012], [0.0052, -0.008], [0.0052, 0.012], [0.0036, 0.018]], m.gold, 8), lathe([[0.0036, long - 0.004], [0.0135, long + 0.008], [0.0002, long + 0.06]], m.steel, 4));
   for (let k = 0; k < 3; k++) {
@@ -293,7 +307,7 @@ function quiver(m) {
 
 /* the guard on her bow arm, wrist at the bottom, its closed side toward +z and laced behind. It is made along y and laid on the arm afterwards */
 const GUARD = [0.105, -0.085];      // from the middle of the forearm, up toward the elbow and down toward the wrist
-const guardOf = (off = 0) => (u, v) => {
+export const guardOf = (off = 0) => (u, v) => {
   const th = (u - 0.5) * 2 * 2.55, y = mix(GUARD[0] + 0.02 * bump(th, 0.7), GUARD[1] - 0.012 * bump(th, 0.6), v), r = mix(0.053, 0.04, ease(0, 0.9, v)) + 0.004 * bump(v, 0.1) + off;
   return V(sin(th) * r, y, cos(th) * r);
 };

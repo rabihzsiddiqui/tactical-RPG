@@ -46,7 +46,9 @@ const KIND = { cloth: 0, skin: 1, metal: 2, hair: 3 };
    o.lit        metal only: shade it like blue steel in a watercolour, lit from
                 the upper left of the picture, instead of by its reflections
    o.wash       with lit: how unsteady the edges of its washes are. A broad smooth
-                plate wants less of it, or it comes out in blots */
+                plate wants less of it, or it comes out in blots
+   o.sheen      with lit: how bright it is where the light sits. 1 is polished,
+                less is blackened */
 export function inkMaterial(o) {
   const m = new THREE.MeshStandardMaterial({
     color: o.color ?? 0xffffff,
@@ -84,7 +86,7 @@ export function inkMaterial(o) {
       uLining: col(o.lining ?? 0),
       uDyeCloth: col(o.dye?.cloth), uDyeLeather: col(o.dye?.leather), uDyeMetal: col(o.dye?.metal),
       uShade: col(o.shade ?? 0x2a1c34),
-      uGloss: { value: o.gloss ?? 0.5 },
+      uGloss: { value: o.gloss ?? 0.5 }, uSheen: { value: o.sheen ?? 1 },
       uWash: { value: o.wash ?? 0.06 },
       uFacing: { value: o.facing || null },
     });
@@ -96,7 +98,7 @@ export function inkMaterial(o) {
         varying vec2 vInkUv;
         uniform sampler2D uOrm, uGild;
         uniform vec3 uFlash, uGilt, uLining, uDyeCloth, uDyeLeather, uDyeMetal, uShade, uMoonDir, uMoonCol, uFacing;
-        uniform float uGloss, uPx, uWash;
+        uniform float uGloss, uSheen, uPx, uWash;
         float inkHash(vec2 p){ return fract(sin(dot(p, vec2(41.3, 289.1)))*43758.5453); }
         float inkNoise(vec2 p){
           vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f);
@@ -114,7 +116,7 @@ export function inkMaterial(o) {
         /* washes laid over each other: ink in the hollows, violet, then the
            metal's own colour, then bare paper where the light sits */
         vec3 inkSteel(float h, vec3 alb){
-          vec3 pale = mix(alb/max(alb.r, max(alb.g, alb.b)), vec3(1.), .5);
+          vec3 pale = mix(alb/max(alb.r, max(alb.g, alb.b)), vec3(1.), .5)*uSheen;
           vec3 c = mix(alb*vec3(.07,.07,.12), alb*vec3(.34,.33,.50), smoothstep(-.12,.10,h));
           c = mix(c, alb*.95, smoothstep(.36,.56,h));
           c = mix(c, mix(alb, pale, .42), smoothstep(.80,.86,h));
