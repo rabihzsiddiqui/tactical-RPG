@@ -40,7 +40,7 @@ const CHIBI = {
     eyes: 0,
   },
   mercenary: {
-    scale: [1.68, 0.92, 1.68], head: 2.55, neck: 1.45, weapon: [1.9, 0.95], chin: 0.4, cloth: 1.55, flare: 0.1,
+    scale: [1.68, 0.92, 1.68], head: 2.55, neck: 1.45, weapon: [1.9, 0.95], chin: 0.4, cloth: 1.8, flare: 0.1,
     bulk: { upperarm: [1.2, 1.05], lowerarm: [1.3, 1.05], hand: [1.6, 1.5], thigh: [1.2, 1], calf: [1.2, 1], foot: [0.84, 0.8], ball: [0.84, 0.8] },
     eyes: 1,
   },
