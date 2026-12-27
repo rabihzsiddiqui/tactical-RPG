@@ -105,6 +105,8 @@ export class Proportions {
     this.neck = { bone: bones.Head, at: bones.Head.position.clone() };
     this.weapon = { at: weapon.position.clone() };
     if (shield) this.shield = { at: shield.position.clone() };
+    // what he wears that has another place on the map: a bone of its own, and where that is then
+    if (fighter.hung) { const { bone, at, turn } = fighter.hung; this.hung = { bone, at: [at, bone.position.clone()], turn: [turn, bone.quaternion.clone()] }; }
     this.soles = feet.legs.map((l) => ({ heel: l.heel.map((p) => p.clone()), toes: l.toes.map((p) => p.clone()) }));
     this.features = C.eyes ? this.warp() : [];
     this.k = 1;
@@ -191,6 +193,7 @@ export class Proportions {
       f.shield.position.copy(this.shield.at).multiply({ x: w, y: l, z: w });
       f.shield.scale.set(lerp(C.shield[0], 1, k), lerp(C.shield[1], 1, k), 1);
     }
+    if (this.hung) { this.hung.bone.position.lerpVectors(...this.hung.at, k); this.hung.bone.quaternion.slerpQuaternions(...this.hung.turn, k); }
     f.feet.legs.forEach((leg, n) => {
       for (const [part, bone] of [["heel", "foot"], ["toes", "ball"]]) {
         const [fw, fl] = (C.bulk[bone] ?? ONE).map((s) => lerp(s, 1, k));

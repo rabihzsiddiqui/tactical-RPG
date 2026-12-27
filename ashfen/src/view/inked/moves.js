@@ -110,6 +110,7 @@ const SWING = {
     back: { sink: 0.12, coil: 120, kick: 160, high: 0.03, clear: 0.1, give: 0.2, rise: 410 }, trail: 0xffb8b4, ghost: 0x801024, bolt: 0xe8204a, near: [0.05, 14],
   },
   nessa: { shot: SHOT, slips: true, trail: 0xdfe8bc, ghost: 0x3f7a4c, bolt: 0x5fce7e, near: [0.03, 15] },
+  sniper: { shot: SHOT, slips: true, trail: 0xffb0a8, ghost: 0x7a1020, bolt: 0xe01c40, near: [0.03, 15.5] },
 };
 const SLIP = 0.13;   // how far he slides on over the floor after a blow lands, in metres
 const AIM = 0.75;    // how much of the way up or down to the enemy his back bends into a blow, the rest is in his arm

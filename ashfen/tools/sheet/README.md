@@ -9,6 +9,7 @@ A page that draws one of the remake's 3D units as a reference sheet for an image
 - `bram.js` does the same for Bram, opened with `/tools/sheet/?unit=bram`
 - `nessa.js` for Nessa, `?unit=nessa`
 - `soldier.js` for the Soldier, `?unit=soldier`
+- `sniper.js` for the Sniper, `?unit=sniper`
 
 The units themselves are in `src/remake`.
 

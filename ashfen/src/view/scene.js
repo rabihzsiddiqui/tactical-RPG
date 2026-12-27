@@ -99,7 +99,7 @@ export const RES = [
 /* who fights the test battle for the inked look, at /?duel: those who have
    been made for it. The rest of ROSTER is left out of that one game and not
    changed, and everyone stands where he always starts */
-const DUEL = ["Kaelen", "Bram", "Nessa", "Garrick", "Soldier"];
+const DUEL = ["Kaelen", "Bram", "Nessa", "Garrick", "Soldier", "Sniper"];
 export function newGame({ duel = false } = {}) {
   const units = ROSTER.map(makeUnit);
   return {

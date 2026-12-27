@@ -5,7 +5,8 @@
    upright and light, rocking on his feet, Garrick planted wide, heaving
    with every breath, Bram square and steady, his lance stood beside him like a
    post, putting his weight on the one leg and then on the other, the Soldier
-   propped on his spear and half asleep on his feet.
+   propped on his spear and half asleep on his feet, the Sniper dead still but
+   for his head, which turns slowly as he looks for someone.
 
    There is still only one clip. It has two sets of values, the map's and the
    fight's, and to() mixes them, so a unit goes from the one way of standing
@@ -31,6 +32,8 @@ const wave = (s, n = 1, late = 0) => Math.sin((s * n - late) * Math.PI * 2), dip
 const { smoothstep } = THREE.MathUtils;
 const nod = (s) => smoothstep(s, 0.02, 0.52) * (1 - smoothstep(s, 0.56, 0.64));
 const peer = (s) => smoothstep(s, 0.6, 0.68) * (1 - smoothstep(s, 0.72, 0.82) * 2) + smoothstep(s, 0.72, 0.82) * smoothstep(s, 0.88, 0.99);
+/* the Sniper keeps so still that only his head is seen to move, slowly round to the one side, where it stays, and round to the other */
+const watch = (s) => smoothstep(s, 0.14, 0.27) - 2 * smoothstep(s, 0.46, 0.66) + smoothstep(s, 0.86, 0.99);
 const MAP = {
   kaelen: {
     from: "Idle_Loop", turn: -0.22, rounds: 1,
@@ -93,8 +96,8 @@ const MAP = {
   },
   sniper: {
     from: "Idle_Loop", turn: -0.22, rounds: 2,
-    hips: (s) => [0, 0, -0.004 * dip(s, 2)],
-    add: (s) => ({ spine_03: [0.02 + 0.015 * wave(s, 2), 0, 0], neck_01: [0.03, 0.3 * peer(s), 0] }),
+    hips: (s) => [0.006 * watch(s), 0, -0.004 * dip(s, 2)],
+    add: (s) => ({ spine_03: [0.02 + 0.015 * wave(s, 2), 0.06 * watch(s - 0.02), 0], neck_01: [0.03, 0.42 * watch(s), 0.05 * watch(s)] }),
     arm: {
       upperarm_l: [-0.326, 0.4678, -0.5382, 0.6206], lowerarm_l: [0.2641, -0.0834, -0.0229, 0.9606], hand_l: [0.3403, -0.1011, -0.0262, 0.9345],
       upperarm_r: [-0.1962, 0.7151, -0.6655, -0.0851], lowerarm_r: [0.1555, 0.0533, 0.0084, 0.9864], hand_r: [0, 0.054, 0, 0.9985],

@@ -20,7 +20,7 @@ import { cropped } from "./soldier.js";
 
 const { PI, abs, cos, hypot, max, min, pow, sign, sin, sqrt } = Math;
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
-const mix = (a, b, t) => a + (b - a) * t, mid = (u) => abs(u * 2 - 1), bump = (x, w) => Math.exp(-(x / w) * (x / w));
+const mix = (a, b, t) => a + (b - a) * t, bump = (x, w) => Math.exp(-(x / w) * (x / w));
 const ease = (a, b, x) => { const t = min(1, max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
 const SKIN = "#b8967c", BARE = 0xb8967c, SHADE = 0x5d4150;
@@ -194,6 +194,21 @@ export const sniper = {
     upperarm_r: [-0.3212, 0.7453, -0.5758, -0.0995], lowerarm_r: [0.2989, 0.052, 0.0163, 0.9527], hand_r: [0, 0.0545, 0, 0.9985],
   } },
   brace: { arm: {}, lean: 0.03 },
+  // when he is struck he keeps the bow up before him, and when he ducks he lays it over to the side, or it would be in his own way
+  carry: {
+    Hit_Chest: {
+      upperarm_r: [-0.264, 0.7587, -0.4661, -0.3707], lowerarm_r: [0.5705, 0.1108, 0.078, 0.8101], hand_r: [0, 0.1355, 0, 0.9908],
+      upperarm_l: [0.101, 0.4209, -0.6534, 0.621], lowerarm_l: [0.3164, -0.2073, -0.0711, 0.923], hand_l: [-0.0239, -0.2193, 0.0608, 0.9735],
+    },
+    Hit_Head: {
+      upperarm_r: [-0.2274, 0.6652, -0.4837, -0.5214], lowerarm_r: [0.5628, 0.0549, 0.0375, 0.8239], hand_r: [0, 0.0665, 0, 0.9978],
+      upperarm_l: [0.0864, 0.4461, -0.5947, 0.6633], lowerarm_l: [0.33, -0.2188, -0.0789, 0.9149], hand_l: [-0.0343, -0.2326, -0.0027, 0.972],
+    },
+    NinjaJump_Land: {
+      upperarm_r: [-0.1668, 0.5663, -0.6472, -0.4823], lowerarm_r: [0.3027, 0.0512, 0.0163, 0.9516], hand_r: [0, 0.0537, 0, 0.9986],
+      upperarm_l: [0.2918, -0.0676, -0.4474, 0.8427], lowerarm_l: [0.2181, -0.451, -0.1147, 0.8578], hand_l: [0.026, -0.4582, 0.0999, 0.8829],
+    },
+  },
   chin: -0.12,
   dress(f, { ink, legs, parts, bones }) {
     for (const s of ["l", "r"]) bones[`upperarm_${s}`].position.multiplyScalar(0.95);
@@ -307,8 +322,8 @@ export const sniper = {
     f.bolt("clavicle_l", plate(wing, { mat: m.cut, trim: m.edge, nu: 60, nv: 26, bead: 0.0062, thick: 0.007 }));
     const J = at("upperarm_l");
     for (let k = 2; k >= 0; k--) {
-      const lame = (u, v) => { const th = (0.5 - u) * 4.3, R = 0.0775 - k * 0.003 + 0.0085 * v + 0.013 * v * v * bump(th, 0.7); return V(J.x + 0.004 + k * 0.042 + v * (0.066 + 0.016 * bump(th, 0.45)), J.y + 0.002 + cos(th) * R, J.z + sin(th) * R * 1.04); };
-      f.bolt("upperarm_l", plate(lame, { mat: m.iron, trim: m.edge, edge: "foot", nu: 34, nv: 8, bead: 0.0046, thick: 0.006 }));
+      const lame = (u, v) => { const th = (0.5 - u) * 2 * PI, R = 0.0765 - k * 0.003 + 0.0055 * v + 0.007 * v * v * bump(th, 0.7); return V(J.x + 0.004 + k * 0.042 + v * (0.066 + 0.016 * bump(th, 0.45)), J.y + 0.002 + cos(th) * R, J.z + sin(th) * R * 1.04); };
+      f.bolt("upperarm_l", plate(lame, { mat: m.iron, trim: m.edge, edge: "foot", nu: 44, nv: 8, bead: 0.0028, thick: 0.005 }));
     }
 
     /* his boots: soft, to under the knee, with a strap at the top and one round the ankle */
@@ -354,10 +369,16 @@ export const sniper = {
     /* the quiver, high behind his right shoulder */
     const back = quiver(gear), slant = V(-0.42, 1, -0.1).normalize(), across = slant.clone().cross(V(0, 0, -1)).negate().normalize();
     back.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(across, slant, across.clone().cross(slant)));
-    f.bolt("spine_03", back, 0.055, 1.045, -0.185);
+    /* it has a bone of its own. On the map his head would be as big as the whole of it and stand in the feathers, so there it hangs
+       across the small of his back, and they come out beside him; see hung in proportions.js */
+    const hang = (o, x, y, z, turn) => { f.rig.add(o); o.position.set(x, y, z); o.rotation.z = turn; f.rig.updateMatrixWorld(true); bones.spine_03.attach(o); return o; };
+    const low = hang(new THREE.Object3D(), 0.17, 0.95, -0.172, 0.72);
+    bones.quiver = hang(new THREE.Bone(), 0.055, 1.045, -0.185, 0); bones.quiver.name = "quiver";
+    low.removeFromParent(); f.hung = { bone: bones.quiver, at: low.position, turn: low.quaternion };
+    f.bolt("quiver", back, 0.055, 1.045, -0.185);
 
     f.arm(bow(gear, false), { lean: 0.12, hand: "l" });
-    f.cloths.push(f.archery = new Archery({ fighter: f, stave: f.weapon.getObjectByName("blade"), nock: NOCK, material: gear.string, arrow: () => arrow(gear), from: [bones.spine_03, slant.clone().negate()] }));
+    f.cloths.push(f.archery = new Archery({ fighter: f, stave: f.weapon.getObjectByName("blade"), nock: NOCK, material: gear.string, arrow: () => arrow(gear), from: [bones.quiver, slant.clone().negate()] }));
     f.reach = [[0, 0.2, 0], [0, 0.85, -0.1]];
     f.gear = () => {      // by themselves, for his sheet
       const shoulder = new THREE.Group(), lone = plate(wing, { mat: m.cut, trim: m.edge, nu: 60, nv: 26, bead: 0.0062, thick: 0.007 });
