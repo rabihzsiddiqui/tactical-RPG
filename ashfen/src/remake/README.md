@@ -30,7 +30,7 @@ if it cannot keep up.
 | `fighter.js` | a character: body, face, hair, armour, cloth, animation. `WARDROBE` is where a new one goes |
 | `armour.js` | plate, helm, sword and axe, built from code and moulded to the body |
 | `bram.js` | Bram: his face, beard and cropped hair, his plate, lance, shield and helmet. He fights in the test battle only |
-| `nessa.js` | Nessa: her face, scarf, hood and mantle, her tunic and jerkin, bow, quiver and arm guard. She fights in the test battle only |
+| `nessa.js` | Nessa: her face and tied hair, her breastplate, laced waist and long coat, bow, quiver and arm guard. She fights in the test battle only |
 | `archery.js` | what makes a bow work: the string that follows the hand, the limbs that bend after it, the arrows, and an archer's poses |
 | `ilya.js` | Ilya: her face, ears and circlet, her coat of petals and the robe under it, and the branch that holds her fire. She fights in the test battle only |
 | `mira.js` | Mira: her face, the scarf and the long cloth wound over it, coat, tunic, vials, satchel and staff. She heals in the test battle only |
@@ -43,7 +43,8 @@ if it cannot keep up.
 | `feet.js` | keeps boots and weapons on the floor and out of it, whatever the clip does, and holds a foot on its print while someone kicks off it |
 | `hair.js` | collar-length hair: each lock is grown from the scalp, then sways and streams as a small chain. `crop()` is for hair too short to move |
 | `cloth.js` | capes and coat skirts |
-| `tail.js` | the long point of a hood |
+| `tail.js` | something long and narrow that hangs from a head and swings: a chain of points, and a skin over it |
+| `ponytail.js` | hair tied at the back of the head, laid round such a chain lock by lock |
 | `ornament.js` | the gilt scrollwork on armour, cloth, floor and HUD |
 | `keep.js`, `backdrop.js`, `fx.js` | the ruined keep, the sky and city, flames, sparks, afterimages and lightning |
 

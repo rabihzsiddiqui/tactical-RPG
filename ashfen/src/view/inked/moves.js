@@ -20,7 +20,7 @@ import { HIP } from "../../remake/archery.js";
 import { RISE } from "../../remake/fighter.js";
 import { track, tracks } from "../../remake/track.js";
 import { tween, hitStop, easeOutCubic, easeOutQuart, easeInOutQuad } from "../anim.js";
-import { playCritCharge, playCritLightning } from "../audio.js";
+import { playBowDraw, playBowLoose, playCritCharge, playCritLightning } from "../audio.js";
 import { CAST, MEND, touch } from "./magic.js";
 import { TILE, land } from "./figure.js";
 import { rise } from "./relief.js";
@@ -66,9 +66,9 @@ const THRUST = {
     [1.3, guard],
   ]),
 };
-/* when an archer is in each of her poses, ARCHER or HIP, in seconds. loose: when the arrow goes. down: when her arms are back at her sides */
+/* when an archer is in each of her poses, ARCHER or HIP, in seconds. draw: when she begins to pull the string. loose: when the arrow goes. down: when her arms are back at her sides */
 const shots = ({ rest, reach, pull, nock, full, held, gone, after }) => {
-  const shot = (at, loose, down) => ({ loose, down, at: tracks([...at, [loose, held], [loose + 0.09, gone], [loose + 0.42, after], [down, rest]]) });
+  const shot = (at, loose, down) => ({ draw: at.at(-2)[0], loose, down, at: tracks([...at, [loose, held], [loose + 0.09, gone], [loose + 0.42, after], [down, rest]]) });
   return {
     first: shot([[0, rest], [0.31, reach], [0.38, reach], [0.52, pull], [0.8, nock], [1.14, full]], 1.32, 2.25),
     again: shot([[0, rest], [0.24, reach], [0.3, reach], [0.42, pull], [0.64, nock], [0.92, full]], 1.04, 1.95),
@@ -438,10 +438,12 @@ async function shoot(stage, A, D, { hit, crit, dead, again, more, next, onImpact
     a.pose = { on: (near || going ? 1 : smoothstep(t, 0, 0.1)) * (more ? 1 : 1 - smoothstep(k, 0.86, 1)), ...raise(sw.at(t), up) };
     a.pitch = -up * 0.6 * a.pose.arrow * a.pose.on;
   });
+  if (sw.draw) wait(sw.draw * 1000).then(playBowDraw); else playBowDraw();
   if (near) { await closeUp(stage, line, A); cam.shot("behind", line.x, true); await wait((sw.loose - RISE) * 1000 - GLARE); }
   else { cam.shot("aim", line.x, false, 520); await wait(sw.loose * 1000); }
 
   // it goes
+  playBowLoose();
   const one = archery.loose(), long = 0.7 * one.scale.y;
   from.copy(one.position);
   d.point("spine_03", to); to.addScaledVector(line.x, -EDGE); to.y += 0.06;

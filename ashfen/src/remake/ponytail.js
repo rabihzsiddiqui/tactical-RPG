@@ -10,6 +10,7 @@ import { seeded } from "./ornament.js";
 import { Tail } from "./tail.js";
 
 const ROWS = 24, ACROSS = 2;      // joints in a lock, and strips across it
+const FEW = 40;
 const { cos, max, min, pow, sin, sqrt } = Math;
 const V = () => new THREE.Vector3(), mix = (a, b, t) => a + (b - a) * t;
 const b = V(), n = V(), w = V(), q = V(), c = V(), side = V(), up = V();
@@ -38,8 +39,15 @@ export class Ponytail extends Tail {
     this.line = Array.from({ length: ROWS * 3 + 1 }, () => ({ p: V(), d: V(), side: V(), up: V() }));
   }
 
+  /* for when she is seen from far off: a third of the locks, and broader ones */
+  thin(on) {
+    if (on === !!this.few) return;
+    this.few = on ? FEW : 0;
+    this.mesh.geometry.setDrawRange(0, on ? FEW * ROWS * ACROSS * 6 : Infinity);
+  }
+
   write() {
-    const { curve, pos, mesh, size, flat, line, strands, time } = this, P = mesh.geometry.attributes.position, Q = mesh.geometry.attributes.normal, p = P.array, m = Q.array, L = line.length - 1;
+    const { curve, pos, mesh, size, flat, line, time, few } = this, strands = few ? this.strands.slice(0, few) : this.strands, broad = few ? 1.75 : 1, P = mesh.geometry.attributes.position, Q = mesh.geometry.attributes.normal, p = P.array, m = Q.array, L = line.length - 1;
     curve.points.forEach((o, i) => o.fromArray(pos, i * 3));
     line.forEach((o, i) => {
       curve.getPoint(i / L, o.p); curve.getTangent(i / L, o.d);
@@ -56,7 +64,7 @@ export class Ponytail extends Tail {
         n.copy(side).multiplyScalar(C0 * flat).addScaledVector(up, S0).normalize();
         c.addScaledVector(side, C0 * l.ring * r + sway).addScaledVector(up, S0 * l.ring * r * flat);
         w.crossVectors(b, n).normalize();
-        const by = l.twist * t, C = cos(by), S = sin(by), width = l.wide * size * mix(0.7, 1, min(1, t * 5)) * max(0.05, 1 - pow(max(0, t - 0.45) / 0.55, 1.6));
+        const by = l.twist * t, C = cos(by), S = sin(by), width = l.wide * broad * size * mix(0.7, 1, min(1, t * 5)) * max(0.05, 1 - pow(max(0, t - 0.45) / 0.55, 1.6));
         q.copy(w).multiplyScalar(C).addScaledVector(n, S);
         for (let j = 0; j <= ACROSS; j++, v += 3) {
           const s = j / ACROSS * 2 - 1, hump = (1 - s * s) * width * 0.35;

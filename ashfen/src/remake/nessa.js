@@ -1,10 +1,11 @@
-/* Nessa, a scout and archer. She wears cloth and leather where Kaelen and
-   Bram wear plate, so most of what she has on is drawn as whole garments that
+/* Nessa, a scout and archer. She is dressed for riding, in a long coat closed
+   to the calf, with a breastplate, a laced leather waist and plates on her
+   shoulders over it. Most of what she has on is drawn as whole garments that
    bend with several bones at once (wear() and cord() below) and not as plates
-   that ride one each. Her head is of the same clay as theirs, wrapped in a
-   scarf with a hood over it, so that no hair is seen; the hood's long point
-   is a Tail. Her bow, her quiver and the guard on her bow arm are made here
-   as well. fighter.js has her in its WARDROBE. */
+   that ride one each. Her head is of the same clay as the others', and her
+   hair is combed back and tied: the locks round her face are a Hair, what hangs
+   behind is a Ponytail. Her bow, her quiver and the guard on her bow arm are
+   made here as well. fighter.js has her in its WARDROBE. */
 
 import * as THREE from "three";
 import { Archery } from "./archery.js";
@@ -21,8 +22,8 @@ const mix = (a, b, t) => a + (b - a) * t, bump = (x, w) => Math.exp(-(x / w) * (
 const ease = (a, b, x) => { const t = min(1, max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
 const COAT = "#1d3530", DUSK = "#101f1d", WINE = 0x3a141c, LEATHER = 0x3a2826, HIDE = 0x271e20, STEEL = 0x334b47, GOLD = 0xb39a5a, THREAD = "#c9ac68", WOOD = 0x4c2f1c, HAIR = 0x3f1c18, SKIN = "#deb294";
-/* for her sheet, which takes some of her apart: what is shown with her head */
 const STONE = 0x2c8a5c;
+/* for her sheet, which takes some of her apart: what is shown with her head */
 export const COLLARED = [GOLD, 0xffffff].map((c) => new THREE.Color(c).getHexString()).concat(new THREE.Color(COAT).getHexString(), new THREE.Color(STEEL).getHexString(), new THREE.Color(STONE).getHexString());
 
 /* ------------------------------------------------------------------ head */
