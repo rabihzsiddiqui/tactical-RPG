@@ -73,6 +73,7 @@ const PORTRAIT = {
   garrick: { turn: 0.62, from: [0.1, 0.09, 1.6], at: [0.02, 0.1] },
   bram: { turn: 1.35, look: 0.95, chin: -0.1, from: [0, 0.03, 1.4], at: [0, 0.02] },
   nessa: { turn: 1.35, look: 0.95, chin: -0.1, from: [0, 0.03, 1.3], at: [0, 0.02] },
+  mercenary: { turn: 1.05, look: 0.8, chin: 0.02, from: [0, 0.03, 1.4], at: [0, 0.03] },
 };
 const PACE = 2.9;             // tiles a second over the map. His steps do not keep up with that, see walk() in figure.js
 const SHUTTER_MS = 80;        // how long the shutter is open while the camera falls

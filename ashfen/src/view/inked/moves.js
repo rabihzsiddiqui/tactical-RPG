@@ -2,10 +2,10 @@
 
    These are the moves of the duel at /remake.html, from remake/duel.js: the
    dash, the blow, the critical close-up, Garrick's heavy spring back and
-   Kaelen's light one. There they run along the world's x axis, between two
-   fixed places. Here a fight can face any of four ways, and with the
-   cinematics off it is fought on the map, where the two are closer
-   together and one may stand higher than the other. So every
+   Kaelen's light one, which the Mercenary has as well. There they run along
+   the world's x axis, between two fixed places. Here a fight can face any of
+   four ways, and with the cinematics off it is fought on the map, where the
+   two are closer together and one may stand higher than the other. So every
    move is worked out on a line of its own: x runs from where the attacker
    stands toward the enemy, y up from the ground under him, z off to his
    right. A Line carries that to the world and back, and knows how the ground
@@ -62,15 +62,22 @@ const THRUST = {
     [1.3, guard],
   ]),
 };
+/* poses on the light way home. In the first of it the blade drops to his side, or stays up if it has ended up over
+   his head, for it would go through him on the way down. The last is just before he stands as he always does:
+   Kaelen's blade low before him, the Mercenary's level and his hand back on his hip */
+const DROP = { twist: 0, l: { upper: [0.4, -0.9, 0.5], fore: [0.1, -0.5, 1], thumb: [-0.6, 0.8, 0] }, r: { upper: [0.4, -1, 0.1], fore: [0.2, -0.8, 0.6], blade: [0.12, -0.5, 1], edge: [0, -1, -0.4] } };
+const RAISED = { twist: 0, l: { upper: [0.4, -0.9, 0.5], fore: [0.1, -0.5, 1], thumb: [-0.6, 0.8, 0] }, r: { upper: [0.5, -0.5, 0.7], fore: [0.15, 0.3, 1], blade: [0.1, 1, 0.5], edge: [0, -0.5, 1] } };
+const LOW = { twist: 0.03, l: { upper: [0.3, -1, -0.12], fore: [0.12, -1, 0.35], thumb: [-0.6, 0.4, 0.6] }, r: { upper: [0.4, -1, -0.15], fore: [0.25, -1, 0.3], blade: [0.2, -0.62, 1], edge: [0, -1, -0.5] } };
+const LEVEL = { twist: 0.03, l: { upper: [0.7, -1, -0.3], fore: [-0.45, -0.6, 0.4], thumb: [-0.3, 0.4, -0.8] }, r: { upper: [0.28, -1, 0.25], fore: [0.08, -0.12, 1], blade: [0, 0.08, 1], edge: [0, -1, 0.08] } };
 const HOME = 0.75, LETGO = 0.3;    // seconds he keeps his guard after the blow has run out, on the way home, and how many more it takes him to let go of it
 
-/* see SWING in duel.js for what each of these is. arms: one of THRUST */
+/* see SWING in duel.js for what each of these is. arms: one of THRUST. after: how a light way home begins, if not with DROP */
 const SWING = {
   kaelen: {
     first: { clip: "Dash_Cut", go: 0.18, at: 0.33, close: 1.2, coil: 0.75, hold: 0.18, rot: -0.12 },
     again: { clip: "Sword_Regular_A", go: 0.12, at: 0.25, close: 1.3, coil: 0.7, hold: 0.22, loose: 1, rot: 0.5 },
     crit: { clip: "Sword_Regular_C", at: 0.66, close: 2.95, hold: 0.27, rot: 1.2 },
-    back: { light: true, coil: 80, kick: 120, fly: 205, land: 145, rise: 255 }, trail: 0xbcd8ff, ghost: 0x3f74ff, bolt: 0x5a86ff, near: [0.05, 13.4],
+    back: { light: true, coil: 80, kick: 120, fly: 205, land: 145, rise: 255, end: LOW }, trail: 0xbcd8ff, ghost: 0x3f74ff, bolt: 0x5a86ff, near: [0.05, 13.4],
   },
   garrick: {
     first: { clip: "Sword_Attack", go: 0.24, at: 0.42, close: 1.42, coil: 0.8, hold: 0.28, rot: -0.8 },
@@ -83,6 +90,12 @@ const SWING = {
     again: { clip: "Sword_Attack", go: 0.24, at: 0.44, close: 2.2, coil: 0.8, hold: 0.24, rot: 0, arms: THRUST.over },
     crit: { clip: "Sword_Regular_C", at: 0.66, close: 4.6, hold: 0.26, rot: 0, arms: THRUST.leap },
     back: { sink: 0.12, coil: 130, kick: 170, high: 0.03, clear: 0.1, give: 0.22, rise: 440 }, trail: 0xc4ccd8, ghost: 0x50688c, bolt: 0x8fb0e8, near: [0.05, 14],
+  },
+  mercenary: {
+    first: { clip: "Sword_Regular_A", go: 0.11, at: 0.25, close: 1.5, coil: 0.7, hold: 0.22, loose: 1, rot: 0.5, after: RAISED },
+    again: { clip: "Sword_Regular_B", go: 0.12, at: 0.25, close: 1.75, coil: 0.75, hold: 0.2, rot: -0.12 },
+    crit: { clip: "Sword_Regular_C", at: 0.66, close: 3.2, hold: 0.27, rot: 1.2 },
+    back: { light: true, coil: 80, kick: 120, fly: 205, land: 145, rise: 255, end: LEVEL }, trail: 0xffb8b4, ghost: 0x801024, bolt: 0xe8204a, near: [0.05, 14],
   },
 };
 const SLIP = 0.13;   // how far he slides on over the floor after a blow lands, in metres
@@ -175,10 +188,10 @@ async function springBack({ fx, cam }, line, A) {
   feet.push = null;
 }
 
-/* Kaelen goes home in one unhurried breath. How fast his hips go is drawn
+/* Kaelen and the Mercenary go home in one unhurried breath. How fast his hips go is drawn
    once, from the push to the last of it, and where they are follows from
    that; his arms and his blade trail toward the enemy and come down last. */
-async function dashBack({ fx, cam }, line, A) {
+async function dashBack({ fx, cam }, line, A, sw) {
   const f = A.fighter, { feet } = f, S = SWING[A.key], { coil, kick, fly, land, rise } = S.back, step = line.up;
   const world = feet.mark(), start = world.map((p) => line.local(p)), { push } = feet, from = line.local(push.hip);
   const a = start[0].x > start[1].x ? 0 : 1, b = 1 - a;   // the leg that pushes, and the other
@@ -216,11 +229,11 @@ async function dashBack({ fx, cam }, line, A) {
   const knee = track([[0, 0], [T2, 1.2], [T4, 1.2], [T5, 0]]);
   const hold = track([[0, 0], [T2 + 50, 1], [T4 + rise * 0.3, 1], [T5, 0]]);
   const pose = tracks([
-    [T1, { twist: 0, l: { upper: [0.4, -0.9, 0.5], fore: [0.1, -0.5, 1], thumb: [-0.6, 0.8, 0] }, r: { upper: [0.4, -1, 0.1], fore: [0.2, -0.8, 0.6], blade: [0.12, -0.5, 1], edge: [0, -1, -0.4] } }],
+    [T1, sw.after ?? DROP],
     [T2 + fly * 0.35, { twist: -0.24, l: { upper: [0.5, -0.65, 0.6], fore: [0.15, -0.12, 1], thumb: [-0.6, 0.8, 0] }, r: { upper: [0.5, -1, 0.2], fore: [0.25, -0.35, 1], blade: [0.2, 0.25, 1], edge: [0, -1, 0.2] } }],
     [T3 + 20, { twist: -0.2, l: { upper: [0.5, -0.8, 0.35], fore: [0.18, -0.35, 1], thumb: [-0.6, 0.8, 0] }, r: { upper: [0.5, -1, 0.1], fore: [0.3, -0.15, 1], blade: [0.25, 0.75, 1], edge: [0, -1, 0.7] } }],
     [T4, { twist: -0.04, l: { upper: [0.4, -1, 0.05], fore: [0.15, -0.8, 0.7], thumb: [-0.6, 0.6, 0.3] }, r: { upper: [0.5, -1, -0.05], fore: [0.3, -0.45, 0.9], blade: [0.28, 0.5, 1], edge: [0, -1, 0.4] } }],
-    [T4 + rise * 0.4, { twist: 0.03, l: { upper: [0.3, -1, -0.12], fore: [0.12, -1, 0.35], thumb: [-0.6, 0.4, 0.6] }, r: { upper: [0.4, -1, -0.15], fore: [0.25, -1, 0.3], blade: [0.2, -0.62, 1], edge: [0, -1, -0.5] } }],
+    [T4 + rise * 0.4, S.back.end],
   ]);
 
   const blow = f.now, out = T2 + 80;   // he unwinds from the blow into the leap, slow at first
@@ -367,7 +380,7 @@ export async function strike(stage, A, D, { hit, crit, dead, again, next, onImpa
   if (dead) await wait(220);
   else { d.idle(0.35); back(line.len, 430); }
   pitch(0, 260);
-  await (S.back.light ? dashBack : springBack)(stage, line, A);
+  await (S.back.light ? dashBack : springBack)(stage, line, A, sw);
   A.shift.set(0, 0, 0);
   if (next != null && cam.live) playCritCharge(0.15 + next + RISE);
   if (!dead) await wait(150);

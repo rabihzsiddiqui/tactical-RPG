@@ -22,6 +22,7 @@ import { FADE_MS } from "./UnitHud.jsx";
 
 const INSET = 8;       // px from the edges, the Menu button's own
 const PLAQUE_H = 52;   // px, the names' height, which the unit panel opens under
+const UNIT_W = 236;    // px, the unit panel: "Mercenary" in capitals is wider in this lettering than in the original's
 const COLUMN = 76;     // px, the Menu button and the switches under it
 
 /* added to App.jsx's style block after the other panels', since it moves
@@ -33,7 +34,7 @@ export const FIELD_HUD_CSS = `
   .ashfen.full { --view-h: 100vh; }
   @supports (height: 100dvh) { .ashfen.full { --view-h: 100dvh; } }
   .full .pm-open { top: calc(${INSET}px + var(--in-t)); right: calc(${INSET}px + var(--in-r)); width: ${COLUMN}px; padding: 0 0 0 0.18em; }
-  .full .uhud { top: calc(${INSET * 2 + PLAQUE_H}px + var(--in-t)); left: calc(${INSET}px + var(--in-l)); }
+  .full .uhud { top: calc(${INSET * 2 + PLAQUE_H}px + var(--in-t)); left: calc(${INSET}px + var(--in-l)); width: ${UNIT_W}px; }
   .full .zoom { top: auto; bottom: calc(${INSET}px + var(--in-b)); right: calc(${INSET}px + var(--in-r)); transform: none; }
   .fhud { position: absolute; transition: opacity ${FADE_MS}ms ease-out; }
   .fhud.off { opacity: 0; visibility: hidden; transition: opacity ${FADE_MS}ms ease-in, visibility 0s linear ${FADE_MS}ms; }
