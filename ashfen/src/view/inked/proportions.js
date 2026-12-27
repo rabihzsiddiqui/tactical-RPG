@@ -22,7 +22,7 @@ import { Idle } from "./idle.js";
 
 /* the chibi of each unit. The real build is whatever fighter.js made.
    scale: the rig's stretch. head: its size. Allow for the hair: Kaelen's adds so much
-   that at Bram's size his head looks half as big again. neck: how far the head sits off
+   that at Bram's size his head looks a third bigger. neck: how far the head sits off
    the shoulders, against the real neck. bulk: per bone, [across, along].
    weapon: how thick and how long. shield: how wide and how tall. chin: how high he looks while he faces
    whoever is looking down at the board; see regard(). cloth: thickness of the body under the cape.
