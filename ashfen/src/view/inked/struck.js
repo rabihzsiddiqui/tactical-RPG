@@ -216,7 +216,7 @@ export class Struck extends Rooted {
     const back = track([[0, 0], [42, 0.8], [120, 1], [air, 0.5], [air + 120, -0.15], [T, 0]]), nod = track([[0, 0], [38, 0.45], [170, -1], [air, 0.6], [air + 70, -0.5], [air + 260, 0.1], [T, 0]]), fling = track([[0, 0], [45, 0.3], [180, 1], [air, 0.7], [air + 130, -0.1], [T, 0]]), keep = track([[0, 1], [140, 0]]);
     f.mood("lowered");
     let gone = false, down = false;
-    D.rest = rest;                       // exchange.js lays him there on the way back up to the map
+    D.thrown = rest;                     // exchange.js lays him there on the way back up to the map
     return (this.over = tween(T, (k) => {
       const t = k * T, flex = {}, b = back(t), n = nod(t), a = fling(t), w = keep(t), u = clamp((t - 30) / air, 0, 1);
       if (!gone && t > 45) { gone = true; f.play("Death01", { fade: 0.16, from: 0.62, speed: 1.0 }); }

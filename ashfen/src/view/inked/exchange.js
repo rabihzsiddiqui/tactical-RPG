@@ -285,10 +285,10 @@ export function createExchange({ fx, cast, isEnabled, onHit }) {
       await breath();
     },
     async flyOut() {
-      const { src, tgt, via, foe, both: [A, D] } = pair, flung = [A, D].filter((v) => v.rest).map((v) => [v, v.shift.clone()]);
+      const { src, tgt, via, foe, both: [A, D] } = pair, flung = [A, D].filter((v) => v.thrown).map((v) => [v, v.shift.clone()]);
       await tween(RISE_MS, (k) => {
         mix = 1 - plunge(k);
-        for (const [v, was] of flung) v.shift.copy(was).multiplyScalar(lerp(v.rest / was.length(), 1, mix));      // whoever was thrown off his tile lies on it again
+        for (const [v, was] of flung) v.shift.copy(was).multiplyScalar(lerp(v.thrown / was.length(), 1, mix));      // whoever was thrown off his tile lies on it again
         if (mix < 0.4) for (const { fighter: f } of [A, D]) f.archery?.gather();
         land.spread(LIFE ** mix);
         build(1 - smoothstep(k, 0.05, 0.82));
