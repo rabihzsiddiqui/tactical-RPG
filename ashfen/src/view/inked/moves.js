@@ -24,6 +24,7 @@ import { playBowDraw, playBowLoose, playCritCharge, playCritLightning } from "..
 import { CAST, MEND, touch } from "./magic.js";
 import { TILE, land } from "./figure.js";
 import { rise } from "./relief.js";
+import { add, bend, HEAD, Planted, SPINE } from "./rooted.js";
 import { STOPS, Struck } from "./struck.js";
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -93,36 +94,41 @@ const LEVEL = { twist: 0.03, l: { upper: [0.7, -1, -0.3], fore: [-0.45, -0.6, 0.
 const ASIDE = { twist: -0.12, l: { upper: [0.7, -0.8, 0.35], fore: [0.15, -0.1, 1], thumb: [-0.7, 0.7, 0] }, r: { upper: [0.75, -1, 0], fore: [0.5, -0.5, 0.9], blade: [0.35, 0.05, 1], edge: [0, -1, 0.05] } };
 const HOME = 0.75, LETGO = 0.3;    // seconds he keeps his guard after the blow has run out, on the way home, and how many more it takes him to let go of it
 
-/* see SWING in duel.js for what each of these is. arms: one of THRUST or STAB. after: how a light way home begins, if not with DROP */
+/* a critical blow that comes down from above, with all of him behind it, in seconds and metres. crouch: before he leaves the ground.
+   air: until he is back on it, which is when the blow lands. from: where in the clip he begins, with the weapon on its way up, and
+   go: where it starts to come down. far: how far off he jumps from, high: how high, sink: how far he goes into his knees as he lands */
+const LEAP = { crouch: 0.13, air: 0.46, from: 0.06, go: 0.22, far: 2.3, high: 0.68, sink: 0.13 };
+/* see SWING in duel.js for what each of these is. arms: one of THRUST or STAB. after: how a light way home begins, if not with DROP.
+   loud: his face shows it when he strikes. fade: how long he takes to be in the swing, seconds */
 const SWING = {
   kaelen: {
-    first: { clip: "Dash_Cut", go: 0.18, at: 0.33, close: 1.2, coil: 0.75, hold: 0.18, rot: -0.12 },
-    again: { clip: "Sword_Regular_A", go: 0.12, at: 0.25, close: 1.3, coil: 0.7, hold: 0.22, loose: 1, rot: 0.5 },
+    first: { clip: "Dash_Cut", go: 0.18, at: 0.33, close: 1.2, coil: 0.75, hold: 0.18, rot: -0.12, fade: 0.08 },
+    again: { clip: "Sword_Regular_A", go: 0.12, at: 0.25, close: 1.3, coil: 0.7, hold: 0.22, loose: 1, rot: 0.5, fade: 0.08 },
     crit: { clip: "Sword_Regular_C", at: 0.66, close: 2.95, hold: 0.27, rot: 1.2 },
     back: { light: true, coil: 80, kick: 120, fly: 205, land: 145, rise: 255, end: LOW }, trail: 0xbcd8ff, ghost: 0x3f74ff, bolt: 0x5a86ff, near: [0.05, 13.4],
   },
   garrick: {
     first: { clip: "Sword_Attack", go: 0.24, at: 0.42, close: 1.42, coil: 0.8, hold: 0.28, rot: -0.8 },
-    again: { clip: "Sword_Attack", go: 0.24, at: 0.42, close: 1.42, coil: 0.8, hold: 0.28, rot: -0.8 },
-    crit: { clip: "Sword_Regular_C", at: 0.66, close: 3.4, hold: 0.34, rot: 1.2 },
+    again: { clip: "Sword_Regular_A", go: 0.11, at: 0.25, close: 1.5, coil: 0.5, hold: 0.3, loose: 1, rot: 0.5 },
+    crit: { clip: "Sword_Attack", at: 0.42, close: 1.42, leap: LEAP, hold: 0.42, rot: -0.8 },
     back: { sink: 0.12, coil: 130, kick: 170, high: 0.03, clear: 0.1, give: 0.22, rise: 440 }, trail: 0xff8a4a, ghost: 0x9a2410, bolt: 0xff4a1c, near: [0.13, 20],
   },
   bram: {
     first: { clip: "Sword_Attack", go: 0.24, at: 0.44, close: 2.3, coil: 0.75, hold: 0.24, rot: 0, arms: THRUST.under },
     again: { clip: "Sword_Attack", go: 0.24, at: 0.44, close: 2.2, coil: 0.8, hold: 0.24, rot: 0, arms: THRUST.over },
     crit: { clip: "Sword_Regular_C", at: 0.66, close: 4.6, hold: 0.26, rot: 0, arms: THRUST.leap },
-    back: { sink: 0.12, coil: 130, kick: 170, high: 0.03, clear: 0.1, give: 0.22, rise: 440 }, trail: 0xc4ccd8, ghost: 0x50688c, bolt: 0x8fb0e8, near: [0.07, 15],
+    loud: true, back: { sink: 0.12, coil: 130, kick: 170, high: 0.03, clear: 0.1, give: 0.22, rise: 440 }, trail: 0xc4ccd8, ghost: 0x50688c, bolt: 0x8fb0e8, near: [0.07, 15],
   },
   ilya: { cast: CAST, slips: true, trail: 0xffa04a, ghost: 0x8a2c10, bolt: 0xff7a2c, near: [0.06, 17.5] },
   mira: { mend: MEND, slips: true, trail: 0xbfe6ff, ghost: 0x3a6c86, bolt: 0x8fd0ff, near: [0.03, 15] },
-  nessa: { shot: shots(HIP), slips: true, trail: 0xdfe8bc, ghost: 0x3f7a4c, bolt: 0x5fce7e, near: [0.05, 16.5] },
+  nessa: { shot: shots(HIP), stand: { wide: 0.17, sink: 0.055, kick: 0.13 }, slips: true, trail: 0xdfe8bc, ghost: 0x3f7a4c, bolt: 0x5fce7e, near: [0.05, 16.5] },
   soldier: {
     first: { clip: "Sword_Attack", go: 0.24, at: 0.44, close: 2.2, coil: 0.8, hold: 0.24, rot: 0, arms: STAB.over },
     again: { clip: "Sword_Attack", go: 0.24, at: 0.44, close: 2.3, coil: 0.75, hold: 0.24, rot: 0, arms: STAB.under },
     crit: { clip: "Sword_Regular_C", at: 0.66, close: 4.6, hold: 0.26, rot: 0, arms: STAB.leap },
-    back: { sink: 0.12, coil: 120, kick: 160, high: 0.03, clear: 0.1, give: 0.2, rise: 410 }, trail: 0xffb8b4, ghost: 0x801024, bolt: 0xe8204a, near: [0.03, 14, [1.2, -0.2, 1.06]],
+    loud: true, back: { sink: 0.12, coil: 120, kick: 160, high: 0.03, clear: 0.1, give: 0.2, rise: 410 }, trail: 0xffb8b4, ghost: 0x801024, bolt: 0xe8204a, near: [0.03, 14, [1.2, -0.2, 1.06]],
   },
-  sniper: { shot: shots(ARCHER), slips: true, trail: 0xffb0a8, ghost: 0x7a1020, bolt: 0xe01c40, near: [0.03, 15.5] },
+  sniper: { shot: shots(ARCHER), stand: { wide: 0.25, sink: 0.1, kick: 0.06 }, slips: true, trail: 0xffb0a8, ghost: 0x7a1020, bolt: 0xe01c40, near: [0.03, 15.5] },
   mercenary: {
     first: { clip: "Sword_Regular_A", go: 0.11, at: 0.25, close: 1.5, coil: 0.7, hold: 0.22, loose: 1, rot: 0.5, after: RAISED },
     again: { clip: "Sword_Regular_B", go: 0.12, at: 0.25, close: 1.75, coil: 0.75, hold: 0.2, rot: -0.12 },
@@ -133,19 +139,19 @@ const SWING = {
     first: { clip: "Sword_Regular_A", go: 0.11, at: 0.25, close: 1.6, coil: 0.6, hold: 0.24, loose: 1, rot: 0.5 },
     again: { clip: "Sword_Attack", go: 0.24, at: 0.42, close: 1.5, coil: 0.8, hold: 0.28, rot: -0.8 },
     crit: { clip: "Sword_Regular_C", at: 0.66, close: 3.4, hold: 0.32, rot: 1.2 },
-    back: { sink: 0.12, coil: 120, kick: 160, high: 0.04, clear: 0.11, give: 0.2, rise: 400, arms: ASIDE }, trail: 0xffd9a0, ghost: 0x8a4a18, bolt: 0xffb347, near: [0.05, 14],
+    loud: true, back: { sink: 0.12, coil: 120, kick: 160, high: 0.04, clear: 0.11, give: 0.2, rise: 400, arms: ASIDE }, trail: 0xffd9a0, ghost: 0x8a4a18, bolt: 0xffb347, near: [0.05, 14],
   },
   brigand: {
     first: { clip: "Sword_Attack", go: 0.24, at: 0.42, close: 1.5, coil: 0.7, hold: 0.3, rot: -0.8 },
     again: { clip: "Sword_Regular_A", go: 0.11, at: 0.25, close: 1.6, coil: 0.55, hold: 0.26, loose: 1, rot: 0.5 },
-    crit: { clip: "Sword_Regular_C", at: 0.66, close: 3.5, hold: 0.34, rot: 1.2 },
-    back: { sink: 0.14, coil: 140, kick: 180, high: 0.02, clear: 0.08, give: 0.24, rise: 460, arms: ASIDE }, trail: 0xff9a8a, ghost: 0x7a1420, bolt: 0xff3020, near: [0.05, 14, [1.46, 0.03, 0.66]],
+    crit: { clip: "Sword_Attack", at: 0.42, close: 1.5, leap: { ...LEAP, crouch: 0.17, high: 0.5, sink: 0.17 }, hold: 0.42, rot: -0.8 },
+    loud: true, back: { sink: 0.14, coil: 140, kick: 180, high: 0.02, clear: 0.08, give: 0.24, rise: 460, arms: ASIDE }, trail: 0xff9a8a, ghost: 0x7a1420, bolt: 0xff3020, near: [0.05, 14, [1.46, 0.03, 0.66]],
   },
   brigand2: {
     first: { clip: "Sword_Regular_A", go: 0.11, at: 0.25, close: 1.7, coil: 0.75, hold: 0.2, loose: 1, rot: 0.5, after: RAISED },
     again: { clip: "Sword_Regular_B", go: 0.12, at: 0.25, close: 1.8, coil: 0.75, hold: 0.2, rot: -0.12 },
     crit: { clip: "Sword_Regular_C", at: 0.66, close: 3.5, hold: 0.27, rot: 1.2 },
-    back: { light: true, coil: 70, kick: 110, fly: 210, land: 140, rise: 250, end: LOW }, trail: 0xffb0a0, ghost: 0x6c1220, bolt: 0xf0283c, near: [0.05, 14],
+    loud: true, back: { light: true, coil: 70, kick: 110, fly: 210, land: 140, rise: 250, end: LOW }, trail: 0xffb0a0, ghost: 0x6c1220, bolt: 0xf0283c, near: [0.05, 14],
   },
 };
 const SLIP = 0.13;   // how far he slides on over the floor after a blow lands, in metres
@@ -182,7 +188,7 @@ const puff = (fx, p, way, n) => fx.puff(p.x, p.z, way, n);
 /* Garrick kicks himself back to where he came from: he sinks over his near
    foot, drives off it until the leg is straight, comes down on the hind one
    and slides to a stop with his weight in the knee, then rises. */
-async function springBack({ fx, cam }, line, A) {
+async function springBack({ fx, cam }, line, A, sw) {
   const f = A.fighter, { feet } = f, S = SWING[A.key], { sink, coil, kick, high, clear, give, rise, arms } = S.back, step = line.up;
   const world = feet.mark(), prints = world.map((p) => line.local(p)), { push } = feet, near = prints[0].x > prints[1].x ? 0 : 1, far = 1 - near;
   const hind = feet.legs[0].own.ball.z < feet.legs[1].own.ball.z ? 0 : 1, fore = 1 - hind;   // as he stands at home
@@ -200,9 +206,11 @@ async function springBack({ fx, cam }, line, A) {
     ...[0, 0.15, 0.3, 0.45].map((t) => [coil + kick + air + t * slid, () => { for (const b of ["ball_l", "ball_r"]) { f.point(b, foot); puff(fx, line.local(foot), 1, 5); } }]),
   ];
   const total = coil + kick + air + Math.max(slid, rise), hip = V(0, 0, 0);
+  const ahead = sw.clip === "Sword_Attack" ? null : track([[0, 0], [coil + kick, 1], [coil + kick + air, 1], [total, 0]]);      // the other swings leave him with a knee turned out, which would flick round all at once
   await tween(total, (all) => {
     const now = all * total;
     let t = now;
+    if (ahead) push.knee = ahead(now);
     while (once.length && t >= once[0][0]) once.shift()[1]();
     const rouse = (w) => { f.now.setEffectiveWeight(w); bent.setEffectiveWeight(1 - w); };   // how far he has come up out of his bow
     line.put(A, skid, fall(now));
@@ -373,9 +381,13 @@ export async function strike(stage, A, D, how) {
   const foe = new Struck(stage, line, D);
   if (near) { await closeUp(stage, line, A); cam.shot("low", line.x, true); } else cam.shot(again ? "low" : "close", line.x);
 
-  foe.wary((sw.go ? sw.go / sw.coil + sw.at - sw.go : sw.at) * 1000);
+  const due = (sw.leap ? sw.leap.crouch + sw.leap.air : sw.go ? sw.go / sw.coil + sw.at - sw.go : sw.at) * 1000;      // until it lands
+  foe.wary(due);
+  if (!hit && SWING[D.key].slips) wait(due - SLIPS * 1000).then(() => slip(stage, line, foe));
   if (sw.arms) wield(a, sw);
-  if (!sw.go) {
+  if (S.loud && !near) a.mood("fierce");
+  if (sw.leap) await leap(stage, line, A, sw, { spot, bow, pitch });
+  else if (!sw.go) {
     /* a two metre leap of its own, so it starts from a step behind him. On the cut, where that cannot be seen */
     const low = line.rise(Math.max(0, spot - 1.8));
     line.put(A, spot, low);
@@ -387,7 +399,7 @@ export async function strike(stage, A, D, how) {
     haunt(fx, a, 200, 4, S.ghost, 0.6);
     await wait(lead * 1000);
   } else {
-    a.play(sw.clip, { fade: 0.08, speed: sw.coil });
+    a.play(sw.clip, { fade: sw.fade ?? 0.14, speed: sw.coil });
     await wait((sw.go / sw.coil) * 1000);
     a.now.timeScale = 1;
     const ms = (sw.at - sw.go) * 1000;
@@ -396,7 +408,6 @@ export async function strike(stage, A, D, how) {
     fx.streak(-0.3, spot + 0.5, S.trail);
     fx.trail(a, S.trail, 0.6);
     haunt(fx, a, ms, 3, S.ghost, 1);
-    if (!hit && SWING[D.key].slips) wait(ms - SLIPS * 1000).then(() => slip(stage, line, foe));
     await tween(ms, (k) => { const e = easeOutQuad(k); line.put(A, spot * e, line.rise(spot * e)); });
   }
 
@@ -405,6 +416,7 @@ export async function strike(stage, A, D, how) {
   const spray = line.way(1, 0.25).addScaledVector(cam.toward, 0.2);
   onImpact();
   a.follow({ loose: sw.loose, straight: !!sw.arms });
+  if (sw.leap) crash(stage, line, A, sw, spot);
   tween(sw.hold * 1000 - 20, (k) => { const x = spot + SLIP * easeOutCubic(k); line.put(A, x, line.rise(x)); });      // his weight is still going forward
   take(stage, line, foe, { hit, crit, dead, at, spray, rot: sw.rot, way: a.way.clone().applyQuaternion(a.root.quaternion) });
   await wait(80);
@@ -420,9 +432,34 @@ export async function strike(stage, A, D, how) {
   A.busy = false; D.busy = false;
 }
 
+/* off the ground with both feet and down on the enemy, weapon first. See LEAP. It ends on the frame of contact */
+async function leap({ fx, cam }, line, A, { clip, at, leap: { crouch, air, from, go, far, high } }, { spot, bow, pitch }) {
+  const a = A.fighter, start = spot - far, low = line.rise(Math.max(0, start)), all = crouch + air, falls = at - go;
+  a.play(clip, { fade: 0.09, from, speed: (go - from) / (all - falls) });
+  wait((all - falls) * 1000).then(() => { a.now.timeScale = 1; fx.trail(a, SWING[A.key].trail, 0.75); haunt(fx, a, falls * 1000, 3, SWING[A.key].ghost, 0.8); pitch(bow, falls * 1000); });
+  wait(crouch * 1000).then(() => { for (const z of [-0.2, 0.2]) fx.puff(start, z, -1, 14); cam.shake(0.5); haunt(fx, a, (air - falls) * 1000, 3, SWING[A.key].ghost, 0.5); });
+  await tween(all * 1000, (k) => {
+    const t = k * all, u = clamp((t - crouch) / air, 0, 1), up = Math.sin(Math.PI * u) ** 0.7, down = Math.sin(Math.PI * Math.min(1, t / crouch)), flex = {};
+    line.put(A, start + far * u, lerp(low, line.up, smoothstep(u, 0.4, 1)) + 4 * high * u * (1 - u));
+    /* his back is an open bow on the way up and shut by the time he is down, one knee is drawn up before him and the other leg is left behind */
+    bend(flex, SPINE, 0.3 * down - 0.42 * Math.sin(Math.PI * Math.min(1, u * 1.25)) + 0.2 * smoothstep(u, 0.7, 1), 0, 0);
+    bend(flex, HEAD, -0.1 * down + 0.25 * up - 0.1 * smoothstep(u, 0.7, 1), 0, 0);
+    add(flex, "thigh_l", -0.95 * up - 0.5 * down, 0, 0); add(flex, "calf_l", 1.25 * up + 0.9 * down, 0, 0);
+    add(flex, "thigh_r", 0.2 * up - 0.5 * down, 0, 0); add(flex, "calf_r", 1.1 * up + 0.9 * down, 0, 0);
+    a.flex = flex;
+  });
+}
+/* and what he comes down with: his knees take it, and the ground shows it */
+function crash({ fx, cam }, line, A, { hold, leap: { sink } }, spot) {
+  const all = hold - 0.02, stand = new Planted(line, A).begin({ end: all, hips: [[0, 0, 0], [0.1, 0.06, -sink], [all, 0.1, -sink * 0.75]], back: [[0, 0.2], [0.1, 0.26], [all, 0]], nod: [[0, -0.1], [all, 0]], feet: [[[0, all, SLIP, 0, 0, 0.3]], [[0, all, SLIP, 0, 0, 0]]] });
+  cam.shake(2);
+  for (const [z, way, n] of [[-0.32, -1, 16], [0.32, -1, 16], [-0.2, 1, 18], [0.2, 1, 18]]) fx.puff(spot + 0.25, z, way, n);
+  tween(all * 1000, (k) => { if (k < 1) stand.step(k * all, true); else A.fighter.flex = null; });
+}
+
 /* what a blow does to whoever it was meant for, from the frame of contact on: the light and the noise of it, struck.js has the
    rest. at: where it lands, spray: which way the sparks go, way: which way the weapon does */
-const SLIPS = 0.15;      // how long before the blow would land someone who slips is on the way out of it, in seconds
+const SLIPS = 0.19;      // how long before the blow would land someone who slips is on the way out of it, in seconds
 const slip = ({ cam }, line, foe) => foe.slip({ lead: SLIPS * 1000, aside: -cam.right(line.x) });      // away from the lens, so that he is seen past whoever comes by
 function take({ fx, cam }, line, foe, { hit, crit, dead, at, spray, rot, way, slash = true }) {
   const { D } = foe, d = D.fighter;
@@ -458,6 +495,19 @@ const QUICK = 30, SOONEST = 0.17, LATEST = 0.36;   // how fast an arrow goes, me
 const ARC = 0.022;                                  // how high it rises on the way, by how far it goes
 const EDGE = 0.24;                                  // how far before the middle of someone's chest it strikes
 
+/* how an archer stands for it: the hind foot goes back, the weight goes down onto it as the string is drawn, and comes forward again with a
+   jerk when it is let go. sw: one of shots(). wide: how far back, sink: how far down, metres. kick: how much of that jerk goes into the back.
+   set: whether the feet are there already */
+function braced({ draw, loose, down }, { wide, sink, kick }, set) {
+  const d = Math.max(draw, 0.3), rest = [[loose - 0.03, -0.075, -sink], [loose + 0.06, -0.01, -sink * 0.72], [loose + 0.32, -0.045, -sink * 0.95], [down - 0.75, -0.045, -sink * 0.9], [down - 0.05, 0, 0]];
+  return {
+    end: down,
+    hips: [...(set ? [[0, -0.045, -sink * 0.9]] : [[0, 0, 0], [d - 0.12, -0.05, -sink * 0.4]]), [d + 0.08, -0.03, -sink * 0.7], ...rest],
+    back: [[0, 0], [d, 0.03], [loose - 0.03, -0.04], [loose + 0.05, -0.04 - kick], [loose + 0.3, 0.02], [down - 0.1, 0]],
+    nod: [[loose, 0], [loose + 0.07, kick * 0.8], [loose + 0.3, -0.02], [down - 0.1, 0]],
+    feet: [[set ? [-1, 0, -wide, 0, 0, 0] : [0.05, d - 0.08, -wide, 0, 0.08, 0.35], [down - 0.62, down - 0.24, 0, 0, 0.06, 0.3]], [set ? [-1, 0, 0.05, 0, 0, 0] : [d - 0.14, d + 0.1, 0.05, 0, 0.03, 0], [down - 0.36, down - 0.08, 0, 0, 0.03, 0.2]]],
+  };
+}
 /* One shot, from the hand to the quiver until her arms are down again. She
    stays where she stands, and so does the one she shoots at. The camera
    watches her draw, goes over with the arrow, and is there when it strikes.
@@ -472,8 +522,11 @@ async function shoot(stage, A, D, { hit, crit, dead, again, more, next, onImpact
   A.busy = D.busy = true;
   const foe = new Struck(stage, line, D);
   const end = more ? sw.loose + 0.55 : sw.down;      // with another to come the bow stays up
-  tween(end * 1000, (k) => {
+  const stand = (a.planted ?? new Planted(line, A)).begin(braced(sw, S.stand, a.planted || near));
+  a.planted = more ? stand : null;
+  const arms = tween(end * 1000, (k) => {
     const t = k * end;
+    stand.step(t, more);
     a.pose = { on: (near || going ? 1 : smoothstep(t, 0, 0.1)) * (more ? 1 : 1 - smoothstep(k, 0.86, 1)), ...raise(sw.at(t), up) };
     a.pitch = -up * 0.6 * a.pose.arrow * a.pose.on;
   });
@@ -523,6 +576,7 @@ async function shoot(stage, A, D, { hit, crit, dead, again, more, next, onImpact
     const left = (end - sw.loose - fly) * 1000 - (crit ? 420 : 330) - (dead ? 260 : 0);
     cam.home(Math.max(500, left));
     await wait(Math.max(dead ? 0 : 430, left));
+    await arms;
     a.pose = { on: 0 }; a.pitch = 0;
   }
   if (next != null && cam.live) playCritCharge(0.15 + next + RISE);
@@ -549,6 +603,14 @@ function glance(line, one, at, toward) {
 const FLY = 15, LEAST = 0.2, MOST = 0.62;      // how fast it goes once it is thrown, metres a second, and the least and the most time it is given, seconds
 const palm = (f, out) => { f.point("hand_r", out); return out.lerp(f.point("middle_01_r", on2), 1.25); };
 
+/* her weight goes back with the arm, and all of it comes forward behind the throw: a step, the hips after it, and the heel of the hind foot off the
+   ground. Then she takes the step back. end: when she stands as before, in seconds */
+const hurled = ({ take, loose }, end) => ({
+  end,
+  hips: [[0, 0, 0], [take - 0.05, -0.03, -0.015], [loose - 0.16, -0.13, -0.075], [loose + 0.03, 0.15, -0.05], [loose + 0.2, 0.23, -0.115], [Math.min(loose + 0.5, end - 0.45), 0.2, -0.095], [end - 0.05, 0, 0]],
+  back: [[0, 0], [loose - 0.16, -0.1], [loose + 0.08, 0.13], [loose + 0.35, 0.09], [end - 0.1, 0]],
+  feet: [[[loose - 0.1, end - 0.25, 0, 0, 0, 0.55]], [[loose - 0.17, loose + 0.05, 0.31, 0, 0.12, -0.25], [end - 0.5, end - 0.16, 0, 0, 0.07, 0.25]]],
+});
 /* One spell of fire. She reaches up to the coal in the crook of her branch,
    takes the flame out of it, winds up and throws it, and it bursts where it
    lands, or goes by and burns out. From two tiles off or from one, it is the
@@ -564,11 +626,12 @@ async function cast(stage, A, D, { hit, crit, dead, again, more, next, onImpact 
   const foe = new Struck(stage, line, D);
   let gone = false, spark = 0;
   if (!near) a.play("Spell_Simple_Enter", { fade: 0.25, speed: 0.53 / sw.take });
-  const end = more ? sw.loose + 0.5 : sw.down;
+  const end = more ? sw.loose + 0.8 : sw.down, stand = new Planted(line, A).begin(hurled(sw, end));
   const arms = tween(end * 1000, (k) => {
     const t = k * end, pose = sw.at(t);
+    stand.step(t);
     if (pose.touch > 0.001) { const { upper, fore } = touch(a, a.blade.localToWorld(coal.copy(a.fire))); pose.r.upper = pose.r.upper.map((x, i) => lerp(x, upper[i], pose.touch)); pose.r.fore = pose.r.fore.map((x, i) => lerp(x, fore[i], pose.touch)); }
-    a.pose = { on: (near ? 1 : smoothstep(t, 0, 0.16)) * (more ? 1 : 1 - smoothstep(t, end - 0.4, end)), ...pose };
+    a.pose = { on: (near ? 1 : smoothstep(t, 0, 0.16)) * (1 - smoothstep(t, end - 0.4, end)), ...pose };
     a.pitch = pose.lean - up * 0.5 * smoothstep(t, sw.take, sw.loose) * a.pose.on;
     /* the flame: it wakes on the coal, goes over into her hand and grows there until she lets go of it */
     a.blade.localToWorld(coal.copy(a.fire));
@@ -638,6 +701,7 @@ async function cast(stage, A, D, { hit, crit, dead, again, more, next, onImpact 
     const left = (end - sw.loose - fly) * 1000 - stay - (dead ? 260 : 0);
     cam.home(Math.max(500, left));
     await wait(Math.max(dead ? 0 : 430, left));
+    await arms;
     a.pose = { on: 0 }; a.pitch = 0;
   }
   if (!dead) await foe.over;
@@ -651,6 +715,13 @@ async function cast(stage, A, D, { hit, crit, dead, again, more, next, onImpact 
    and its light goes across and comes down on whoever is hurt. onImpact runs
    when it is there */
 const BALM = 0x7fe8b4, STONE = 0x8fd4ff;
+/* up on her toes under the staff, and a step toward whoever is hurt as the light goes over */
+const reaching = ({ send, down }) => ({
+  end: down,
+  hips: [[0, 0, 0], [0.36, -0.03, -0.045], [send - 0.2, 0.01, 0.035], [send + 0.06, 0.13, -0.05], [send + 0.65, 0.16, -0.06], [down - 0.7, 0.14, -0.05], [down - 0.05, 0, 0]],
+  back: [[0, 0], [0.36, 0.05], [send - 0.2, -0.07], [send + 0.1, 0.07], [down - 0.7, 0.06], [down - 0.05, 0]],
+  feet: [[[0.36, send, 0, 0, 0, 0.4], [send, down - 0.5, 0, 0, 0, 0.4]], [[0.36, send - 0.18, 0, 0, 0, 0.35], [send - 0.18, send + 0.06, 0.23, 0, 0.07, 0.1], [down - 0.62, down - 0.24, 0, 0, 0.05, 0.25]]],
+});
 export async function mend(stage, A, D, { onImpact }) {
   const { fx, cam } = stage, { spells } = fx, line = new Line(A, D), sw = SWING[A.key].mend, a = A.fighter, d = D.fighter, stone = V(0, 0, 0), p = V(0, 0, 0), up = V(0, 0, 0);
   line.tipped(fx.frame);
@@ -658,7 +729,9 @@ export async function mend(stage, A, D, { onImpact }) {
   let spark = 0;
   a.play("Spell_Simple_Enter", { fade: 0.3, speed: 0.7 });
   cam.shot("mend", line.x, false, 760);
+  const stand = new Planted(line, A).begin(reaching(sw));
   const arms = tween(sw.down * 1000, (k) => {
+    stand.step(k * sw.down);
     const t = k * sw.down, pose = sw.at(t), lit = smoothstep(t, 0.25, sw.send) * (1 - smoothstep(t, sw.there + 0.5, sw.down - 0.2));
     a.pose = { on: smoothstep(t, 0, 0.2) * (1 - smoothstep(t, sw.down - 0.45, sw.down)), ...pose }; a.pitch = pose.lean;
     a.blade.localToWorld(stone.copy(a.stone));

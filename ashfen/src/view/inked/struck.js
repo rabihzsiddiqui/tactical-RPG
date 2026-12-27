@@ -18,6 +18,7 @@
 import * as THREE from "three";
 import { track } from "../../remake/track.js";
 import { tween } from "../anim.js";
+import { Rooted, add, bend, course, HEAD, SPINE } from "./rooted.js";
 
 const { lerp, smoothstep, clamp } = THREE.MathUtils;
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -28,10 +29,11 @@ const V = (x, y, z) => new THREE.Vector3(x, y, z);
    the blow goes into bending his back, turning him round and throwing his head. fold: how far he doubles up over it afterwards.
    arms: how far they are flung, the one with the weapon and the other.
    wary: how much he shows that he sees it coming. duck: how far he leans out of the way of what he slips.
+   calm: he does not show it either, once he can see again.
    after: something of his own once he has his feet under him again: [bone, which of its three ways, how far, how often, from, to], the times as parts of ms */
 const WAYS = {
   // hardly troubled: he turns with it, and has his eyes on the other again at once
-  kaelen: { feet: "step", give: 0.36, sink: 0.12, ms: 920, back: 0.8, turn: 1.25, head: 0.8, fold: 0.75, arms: [0.45, 0.9], wary: 0.55, duck: 1 },
+  kaelen: { feet: "step", give: 0.36, sink: 0.12, ms: 920, back: 0.8, turn: 1.25, head: 0.8, fold: 0.75, arms: [0.45, 0.9], wary: 0.55, duck: 1, calm: true },
   // it stops against him. Only his shoulders give, and then he rolls his neck
   garrick: { feet: "slide", give: 0.15, sink: 0.13, ms: 1000, back: 0.55, turn: 0.7, head: 0.75, fold: 0.7, arms: [0.3, 0.6], wary: 0.7, duck: 0.7, after: ["neck_01", 2, 0.2, 1, 0.5, 1] },
   bram: { feet: "slide", give: 0.27, sink: 0.16, ms: 960, back: 0.65, turn: 0.75, head: 0.85, fold: 0.9, arms: [0.35, 0.3], wary: 1, duck: 0.7 },
@@ -54,50 +56,13 @@ const REELS = 0.042;           // how far he has gone with the blow when the pic
 const SEES = 250;              // how long before it lands he sees it coming, at the most
 export const STOPS = REELS * 1000;
 
-const SPINE = [["spine_01", 0.3], ["spine_02", 0.3], ["spine_03", 0.4]], HEAD = [["neck_01", 0.55], ["Head", 0.45]];
-const add = (flex, bone, x, y, z) => { const v = (flex[bone] ??= [0, 0, 0]); v[0] += x; v[1] += y; v[2] += z; };
-
-/* where a foot goes: from where it stands through some moves, each [from, until, how far back, how far to his left, how high, how far up on its toes].
-   One that is not lifted slides, and slows down as it does */
-const course = (moves) => (t, out) => {
-  out.x = out.z = out.y = out.tip = 0;
-  for (const [t0, t1, x, z, high, tip] of moves) {
-    if (t <= t0) break;
-    const k = Math.min(1, (t - t0) / (t1 - t0)), e = high ? k * k * (3 - 2 * k) : 1 - (1 - k) * (1 - k);
-    out.x = lerp(out.x, x, e); out.z = lerp(out.z, z, e);
-    const up = Math.sin(Math.PI * k);
-    out.y = high * up; out.tip = tip * up;
-  }
-  return out;
-};
-
-export class Struck {
+export class Struck extends Rooted {
   constructor({ fx, cam }, line, D) {
-    Object.assign(this, { fx, cam, line, D, f: D.fighter, own: WAYS[D.key] });
+    super(line, D);
+    Object.assign(this, { fx, cam, D, own: WAYS[D.key] });
     this.now = { x: 0, y: 0, z: 0, lean: 0, flex: {} };
     this.turn = 0;                       // each thing he does takes over from the one before it
     this.over = Promise.resolve();
-  }
-
-  /* his hips and his feet are his own from here on, and not the clip's */
-  hold() {
-    const { f, line } = this;
-    if (f.feet.push) return;
-    this.world = f.feet.mark(); this.prints = this.world.map((p) => line.local(p));
-    f.feet.push.like = [0, 0];
-    this.hips = line.local(f.feet.push.hip);
-    this.hind = this.prints[0].x > this.prints[1].x ? 0 : 1;
-  }
-  /* and are given back */
-  release() { this.f.feet.push = null; this.f.flex = null; this.now = { x: 0, y: 0, z: 0, lean: 0, flex: {} }; }
-
-  /* puts him where he is by now. feet: where each of them is from its print, left then right */
-  place({ x, y, z, lean, flex }, feet, on = 1) {
-    const { f, line, world, prints, hips } = this, { push } = f.feet;
-    push.hip.copy(line.world(hips.x + x, hips.y + y, hips.z + z));
-    push.lean = lean; push.on = on;
-    if (feet) feet.forEach((at, i) => { const p = prints[i]; world[i].copy(line.world(p.x + at.x, p.y + at.y, p.z + at.z)); push.tip[i] = at.tip; });
-    f.flex = flex;
   }
 
   /* he has seen it: his weight goes onto the hind leg, his knees give and his hands come up. ms: how long it is until it is there */
@@ -109,8 +74,8 @@ export class Struck {
       if (t < 0) return;
       this.hold();
       const e = smoothstep(t, 0, long * 0.85), flex = {};
-      for (const [b, share] of SPINE) add(flex, b, 0.16 * w * e * share, 0, 0);
-      for (const [b, share] of HEAD) add(flex, b, -0.1 * w * e * share, 0, 0);
+      bend(flex, SPINE, 0.16 * w * e, 0, 0);
+      bend(flex, HEAD, -0.1 * w * e, 0, 0);
       add(flex, "upperarm_l", -0.22 * w * e, 0, 0.1 * w * e); add(flex, "upperarm_r", -0.16 * w * e, 0, -0.08 * w * e); add(flex, "lowerarm_l", -0.2 * w * e, 0, 0);
       this.now = { x: 0.07 * w * e, y: -0.065 * w * e, z: 0, lean: 0.05 * w * e, flex };
       this.place(this.now, null);
@@ -151,9 +116,9 @@ export class Struck {
     return (this.over = tween(T, (k) => {
       if (mine !== this.turn) return;
       const t = k * T, flex = {}, b = back(t), r = round(t), n = nod(t), q = spun(t), a = fling(t), l = lash(t), w = keep(t);
-      if (!opened && t > low * T) { opened = true; f.mood("fierce"); }      // his eyes were shut, and now he is angry
-      for (const [bone, share] of SPINE) add(flex, bone, B[0] * b * share, B[1] * r * share, B[2] * r * share);
-      for (const [bone, share] of HEAD) add(flex, bone, H[0] * n * share, H[1] * q * share, H[2] * q * share);
+      if (!opened && t > low * T) { opened = true; f.mood(own.calm ? "calm" : "fierce"); }      // his eyes were shut, and now he is angry
+      bend(flex, SPINE, B[0] * b, B[1] * r, B[2] * r);
+      bend(flex, HEAD, H[0] * n, H[1] * q, H[2] * q);
       const [armed, bare] = own.arms, [L, R] = f.weapon.parent === f.bones.hand_l ? [armed, bare] : [bare, armed];
       for (const [o, much1, out] of [["l", L * much, 1], ["r", R * much, -1]]) {
         add(flex, `clavicle_${o}`, 0, 0, 0.1 * out * a * much1);
@@ -182,8 +147,8 @@ export class Struck {
     return (this.over = tween(T, (k) => {
       if (mine !== this.turn) return;
       const t = k * T, flex = {}, a = jar(t), w = keep(t);
-      for (const [bone, share] of SPINE) add(flex, bone, -0.26 * a * share, 0.3 * jx * a * share, 0);
-      for (const [bone, share] of HEAD) add(flex, bone, 0.24 * a * share, -0.2 * jx * a * share, 0);
+      bend(flex, SPINE, -0.26 * a, 0.3 * jx * a, 0);
+      bend(flex, HEAD, 0.24 * a, -0.2 * jx * a, 0);
       if (w > 0) for (const bone in from.flex) if (!/arm|hand/.test(bone)) add(flex, bone, ...from.flex[bone].map((v) => v * w));
       Object.assign(now, { x: x(t), y: y(t), z: 0, lean: lean(t), flex });
       this.place(now, feet.map((go, i) => go(t, at[i])), 1 - smoothstep(k, 0.78, 1));
@@ -206,8 +171,8 @@ export class Struck {
     return (this.over = tween(T, (k) => {
       if (mine !== this.turn) return;
       const t = k * T, flex = {}, a = away(t) * w, l = later(t) * w, q = keep(t);
-      for (const [bone, share] of SPINE) add(flex, bone, -0.5 * a * share, 0.35 * aside * a * share, -0.3 * aside * a * share);
-      for (const [bone, share] of HEAD) add(flex, bone, 0.2 * a * share, -0.3 * aside * a * share, 0.1 * aside * l * share);
+      bend(flex, SPINE, -0.5 * a, 0.35 * aside * a, -0.3 * aside * a);
+      bend(flex, HEAD, 0.2 * a, -0.3 * aside * a, 0.1 * aside * l);
       for (const [o, out] of [["l", 1], ["r", -1]]) { add(flex, `upperarm_${o}`, -0.4 * l, 0, 0.42 * out * Math.max(-0.1, l)); add(flex, `lowerarm_${o}`, -0.25 * l, 0, 0); }
       if (q > 0) for (const bone in from.flex) add(flex, bone, ...from.flex[bone].map((v) => v * q));
       Object.assign(now, { x: x(t), y: y(t), z: z(t), lean: lean(t), flex });
@@ -230,9 +195,9 @@ export class Struck {
     let gone = false, down = false;
     return (this.over = tween(T, (k) => {
       const t = k * T, flex = {}, b = back(t), n = nod(t), a = fling(t), w = keep(t);
-      if (!gone && t > 170) { gone = true; f.play("Death01", { fade: 0.26, from: 0.3, speed: 1.05 }); }
-      for (const [bone, share] of SPINE) add(flex, bone, (-0.5 - 0.2 * up) * b * share, 0.7 * jx * b * share, -0.3 * jx * b * share);
-      for (const [bone, share] of HEAD) add(flex, bone, 0.6 * n * share, 0.6 * jx * b * share, 0);
+      if (!gone && t > 170) { gone = true; f.play("Death01", { fade: 0.26, from: 0.42, speed: 1.15 }); }
+      bend(flex, SPINE, (-0.5 - 0.2 * up) * b, 0.7 * jx * b, -0.3 * jx * b);
+      bend(flex, HEAD, 0.6 * n, 0.6 * jx * b, 0);
       for (const [o, out] of [["l", 1], ["r", -1]]) { add(flex, `upperarm_${o}`, -0.75 * a, 0, 0.5 * out * a); add(flex, `lowerarm_${o}`, -0.45 * a, 0, 0); }
       if (w > 0) for (const bone in from.flex) add(flex, bone, ...from.flex[bone].map((v) => v * w));
       if (t < 460) { Object.assign(now, { x: x(t), y: y(t), z: 0, lean: lean(t), flex }); this.place(now, feet.map((go, i) => go(t, at[i])), 1 - smoothstep(t, 230, 450)); }
@@ -254,8 +219,8 @@ export class Struck {
     return (this.over = tween(T, (k) => {
       const t = k * T, flex = {}, b = back(t), n = nod(t), a = fling(t), w = keep(t), u = clamp((t - 30) / air, 0, 1);
       if (!gone && t > 45) { gone = true; f.play("Death01", { fade: 0.16, from: 0.62, speed: 1.0 }); }
-      for (const [bone, share] of SPINE) add(flex, bone, -0.6 * b * share, 0.9 * jx * b * share, 0);
-      for (const [bone, share] of HEAD) add(flex, bone, 0.6 * n * share, 0.5 * jx * b * share, 0);
+      bend(flex, SPINE, -0.6 * b, 0.9 * jx * b, 0);
+      bend(flex, HEAD, 0.6 * n, 0.5 * jx * b, 0);
       for (const [o, out] of [["l", 1], ["r", -1]]) { add(flex, `upperarm_${o}`, -0.95 * a, 0, 0.6 * out * a); add(flex, `lowerarm_${o}`, -0.4 * a, 0, 0); }
       if (w > 0) for (const bone in from.flex) add(flex, bone, ...from.flex[bone].map((v) => v * w));
       f.flex = k < 1 ? flex : null;

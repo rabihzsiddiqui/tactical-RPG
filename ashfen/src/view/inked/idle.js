@@ -271,7 +271,7 @@ const GAIT = {
   // every step comes down like a gate
   garrick: {
     hips: (s) => [-0.035 * on(s), 0, -0.02 - 0.03 * drop(s)],
-    add: (s) => ({ pelvis: [0, 0, 0.05 * on(s)], spine_01: [0.07 + 0.03 * drop(s, 0.05), -0.05 * on(s, 0.05), -0.02 * on(s)], spine_03: [0.03 - 0.03 * drop(s, 0.1), -0.09 * on(s, 0.1), -0.07 * on(s, 0.06)], upperarm_l: [0.1 * on(s, 0.1), 0, 0.08], neck_01: [-0.06, 0.1 * on(s, 0.1), 0.06 * on(s, 0.1)] }),
+    add: (s) => ({ pelvis: [0, 0, 0.05 * on(s)], spine_01: [0.12 + 0.04 * drop(s, 0.05), -0.05 * on(s, 0.05), -0.02 * on(s)], spine_03: [0.06 - 0.04 * drop(s, 0.1), -0.12 * on(s, 0.1), -0.09 * on(s, 0.06)], upperarm_l: [0.1 * on(s, 0.1), 0, 0.08], neck_01: [-0.13, 0.12 * on(s, 0.1), 0.08 * on(s, 0.1)] }),
   },
   // upright, in step, and the shield does not move
   bram: {
@@ -321,7 +321,7 @@ const GAIT = {
   // stooped, and quick, and looking behind him
   brigand2: {
     hips: (s) => [-0.018 * on(s), 0.01, -0.075 + 0.022 * drop(s, 0.12)],
-    add: (s) => ({ pelvis: [0.06, 0.04 * on(s, 0.2), 0], spine_01: [0.16, -0.04 * on(s, 0.2), 0], spine_02: [0.08, 0, 0], spine_03: [0.08 + 0.03 * drop(s, 0.1), -0.08 * on(s, 0.2), -0.03 * on(s)], upperarm_l: [-0.12 + 0.14 * on(s, 0.25), 0, 0.05], upperarm_r: [-0.06, 0, 0], neck_01: [-0.24, 0.12 * on(s, 0.3), 0.06 * on(s, 0.1)] }),
+    add: (s) => ({ pelvis: [0.06, 0.04 * on(s, 0.2), 0], spine_01: [0.25, -0.05 * on(s, 0.2), 0], spine_02: [0.12, 0, 0], spine_03: [0.14 + 0.03 * drop(s, 0.1), -0.08 * on(s, 0.2), -0.03 * on(s)], upperarm_l: [-0.12 + 0.14 * on(s, 0.25), 0, 0.05], upperarm_r: [-0.06, 0, 0], neck_01: [-0.36, 0.16 * on(s, 0.3), 0.06 * on(s, 0.1)] }),
   },
 };
 

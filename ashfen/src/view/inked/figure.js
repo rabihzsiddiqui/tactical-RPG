@@ -105,7 +105,7 @@ export class Figure {
   reset() {
     const { fighter: f } = this;
     mend(f); this.group.visible = true;
-    f.feet.push = null; f.flex = null; f.pose = { on: 0 }; f.pitch = 0; f.flash(0, 0, 0); f.archery?.gather();
+    f.feet.push = null; f.flex = f.planted = null; f.pose = { on: 0 }; f.pitch = 0; f.flash(0, 0, 0); f.archery?.gather();
     f.mixer.stopAllAction(); f.now = null; f.restless = "Stance";
     this.gait = "idle"; this.busy = this.fallen = this.picked = false; this.led = this.rest = 0; this.shift.set(0, 0, 0);
     this.ready.reset();
