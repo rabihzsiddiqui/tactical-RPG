@@ -29,14 +29,15 @@ export const COLLARED = [GOLD, 0xffffff].map((c) => new THREE.Color(c).getHexStr
 /* a small face, wide at the brow and coming down to next to nothing at the chin, and most of
    it eyes: tall ones, slanted, the colour of embers, under long thin brows */
 const { calm: grave, lowered: closed, fierce: calling } = eyes({
-  inner: [17.5, 92], outer: [66, 99.4], top: 13.4, low: 5.8, peak: 0.5, sag: 0.56, square: 0.7, ink: [0.7, 3, 3.7], wing: [9, 3.8], fold: 4.6, iris: 13, tall: 1.4, up: 0.6, veil: 3.8, under: 1.1,
-  brow: [[14, 116, 0.2], [18, 117.6, 1.2], [32, 122.4, 1.6], [48, 125, 1.3], [61, 124, 0.8], [73, 119.4, 0.2]],
+  inner: [16, 93.6], outer: [68.5, 99.6], top: 10, low: 4.6, peak: 0.46, sag: 0.6, square: 0.62, ink: [1, 3.6, 4.6], wing: [10, 3.4], fold: 3.8, iris: 12.4, tall: 1.3, up: 0.9, veil: 4.4, under: 0.9,
+  brow: [[13, 113.6, 0.2], [18, 115.4, 1.1], [32, 118.4, 1.5], [48, 119.8, 1.2], [62, 118.2, 0.7], [76, 113.6, 0.2]],
   /* she has the fire in her hand and lets go of it: brows down, eyes wide on the mark */
-  fierce: { top: 11, low: 5.2, iris: 11.8 },
+  fierce: { top: 9, low: 4.6, iris: 11.4 },
 });
 const shape = {
-  ...WOMAN, hues: ["#2b1206", "#8a4510", "#e8aa48"], white: "#d8c6b0", size: [0.97, 0.92, 1.04, 0.97], skull: [130, -2, 74, 70, 90], back: [100, -36, 56, 56, 50],
-  wide: breadth({ chin: 0.72, jaw: 0.86, cheek: 0.99, temple: 1.02 }, WOMAN.wide), fore: profile({ chin: -1, top: 2 }, WOMAN.fore), nose: ridge({ tip: -1.6, hump: -1 }, WOMAN.nose), drop: -2.6, wings: 9.2, rouge: 0.5,
+  ...WOMAN, hues: ["#2b1206", "#8a4510", "#e8aa48"], white: "#d8c6b0", size: [0.97, 0.86, 1.2, 1], skull: [130, -2, 78, 71, 92], back: [100, -36, 58, 58, 52],
+  wide: breadth({ chin: 0.74, jaw: 0.8, cheek: 0.985, temple: 1.03 }, WOMAN.wide), fore: profile({ chin: -1, top: 2 }, WOMAN.fore), nose: ridge({ tip: -4, hump: -2 }, WOMAN.nose), drop: -2.6, wings: 8.6, rouge: 0.2,
+  mouth: 13, raise: 4.4, parting: through([[0, 32.8], [4, 33.1], [9, 32.7], [16, 33.2]]), lips: [[[0, 36, 97], [10, 33.6, 87.5], 3, 0.6], [[0, 29.6, 96.2], [9, 30.8, 87.5], 3.5, 0.6]],
   socket: [36, 98.5, 101, 22, 12, 11],
 };
 const moods = {
@@ -44,18 +45,18 @@ const moods = {
   lowered: { ...MOODS.lowered, ...shape, ...closed },
   fierce: {
     ...MOODS.fierce, ...shape, ...calling, jaw: 3, ridge: WOMAN.ridge,
-    lips: [[[0, 33.4, 97.4], [15, 28, 84], 3.1, 0.7], [[0, 20.4, 95], [14.5, 24, 83], 3.5, 0.7]],
-    gape: [through([[0, 30.4], [6, 31], [12, 29.6], [17, 26.8], [22, 25.4]]), through([[0, 23.4], [7, 23], [12, 24], [17, 25.6], [22, 25.3]])],
+    lips: [[[0, 37.4, 97.4], [12.5, 32.6, 85.5], 3, 0.7], [[0, 23.4, 95], [12, 27.4, 84.5], 3.3, 0.7]], corner: 14,
+    gape: [through([[0, 34.8], [5, 35], [10, 33.2], [14, 30]]), through([[0, 25.8], [5, 25.6], [10, 27], [14, 29.4]])],
   },
 };
 
 /* an ear as her people have them: it leaves the head where anyone's does and
    runs up and back to a point, open to the front. at: the head bone; s: 1 for the left */
 function ear(at, s) {
-  const go = V(0.8, 0.4, -0.5).normalize(), out = V(0.4, -0.1, 0.92), long = 134; out.addScaledVector(go, -out.dot(go)).normalize();
+  const go = V(0.68, 0.48, -0.6).normalize(), out = V(0.5, -0.1, 0.86), long = 150; out.addScaledVector(go, -out.dot(go)).normalize();
   const up = go.clone().cross(out).normalize(); if (up.y < 0) up.negate();
   const g = sheet((u, v) => {
-    const k = (s > 0 ? 1 - u : u) * 2 - 1, t = mix(-0.1, 1, v), half = 20 * pow(max(0, t + 0.12), 0.32) * pow(max(0, 1 - t), 0.72) + 0.3;
+    const k = (s > 0 ? 1 - u : u) * 2 - 1, t = mix(-0.1, 1, v), half = 22 * pow(max(0, t + 0.12), 0.32) * pow(max(0, 1 - t), 0.72) + 0.3;
     const p = V(73, 78, -15).addScaledVector(go, long * t).addScaledVector(up, k * half * (k < 0 ? 1.15 : 0.95) + 9 * t * t);
     p.addScaledVector(out, 7.5 * pow(abs(k), 2.2) * (1 - 0.75 * t) - 2 + 2.4 * bump(k + 0.1, 0.22) * bump(t - 0.3, 0.3));      // a dish with a rim, and a ridge down the middle of it
     return V(p.x * s, p.y, p.z).divideScalar(1000).add(at);
@@ -64,19 +65,25 @@ function ear(at, s) {
   return g;
 }
 
-/* straight, and parted in the middle. Each lock leaves the parting the way it
-   is combed, lies close over the skull as far as the ear and falls from there, to
-   the shoulder. What goes on to her waist is a Mane, under these. The front ones
-   go across the corner of her forehead first. Kaelen's grows the same way, but his
-   is thrown about, and this is not */
-const N = 18, PART = 0.03;
+/* straight, and full: it stands well off her skull, in one high round dome. Each
+   lock leaves the parting the way it is combed, goes over the dome as far as the ear
+   and falls from there, to the shoulder. What goes on to her waist is a Mane, under
+   these. Her fringe comes from one point high over her brow and is swept
+   to both sides of it, in locks that run out to points just over her eyes.
+   Kaelen's grows the same way, but his is thrown about, and this is not */
+const N = 18, PART = 0.03, PEAK = V(0.01, 1.803, 0.04);
+/* where each lock of the fringe ends: how far out from the middle and how high, and how many hairs of it there are */
+const FRINGE = [
+  [1, [[0.022, 1.711, 5], [0.04, 1.718, 6], [0.055, 1.712, 7], [0.068, 1.699, 7], [0.079, 1.676, 7], [0.086, 1.65, 6]]],
+  [-1, [[0.01, 1.706, 5], [0.034, 1.721, 4], [0.05, 1.714, 7], [0.063, 1.702, 7], [0.075, 1.681, 7], [0.085, 1.655, 7]]],
+];
 function locks() {
   const rnd = seeded(31), out = [], any = (p, q) => p + rnd() * (q - p), v = V(0, 0, 0);
   const deep = (p, fat) => v.copy(p).sub(SKULL.c).divide(SKULL.r.clone().addScalar(fat)).length();
   const add = (path, o) => out.push({ path: new THREE.CatmullRomCurve3(path).getSpacedPoints(N), over: false, brow: null, dip: 0, hold: 0.42, cheek: 0, hang: 1, lee: 0.45, ear: false, twist: any(-0.2, 0.2), tint: rnd() * 3, wide: 0.011, ...o });
-  /* s: which side. from: how far from the parting it sets out. back: how far from straight up, toward the brow if less than zero */
-  const lock = (s, from, back, { fat, end, curl = 0.01, sweep = 0, ...o }) => {
-    const th = PART * (1 - ease(-0.4, 0.5, back)) + s * from, root = V(sin(th), cos(th) * cos(back), -cos(th) * sin(back)).multiply(SKULL.r.clone().addScalar(0.009)).add(SKULL.c);
+  /* s: which side. full: how far off the skull it sets out, fat: and how far off it goes. from: how far from the parting. back: how far from straight up, toward the brow if less than zero */
+  const lock = (s, from, back, { fat, end, curl = 0.01, sweep = 0, full = 0.009, ...o }) => {
+    const th = PART * (1 - ease(-0.4, 0.5, back)) + s * from, root = V(sin(th), cos(th) * cos(back), -cos(th) * sin(back)).multiply(SKULL.r.clone().addScalar(full)).add(SKULL.c);
     const path = [root], go = V(s * 1.0, -0.12, -0.25 * ease(-0.9, 0.2, back) + sweep).normalize();
     for (let i = 0; i < 90 && path.at(-1).y > end; i++) {
       const p = path.at(-1), low = ease(1.76, 1.69, p.y), q = p.clone();
@@ -98,20 +105,34 @@ function locks() {
     // rows from the ear up to the parting, each over the last
     for (const [row, from, n] of [[0, 1.0, 20], [1, 0.72, 22], [2, 0.42, 22], [3, 0.12, 22]]) for (let i = 0; i < n; i++) {
       const t = (i + any(0, 0.7)) / n, back = mix([-0.35, -0.62, -0.85, -0.95][row], 1.75, t), front = ease(-0.3, -0.85, back);
-      lock(s, from + any(-0.08, 0.08), back, { fat: 0.0115 + row * 0.0022 + any(0, 0.002), end: mix(1.6, 1.578, ease(0, 1, t)) + any(-0.03, 0.05) * mix(1, 0.4, ease(0.4, 0.8, t)) + front * 0.012, curl: any(-0.004, 0.012), wide: any(0.008, 0.0135), sweep: front * -0.12 });
+      const fat = 0.019 + row * 0.0026 + any(0, 0.0025);
+      lock(s, from + any(-0.08, 0.08), back, { fat, full: mix(0.009, fat * 0.94, [0, 0, 0.6, 1][row]), end: mix(1.6, 1.578, ease(0, 1, t)) + any(-0.03, 0.05) * mix(1, 0.4, ease(0.4, 0.8, t)) + front * 0.012, curl: any(-0.004, 0.012), wide: any(0.008, 0.0135), sweep: front * -0.12 });
     }
     // the front, from the hairline over the corner of his brow and down beside the eye
-    for (let i = 0; i < 13; i++) {
-      const u = i / 12;
-      lock(s, mix(0.02, 0.62, u) + any(-0.02, 0.02), mix(-1.02, -0.86, u) + any(-0.03, 0.03), { fat: mix(0.018, 0.014, u) + any(0, 0.003), end: any(1.575, 1.64), curl: any(0.0, 0.012), wide: any(0.006, 0.0105), sweep: any(0.02, 0.1), hold: 0.36, lee: 0.3, cheek: s, hang: 3 });
+    for (const [c, end] of [1.6, 1.574, 1.61, 1.585].entries()) for (let i = 0; i < 5; i++) {
+      const u = (c + i / 5) / 4;
+      lock(s, mix(0.12, 0.66, u) + any(-0.02, 0.02), mix(-1.0, -0.86, u) + any(-0.03, 0.03), { fat: mix(0.012, 0.016, u) + any(0, 0.002), end: end + any(0, 0.012), curl: mix(0.018, 0.006, c / 3) + any(0, 0.003), wide: any(0.004, 0.008), sweep: any(0.02, 0.1), hold: 0.36, lee: 0.3, cheek: s, hang: 3 });
     }
     // fine ones that break up the edge of it
-    for (let i = 0; i < 22; i++) { const back = any(-0.9, 1.6); lock(s, any(0.2, 1.0), back, { fat: any(0.016, 0.02), end: any(1.56, 1.63), curl: any(-0.016, 0.006), wide: any(0.002, 0.0045), lee: 0.6 }); }
+    for (let i = 0; i < 22; i++) { const back = any(-0.9, 1.6); lock(s, any(0.2, 1.0), back, { fat: any(0.025, 0.029), end: any(1.56, 1.63), curl: any(-0.01, 0.01), wide: any(0.002, 0.0045), lee: 0.5 }); }
     // and what grows before the ear, on the skin itself
     for (let i = 0; i < 16; i++) { const z = mix(-0.012, 0.03, (i + any(0, 1)) / 16), x = s * 0.083, end = any(1.6, 1.64); add([V(x * 0.97, 1.755, z), V(x * 1.02, 1.715, z + 0.002), V(x, mix(1.715, end, 0.5), z), V(x * 0.95, end, z - 0.003)], { hold: 0.4, wide: any(0.005, 0.008), cheek: s, hang: 3, lee: 0.25 }); }
   }
+  // along the top, from over her brow to the back of her head, so that the parting is only a line in it
+  for (let i = 0; i < 16; i++) {
+    const x = mix(-0.02, 0.02, (i + any(0, 1)) / 16), from = any(-0.75, -0.5), to = any(1.5, 1.9), fat = any(0.0245, 0.0275);
+    add(Array.from({ length: 12 }, (_, k) => { const b = mix(from, to, k / 11); return V(x / 0.081 * mix(0.7, 1.6, k / 11), cos(b), -sin(b)).normalize().multiply(SKULL.r.clone().addScalar(fat - 0.004 * pow(k / 11 * 2 - 1, 2))).add(SKULL.c); }), { hold: 1, lee: 0, wide: any(0.006, 0.011) });
+  }
+  /* the fringe: up off the peak, over, and down across her forehead */
+  const r = SKULL.r.clone().addScalar(0.012), dir = (p) => p.clone().sub(SKULL.c).divide(r).normalize();
+  for (const [s, ends] of FRINGE) for (const [j, [x, y, n]] of ends.entries()) for (let i = 0; i < n; i++) {
+    const t = n > 1 ? i / (n - 1) * 2 - 1 : 0, u = j / (ends.length - 1), a = dir(PEAK.clone().add(V(s * mix(0.002, 0.016, u) + t * 0.007, 0, mix(0.004, -0.02, u) + any(-0.004, 0.004))));
+    const b = dir(V(s * x, y, SKULL.c.z + r.z * sqrt(max(0, 1 - pow(x / r.x, 2) - pow((y - SKULL.c.y) / r.y, 2)))).add(V(any(-0.0015, 0.0015), any(-0.004, 0.004), 0)));
+    const bow = mix(0.05, 0.3, u) + t * s * 0.07, rise = any(0.008, 0.013);
+    add(Array.from({ length: 10 }, (_, k) => { const q = k / 9, d = a.clone().lerp(b, q); d.x += s * bow * sin(PI * pow(q, 0.8)); d.normalize(); return d.multiply(r.clone().addScalar(rise * pow(sin(PI * min(1, pow(q, 0.55))), 1.1) + 0.002 * (1 - abs(t)))).add(SKULL.c); }), { hold: 0.5, lee: 0.15, hang: 3, wide: any(0.0045, 0.0075), cheek: u > 0.7 ? s : 0, twist: any(-0.15, 0.15) });
+  }
   // the nape
-  for (let i = 0; i < 26; i++) { const x = mix(-0.062, 0.062, (i + any(0, 0.8)) / 26), z = -0.03 - sqrt(max(0, 0.081 * 0.081 - x * x)); add([V(x, 1.72, z - 0.004), V(x * 1.02, 1.67, z + 0.004), V(x, 1.62, z + 0.012), V(x * 0.95, any(1.572, 1.59), z + 0.02)], { hold: 0.3, wide: any(0.01, 0.015), lee: 0.2 }); }
+  for (let i = 0; i < 26; i++) { const x = mix(-0.062, 0.062, (i + any(0, 0.8)) / 26), z = -0.03 - sqrt(max(0, 0.081 * 0.081 - x * x)); add([V(x, 1.72, z - 0.004), V(x * 1.02, 1.67, z + 0.004), V(x, 1.62, z + 0.012), V(x * 0.95, any(1.545, 1.565), z + 0.022)], { hold: 0.3, wide: any(0.01, 0.015), lee: 0.2 }); }
   return out;
 }
 
@@ -132,7 +153,7 @@ function feather(long, mat, mat2) {
    on each side a spray of leaves that sweeps back over the ear */
 function circlet(at, m) {
   const g = new THREE.Group();
-  const on = (th, off) => { const c = cos(th), e = c > 0 ? mix(0.55, 0.8 - 0.05 * bump(th, 0.16), c) : mix(0.55, 0.42, -c), d = [sin(th) * cos(e), sin(e), cos(th) * cos(e)], p = cast(...d, moods.calm), l = hypot(...p.map((k, i) => k - MIDDLE[i])) + off + 17.5 * ease(0.42, 0.95, abs(th)); return V(...d.map((k, i) => (MIDDLE[i] + k * l) / 1000)).add(at); };
+  const on = (th, off) => { const c = cos(th), e = c > 0 ? mix(0.55, 0.8 - 0.05 * bump(th, 0.16), c) : mix(0.55, 0.42, -c), d = [sin(th) * cos(e), sin(e), cos(th) * cos(e)], p = cast(...d, moods.calm), l = hypot(...p.map((k, i) => k - MIDDLE[i])) + off + 25 * ease(0.5, 1, abs(th)) * ease(2.1, 1.5, abs(th)); return V(...d.map((k, i) => (MIDDLE[i] + k * l) / 1000)).add(at); };
   const band = (u, v) => { const th = (u - 0.5) * 2 * PI + PI, p = on(th, 3.4 + 1.2 * sin(v * PI)); p.y += mix(-0.0052, 0.0052, v) * (1 + 0.35 * bump(((th + PI) % (2 * PI)) - PI, 0.35)); return p; };
   g.add(new THREE.Mesh(sheet(band, 110, 5, 0.0025), m.gold));
   for (const s of [1, -1]) {
@@ -189,7 +210,7 @@ const petal = (th, n, from = 0) => { const k = abs((((th - from) * n / (2 * PI))
 export const ilya = {
   skin: 0xd9ae90, skinShade: 0x7a4a50,
   dye: { cloth: 0x11363b, leather: SHOE, metal: 0x8a8a80 },
-  build: [0.83, 1.0, 0.86], head: 0.8,
+  build: [0.83, 1.0, 0.86], head: 0.94,
   thick: { hand: 0.8, neck: 0.8, upperarm: 0.92, lowerarm: 0.92 },
   // the branch in her left hand, and the right one open at her side
   stance: { from: "Idle_Loop", turn: -0.5, arm: {
@@ -227,15 +248,15 @@ export const ilya = {
     const fit = fitted(moods.calm, head, SKULL), { head: skull, face } = carve({ at: head, skin: SKIN, ink: "#4a2c18", moods, make: (map, crease) => pale({ map, crease }) });
     for (const [i, o] of skull.children.filter((c) => c.userData.light).entries()) { o.geometry = ear(head, i ? -1 : 1); }
     f.bolt("Head", skull);
-    f.rig.add(neck({ bones: [bones.neck_01, bones.Head], foot: at("neck_01"), at: head, make: (map) => pale({ map }), skin: "#d9ae8e", nape: 0.016, girth: 0.9 }));
-    const gold = ink({ kind: "hair", loose: true, color: HAIR, shade: 0x5a4650 }), size = () => f.head / ilya.head;
+    f.rig.add(neck({ bones: [bones.neck_01, bones.Head], foot: at("neck_01"), at: head, make: (map) => pale({ map }), skin: "#d9ae8e", nape: 0.016, girth: 0.94 }));
+    const gold = ink({ kind: "hair", loose: true, color: HAIR, shade: 0x6e5548 }), size = () => f.head / ilya.head;
     f.bolt("Head", cap(gold, fit));
     f.cloths.push(f.hair = new Hair({ bone: bones.Head, neck: bones.neck_01, collar: { y: 1.48, z: -0.02, h: 0.1 }, face, material: gold, locks: locks().map((l) => ({ ...l, path: l.path.map(fit) })), skull: fit.skull }));
     const spine = (gaps) => ["pelvis", "spine_01", "spine_02", "spine_03", "neck_01", "Head"].map((n, i) => [bones[n], gaps[i]]);
     {
       const cols = 13, rows = 18, rest = Array.from({ length: rows }, (_, r) => Array.from({ length: cols }, (_, c) => {
         const a = PI + (c / (cols - 1) * 2 - 1) * 1.62, t = r / (rows - 1), k = 1 + 0.35 * ease(0.05, 0.5, t) + 0.12 * t;
-        return V(sin(a) * 0.088 * k, mix(1.715, 1.0, t), -0.026 + cos(a) * 0.106 * k - 0.05 * ease(0, 0.35, t));
+        return V(sin(a) * 0.096 * k, mix(1.715, 1.0, t), -0.026 + cos(a) * 0.114 * k - 0.05 * ease(0, 0.35, t));
       }));
       const mane = new Mane({ heart: bones.Head, size, rest, bones: Array(cols).fill(bones.Head), skull: [[bones.neck_01, bones.Head, 0.092, 1.15]], back: spine([0.225, 0.2, 0.2, 0.218, 0.135, 0.104]), quick: true, wind: 0.9, material: gold, locks: 128, under: 14, root: [0.085, 0.012], seed: 4 });
       mane.held = mane.flare = 0.12;
@@ -244,10 +265,10 @@ export const ilya = {
     // and what falls before her shoulders, on either side, with a plait in it
     for (const s of [1, -1]) {
       const cols = 5, rows = 14, rest = Array.from({ length: rows }, (_, r) => Array.from({ length: cols }, (_, c) => {
-        const w = c / (cols - 1), t = r / (rows - 1), z = mix(0.046, 0.0, s > 0 ? w : 1 - w);
-        return V(s * (mix(0.082, 0.09, s > 0 ? w : 1 - w) + 0.012 * ease(0, 0.5, t)), mix(1.7, 1.17, t), z + 0.075 * ease(0.1, 0.5, t));
+        const w = c / (cols - 1), t = r / (rows - 1), z = mix(0.026, -0.002, s > 0 ? w : 1 - w);
+        return V(s * (mix(0.088, 0.096, s > 0 ? w : 1 - w) + 0.012 * ease(0, 0.5, t)), mix(1.7, 1.17, t), z + 0.075 * ease(0.1, 0.5, t));
       }));
-      const lock = new Mane({ heart: bones.Head, size, rest, bones: Array(cols).fill(bones.Head), skull: [[bones.neck_01, bones.Head, 0.088, 1.1]], capsules: [[bones.spine_02, bones.neck_01, 0.152], [bones[`clavicle_${s > 0 ? "l" : "r"}`], bones[`upperarm_${s > 0 ? "l" : "r"}`], 0.062]], wind: 0.25, material: gold, locks: 22, under: 5, wide: [0.006, 0.011], ends: [0.7, 1], deep: 0.012, plait: [0.5, 0.0095], seed: 6 + s });
+      const lock = new Mane({ heart: bones.Head, size, rest, bones: Array(cols).fill(bones.Head), skull: [[bones.neck_01, bones.Head, 0.088, 1.1]], capsules: [[bones.spine_02, bones.neck_01, 0.152], [bones[`clavicle_${s > 0 ? "l" : "r"}`], bones[`upperarm_${s > 0 ? "l" : "r"}`], 0.062]], wind: 0.25, material: gold, locks: 8, under: 0, wide: [0.003, 0.006], ends: [0.35, 0.95], deep: 0.012, plait: [0.5, 0.0095], seed: 6 + s });
       for (const v of [0.5, 0.535, 0.97]) lock.thread(new THREE.Mesh(new THREE.SphereGeometry(0.0125, 14, 10), v === 0.535 ? m.amber : m.gold), v);
       f.cloths.push(lock);
     }

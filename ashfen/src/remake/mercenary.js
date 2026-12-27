@@ -32,13 +32,13 @@ const COLLAR = { y: 1.482, z: -0.008, h: 0.092 };
 /* long and narrow, all edges: high cheekbones, a pointed chin, an eagle's nose, and
    slanted eyes with next to nothing to be read in them */
 const { calm: cold, lowered: closed, fierce: cruel } = eyes({
-  inner: [18, 93.4], outer: [65.5, 99.8], top: 5.2, low: 3, peak: 0.6, sag: 0.36, square: 0.6, ink: [0.8, 2.4, 3], wing: [8, 2.6], fold: 3.4, iris: 9.2, veil: 1.4,
+  inner: [18, 93.4], outer: [65.5, 99.8], top: 5.2, low: 3, peak: 0.6, sag: 0.36, square: 0.6, ink: [0.9, 2.9, 3.6], wing: [8, 2.6], fold: 3.4, iris: 9.2, veil: 1.4,
   brow: [[11.5, 100.4, 0.3], [14, 101.4, 1.9], [27, 107, 2.7], [43, 113.6, 2.5], [56, 116.4, 1.7], [71, 114.6, 0.2]],
   fierce: { top: 4.6, low: 3.2, iris: 7.4, veil: 0.6, fold: 2.6 },
 });
 const shape = {
-  size: [0.95, 1.08, 1.03, 1], skull: [130, -2, 76, 70, 92], back: NAPE,
-  wide: breadth({ chin: 0.8, jaw: 0.92, cheek: 1.02, temple: 0.97 }), fore: profile({ chin: 3, brow: 1 }), jawline: jawline({ ear: 2, chin: -1 }), cheek: [38, 86, 50, 20, 22, 28],
+  size: [0.95, 1.04, 1.1, 1.01], skull: [130, -2, 77, 70, 92], back: NAPE,
+  wide: breadth({ chin: 0.76, jaw: 0.89, cheek: 1.02, temple: 0.97 }), fore: profile({ chin: 3, brow: 1 }), jawline: jawline({ ear: 2, chin: -1 }), cheek: [38, 86, 50, 20, 22, 28],
   nose: ridge({ tip: 1, hump: 4.4, root: 1 }), drop: 4, wall: through([[42, 1.6], [56, 2.05], [80, 2.1], [100, 1.4]]), wings: 12, flank: 0.92, hues: ["#1f0f0b", "#6a3418", "#b27434"], white: "#c4ab90",
 };
 /* a thin cut from the cheek down over the edge of his jaw, on his left: the side he is seen from in a fight */

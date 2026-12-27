@@ -177,7 +177,8 @@ export const WOMAN = {
    colours of the iris from its rim to its lower half, freckles, how many
    there are to a cheek, flank, how wide the nose is drawn, bridge, how
    strongly, and parting and mouth, where the lips meet and how far out to
-   the side they do. nose stands in for RIDGE, and rouge is how much colour
+   the side they do. raise is how much higher all that is painted round the
+   mouth is, for one whose lips are, and corner stands in for CORNER. nose stands in for RIDGE, and rouge is how much colour
    there is on the lips and blush how much on the cheeks. */
 const CORNER = 25;
 export const MOODS = {
@@ -220,7 +221,7 @@ export function cast(dx, dy, dz, m) {
     if (a > from && !m.shut) p[2] -= 1.8 * clamp((inside + 1) / 1.6);
   }
   // and the teeth, behind the lips
-  if (m.gape && p[2] > 60 && a < CORNER) p[2] -= 4 * clamp((min(m.gape[0](a) - p[1], p[1] - m.gape[1](a)) + 0.6) / 2);
+  if (m.gape && p[2] > 60 && a < (m.corner ?? CORNER)) p[2] -= 4 * clamp((min(m.gape[0](a) - p[1], p[1] - m.gape[1](a)) + 0.6) / 2);
   return [MIDDLE[0] + dx * near, MIDDLE[1] + dy * near, MIDDLE[2] + dz * near + (p[2] - was) * (m.size?.[3] ?? 1)];
 }
 const slope = (p, h, m) => {
@@ -254,7 +255,7 @@ function folds(mood) {
       if (nose) im.data[k] = tip((a - FLANK(high) * (m.flank ?? 1)) * Math.sign(x), 7, clamp((high - 42) / 3) * clamp((104 - y) / 2) * mix(1, 0.7, clamp((high - 55) / 30)) * (m.bridge ?? 1));
       // under the tip of the nose, as far as the nostrils
       if (nose) im.data[k + 1] = tip(high - UNDERSIDE(a), 5, clamp((9 - a) / 4) * 0.8);
-      else if (m.gape) im.data[k + 1] = tip(y - m.gape[y > 26 ? 0 : 1](a), 3, clamp((CORNER + 1 - a) / 3));
+      else if (m.gape) im.data[k + 1] = tip(y - m.gape[y > 26 + (m.raise ?? 0) ? 0 : 1](a), 3, clamp(((m.corner ?? CORNER) + 1 - a) / 3));
       else im.data[k + 1] = tip(y - (m.parting ?? PARTING)(a), 8, sqrt(clamp(1 - pow(a / (m.mouth ?? 27), 3))));
       im.data[k + 2] = nose ? 190 + 65 * clamp((y - 64) / 16) : 0;
       if (m.gape && y > 100 && a < 8) { im.data[k] = tip((a - 4 - (y - 101) * 0.16) * Math.sign(x), 4, clamp((y - 100) / 3) * clamp((117 - y) / 9)); im.data[k + 2] = 0; }
@@ -334,7 +335,7 @@ function paint({ skin, ink }, mood, PX) {
     g.fillStyle = shade; g.fillRect(0, (1 - INNER[1] * 2) * PX, INNER[0] * PX * 1.2, INNER[1] * 2 * PX);
     if (mood.gape) {
       // clenched teeth, dark at the corners and where the two rows meet
-      const [up, down] = mood.gape, inside = () => { g.beginPath(); for (let x = -CORNER; x <= CORNER; x++) g.lineTo(...px(x, up(abs(x)))); for (let x = CORNER; x >= -CORNER; x--) g.lineTo(...px(x, down(abs(x)))); g.closePath(); };
+      const [up, down] = mood.gape, C = mood.corner ?? CORNER, inside = () => { g.beginPath(); for (let x = -C; x <= C; x++) g.lineTo(...px(x, up(abs(x)))); for (let x = C; x >= -C; x--) g.lineTo(...px(x, down(abs(x)))); g.closePath(); };
       inside(); g.fillStyle = "#d3b39c"; g.fill(); g.save(); g.clip();
       for (const s of [1, -1]) wash([[s * 27, 38, 3], [s * 23.5, 27, 6], [s * 27, 16, 3]], "#2a0e0c", 1.4);
       wash([[-24, 33, 1], [-7, 36, 2.2], [0, 35, 2.2], [7, 36, 2.2], [24, 33, 1]], "#5a2a20", 0.8);          // the shade of the upper lip
@@ -345,10 +346,11 @@ function paint({ skin, ink }, mood, PX) {
       return;
     }
     // the lips have a little colour and no line: that is the ink pass's
-    if (mood.rouge) for (const [y, w] of [[31.4, 2.4], [25.4, 3.2]]) wash([[-16, y - 1.6, 0.4], [-7, y, w], [0, y - 0.6, w], [7, y, w], [16, y - 1.6, 0.4]], "#a83c34", mood.rouge);
-    wash([[-14, 25.5, 1], [0, 24.6, 3], [14, 25.5, 1]], "#a8664a", 0.22);
-    wash([[-10, 18.5, 0.5], [0, 17.6, 2], [10, 18.5, 0.5]], rust, 0.5);
-    if (mood.notch) stroke([[-5, 18.4, 0.1], [-1.5, 17.5, 0.8], [1.5, 17.4, 0.9], [5, 18.4, 0.1]], line, mood.notch);      // the short dark mark under a mouth
+    const up = mood.raise ?? 0, by = up ? mood.mouth / 19.5 : 1, mouth = (pts) => pts.map(([x, y, w]) => [x * by, y + up, w]);
+    if (mood.rouge) for (const [y, w] of [[31.4, 2.4], [25.4, 3.2]]) wash(mouth([[-16, y - 1.6, 0.4], [-7, y, w], [0, y - 0.6, w], [7, y, w], [16, y - 1.6, 0.4]]), "#a83c34", mood.rouge);
+    wash(mouth([[-14, 25.5, 1], [0, 24.6, 3], [14, 25.5, 1]]), "#a8664a", 0.22);
+    wash(mouth([[-10, 18.5, 0.5], [0, 17.6, 2], [10, 18.5, 0.5]]), rust, 0.5);
+    if (mood.notch) stroke(mouth([[-5, 18.4, 0.1], [-1.5, 17.5, 0.8], [1.5, 17.4, 0.9], [5, 18.4, 0.1]]), line, mood.notch);      // the short dark mark under a mouth
   }));
 }
 
