@@ -27,13 +27,14 @@ const bell = (x, w) => exp(-(x / w) * (x / w));
 /* a smooth curve through [input, output] pairs */
 export function through(pts) {
   const m = pts.map((p, i) => { const a = pts[max(0, i - 1)], b = pts[min(pts.length - 1, i + 1)]; return (b[1] - a[1]) / (b[0] - a[0]); });
+  const n = pts.length, X = Float64Array.from(pts, (p) => p[0]), Y = Float64Array.from(pts, (p) => p[1]);      // it is asked for millions of times while a head is sculpted
   return (x) => {
-    if (x <= pts[0][0]) return pts[0][1];
-    for (let i = 1; i < pts.length; i++) if (x <= pts[i][0]) {
-      const [x0, y0] = pts[i - 1], [x1, y1] = pts[i], h = x1 - x0, t = (x - x0) / h, u = 1 - t;
-      return y0 * (1 + 2 * t) * u * u + m[i - 1] * h * t * u * u + y1 * t * t * (3 - 2 * t) - m[i] * h * t * t * u;
+    if (x <= X[0]) return Y[0];
+    for (let i = 1; i < n; i++) if (x <= X[i]) {
+      const h = X[i] - X[i - 1], t = (x - X[i - 1]) / h, u = 1 - t;
+      return Y[i - 1] * (1 + 2 * t) * u * u + m[i - 1] * h * t * u * u + Y[i] * t * t * (3 - 2 * t) - m[i] * h * t * t * u;
     }
-    return pts[pts.length - 1][1];
+    return Y[n - 1];
   };
 }
 
@@ -42,15 +43,17 @@ const join = (a, b, k) => { const h = max(k - abs(a - b), 0) / k; return min(a, 
 const scoop = (a, b, k) => -join(-a, b, k);
 const both = (a, b, k) => -join(-a, -b, k);
 
+// sqrt here and in rod(), for hypot() is ten times as slow
 const egg = (x, y, z, cx, cy, cz, rx, ry, rz) => {
-  const X = (x - cx) / rx, Y = (y - cy) / ry, Z = (z - cz) / rz, k0 = hypot(X, Y, Z), k1 = hypot(X / rx, Y / ry, Z / rz);
+  const X = (x - cx) / rx, Y = (y - cy) / ry, Z = (z - cz) / rz, U = X / rx, V = Y / ry, W = Z / rz, k0 = sqrt(X * X + Y * Y + Z * Z), k1 = sqrt(U * U + V * V + W * W);
   return k1 < 1e-9 ? -min(rx, ry, rz) : (k0 * (k0 - 1)) / k1;
 };
 /* a rod between two points, thicker at one end than the other */
 const rod = (x, y, z, a, b, ra, rb) => {
   const bx = b[0] - a[0], by = b[1] - a[1], bz = b[2] - a[2], px = x - a[0], py = y - a[1], pz = z - a[2];
   const t = clamp((px * bx + py * by + pz * bz) / (bx * bx + by * by + bz * bz));
-  return hypot(px - bx * t, py - by * t, pz - bz * t) - mix(ra, rb, t);
+  const qx = px - bx * t, qy = py - by * t, qz = pz - bz * t;
+  return sqrt(qx * qx + qy * qy + qz * qz) - mix(ra, rb, t);
 };
 
 /* the face as a wedge, an ellipse at every height: half its width, and how
@@ -93,7 +96,7 @@ const longer = (y, drop) => y + drop * clamp((102 - y) / 52, 0, 1.1);
 
 function form(x, y, z, m) {
   if (m.size) [x, y, z] = own(m, x, y, z);
-  const a = abs(x), r = hypot(x, z);
+  const a = abs(x), r = sqrt(x * x + z * z);
   // the skull, and at the back of it the bulge that comes down to the nape
   let d = egg(a, y, z, 0, ...(m.skull ?? SKULL));
   if (m.back) d = join(d, egg(a, y, z, 0, ...m.back), 34);
@@ -123,7 +126,7 @@ function form(x, y, z, m) {
     d = scoop(d, egg(a, Yn, z, w * (4.4 / 14), 45.5, 105, 1.7, 2, 3.6), 1.5);              // nostril
     // the lips, one over the other, following the teeth back to the corners. PARTING is where they meet
     // They are rounded over the middle, or the mouth has a corner in it at three-quarter
-    const b = hypot(a, 7) - 7, [upper, lower] = m.lips ?? LIPS;
+    const b = sqrt(a * a + 49) - 7, [upper, lower] = m.lips ?? LIPS;
     d = join(d, min(rod(b, y, z, ...upper), rod(b, y, z, ...lower)), 6);
   }
   return d;
@@ -208,12 +211,34 @@ export const MOODS = {
   },
 };
 
-/* the skin along a ray from the middle of the head */
+/* the skin along a ray from the middle of the head. near: how far out it is, if that is known */
 export const MIDDLE = [0, 62, 26];
-export function cast(dx, dy, dz, m) {
-  let far = 210, near = 20;
-  for (let t = 185; t > 20; t -= 7) { if (form(MIDDLE[0] + dx * t, MIDDLE[1] + dy * t, MIDDLE[2] + dz * t, m) < 0) { near = t; far = t + 7; break; } }
-  for (let i = 0; i < 11; i++) { const t = (near + far) / 2; if (form(MIDDLE[0] + dx * t, MIDDLE[1] + dy * t, MIDDLE[2] + dz * t, m) < 0) near = t; else far = t; }
+/* STRIDE millimetres at a time from outside until it is in the clay, and then
+   to the nearest of GRAIN parts of that. form() is about how far off the clay
+   is, never more than three times too much, so most of the way there can be
+   skipped, and the place in the last stride guessed from both ends of it */
+const STRIDE = 7, GRAIN = 2048;
+function depth(dx, dy, dz, m) {
+  const at = (t) => form(MIDDLE[0] + dx * t, MIDDLE[1] + dy * t, MIDDLE[2] + dz * t, m);
+  let near = 185, inside = at(near), outside = 0;
+  while (inside >= 0) {
+    const skip = max(1, Math.floor(inside / (3 * STRIDE)));
+    near -= skip * STRIDE; outside = skip > 1 ? 0 : inside;
+    if (near <= 20) return 20;
+    inside = at(near);
+  }
+  // lo parts out it is still clay, and hi parts out no more
+  let lo = 0, hi = GRAIN, a = inside, b = outside || at(near + STRIDE);
+  for (let turn = 0; hi - lo > 1; turn++) {
+    const guess = turn < 6 ? lo + (hi - lo) * (a / (a - b)) : (lo + hi) / 2, k = clamp(Math.floor(guess) + (turn & 1), lo + 1, hi - 1), v = at(near + STRIDE * k / GRAIN);
+    if (v < 0) { lo = k; a = v; } else { hi = k; b = v; }
+  }
+  return near + STRIDE * lo / GRAIN;
+}
+/* whatever a mood may say that form() listens to. Two that agree in all of it are the same clay, painted differently */
+const CLAY = ["size", "skull", "back", "jaw", "wide", "fore", "jawline", "ridge", "socket", "cheek", "drop", "nose", "wings", "wall", "bulb", "lips"];
+const alike = (a, b) => CLAY.every((k) => a[k] === b[k]);
+export function cast(dx, dy, dz, m, near = depth(dx, dy, dz, m)) {
   const p = own(m, MIDDLE[0] + dx * near, MIDDLE[1] + dy * near, MIDDLE[2] + dz * near), was = p[2], a = abs(p[0]), [from, to] = m.span ?? SPAN;
   if (p[2] > 40 && a > from - 8 && a < to) {
     const up = m.lid(a) - p[1], down = p[1] - m.under(a), inside = min(up, down) - max(0, from - a), k = clamp(1 + min(inside, down * 2.4) / 8);
@@ -225,8 +250,8 @@ export function cast(dx, dy, dz, m) {
   return [MIDDLE[0] + dx * near, MIDDLE[1] + dy * near, MIDDLE[2] + dz * near + (p[2] - was) * (m.size?.[3] ?? 1)];
 }
 const slope = (p, h, m) => {
-  const n = [0, 1, 2].map((k) => { const q = [...p], o = [...p]; q[k] += h; o[k] -= h; return form(...q, m) - form(...o, m); }), l = hypot(...n) || 1;
-  return n.map((v) => v / l);
+  const [x, y, z] = p, a = form(x + h, y, z, m) - form(x - h, y, z, m), b = form(x, y + h, z, m) - form(x, y - h, z, m), c = form(x, y, z + h, m) - form(x, y, z - h, m), l = sqrt(a * a + b * b + c * c) || 1;
+  return [a / l, b / l, c / l];
 };
 
 /* rays closer together over the face, and closest across the nose and eyes */
@@ -397,23 +422,24 @@ export function carve({ at, make, skin, ink, moods = MOODS }) {
   const head = new THREE.Group();
   const place = (p) => [p[0] / 1000 + at.x, p[1] / 1000 + at.y, p[2] / 1000 + at.z];
   const calm = new Map();
+  const pair = ([p, n], turn) => { const s = turn < 0 ? -1 : 1; return [[p[0] * s, p[1], p[2]], [n[0] * s, n[1], n[2]]]; };
   const sculpt = (m) => {
     // one half is sculpted and the other is its reflection, unless the mood has a right side of its own
-    const half = m === moods.calm ? calm : new Map();
+    const half = m === moods.calm ? calm : new Map(), same = m !== moods.calm && !m.right && !moods.calm.right && alike(m, moods.calm);
     const point = (turn, tilt) => {
       const own = sideOf(m, turn), key = (own === m ? "" : "r") + abs(turn).toFixed(4) + tilt.toFixed(4);
       if (!half.has(key)) {
         const was = calm.get(key);
         if (was && was[0][2] < 20) half.set(key, was);   // no mood reaches the back of his head
         else {
-          const p = cast(sin(abs(turn)) * cos(tilt), sin(tilt), cos(turn) * cos(tilt), own);
+          const d = [sin(abs(turn)) * cos(tilt), sin(tilt), cos(turn) * cos(tilt)], near = same && was ? was[2] : depth(...d, own), p = cast(...d, own, near);
+          if (same && was && p.every((v, k) => v === was[0][k])) { half.set(key, was); return pair(was, turn); }
           // light it as broad planes: near the nose and mouth its own form, elsewhere a simpler one
           const fine = p[2] > 60 ? bell(p[0], 18) * bell(p[1] - 62, 44) : 0, a = slope(p, 1.5, own), b = slope(p, 18, own), n = a.map((v, k) => mix(b[k], v, 0.1 + 0.9 * fine)), l = hypot(...n);
-          half.set(key, [p, n.map((v) => v / l)]);
+          half.set(key, [p, n.map((v) => v / l), near]);
         }
       }
-      const [p, n] = half.get(key), s = turn < 0 ? -1 : 1;
-      return [[p[0] * s, p[1], p[2]], [n[0] * s, n[1], n[2]]];
+      return pair(half.get(key), turn);
     };
     return grid(NU, NV, (u, v) => { const [p, n] = point(turnAt(u), tiltAt(v)); return [place(p), uvOf(own(m, ...p)), n]; });
   };

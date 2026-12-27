@@ -24,27 +24,35 @@ export function moulded(src, { x = 0, z = 0, from, to, top, bottom, lift, reach 
   // only the triangles near enough to be hit, or a boot takes a second to read
   let lo = Infinity, hi = -Infinity;
   for (let i = 0; i <= nu; i++) { lo = Math.min(lo, bottom(i / nu), top(i / nu)); hi = Math.max(hi, bottom(i / nu), top(i / nu)); }
-  const near = [];
+  const near = [], out = pts.map((p) => Math.hypot(p.x - x, p.z - z) > reach + 0.05);
   for (let k = 0; k < I.count; k += 3) {
-    const t = [pts[I.getX(k)], pts[I.getX(k + 1)], pts[I.getX(k + 2)]];
-    if (t.every((p) => p.y < lo) || t.every((p) => p.y > hi) || t.every((p) => Math.hypot(p.x - x, p.z - z) > reach + 0.05)) continue;
-    near.push(t);
+    const ia = I.getX(k), ib = I.getX(k + 1), ic = I.getX(k + 2), a = pts[ia], b = pts[ib], c = pts[ic];
+    const foot = Math.min(a.y, b.y, c.y), head = Math.max(a.y, b.y, c.y);
+    if (head < lo || foot > hi || (out[ia] && out[ib] && out[ic])) continue;
+    near.push({ a, b, c, foot, head });
   }
   let r = new Float64Array(w * (nv + 1));
   const yAt = (u, v) => top(u) + (bottom(u) - top(u)) * v;
-  for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) {
-    const th = from + (to - from) * (i / nu), y = yAt(i / nu, j / nv);
-    ray.direction.set(-Math.sin(th), 0, -Math.cos(th));
-    ray.origin.set(x, y, z).addScaledVector(ray.direction, -0.6);
-    let best = 0;
-    for (const [a, b, c] of near) {
-      if ((a.y < y && b.y < y && c.y < y) || (a.y > y && b.y > y && c.y > y)) continue;
-      if (!ray.intersectTriangle(a, b, c, false, hit)) continue;
-      // near side only, and within reach, or a ray for one thigh finds the other
-      const R = Math.sin(th) * (hit.x - x) + Math.cos(th) * (hit.z - z);
-      if (R > best && R < reach) best = R;
+  const side = (p, s, c) => (p.x - x) * c - (p.z - z) * s;      // which side of the ray a point is on, seen from above, and how far
+  for (let i = 0; i <= nu; i++) {
+    // of those, the ones this column of rays can meet at all
+    const th = from + (to - from) * (i / nu), s = Math.sin(th), c = Math.cos(th), few = near.filter((t) => {
+      const a = side(t.a, s, c), b = side(t.b, s, c), d = side(t.c, s, c);
+      return Math.min(a, b, d) < 1e-6 && Math.max(a, b, d) > -1e-6;
+    });
+    for (let j = 0; j <= nv; j++) {
+      const y = yAt(i / nu, j / nv);
+      ray.direction.set(-s, 0, -c);
+      ray.origin.set(x, y, z).addScaledVector(ray.direction, -0.6);
+      let best = 0;
+      for (const t of few) {
+        if (t.head < y || t.foot > y || !ray.intersectTriangle(t.a, t.b, t.c, false, hit)) continue;
+        // near side only, and within reach, or a ray for one thigh finds the other
+        const R = s * (hit.x - x) + c * (hit.z - z);
+        if (R > best && R < reach) best = R;
+      }
+      r[j * w + i] = best;
     }
-    r[j * w + i] = best;
   }
   for (let pass = 0; pass < smooth; pass++) {
     const q = r.slice();
