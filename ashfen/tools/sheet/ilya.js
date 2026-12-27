@@ -26,10 +26,10 @@ export const SHOTS = [
   [2580, 700, 590, 560, { gear: "branch", turn: [0, PI / 2 - 0.3, 0], at: [0, 0.54, 0], span: 0.36 }],
   [2580, 1290, 590, 470, { gear: "circlet", turn: [0.25, -0.5, 0], at: [0.0, 0.1, 0.0], span: 0.24 }],
 
-  swatch(0, { at: [0.0, 1.3, 0], span: 0.3 }),
-  swatch(1, { at: [0.1, 0.6, 0], span: 0.4 }),
-  swatch(2, { at: [0.0, 0.17, 0], span: 0.34 }),
-  swatch(3, { at: [0.12, 1.42, 0], span: 0.3, yaw: TURNED + 0.5 }),
-  swatch(4, { gear: "branch", turn: [0, PI / 2 - 0.3, 0], at: [0, 0.3, 0.03], span: 0.16 }),
-  swatch(5, { bone: "Head", at: [0, -0.15, 0], span: 0.24, yaw: TURNED + PI }),
+  swatch(0, { at: [0.0, 1.27, 0], span: 0.32 }),                           // where her coat crosses
+  swatch(1, { at: [0.06, 0.62, 0], span: 0.36 }),                          // its petals
+  swatch(2, { at: [0.0, 0.17, 0], span: 0.34 }),                           // the hem of the robe
+  swatch(3, { bone: "lowerarm_l", at: [0.03, -0.12, 0], span: 0.27, yaw: TURNED - 0.9 }),     // the guard on her forearm
+  swatch(4, { gear: "branch", turn: [0, PI / 2 - 0.3, 0], at: [0, 0.3, 0.03], span: 0.16 }),   // what hangs from the branch
+  swatch(5, { bone: "Head", at: [0, -0.15, 0], span: 0.24, yaw: TURNED + PI }),        // her hair
 ];

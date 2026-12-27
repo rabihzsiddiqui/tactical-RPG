@@ -15,15 +15,17 @@ const c = new THREE.Vector3(), d = new THREE.Vector3(), n = new THREE.Vector3(),
 
 export class Mane extends Train {
   /* locks: how many. ends: between which parts of the way down they end. wide: of one lock, in metres, from and to.
-     deep: how far off the sheet the outermost lie. plait: where across the sheet a plait hangs, if there is one, and how thick it is */
-  constructor({ heart, material, locks = 90, ends = [0.72, 1], wide = [0.008, 0.017], deep = 0.02, plait = null, seed = 3, ...o }) {
+     deep: how far off the sheet the outermost lie. under: how many broad ones there are below those. plait: where across the sheet a plait hangs, if there is one, and how thick it is */
+  constructor({ heart, material, locks = 90, under = 0, ends = [0.72, 1], wide = [0.008, 0.017], deep = 0.02, plait = null, seed = 3, ...o }) {
     super({ ...o, material });
     this.sheet = this.mesh; this.heart = heart;
     const rnd = seeded(seed), any = (a, b) => a + rnd() * (b - a);
     this.strands = Array.from({ length: locks }, (_, i) => ({ u: (i + any(0.1, 0.9)) / locks, off: deep * pow(rnd(), 1.3), wide: any(...wide), end: any(...ends), lean: any(-0.05, 0.05), wave: any(0.004, 0.014), beat: any(3, 6), at: any(0, 6), twist: any(-0.5, 0.5), tint: rnd() * 3, plait: 0 }));
+    // broad ones beneath them all, so that nothing shows through
+    for (let i = 0; i < under; i++) this.strands.push({ u: (i + 0.5) / under, off: -0.003, wide: 0.9 / under * this.breadth(), end: ends[0] * 0.95, lean: 0, wave: 0.004, beat: 4, at: i, twist: 0, tint: rnd() * 3, plait: 0 });
     if (plait) for (const s of [0, 1]) this.strands.push({ u: plait[0], off: deep + plait[1] * 0.8, wide: plait[1], end: 0.86, lean: 0, wave: 0, beat: 0, at: s * PI, twist: 0, tint: s * 1.4, plait: plait[1] });
     // they lie over one another in no order, or each would cover the next like a row of tiles
-    for (let i = locks - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [this.strands[i], this.strands[j]] = [this.strands[j], this.strands[i]]; }
+    for (let i = this.strands.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [this.strands[i], this.strands[j]] = [this.strands[j], this.strands[i]]; }
     const uv = [], idx = [];
     this.strands.forEach(({ tint }, k) => {
       for (let i = 0; i <= ROWS; i++) for (let j = 0; j <= ACROSS; j++) uv.push(j / ACROSS * 0.35 + tint, i / ROWS);
@@ -36,6 +38,8 @@ export class Mane extends Train {
     this.mesh.frustumCulled = false; this.mesh.userData.light = true;
     this.beads = [];
   }
+  /* how broad the sheet is half way down, in metres */
+  breadth() { const row = this.rest[this.rows >> 1]; return row.reduce((l, p, i) => l + (i ? p.distanceTo(row[i - 1]) : 0), 0); }
   /* threads something on to the plait, so far down */
   thread(mesh, v) { this.beads.push([mesh, v]); this.mesh.add(mesh); return mesh; }
 
