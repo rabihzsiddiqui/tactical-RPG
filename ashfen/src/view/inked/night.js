@@ -21,6 +21,8 @@ import { fuse } from "./shapes.js";
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const { lerp, smoothstep } = THREE.MathUtils;
 const KEEP = { x: 6, y: 1 };                 // Garrick's tile
+const BEHIND = 2;                            // metres from a fight to the camera's side of it, from where on a candle is not in the picture
+const PAVED = [[5, 1], [6, 1], [7, 1], [6, 2]];      // the tiles its floor lies on
 const REAL = TILE * LIFE;                    // metres to a tile once the land is at its true size
 const HOME = 1.53;                           // where Garrick stands in the hall, along its length, as in the first duel
 const WEST = -9.15;                          // how far along the west end the bays there are shifted
@@ -61,7 +63,7 @@ export async function buildHall() {
   const [floor] = keep.floor, stone = floor.material.clone(), P = floor.geometry.parameters, pos = [], uv = [], idx = [];
   group.remove(...keep.floor);
   for (const t of [stone.map, stone.normalMap]) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.needsUpdate = true; }
-  for (const [x, y] of [[5, 1], [6, 1], [7, 1], [6, 2]]) {
+  for (const [x, y] of PAVED) {
     if (!cell(x, y)) continue;
     const X = HOME + (x - KEEP.x) * REAL, Z = (y - KEEP.y) * REAL, b = pos.length / 3, r = REAL * 0.5;
     for (const [i, j] of [[-1, -1], [-1, 1], [1, -1], [1, 1]]) {
@@ -157,7 +159,20 @@ export async function buildHall() {
   for (const some of [...stretches(masses.filter((o) => o.material === masonry)), masses.filter((o) => o.material !== masonry)]) for (const o of fuse(some, group)) if (o.geometry.index.count > FEW * 3) sizes.push([o, lighter(o.geometry, STRAY, 0, true), o.geometry]);
   const near = (is) => { for (const [o, far, whole] of sizes) o.geometry = is ? whole : far; };
   group.position.set(KEEP.x - CX - HOME / REAL, cell(KEEP.x, KEEP.y).h, KEEP.y - CZ);
-  return { group, fine, near, flames, step: keep.step };
+  /* how much candlelight there is at a point, 1 to 0. at: the point as it
+     lies once the land is at its true size, in the metres of a fight. yaw:
+     which way round it the camera looks from. All of it among the candles and
+     on the paving, and none a few steps out into the night. Candles behind
+     the camera do not count, for nobody could tell where the light came from */
+  const spot = V(0, 0, 0), half = REAL / 2;
+  const glow = (at, yaw) => {
+    spot.copy(at).addScaledVector(land.at, -TILE).divideScalar(REAL).add(land.at);
+    const x = HOME + (spot.x + CX - KEEP.x) * REAL, z = (spot.z + CZ - KEEP.y) * REAL;
+    const flame = Math.min(...flames.map((f) => ((f.x - x) * Math.sin(yaw) + (f.z - z) * Math.cos(yaw) > BEHIND ? Infinity : Math.hypot(f.x - x, f.z - z))));
+    const inside = Math.max(...PAVED.map(([i, j]) => half - Math.max(Math.abs(x - HOME - (i - KEEP.x) * REAL), Math.abs(z - (j - KEEP.y) * REAL))));
+    return Math.max(1 - smoothstep(flame, 4, 10), smoothstep(inside, -1.5, 0));
+  };
+  return { group, fine, near, flames, glow, step: keep.step };
 }
 
 /* where the light of the candles comes from, in the hall, how strong it is,
@@ -169,6 +184,11 @@ const POOLS = [
   { at: [-8.2, 2.6, -1.4], power: 48, map: 0, reach: 13 },
 ];
 const FADE = 1.9;
+/* the lamp beside the camera, among the candles and out under the moon. There
+   it only picks the two of them out of the dark, and the ground takes none of
+   it, or it would lie at their feet like the light of a torch nobody holds */
+const LAMP = { candle: new THREE.Color(0xffb066), moon: new THREE.Color(0xc2d0ea), dim: 0.9 };
+const OVER = 0.09;                           // seconds it takes to turn from one into the other, about
 const MOON_HIGH = V(-0.5, 0.95, -0.62).normalize(), MOON_LOW = V(-0.5, 0.45, -0.8).normalize();   // over the map, and over the fight
 
 export function createNight(scene, hall) {
@@ -180,10 +200,11 @@ export function createNight(scene, hall) {
   moon.shadow.bias = -0.0006; moon.shadow.normalBias = 0.03;
   scene.add(moon, moon.target);
 
-  /* in the hall, one warm light low from beside the camera. It is what the
-     first duel is lit by. On the map there is none, and the units get a
-     little of its colour from fill instead, which the ground does not take */
-  const key = new THREE.SpotLight(0xffb066, 0, 26, 0.62, 0.55, 1.75);
+  /* one light low from beside the camera, which is what the first duel is lit
+     by. In the hall it is warm, for it stands for the candles, and away from
+     them it is pale: see LAMP. On the map there is none, and the units get a
+     little warmth from fill instead, which the ground does not take */
+  const key = new THREE.SpotLight(LAMP.candle, 0, 26, 0.62, 0.55, 1.75);
   key.castShadow = true;
   key.shadow.camera.near = 2; key.shadow.camera.far = 20;
   key.shadow.bias = -0.0006; key.shadow.normalBias = 0.025;
@@ -206,6 +227,7 @@ export function createNight(scene, hall) {
     shadow.map?.dispose(); shadow.map = null;
     shadow.needsUpdate = true;         // once at the least, whatever set() says
   };
+  let lit = 1, then = 0;               // how much candlelight there is where the lamp shines, and when that was worked out
   const dir = V(0, 0, 0), low = V(0, 0, 0), spin = new THREE.Quaternion(), UP = V(0, 1, 0);
   const cast = (light, wide, reach) => {
     const c = light.shadow.camera;
@@ -221,10 +243,15 @@ export function createNight(scene, hall) {
        Kaelen is on the right, for the lamp shines in his face. wide: how
        much of the ground needs shadows. lamp: for two who are far
        apart, which of them it shines on. Then it stands between them, off
-       times as far away as it usually does. hold: whether the moon's shadows
-       may stay as they were drawn last */
-    set({ near, mid, yaw, flip = false, lamp, off = 1, wide, time, hold = false }) {
+       times as far away as it usually does. glow: how much candlelight
+       there is, if that is not to go by the place. hold: whether the moon's
+       shadows may stay as they were drawn last */
+    set({ near, mid, yaw, flip = false, lamp, off = 1, glow, wide, time, hold = false }) {
       moon.shadow.autoUpdate = !hold;
+      // a shot may go from one who stands in the dark to one among the candles, and the light goes over with it
+      const there = glow ?? (near > 0 ? hall.glow(lamp ?? mid, yaw) : lit);
+      lit = near < 1 || glow !== undefined ? there : lerp(there, lit, Math.exp((then - time) / OVER));
+      then = time;
       spin.setFromAxisAngle(UP, yaw);
       // the moon keeps to the north, on whichever side of it is behind the two of them
       low.copy(MOON_LOW); if (yaw < 0) low.x = -low.x;
@@ -232,9 +259,11 @@ export function createNight(scene, hall) {
       inkShared.uMoonDir.value.copy(dir);
       cast(moon, wide, 60);
       moon.target.position.copy(mid); moon.position.copy(mid).addScaledVector(dir, 60);
-      moon.intensity = lerp(1.5, 1.1, near);
+      moon.intensity = lerp(1.5, 1.1, near * lit);       // where there is nothing else it is as bright as over the map
 
-      key.intensity = 330 * off ** 1.75 * smoothstep(near, 0.3, 1);
+      wash.uGlow.value = lit;
+      key.color.lerpColors(LAMP.moon, LAMP.candle, lit);
+      key.intensity = 330 * lerp(LAMP.dim, 1, lit) * off ** 1.75 * smoothstep(near, 0.3, 1);
       key.shadow.autoUpdate = key.intensity > 0;     // out on the map and for the first of the way down, so there is no shadow of it to draw
       key.target.position.set(-0.2, 0.9, 0).applyQuaternion(spin).add(lamp ?? mid);
       key.position.set(lamp ? 0 : flip ? -4.6 : 4.6, 4.7, 6.6).multiplyScalar(off).applyQuaternion(spin).add(mid);
