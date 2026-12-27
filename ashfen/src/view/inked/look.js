@@ -45,7 +45,7 @@ import { DRAPE, aside, climb, drape, flat, rise } from "./relief.js";
 let kit = null, board = null, hall = null;
 const figures = {};
 const { lerp, smoothstep } = THREE.MathUtils;
-const keyOf = (u) => (u.lord ? "kaelen" : "garrick");
+const keyOf = (u) => u.name.toLowerCase();
 
 export async function loadLook(units, onProgress = () => {}) {
   preloadCritical();
@@ -71,6 +71,7 @@ const TINT = { move: [0x2f5cae, 0.5], attack: [0xa02430, 0.5], heal: [0x3f8456, 
 const PORTRAIT = {
   kaelen: { turn: 2.38, look: 0.99, chin: -0.15, from: [0, 0.02, 1.25], at: [0, 0.035] },
   garrick: { turn: 0.62, from: [0.1, 0.09, 1.6], at: [0.02, 0.1] },
+  bram: { turn: 1.35, look: 0.95, chin: -0.1, from: [0, 0.03, 1.4], at: [0, 0.02] },
 };
 const PACE = 2.9;             // tiles a second over the map. His steps do not keep up with that, see walk() in figure.js
 const SHUTTER_MS = 80;        // how long the shutter is open while the camera falls
@@ -83,8 +84,9 @@ export function createLook({ renderer, scene, isEnabled }) {
 
   const paper = createPaper(renderer), finish = new Finish();
   const fx = createFx(paper.depth, hall.flames, { gone: wash.uGone });
-  const { director, attacks } = createExchange({ fx, isEnabled, onHit: (v) => { paper.sheet.uHit.value = v; } });
-  const view = { w: 640, h: 420, dw: 640, dh: 420 }, middle = new THREE.Vector3(), head = new THREE.Vector3(), cast = [];
+  const cast = [];                                  // everyone on the board
+  const { director, attacks } = createExchange({ fx, cast, isEnabled, onHit: (v) => { paper.sheet.uHit.value = v; } });
+  const view = { w: 640, h: 420, dw: 640, dh: 420 }, middle = new THREE.Vector3(), head = new THREE.Vector3();
   let time = 0, row = null;
 
   /* the land as it lies now, and all that stands on it */
@@ -147,6 +149,7 @@ export function createLook({ renderer, scene, isEnabled }) {
 
     figure(u) {
       const f = figures[keyOf(u)];
+      f.team = u.team;
       f.root.removeFromParent();
       f.root.position.set(u.x - CX, lvlH(u.x, u.y), u.y - CZ); f.root.rotation.set(0, 0, 0);
       f.reset();
@@ -193,10 +196,10 @@ export function createLook({ renderer, scene, isEnabled }) {
       scene.add(wall);
       paper.finish({ ...row, samples: 4 }); renderer.setSize(px, px, false); paper.size(px, px);
       for (const u of units) {
-        const v = u.view, f = v.fighter, side = u.team === "player" ? 1 : -1, P = PORTRAIT[u.lord ? "kaelen" : "garrick"];
+        const v = u.view, f = v.fighter, side = u.team === "player" ? 1 : -1, P = PORTRAIT[keyOf(u)];
         for (const o of cast) o.group.visible = o === v;
         v.grow(1); f.root.position.set(0, 0, 0); f.root.rotation.y = P.turn * side; f.lift = 1;
-        if (P.look) { f.look = P.look * side; f.chin = P.chin; f.hair.posed = true; }
+        if (P.look) { f.look = P.look * side; f.chin = P.chin; if (f.hair) f.hair.posed = true; }
         f.settle(); for (let i = 0; i < 40; i++) f.step(1 / 60);      // until he has turned his head and his hair has come to rest
         f.point("Head", head);
         lens.position.set(head.x + P.from[0] * side, head.y + P.from[1], head.z + P.from[2]); lens.lookAt(head.x + P.at[0] * side, head.y + P.at[1], head.z); lens.updateMatrixWorld();

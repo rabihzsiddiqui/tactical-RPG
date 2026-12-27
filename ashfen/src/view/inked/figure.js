@@ -34,7 +34,7 @@ export const land = {
   lay(out) { return out.set(this.at.x, 0, this.at.z, 0).multiplyScalar(TILE * (1 - this.s)).setW(TILE * this.s); },
 };
 
-const STRIDE = { kaelen: 0.98, garrick: 1.21 };   // metres a second the walk covers as it was made, on their legs
+const STRIDE = { kaelen: 0.98, garrick: 1.21, bram: 1.19 };   // metres a second the walk covers as it was made, on their legs
 const BRISK = 1.9;                                // and how much quicker than that it may go before it stops looking like walking
 const WIND = 3;                                   // the most wind walking may blow through his cape and hair, in metres a second
 const CLOSE = 0.3;                                // how far along from chibi to real he is when he takes on all his detail: halfway down, in the thick of the blur
@@ -55,6 +55,7 @@ export class Figure {
     // his weapon is made of twenty pieces that never move against each other
     const { blade } = this.fighter, still = (of, but) => { const out = []; const look = (o) => { if (o === but) return; if (o.isMesh && !o.isSkinnedMesh) out.push(o); o.children.forEach(look); }; look(of); return out; };
     fuse(still(blade), blade, { apart: true }); fuse(still(blade.parent, blade), blade.parent, { apart: true });
+    if (this.fighter.shield) fuse(still(this.fighter.shield), this.fighter.shield, { apart: true });
     this.wear = lighten(this.fighter);
     this.fighter.group.traverse((o) => { if (o.isMesh) o.renderOrder -= 5; });     // painted before what is behind him, which then need not be painted there
     this.root = new THREE.Group(); // the marker, in tiles
@@ -67,6 +68,7 @@ export class Figure {
     this.haze = { value: new THREE.Vector3() };
     this.veil = 1;
     this.last = new THREE.Vector3(); // where he stood a frame ago, in metres
+    this.adrift = false;           // whether the land is spreading under him while two others go to fight
     this.led = 0;                  // his pace in metres a second while exchange.js walks him, instead of scene.js
     /* scene.js also swings the limbs of a voxel body from here. A figure has
        clips for that, so these are only something for it to turn */
@@ -125,13 +127,14 @@ export class Figure {
 
   /* over the map he covers more ground than his steps do, and a cape that
      felt all of it would stand up behind his head. Whatever is above WIND
-     moves it along with him instead */
+     moves it along with him instead. The same goes for someone who only
+     stands there while his tile is carried off */
   carry(dt) {
     const { cloths, root } = this.fighter;
     go.subVectors(root.position, this.last);
     this.last.copy(root.position);
     const over = 1 - WIND * dt / (go.length() || 1);
-    if (this.gait !== "walk" || this.busy || over <= 0) return;
+    if ((this.gait !== "walk" && !this.adrift) || this.busy || over <= 0) return;
     go.multiplyScalar(over);
     for (const { pos, old, was } of cloths) {
       was?.add(go);

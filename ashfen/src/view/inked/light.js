@@ -35,6 +35,7 @@ export function lighten(fighter) {
   const out = [], head = fighter.bones.Head;
   fighter.rig.traverse((o) => {
     const g = o.geometry;
+    if (o.userData.far) { out.push([o, o.userData.far, g]); return; }      // it came with one
     if (!o.isMesh || !o.visible || !g.index || g.index.count < FEW * 3 || !(g.attributes.position.array instanceof Float32Array)) return;
     const { skinIndex, skinWeight } = g.attributes, of = o.isSkinnedMesh && o.skeleton.bones.indexOf(head);
     let up = false;       // whether any of it is on his head

@@ -3,7 +3,8 @@
    it looks cramped: the hind leg and the back of the armour push through the
    cape. So each has an idle of its own there, drawn for its chibi build: Kaelen
    upright and light, rocking on his feet, Garrick planted wide, heaving
-   with every breath.
+   with every breath, Bram square and steady, his lance stood beside him like a
+   post, putting his weight on the one leg and then on the other.
 
    There is still only one clip. It has two sets of values, the map's and the
    fight's, and to() mixes them, so a unit goes from the one way of standing
@@ -20,7 +21,9 @@ const turnBy = (x, y, z) => Q().setFromEuler(EULER.set(x, y, z, "YXZ"));
    round of this. The rest is set in turn(s), where s goes from 0 to 1 in one
    round: what is added to a bone, as [lean forward, twist, tip sideways] in
    radians, and hips, how he shifts them, [across, back, up] in metres. At AT
-   he stands his tallest, for that is when his feet are measured */
+   he stands his tallest, for that is when his feet are measured. arm: how he
+   holds his arms, for someone who does not hold them there as he does in the
+   fight */
 const AT = 0.32;
 const wave = (s, n = 1, late = 0) => Math.sin((s * n - late) * Math.PI * 2), dip = (s, n) => (1 - Math.cos(s * n * Math.PI * 2)) / 2;
 const MAP = {
@@ -43,6 +46,20 @@ const MAP = {
       thigh_l: [0, 0, -0.13], foot_l: [0, 0, 0.13], thigh_r: [0, 0, 0.13], foot_r: [0, 0, -0.13],
     }),
   },
+  bram: {
+    from: "Idle_Loop", turn: -0.22, rounds: 2,
+    hips: (s) => [0.024 * wave(s), 0, -0.014 * dip(s, 2)],
+    add: (s) => ({
+      spine_01: [0.02 + 0.02 * dip(s, 2), 0, -0.06 * wave(s)], spine_02: [-0.03 * wave(s, 2, 0.18), 0, 0.02 * wave(s)], spine_03: [-0.03 - 0.05 * wave(s, 2, 0.2), 0.05 * wave(s, 1, 0.1), 0.04 * wave(s)],
+      upperarm_l: [0.05 * wave(s, 2, 0.28), 0, 0], upperarm_r: [0.03 * wave(s, 2, 0.28), 0, 0],
+      neck_01: [0.04 * wave(s, 2, 0.35), 0.1 * wave(s, 1, 0.22), 0.02 * wave(s)],
+      thigh_l: [0, 0, -0.06], foot_l: [0, 0, 0.06], thigh_r: [0, 0, 0.06], foot_r: [0, 0, -0.06],
+    }),
+    arm: {
+      upperarm_r: [0.151, 0.4505, -0.6076, -0.6365], lowerarm_r: [0.4915, 0.068, 0.0385, 0.8674], hand_r: [0.3142, 0.2027, 0.3887, 0.8421],
+      upperarm_l: [-0.1918, 0.6624, -0.5313, 0.492], lowerarm_l: [0.7819, -0.0493, -0.0623, 0.6183], hand_l: [0, -0.0795, 0, 0.9968],
+    },
+  },
 };
 
 /* a clip's value at one time, for a bone */
@@ -61,7 +78,7 @@ function draw(fighter, M, long, times) {
   return ({ name }) => {
     const [bone, what] = name.split("."), out = [];
     times.forEach((t, i) => {
-      const v = ARM.has(bone) ? real(name, 0) : stock(name, (t / long) * under.duration) ?? real(name, 0);
+      const v = what === "quaternion" && M.arm?.[bone] ? [...M.arm[bone]] : ARM.has(bone) ? real(name, 0) : stock(name, (t / long) * under.duration) ?? real(name, 0);
       if (what === "position" && bone === "pelvis") moves[i].hips.forEach((d, a) => { v[a] += d; });
       if (what === "quaternion") {
         q.fromArray(v);

@@ -475,3 +475,15 @@ export class Hair {
     P.needsUpdate = Q.needsUpdate = true;
   }
 }
+
+/* hair too short to hang or to blow about. It is grown like any other and
+   combed once, and from then on it is one still piece that goes where his head
+   goes. far is a lighter shape of it, for the map; see lighten() in
+   view/inked/light.js. grown: it follows his face when that changes, as a
+   beard has to */
+export function crop({ material, ...o }) {
+  const hair = new Hair({ ...o, material }), shape = (...how) => { hair.head = hair.cut(...how); hair.readBones(); hair.pos.set(hair.to); hair.draw(0.0015); return hair.head.shape; };
+  const m = new THREE.Mesh(shape(1, 3, 2, 1), material);
+  Object.assign(m.userData, { light: true, grown: true, far: shape(3, 6, 4, 1.7) });
+  return m;
+}

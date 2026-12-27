@@ -53,6 +53,34 @@ export const READY = {
 };
 READY.garrick = READY.kaelen;
 
+/* his lance goes up off the ground and level over his head, and comes down
+   under his arm with the shield before him */
+const SHIELD = { low: { upper: [0.9, -1, 0.1], fore: [-0.8, 0, 1], thumb: [-0.12, 1, -0.05] }, up: { upper: [0.45, -0.75, 0.7], fore: [-0.2, 0.25, 1], thumb: [-0.05, 1, -0.2] } };
+const post = { twist: 0, l: SHIELD.low, r: { upper: [1, -0.8, -0.15], fore: [0.9, -0.1, 0.7], blade: [0.04, 1, 0], edge: [0, 0, 1] } };
+READY.bram = {
+  body: {
+    from: "Idle_Loop", turn: -0.35, rounds: 1,
+    hips: (s) => [0.008 * wave(s), 0, -0.075 - 0.01 * wave(s, 0.1)],
+    add: (s) => ({
+      spine_01: [0.12 + 0.02 * wave(s), 0, 0], spine_03: [-0.02 - 0.03 * wave(s, 0.15), 0, 0], neck_01: [-0.05, 0, 0],
+      thigh_l: [0, 0, -0.18], foot_l: [0, 0, 0.18], thigh_r: [0, 0, 0.18], foot_r: [0, 0, -0.18],
+    }),
+  },
+  toward: [
+    [0, post],
+    [0.4, { twist: -0.1, l: SHIELD.low, r: { upper: [1, 0.4, 0], fore: [0.75, 1, 0.1], blade: [0.35, 1, -0.2], edge: [0, 0.2, 1] } }],
+    [0.8, { twist: -0.2, l: SHIELD.up, r: { upper: [1, 0.25, -0.1], fore: [0.7, 1, 0.2], blade: [0.7, 0.8, 0.1], edge: [0.1, -0.3, 1] } }],
+    [1.4, { twist: -0.15, l: SHIELD.up, r: { upper: [1, -0.55, -0.3], fore: [0.6, 0.1, 0.9], blade: [0.5, 0.9, 0.45], edge: [0, -0.45, 1] } }],
+  ],
+  across: [
+    [0, post],
+    [0.4, { twist: -0.1, l: SHIELD.low, r: { upper: [1, 0.5, 0.1], fore: [0.3, 1, 0.15], blade: [0.15, 1, 0.1], edge: [0, -0.1, 1] } }],
+    [0.8, { twist: -0.2, l: SHIELD.up, r: { upper: [1, 0.35, -0.2], fore: [0.25, 1, 0.2], blade: [0.1, 0.45, 1], edge: [0, -1, 0.45] } }],
+    [1.4, { twist: -0.1, l: SHIELD.up, r: { upper: [1, -0.8, -0.35], fore: [0.5, -0.05, 1], blade: [0.12, 0.3, 1], edge: [0, -1, 0.3] } }],
+  ],
+  ring: 0.12, round: 2.8,
+};
+
 const mix = (a, b, k) => (typeof a === "number" ? THREE.MathUtils.lerp(a, b, k) : Array.isArray(a) ? a.map((x, i) => mix(x, b[i], k)) : Object.fromEntries(Object.keys(a).map((n) => [n, mix(a[n], b[n], k)])));
 /* his arms with the ring laid over them, s of the way round it and so wide. The wrist leads, his forearm and
    then his elbow come after it in smaller ones, and the other arm goes the other way to keep the balance */

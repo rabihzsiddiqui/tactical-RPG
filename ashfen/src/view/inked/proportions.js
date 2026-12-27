@@ -17,12 +17,13 @@
      the feet            how high he has to stand for his soles to touch */
 
 import * as THREE from "three";
+import { part } from "../../remake/fighter.js";
 import { Idle } from "./idle.js";
 
 /* the chibi of each unit. The real build is whatever fighter.js made.
    scale: the rig's stretch. head: its size. neck: how far the head sits off
    the shoulders, against the real neck. bulk: per bone, [across, along].
-   weapon: how thick and how long. chin: how high he looks while he faces
+   weapon: how thick and how long. shield: how wide and how tall. chin: how high he looks while he faces
    whoever is looking down at the board; see regard(). cloth: thickness of the body under the cape.
    flare: how far the cape is held off what is worn below the hips */
 const CHIBI = {
@@ -36,12 +37,17 @@ const CHIBI = {
     bulk: { upperarm: [1.2, 1.05], lowerarm: [1.3, 1.05], hand: [1.5, 1.4], thigh: [1.2, 1], calf: [1.2, 1], foot: [0.84, 0.8], ball: [0.84, 0.8] },
     eyes: 0,
   },
+  bram: {
+    scale: [1.78, 0.94, 1.78], head: 2.85, neck: 1.45, weapon: [1.35, 1.12], shield: [0.66, 0.86], chin: 0.55, cloth: 1, flare: 0,
+    bulk: { upperarm: [1.2, 1.05], lowerarm: [1.3, 1.05], hand: [1.5, 1.4], thigh: [1.2, 1], calf: [1.2, 1], foot: [0.84, 0.8], ball: [0.84, 0.8] },
+    eyes: 1,
+  },
 };
 
 const { lerp, smoothstep } = THREE.MathUtils;
 const ONE = [1, 1];
-/* the row of a bone in a unit's bulk table. Fingers go with the hand */
-const bulkOf = (C, b) => C.bulk[/^(thumb|index|middle|ring|pinky)_/.test(b.name) ? "hand" : b.name.replace("_leaf", "").replace(/_[lr]$/, "")];
+/* the row of a bone in a unit's bulk table */
+const bulkOf = (C, b) => C.bulk[part(b)];
 const STOPS = [0, 0.2, 0.4, 0.6, 0.8, 1]; // builds at which the feet are measured
 const m4 = new THREE.Matrix4();
 
@@ -67,7 +73,7 @@ export class Proportions {
     const C = (this.chibi = CHIBI[fighter.key]);
     this.f = fighter;
     this.real = { scale: fighter.rig.scale.toArray(), head: fighter.head, chin: fighter.chin };
-    const { bones, feet, weapon } = fighter;
+    const { bones, feet, weapon, shield } = fighter;
 
     // every skeleton on the rig, with the bind matrices it was made with
     const skeletons = new Set();
@@ -75,11 +81,14 @@ export class Proportions {
     this.binds = [...skeletons].flatMap((s) => s.bones.map((b, i) => ({
       to: s.boneInverses[i], from: s.boneInverses[i].clone(), bulk: bulkOf(C, b),
     }))).filter((b) => b.bulk);
+    const [{ bones: all, boneInverses }] = skeletons;
+    this.binds.head = boneInverses[all.indexOf(bones.Head)];
     // and what hangs from a joint moves out as the flesh above it grows
     this.joints = Object.values(bones).filter((b) => bulkOf(C, b.parent)).map((b) => ({ b, at: b.position.clone(), bulk: bulkOf(C, b.parent) }));
 
     this.neck = { bone: bones.Head, at: bones.Head.position.clone() };
     this.weapon = { at: weapon.position.clone() };
+    if (shield) this.shield = { at: shield.position.clone() };
     this.soles = feet.legs.map((l) => ({ heel: l.heel.map((p) => p.clone()), toes: l.toes.map((p) => p.clone()) }));
     this.features = C.eyes ? this.warp() : [];
     this.k = 1;
@@ -90,19 +99,24 @@ export class Proportions {
     this.to(1);
   }
 
-  /* both sets of points for everything that rides the head alone, hair apart */
+  /* both sets of points for everything that rides the head alone. Of the hair only what grows on his face, see crop() in hair.js */
   warp() {
-    const head = this.f.bones.Head, out = [];
-    this.f.rig.traverse((o) => {
-      if (!o.isSkinnedMesh || o.material.userData.loose) return;
-      const { position, skinIndex, skinWeight } = o.geometry.attributes, at = o.skeleton.bones.indexOf(head);
-      for (let i = 0; i < position.count; i += 97) if (skinIndex.getX(i) !== at || skinWeight.getX(i) < 0.99) return;
-      const from = position.array.slice(), to = from.slice(), p = new THREE.Vector3(), centre = p.clone().setFromMatrixPosition(o.skeleton.boneInverses[at].clone().invert());
+    const head = this.f.bones.Head, out = [], centre = new THREE.Vector3().setFromMatrixPosition(this.binds.head.clone().invert());
+    const both = (mesh, { position }) => {
+      const from = position.array.slice(), to = from.slice(), p = new THREE.Vector3();
       for (let i = 0; i < position.count; i++) {
         p.fromArray(from, i * 3).sub(centre).multiplyScalar(1000);
         p.fromArray(caricature(p.toArray())).multiplyScalar(0.001).add(centre).toArray(to, i * 3);
       }
-      out.push({ mesh: o, attr: position, from: to, to: from });
+      out.push({ mesh, attr: position, from: to, to: from });
+    };
+    this.f.rig.traverse((o) => {
+      const { grown, far } = o.userData;
+      if (!o.isMesh || (o.material.userData.loose && !grown)) return;
+      if (!o.isSkinnedMesh) { if (grown) for (const g of [o.geometry, far]) both(o, g.attributes); return; }
+      const { skinIndex, skinWeight } = o.geometry.attributes, at = o.skeleton.bones.indexOf(head);
+      for (let i = 0; i < skinIndex.count; i += 97) if (skinIndex.getX(i) !== at || skinWeight.getX(i) < 0.99) return;
+      both(o, o.geometry.attributes);
     });
     return out;
   }
@@ -154,6 +168,10 @@ export class Proportions {
     f.weapon.position.copy(this.weapon.at).multiply({ x: w, y: l, z: w });
     const thick = lerp(C.weapon[0], 1, k);
     f.weapon.scale.set(thick, lerp(C.weapon[1], 1, k), thick);
+    if (f.shield) {
+      f.shield.position.copy(this.shield.at).multiply({ x: w, y: l, z: w });
+      f.shield.scale.set(lerp(C.shield[0], 1, k), lerp(C.shield[1], 1, k), 1);
+    }
     f.feet.legs.forEach((leg, n) => {
       for (const [part, bone] of [["heel", "foot"], ["toes", "ball"]]) {
         const [fw, fl] = (C.bulk[bone] ?? ONE).map((s) => lerp(s, 1, k));

@@ -86,7 +86,7 @@ function approach(from, via, end, begin, stride, togo) {
   };
 }
 
-export function createExchange({ fx, isEnabled, onHit }) {
+export function createExchange({ fx, cast, isEnabled, onHit }) {
   const shot = { pos: V(0, 5, 10), at: V(0, 0, 0), fov: 30, roll: 0 };
   let mix = 0, up = 0, shake = 0, time = 0, cutId = 0, pair = null, struck = new Set(), coming = [];
   const target = V(0, 0, 0), jolt = V(0, 0, 0), spot = V(0, 0, 0);
@@ -120,7 +120,18 @@ export function createExchange({ fx, isEnabled, onHit }) {
     hit: onHit,
   };
 
-  const build = (k) => { for (const v of pair.both) if (!v.fallen) v.grow(k); };
+  const build = (k) => {
+    for (const v of pair.both) if (!v.fallen) v.grow(k);
+    for (const v of pair.behind) v.build.to(k);
+    for (const v of cast) v.adrift = k > 0 && k < 1 && !pair.both.includes(v);
+  };
+  /* the others stay on their tiles, and by the time the camera is down those
+     are as far off as they really are: at the back of the picture, or out of
+     it. Whoever is at the back changes build along with the two who fight */
+  const inSight = ({ root: { position: p } }) => {
+    const go = p.clone().sub(pair.at).multiplyScalar(TILE * LIFE).add(pair.at.clone().multiplyScalar(TILE)).sub(pair.mid), far = -go.dot(pair.toward);
+    return far > 1 && Math.abs(go.dot(pair.x)) < 8 + far;
+  };
 
   /* keeps the two of them in place while the land spreads or closes up under
      them: a tile apart on the board, and as far as a fight needs in one. Only
@@ -140,6 +151,7 @@ export function createExchange({ fx, isEnabled, onHit }) {
     const way = foe.clone().sub(via).setY(0).normalize(), slope = climb(src, tgt), above = foe.y > via.y;
     const at = slope ? (above ? foe : via).clone().addScaledVector(way, above ? -slope : slope) : foe;
     pair = { both: [A, D], src, tgt, foe, via, way, at, slope, near: slope ? -WIDER / 2 : -GAP, far: slope ? WIDER / 2 : 0, x: V(toward.z, 0, -toward.x), toward, mid: at.clone().multiplyScalar(TILE).addScaledVector(way, slope ? 0 : -GAP / 2).setY((foe.y + (slope ? via.y : foe.y)) / 2 * TILE) };
+    pair.behind = cast.filter((v) => v !== A && v !== D && !v.fallen && inSight(v));
     struck = new Set();
     land.spread(1, at);
     src.anim.state = tgt.anim.state = "led";       // from here on scene.js leaves them where they are
@@ -163,10 +175,10 @@ export function createExchange({ fx, isEnabled, onHit }) {
       return out.set(pair.toward.x, pair.toward.z, pair.mid.dot(pair.toward) + lerp(60, 0.9, smoothstep(mix, 0.1, 0.8)));
     },
     /* what the light and the backdrop go by: the middle of the fight, which
-       way round it the camera looks, and whether Kaelen is on the right */
+       way round it the camera looks, and whether the player's man is on the right */
     scene(out) {
       if (!pair) return { mid: out.set(0, 0, 0), yaw: 0, flip: false };
-      return { mid: out.copy(pair.mid), yaw: Math.atan2(pair.toward.x, pair.toward.z), flip: pair.way.dot(pair.x) > 0 !== (pair.src.view.key === "kaelen") };
+      return { mid: out.copy(pair.mid), yaw: Math.atan2(pair.toward.x, pair.toward.z), flip: pair.way.dot(pair.x) > 0 !== (pair.src.team === "player") };
     },
     shake() {},                // the blows see to their own
     /* which side the camera comes down on: one that looks across the fight
@@ -226,7 +238,7 @@ export function createExchange({ fx, isEnabled, onHit }) {
        look.js to draw before there has been one. Nothing is played. Without
        them there is none any more, and look.js puts them back */
     pose(src, tgt, k) {
-      if (!src) { for (const v of pair.both) v.build.tilt = 0; mix = 0; pair = null; land.spread(1); return; }
+      if (!src) { build(0); for (const v of pair.both) v.build.tilt = 0; mix = 0; pair = null; land.spread(1); return; }
       const { both: [A, D], way } = pair?.src === src ? pair : meet(src, tgt);
       mix = k; land.spread(LIFE ** mix); build(k); stand();
       A.root.rotation.y = Math.atan2(way.x, way.z); D.root.rotation.y = A.root.rotation.y + Math.PI;

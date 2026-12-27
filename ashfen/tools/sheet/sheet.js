@@ -2,7 +2,7 @@
    battle is drawn with. See README.md */
 
 import * as THREE from "three";
-import { Fighter, INK_LAYER, loadWardrobe } from "../../src/remake/fighter.js";
+import { INK_LAYER, loadWardrobe } from "../../src/remake/fighter.js";
 import { inkShared } from "../../src/remake/ink.js";
 import { Figure } from "../../src/view/inked/figure.js";
 import { ready } from "../../src/view/inked/light.js";
@@ -10,7 +10,7 @@ import { createPaper } from "../../src/view/inked/paper.js";
 
 /* ?unit=bram draws another unit than Kaelen, and &shots=0,3 only those of its pictures */
 const asked = new URLSearchParams(location.search), unit = asked.get("unit") ?? "kaelen", some = asked.get("shots")?.split(",").map(Number);
-const { PAGE, SHOTS, finish } = await (unit === "bram" ? import("./bram.js") : import("./kaelen.js"));
+const { PAGE, SHOTS } = await (unit === "bram" ? import("./bram.js") : import("./kaelen.js"));
 
 const FINE = 2;               // every picture is drawn this many times too large and laid down smaller, for clean edges
 const PEN = 2, GRAIN = 1.3;   // how thick the lines are on the sheet and how coarse its paper is, in pixels
@@ -34,12 +34,12 @@ const paper = createPaper(renderer);
 paper.sheet.uGrain = { value: GRAIN * FINE };
 await ready;
 const kit = await loadWardrobe(() => {});
-let f, group;
-if (unit === "kaelen") { const figure = new Figure(kit, unit); figure.reset(); figure.grow(1); f = figure.fighter; ({ group } = figure); }
-else { f = new Fighter(kit, unit); finish(f); ({ group } = f); }      // not on the map yet, so he has no build for it
+const figure = new Figure(kit, unit), { fighter: f, group } = figure;
+figure.reset(); figure.grow(1);
 const cape = f.cloths.find((c) => c.back && c !== f.hair);
 scene.add(group);
-for (const o of Object.values(f.gear ?? {})) o.traverse((c) => { if (c.isMesh) { c.castShadow = c.receiveShadow = c.userData.figure = true; c.layers.enable(INK_LAYER); } });
+const things = f.gear?.() ?? {};       // what he carries, by itself
+for (const o of Object.values(things)) o.traverse((c) => { if (c.isMesh) { c.castShadow = c.receiveShadow = c.userData.figure = true; c.layers.enable(INK_LAYER); } });
 await paper.finish({ samples: 4, hairs: 3, taps: 12 });
 
 /* the three plates that close his throat: the dark steel on his chest that reaches no lower than his collarbones */
@@ -90,7 +90,7 @@ function shot(w, h, left, top, { yaw = 0.5, at, bone, span, pose, steps = 60, on
   const hidden = [], hide = (o) => { if (o.visible) { o.visible = false; hidden.push(o); } }, undo = [];
 
   f.root.position.set(0, 0, 0); f.root.rotation.y = yaw; f.lift = 1;
-  f.look = yaw - 0.5; f.chin = 0; f.hair.posed = true;
+  f.look = yaw - 0.5; f.chin = 0; if (f.hair) f.hair.posed = true;
   for (const c of f.cloths) if (c !== f.hair) c.wind = 0;
   f.pose = pose ? { on: 1, ...pose } : { on: 0 };
   f.mixer.stopAllAction(); f.now = null; f.idle(0); f.mixer.update(0.4);
@@ -98,7 +98,7 @@ function shot(w, h, left, top, { yaw = 0.5, at, bone, span, pose, steps = 60, on
 
   f.mood(mood);
   if (!worn) hide(cape.mesh);
-  if (!weapon) hide(f.weapon);
+  if (!weapon) { hide(f.weapon); if (f.shield) hide(f.shield); }
   if (only) undo.push(...strip(only, keep, hide));
   if (capeOnly) group.traverse((o) => { if (o.isMesh && o !== cape.mesh) hide(o); });
   if (sword) {      // on its side, and tipped back a little so that the blade shines
@@ -107,13 +107,13 @@ function shot(w, h, left, top, { yaw = 0.5, at, bone, span, pose, steps = 60, on
     stand.rotation.x = -0.6; stand.add(copy); scene.add(stand);
     hide(group); undo.push(() => stand.removeFromParent());
   }
-  if (gear) { const o = f.gear[gear]; o.rotation.set(...turn); scene.add(o); hide(group); undo.push(() => o.removeFromParent()); }
+  if (gear) { const o = things[gear]; o.rotation.set(...turn); scene.add(o); hide(group); undo.push(() => o.removeFromParent()); }
 
   const mid = V(...at), lens = new THREE.PerspectiveCamera(10, w / h, 0.5, 80), dist = span / 2 / Math.tan(lens.fov * Math.PI / 360);
   if (bone) mid.add(f.point(bone));
   lens.position.copy(mid).setZ(mid.z + dist); lens.updateMatrixWorld();
   lamp.position.x = from; lamp.intensity = power; lamp.castShadow = shade && !capeOnly;
-  f.hair.draw(span / h);
+  f.hair?.draw(span / h);
   paper.render(scene, null, lens, { dist, near: 1, plain: true });
 
   for (const back of undo) back();

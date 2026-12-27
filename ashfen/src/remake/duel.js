@@ -315,7 +315,7 @@ export function createDuel(stage, onChange, rng = Math.random) {
     }
 
     // contact
-    A.follow(sw.loose);
+    A.follow({ loose: sw.loose });
     slide(A, spot + s * SLIP, sw.hold * 1000 - 20, easeOutCubic);      // his weight is still going forward
     D.point("spine_03", at); at.y += 0.08; at.x -= s * 0.22; at.z += 0.1;
     to.set(s, 0.25, 0.2);

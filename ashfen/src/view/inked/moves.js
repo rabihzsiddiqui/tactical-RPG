@@ -30,7 +30,41 @@ const easeOutQuad = (k) => 1 - (1 - k) * (1 - k);
 const wait = (ms) => tween(ms, () => {});
 const on = V(0, 0, 0), on2 = V(0, 0, 0), lean = new THREE.Matrix4();
 
-/* see SWING in duel.js for what each of these is */
+/* the arms of someone who thrusts instead of swinging, over the legs and the
+   back of a stock swing, as poses for Fighter.hold(). Times are in seconds
+   into the clip, as in SWING. The point goes on into the enemy after it has
+   landed, and up, as he sinks into his knee behind it. Then he has it out
+   again, and the last pose is his guard, which is how he stands anyway, so
+   he keeps that all the way home */
+const COVER = { upper: [0.35, -0.75, 0.7], fore: [-0.35, 0.35, 1], thumb: [0.05, 1, -0.3] }, OPEN = { upper: [0.9, -0.75, -0.1], fore: [0.5, -0.25, 1], thumb: [-0.1, 1, 0.2] };      // his shield before him, and swung aside
+const thrust = (twist, l, upper, fore, blade) => ({ twist, l, r: { upper, fore, blade, edge: [0, -blade[2], blade[1]] } });
+const guard = thrust(0, COVER, [0.4, -1, -0.45], [0.12, -0.1, 1], [0.02, 0.16, 1]);
+const THRUST = {
+  under: tracks([
+    [0, guard],
+    [0.24, thrust(-0.45, COVER, [0.55, -0.6, -1], [0.1, -0.3, 1], [0.02, 0.12, 1])],
+    [0.44, thrust(0.3, OPEN, [0.14, -0.2, 1], [-0.02, 0.2, 1], [-0.02, 0.18, 1])],
+    [0.66, thrust(0.6, OPEN, [0.06, 0.06, 1], [-0.07, 0.24, 1], [-0.05, 0.34, 1])],
+    [1, guard],
+  ]),
+  over: tracks([
+    [0, guard],
+    [0.24, thrust(-0.4, COVER, [1, 0.25, -0.6], [0.05, 1, 0.05], [-0.05, -0.02, 1])],
+    [0.44, thrust(0.3, OPEN, [0.28, 0.5, 1], [-0.02, 0.2, 1], [-0.02, 0.05, 1])],
+    [0.66, thrust(0.6, OPEN, [0.12, 0.5, 1], [-0.07, 0.24, 1], [-0.05, 0.3, 1])],
+    [1, guard],
+  ]),
+  leap: tracks([
+    [0, thrust(-0.2, COVER, [1, 0.15, -0.35], [0.05, 1, 0.35], [-0.1, -0.1, 1])],
+    [0.5, thrust(-0.5, COVER, [1, 0.6, -0.5], [0.1, 1, -0.1], [-0.05, -0.2, 1])],
+    [0.66, thrust(0.3, OPEN, [0.26, 0.5, 1], [-0.02, 0.25, 1], [-0.02, 0.12, 1])],
+    [0.92, thrust(0.6, OPEN, [0.1, 0.6, 1], [-0.07, 0.4, 1], [-0.05, 0.44, 1])],
+    [1.3, guard],
+  ]),
+};
+const HOME = 0.75, LETGO = 0.3;    // seconds he keeps his guard after the blow has run out, on the way home, and how many more it takes him to let go of it
+
+/* see SWING in duel.js for what each of these is. arms: one of THRUST */
 const SWING = {
   kaelen: {
     first: { clip: "Dash_Cut", go: 0.18, at: 0.33, close: 1.2, coil: 0.75, hold: 0.18, rot: -0.12 },
@@ -43,6 +77,12 @@ const SWING = {
     again: { clip: "Sword_Attack", go: 0.24, at: 0.42, close: 1.42, coil: 0.8, hold: 0.28, rot: -0.8 },
     crit: { clip: "Sword_Regular_C", at: 0.66, close: 3.4, hold: 0.34, rot: 1.2 },
     back: { sink: 0.12, coil: 130, kick: 170, high: 0.03, clear: 0.1, give: 0.22, rise: 440 }, trail: 0xff8a4a, ghost: 0x9a2410, bolt: 0xff4a1c, near: [0.13, 20],
+  },
+  bram: {
+    first: { clip: "Sword_Attack", go: 0.24, at: 0.44, close: 2.3, coil: 0.75, hold: 0.24, rot: 0, arms: THRUST.under },
+    again: { clip: "Sword_Attack", go: 0.24, at: 0.44, close: 2.2, coil: 0.8, hold: 0.24, rot: 0, arms: THRUST.over },
+    crit: { clip: "Sword_Regular_C", at: 0.66, close: 4.6, hold: 0.26, rot: 0, arms: THRUST.leap },
+    back: { sink: 0.12, coil: 130, kick: 170, high: 0.03, clear: 0.1, give: 0.22, rise: 440 }, trail: 0xc4ccd8, ghost: 0x50688c, bolt: 0x8fb0e8, near: [0.05, 14],
   },
 };
 const SLIP = 0.13;   // how far he slides on over the floor after a blow lands, in metres
@@ -214,6 +254,17 @@ async function dashBack({ fx, cam }, line, A) {
   feet.push = null;
 }
 
+/* has his arms do what a row of SWING says, from the start of its clip until he has let go of it. It runs beside the blow */
+const nod = ([out, up, ahead], c, s) => [out, up * c - ahead * s, ahead * c + up * s];
+function wield(f, { arms, go = 0, at, coil = 1, hold }) {
+  const began = go / coil, end = at + hold + HOME, all = began - go + end + LETGO;
+  return tween(all * 1000, (k) => {
+    const s = k * all, t = s < began ? s * coil : s - began + go, pose = arms(t), c = Math.cos(f.pitch), d = Math.sin(f.pitch);
+    for (const n of ["upper", "fore", "blade", "edge"]) pose.r[n] = nod(pose.r[n], c, d);      // hold() has its own idea of what is ahead, so he has to be bent with them
+    f.pose = { on: k < 1 ? smoothstep(s, 0, 0.12) * (1 - smoothstep(t, end, end + LETGO)) : 0, ...pose };
+  });
+}
+
 /* the moment before a critical blow: eyes down while the weapon comes up,
    then he looks at the enemy, and the picture jumps in to his face as the
    lightning runs behind it. toward is the way from the fight to the camera */
@@ -246,13 +297,15 @@ async function closeUp({ fx, cam }, line, A) {
 export async function strike(stage, A, D, { hit, crit, dead, again, next, onImpact }) {
   const { fx, cam } = stage, line = new Line(A, D), S = SWING[A.key], a = A.fighter, d = D.fighter;
   const near = crit && cam.live, sw = S[near ? "crit" : again ? "again" : "first"], { step } = line;
-  const spot = line.len - sw.close, lead = 0.13, at = V(0, 0, 0);   // lead: the ribbon only draws the blow, not the windup
+  const barred = !hit && d.shield ? 0.32 : 0;      // a shield he fails to get past keeps him that much further off
+  const spot = line.len - sw.close - barred, lead = 0.13, at = V(0, 0, 0);   // lead: the ribbon only draws the blow, not the windup
   line.up = line.rise(spot + SLIP);      // how high he is when he strikes, against where he came from
   const bow = Math.atan2(line.up - step, sw.close) * AIM, pitch = (to, ms) => { const was = a.pitch; return tween(ms, (k) => { a.pitch = lerp(was, to, easeInOutQuad(k)); }); };
   line.tipped(fx.frame);
   A.busy = D.busy = true;
   if (near) { await closeUp(stage, line, A); cam.shot("low", line.x, true); } else cam.shot(again ? "low" : "close", line.x);
 
+  if (sw.arms) wield(a, sw);
   if (!sw.go) {
     /* a two metre leap of its own, so it starts from a step behind him. On the cut, where that cannot be seen */
     const low = line.rise(Math.max(0, spot - 1.8));
@@ -279,15 +332,15 @@ export async function strike(stage, A, D, { hit, crit, dead, again, next, onImpa
 
   // contact
   const yd = step, back = (x, ms) => { const x0 = line.local(d.root.position).x; return tween(ms, (k) => line.put(D, x0 + (x - x0) * easeOutCubic(k), yd)); };
-  d.point("spine_03", at); at.addScaledVector(line.x, -0.22).addScaledVector(cam.toward, 0.1); at.y += hit ? 0.08 : 0.2;
+  d.point("spine_03", at); at.addScaledVector(line.x, -0.22 - barred).addScaledVector(cam.toward, 0.1); at.y += hit ? 0.08 : 0.2;
   const spray = line.way(1, 0.25).addScaledVector(cam.toward, 0.2);
   onImpact();
-  a.follow(sw.loose);
+  a.follow({ loose: sw.loose, straight: !!sw.arms });
   tween(sw.hold * 1000 - 20, (k) => { const x = spot + SLIP * easeOutCubic(k); line.put(A, x, line.rise(x)); });      // his weight is still going forward
   if (hit) {
     fx.burst(at, spray, { n: crit ? 70 : 34, crit, rot: sw.rot * cam.right(line.x) });
     cam.shake(crit ? 1.5 : 0.95);
-    cam.hit(D.key === "kaelen" ? 0.5 : 0.14);
+    cam.hit(D.team === "player" ? 0.5 : 0.14);
     d.flash(0.13, 0.065, 0.035);
     hitStop(crit ? 150 : 85);
     tween(190, (k) => d.flash(0.13 * (1 - k), 0.065 * (1 - k), 0.035 * (1 - k)));
@@ -303,8 +356,8 @@ export async function strike(stage, A, D, { hit, crit, dead, again, next, onImpa
       back(line.len + (crit ? 0.3 : 0.16), 220);
     }
   } else {
-    // turned aside on the flat of the blade
-    d.play("Sword_Block", { fade: 0.04, speed: 1.1 });
+    // turned aside on the flat of the blade, or taken on the shield
+    if (d.shield) d.play("Shield_OneShot", { fade: 0.05, speed: 0.9, from: 0.06 }); else d.play("Sword_Block", { fade: 0.04, speed: 1.1 });
     fx.burst(at, spray, { n: 14, rot: 1.1 });
     back(line.len + 0.28, 200);
   }

@@ -1,7 +1,7 @@
 /* a figure: a body and a head from the free packs, joined onto one
    skeleton, dressed, armed, and given cloth to wear. The WARDROBE table at
-   the bottom is what makes one Kaelen and the other Garrick, so another
-   unit is another entry there. */
+   the bottom is what makes one Kaelen and another Garrick, so another
+   unit is another entry there. Bram's is long enough for a file of its own. */
 
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
@@ -16,7 +16,8 @@ import { Hair, cap } from "./hair.js";
 import { Feet } from "./feet.js";
 import { bearing } from "./bearing.js";
 import { carve, neck } from "./face.js";
-import { harness, pauldron, warHelm, fur, shamshir, greatAxe } from "./armour.js";
+import { cut, harness, pauldron, warHelm, fur, shamshir, greatAxe } from "./armour.js";
+import { bram } from "./bram.js";
 
 /* figures draw on this layer as well as the usual one. paint.js renders
    the layer alone to find their outlines. */
@@ -51,16 +52,20 @@ const BLOWS = ["Sword_Regular_A", "Sword_Regular_C", "Sword_Attack", "Sword_Bloc
 const BONES = [["spine_01", 0.32], ["spine_03", 0.34], ["neck_01", -0.4], ["upperarm_r", 0.36]], WRIST = [["lowerarm_r", 0.5], ["hand_r", 0.45]], TURNS = [[0.6, 0.09], [0.42, 0.45]];
 const FAST = 18;   // how fast the point of a weapon goes, in metres a second, for as long as it is still the clip that swings it
 
+/* the part of him a bone belongs to, whichever side it is on. Fingers go with the hand */
+export const part = ({ name }) => (/^(thumb|index|middle|ring|pinky)_/.test(name) ? "hand" : name.replace("_leaf", "").replace(/_[lr]$/, ""));
+
 /* the same angle as a, by whole turns, as close as it comes to b */
 const near = (a, b) => a - Math.round((a - b) / (Math.PI * 2)) * Math.PI * 2;
 
 /* how a unit stands when nothing is happening: one of the stock idles,
    turned a little from the enemy if need be so that the chest shows, with
    the sword arm set by hand. The arm is held at one angle to the chest, so
-   it still rises and falls with the breath. */
-function stance(clips, { from, turn = 0, arm }) {
+   it still rises and falls with the breath. Any other clip can be had with
+   his arms set the same way */
+export function posed(clips, { from, turn = 0, arm }, name = "Stance") {
   const c = clips[from].clone(), q = new THREE.Quaternion(), by = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), turn);
-  c.name = "Stance";
+  c.name = name;
   for (const t of c.tracks) {
     const set = arm[t.name.replace(".quaternion", "")];
     if (set) t.values = t.values.map((_, i) => set[i % 4]);
@@ -105,6 +110,8 @@ export class Fighter {
     this.facing = new THREE.Vector3(0, 0, 1);
     this.bones = {};
     this.rig.traverse((o) => { if (o.isBone) this.bones[o.name] = o; });
+    // a clone shares these with what it was cloned from, and so with everyone else. Each needs his own, for they are what his build is changed by
+    this.rig.traverse((o) => { if (o.isSkinnedMesh) o.skeleton.boneInverses = o.skeleton.boneInverses.map((m) => m.clone()); });
     this.mats = [];
     this.cloths = [];
     const ink = (o) => { const m = inkMaterial(o); this.mats.push(m); return m; };
@@ -127,6 +134,7 @@ export class Fighter {
 
     W.dress(this, { ink, body, legs, parts, bones: this.bones });
     this.weld();
+    if (W.thick) this.thicken(W.thick);
     this.feet = new Feet(this.rig, this.bones, this.weapon, this.blade);
     this.faces = this.rig.children.filter((o) => o.userData.mood);
     this.mood("calm");
@@ -141,7 +149,8 @@ export class Fighter {
     /* the stock dash carries the body off by itself. Here it stays put, and duel.js does the carrying */
     const dash = kit.clips.Sword_Dash_RM.clone();
     dash.tracks = dash.tracks.filter((t) => t.name !== "root.position");
-    this.clips = { ...kit.clips, Dash_Cut: dash, Stance: stance(kit.clips, W.stance) };
+    this.clips = { ...kit.clips, Dash_Cut: dash, Stance: posed(kit.clips, W.stance) };
+    for (const [n, arm] of Object.entries(W.carry ?? {})) this.clips[n] = posed(kit.clips, { from: n, arm }, n);
     this.clips.Brace = brace(this.clips.Stance, W.brace);
     this.now = null;
     this.restless = "Stance";
@@ -183,14 +192,14 @@ export class Fighter {
 
   /* a suit of armour is a hundred plates and rims, each riding one bone.
      Joins all that share a metal into one skinned mesh, so the suit costs
-     a draw for each metal and not for each plate. The weapon stays loose.
+     a draw for each metal and not for each plate. What he holds stays loose.
      Runs in the bind pose, like everything that dresses the figure. */
   weld() {
     const bones = Object.values(this.bones), sets = new Map();
     this.rig.updateMatrixWorld(true);
     bones.forEach((bone, b) => {
       const gather = (o) => {
-        if (o.isBone || o === this.weapon) return;
+        if (o.isBone || o === this.weapon || o === this.shield || o.userData.far) return;
         if (o.isMesh && !o.isSkinnedMesh && o.geometry.index && o.geometry.attributes.uv) {
           const key = o.material.uuid + !!o.userData.light;
           if (!sets.has(key)) sets.set(key, []);
@@ -221,6 +230,17 @@ export class Fighter {
     }
   }
 
+  /* makes him thicker without making him any taller: the flesh of each bone,
+     and the plates on it, scaled about its joint. by is how much, for each */
+  thicken(by) {
+    const wide = new THREE.Matrix4(), seen = new Set();
+    this.rig.traverse((o) => { if (o.isSkinnedMesh) seen.add(o.skeleton); });
+    for (const { bones, boneInverses } of seen) bones.forEach((b, i) => {
+      const w = bones.length === 2 ? by.neck : by[part(b)];      // the neck is made with a skeleton of its own, of two bones
+      if (w) boneInverses[i].premultiply(wide.makeScale(w, 1, w));
+    });
+  }
+
   harness({ chest, back, thighL, thighR }) {
     this.bolt("spine_03", chest);
     if (back) this.bolt("spine_03", back);
@@ -249,6 +269,16 @@ export class Fighter {
     weapon.position.set(-0.031, 0.088, -0.004).addScaledVector(along, -at);
     this.along = along;
     this.bones.hand_r.add(weapon);
+  }
+
+  /* a shield, held by a grip behind it, so that it goes wherever his left
+     fist goes: its face the way the back of his hand looks, its top the way
+     his thumb does. It is made facing +z with its top at +y */
+  strap(shield, { off = 0.05, along = 0.02 } = {}) {
+    this.shield = shield;
+    shield.quaternion.setFromRotationMatrix(shape.makeBasis(new THREE.Vector3(0, -1, 0), new THREE.Vector3(0, 0, 1), new THREE.Vector3(-1, 0, 0)));
+    shield.position.set(-off, along, 0);
+    this.bones.hand_l.add(shield);
   }
 
   /* The stock swings lead with the knuckles at the moment they land, but wind
@@ -290,14 +320,16 @@ export class Fighter {
      out, slower and slower, and as that runs out his back and his sword arm go
      on round the way the weapon was going, until the next move has taken him
      over. He is never quite still, however long he holds it.
-     loose: how far his elbow and wrist go with it, for a swing that ends with them bent */
-  follow(loose = 0) { this.run = { act: this.now, loose, time: 0, on: 0, round: null }; }
+     loose: how far his elbow and wrist go with it, for a swing that ends with them bent.
+     straight: for a thrust, which goes round nothing. Its arms are drawn by hand, see hold() */
+  follow({ loose = 0, straight = false } = {}) { this.run = { act: this.now, loose, straight, time: 0, on: 0, round: null }; }
   carry(dt) {
     const { run } = this, w = run?.act.getEffectiveWeight();
     if (!run) return;
     if (w < 0.001) { this.run = null; return; }
     run.time += dt;
     run.act.timeScale = 0.3 + 0.7 * Math.exp(-run.time / 0.035);
+    if (run.straight) return;
     if (!run.round) { if (this.fast > FAST) return; run.round = this.round.clone(); }
     run.on += dt;
     const by = w * TURNS.reduce((a, [far, soon]) => a + far * (1 - Math.exp(-run.on / soon)), 0);
@@ -450,16 +482,6 @@ export const limbs = (b, s = 1) => [
   [b.thigh_l, b.calf_l, 0.118 * s], [b.thigh_r, b.calf_r, 0.118 * s],
   [b.calf_l, b.foot_l, 0.078 * s], [b.calf_r, b.foot_r, 0.078 * s],
 ];
-
-/* keeps only the part of a mesh where keep(point) holds, in the bind pose */
-export function cut(m, keep) {
-  const g = m.geometry.clone(), v = new THREE.Vector3(), kept = [], I = g.index;
-  for (let i = 0; i < g.attributes.position.count; i++) kept.push(keep(m.getVertexPosition(i, v)));
-  const idx = [];
-  for (let k = 0; k < I.count; k += 3) { const t = [I.getX(k), I.getX(k + 1), I.getX(k + 2)]; if (t.some((i) => kept[i])) idx.push(...t); }
-  g.setIndex(idx);
-  m.geometry = g;
-}
 
 /* what holds the top edge of a cape: his collarbones at the ends, his spine in
    the middle, and between those both, so that it is not torn apart when he
@@ -629,4 +651,5 @@ export const WARDROBE = {
       f.reach = [[0, 0.45, 0], [0, 0.95, 0]];
     },
   },
+  bram,
 };

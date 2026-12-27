@@ -142,6 +142,16 @@ export function sheet(f, nu, nv, thick = 0.006) {
   return g;
 }
 
+/* keeps only the part of a mesh where keep(point) holds, in the bind pose */
+export function cut(m, keep) {
+  const g = m.geometry.clone(), v = new THREE.Vector3(), kept = [], I = g.index;
+  for (let i = 0; i < g.attributes.position.count; i++) kept.push(keep(m.getVertexPosition(i, v)));
+  const idx = [];
+  for (let k = 0; k < I.count; k += 3) { const t = [I.getX(k), I.getX(k + 1), I.getX(k + 2)]; if (t.some((i) => kept[i])) idx.push(...t); }
+  g.setIndex(idx);
+  m.geometry = g;
+}
+
 /* a shoulder: overlapping lames, each a slice of a flattened dome that
    sweeps up to a point at its outer edge. s is +1 for the left arm. */
 export function pauldron(s, { mat, trim, lames = 3, size = 1, flare = 0.05, spikes = 0 }) {

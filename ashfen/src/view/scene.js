@@ -96,13 +96,14 @@ export const RES = [
   { label: "native", h: 0 },
 ];
 
-/* `duel` keeps only the two leaders, Kaelen and Garrick, on the tiles they
-   start from: the test battle for the inked look, at /?duel. The rest of
-   ROSTER is left out of this one game and not changed. */
+/* who fights the test battle for the inked look, at /?duel: those who have
+   been made for it. The rest of ROSTER is left out of that one game and not
+   changed, and everyone stands where he always starts */
+const DUEL = ["Kaelen", "Bram", "Garrick"];
 export function newGame({ duel = false } = {}) {
   const units = ROSTER.map(makeUnit);
   return {
-    units: duel ? units.filter((u) => u.lord || u.boss) : units,
+    units: duel ? units.filter((u) => DUEL.includes(u.name)) : units,
     turn: 1, phase: "player", status: "playing",
     sel: null, danger: false, inspect: null, forecast: null,
     /* auto battle: while true the player's units act on their own, one at
