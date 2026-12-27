@@ -100,7 +100,53 @@ READY.nessa = {
   ring: 0.1, round: 3,
 };
 
-READY.ilya = READY.mira = READY.kaelen;
+/* her branch goes up over her head and comes down before her, its coal to the front, and her free hand opens beside it */
+const bough = (twist, upper, fore, blade, r) => ({ twist, l: { upper, fore, blade, edge: [0, -blade[2], blade[1]] }, r });
+const calm = (turn, sink) => ({
+  from: "Idle_Loop", turn, rounds: 1,
+  hips: (s) => [0.012 * wave(s), 0, sink - 0.01 * wave(s, 0.1)],
+  add: (s) => ({
+    spine_01: [0.05 + 0.02 * wave(s), 0, 0], spine_03: [-0.03 - 0.03 * wave(s, 0.15), 0, 0], neck_01: [-0.03, 0, 0],
+    thigh_l: [0, 0, -0.12], foot_l: [0, 0, 0.12], thigh_r: [0, 0, 0.12], foot_r: [0, 0, -0.12],
+  }),
+});
+const hang = bough(0, [0.8, -1, 0.25], [0.6, 0.05, 0.9], [0.28, 1, 0.12], { upper: [0.6, -1, 0.05], fore: [0.35, -0.75, 0.7], thumb: [-0.4, 0.6, 0.5] });
+READY.ilya = {
+  body: calm(-0.45, -0.05),
+  toward: [
+    [0, hang],
+    [0.42, bough(0.1, [1, 0.35, 0.2], [0.5, 1, 0.3], [0.55, 1, -0.05], { upper: [0.6, -0.9, 0.4], fore: [0, 0.2, 1], thumb: [-0.5, 0.7, 0] })],
+    [0.85, bough(-0.1, [1, 0, 0.45], [0.45, 0.8, 0.7], [0.5, 1, 0.2], { upper: [0.9, -0.7, 0.1], fore: [0.4, 0.5, 0.8], thumb: [-0.3, 0.7, -0.6] })],
+    [1.4, bough(-0.2, [0.95, -0.55, 0.5], [0.45, 0.35, 1], [0.42, 1, 0.3], { upper: [1, -0.65, -0.1], fore: [0.6, 0.65, 0.6], thumb: [-0.2, 0.6, -0.9] })],
+  ],
+  across: [
+    [0, hang],
+    [0.42, bough(0.1, [1, 0.35, 0.4], [0.35, 1, 0.4], [0.35, 1, 0.05], { upper: [0.6, -0.9, 0.4], fore: [0, 0.2, 1], thumb: [-0.5, 0.7, 0] })],
+    [0.85, bough(-0.1, [0.9, 0, 0.7], [0.25, 0.7, 0.9], [0.2, 1, 0.35], { upper: [0.9, -0.7, 0.1], fore: [0.4, 0.5, 0.8], thumb: [-0.3, 0.7, -0.6] })],
+    [1.4, bough(-0.25, [0.8, -0.5, 0.85], [0.2, 0.3, 1], [0.15, 1, 0.55], { upper: [1, -0.6, -0.35], fore: [0.5, 0.65, 0.5], thumb: [-0.2, 0.6, -0.9] })],
+  ],
+  ring: 0.14, round: 3.2,
+};
+
+/* her staff leaves the ground, goes up into the light and comes down to a slant across her, in both hands or nearly */
+const pole = (twist, upper, fore, blade, l) => ({ twist, l, r: { upper, fore, blade, edge: [0, -blade[2], blade[1]] } });
+const lean = pole(0, [0.85, -1, 0.15], [0.75, 0, 0.8], [0.1, 1, 0.04], { upper: [0.5, -1, 0.05], fore: [-0.45, -0.55, 0.75], thumb: [-0.4, 1, 0.2] });
+READY.mira = {
+  body: calm(-0.35, -0.045),
+  toward: [
+    [0, lean],
+    [0.42, pole(-0.05, [1, 0.25, 0.3], [0.55, 1, 0.4], [0.25, 1, 0], { upper: [0.55, -0.9, 0.4], fore: [-0.3, 0.1, 1], thumb: [-0.3, 1, 0] })],
+    [0.85, pole(-0.1, [1, 0, 0.35], [0.6, 0.8, 0.6], [0.4, 1, 0.1], { upper: [0.6, -0.7, 0.6], fore: [-0.3, 0.4, 1], thumb: [-0.3, 1, -0.2] })],
+    [1.4, pole(-0.1, [1, -0.6, 0.3], [0.6, 0.25, 0.9], [0.4, 1, 0.22], { upper: [0.6, -0.8, 0.5], fore: [-0.35, 0.45, 1], thumb: [-0.3, 0.9, -0.4] })],
+  ],
+  across: [
+    [0, lean],
+    [0.42, pole(-0.05, [1, 0.25, 0.5], [0.4, 1, 0.5], [0.15, 1, 0.05], { upper: [0.55, -0.9, 0.4], fore: [-0.3, 0.1, 1], thumb: [-0.3, 1, 0] })],
+    [0.85, pole(-0.05, [0.95, 0, 0.6], [0.4, 0.7, 0.8], [0.12, 1, 0.3], { upper: [0.6, -0.7, 0.6], fore: [-0.3, 0.4, 1], thumb: [-0.3, 1, -0.2] })],
+    [1.4, pole(-0.05, [0.9, -0.6, 0.55], [0.35, 0.2, 1], [0.1, 1, 0.42], { upper: [0.6, -0.8, 0.5], fore: [-0.35, 0.45, 1], thumb: [-0.3, 0.9, -0.4] })],
+  ],
+  ring: 0.09, round: 3.4,
+};
 
 const mix = (a, b, k) => (typeof a === "number" ? THREE.MathUtils.lerp(a, b, k) : Array.isArray(a) ? a.map((x, i) => mix(x, b[i], k)) : Object.fromEntries(Object.keys(a).map((n) => [n, mix(a[n], b[n], k)])));
 /* his arms with the ring laid over them, s of the way round it and so wide. The wrist of the arm with the weapon leads, its

@@ -163,8 +163,17 @@ export const mira = {
   build: [0.86, 1.03, 0.9], head: 0.81,
   thick: { hand: 0.82, neck: 0.8, upperarm: 0.94, lowerarm: 0.94, calf: 0.9 },
   // the staff upright beside her
-  stance: { from: "Idle_Loop", turn: -0.5, arm: {} },
-  brace: { arm: {} },
+  stance: { from: "Idle_Loop", turn: -0.5, arm: {
+    upperarm_l: [-0.3721, 0.567, -0.4587, 0.5742], lowerarm_l: [0.6478, -0.0092, -0.0078, 0.7617], hand_l: [0, -0.012, 0, 0.9999],
+    upperarm_r: [-0.068, 0.5038, -0.769, -0.3876], lowerarm_r: [0.6054, 0.1006, 0.0775, 0.7857], hand_r: [0.0015, 0.1231, 0.1473, 0.9814],
+  } },
+  brace: { arm: {
+    upperarm_l: [-0.2274, 0.3692, -0.4656, 0.7715], lowerarm_l: [0.7683, 0.0719, 0.0877, 0.6299], hand_l: [0, 0.1134, 0, 0.9936],
+    upperarm_r: [-0.1833, 0.2616, -0.8882, -0.3303], lowerarm_r: [0.6184, 0.1031, 0.0823, 0.7748], hand_r: [-0.2771, 0.1151, 0.0753, 0.951],
+  }, lean: 0.02, twist: -0.1 },
+  carry: { Walk_Loop: {
+    upperarm_r: [-0.2917, -0.4036, 0.5341, 0.6832], lowerarm_r: [0.6189, 0.1108, 0.0888, 0.7725], hand_r: [-0.0264, 0.1289, 0.1951, 0.9719],
+  } },
   chin: -0.05,
   dress(f, { ink, legs, parts, bones }) {
     for (const s of ["l", "r"]) bones[`upperarm_${s}`].position.multiplyScalar(0.77);
@@ -292,7 +301,7 @@ export const mira = {
     /* her staff */
     const gear = { wood: cloth({ color: WOOD }), silver: m.silver, stone: ink({ kind: "metal", lit: true, color: 0x5f9cc4, emissive: 0x0c2c44 }) };
     f.arm(staff(gear), { lean: 0.12 });
-    f.stone = gear.stone;
+    f.stone = V(0, STONE, 0);      // where its light comes from
     f.reach = [[0, 0.5, 0], [0, STONE, 0]];
     f.gear = () => ({ staff: staff(gear), satchel: satchel(leather) });      // by themselves, for her sheet
   },

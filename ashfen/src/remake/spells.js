@@ -1,0 +1,145 @@
+/* the light of a spell, drawn over the painted frame like the rest of fx.js:
+   a flame that can lie in a hand or fly, what it does where it strikes,
+   sparks that drift about, and the light that comes down on someone who is healed.
+
+   Fire is painted here and not glowing gas. It has three flat tones with an
+   edge between them, as in the old films, and its tongues are redrawn twelve
+   times a second. */
+
+import * as THREE from "three";
+
+const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), { clamp, lerp, smoothstep } = THREE.MathUtils;
+const FIRE = `
+  // from the cool edge of it, 0, to the heart, 1
+  vec3 fire(float h){ float w = .05; vec3 c = vec3(1.5,.16,.03)*smoothstep(0.,w,h);
+    c = mix(c, vec3(3.4,.95,.13), smoothstep(.2,.2+w,h)); c = mix(c, vec3(4.6,2.6,.62), smoothstep(.46,.46+w,h)); return mix(c, vec3(5.2,4.6,3.1), smoothstep(.76,.76+w,h)); }`;
+const MOTES = 200;
+
+export function createSpells({ mat, quad, put, SOFT, NOISE }) {
+  const plane = () => new THREE.PlaneGeometry(1, 1);
+
+  /* a flame: a ball of it at uAt, its tongues trailing off along uTail, which is as long as they are */
+  const flameU = { uAt: { value: V() }, uTail: { value: V(0, 0.2, 0) }, uSize: { value: 0.1 }, uGain: { value: 0 } };
+  const flame = put(plane(), mat({
+    uniforms: flameU,
+    vertexShader: `uniform vec3 uAt, uTail; uniform float uSize; varying vec2 vP; varying float vZ, vL; void main(){
+      vec4 a = viewMatrix*vec4(uAt,1.), t = viewMatrix*vec4(uTail,0.); vec2 d = length(t.xy)>1e-4 ? normalize(t.xy) : vec2(0.,1.); vL = length(t.xy)/uSize;
+      vP = vec2(position.x*5., mix(-2.5, 2.5+vL, position.y+.5)); vZ = -a.z - .25; a.xy += (d*vP.y + vec2(d.y,-d.x)*vP.x)*uSize; gl_Position = projectionMatrix*a; }`,
+    fragmentShader: `precision highp float; varying vec2 vP; varying float vL; uniform float uTime, uGain; ${SOFT} ${NOISE} ${FIRE}
+      void main(){ float t = floor(uTime*12.)/12.; vec2 p = vP; float up = max(0., p.y);
+        p.x += (noise(vec2(p.y*1.1-t*7., 3.))-.5)*.9*smoothstep(0.,1.6,up);
+        float n = noise(vec2(p.x*2.1, p.y*1.25-t*8.))*.6+noise(vec2(p.x*4.6+9., p.y*2.6-t*13.))*.4, w = 1.-up/(1.+vL);
+        float r = p.y < 0. ? length(p) : abs(p.x)/max(w*.95+.05,.001) + smoothstep(.55,1.,1.-w)*.6;
+        float h = 1.-r + (n-.5)*mix(.35, 1.5, smoothstep(0., 1.4, up)); float g = length(vec2(vP.x, vP.y-min(max(vP.y,0.),vL*.5)));
+        vec3 c = (w > 0. ? fire(h)*step(0.,h) : vec3(0.)) + vec3(1.,.34,.07)*.55*exp(-g*g*.85);
+        gl_FragColor = vec4(c*uGain*clear(.12),1.); }`,
+  }));
+
+  /* where it strikes: tongues that shoot out all round, and are gone from the middle outward */
+  const blastU = { uAt: { value: V() }, uSize: { value: 1 }, uK: { value: 1 }, uSeed: { value: 0 } };
+  const blast = put(plane(), mat({
+    uniforms: blastU,
+    vertexShader: `uniform vec3 uAt; uniform float uSize; varying vec2 vP; varying float vZ; void main(){ vP = position.xy*2.; vec4 m = viewMatrix*vec4(uAt,1.); vZ = -m.z - .7; m.xy += vP*uSize; gl_Position = projectionMatrix*m; }`,
+    fragmentShader: `precision highp float; varying vec2 vP; uniform float uK, uSeed; ${SOFT} ${NOISE} ${FIRE}
+      void main(){ float k = 1.-pow(1.-uK,2.6), r = length(vP), an = atan(vP.y, vP.x), s = floor(uK*9.)*.37+uSeed;
+        // how far out it has come this way round: a dozen tongues, no two alike
+        float n = noise(vec2(cos(an)*2.6+s, sin(an)*2.6+s*.4))*.6 + noise(vec2(cos(an)*7.-s, sin(an)*7.+uSeed))*.4, far = k*(.34+.72*n*n*1.7) + .04*vP.y*uK;
+        float gone = smoothstep(.25,1.,uK)*1.05*(.35+.8*noise(vP*5.+s));      // and is eaten away again
+        float h = (1.-r/max(far,.001))*1.1*(1.-uK*.6)*(.72+.5*noise(vP*7.+s*2.)) - gone;
+        vec3 c = fire(h)*step(0.,h)*.55 + vec3(1.,.36,.09)*exp(-r*r*5.)*.6*pow(1.-uK,2.)*smoothstep(1.,.5,r);
+        gl_FragColor = vec4(c*clear(.3),1.); }`,
+  }));
+
+  /* a point that shines: a coal that has caught, a crystal that has woken */
+  const haloU = { uAt: { value: V() }, uSize: { value: 1 }, uGain: { value: 0 }, uCol: { value: new THREE.Color() } };
+  const halo = put(plane(), mat({
+    uniforms: haloU,
+    vertexShader: `uniform vec3 uAt; uniform float uSize; varying vec2 vP; varying float vZ; void main(){ vP = position.xy*2.; vec4 m = viewMatrix*vec4(uAt,1.); vZ = -m.z - .15; m.xy += vP*uSize; gl_Position = projectionMatrix*m; }`,
+    fragmentShader: `precision highp float; varying vec2 vP; uniform float uGain, uTime; uniform vec3 uCol; ${SOFT}
+      void main(){ float r = length(vP), a = .9+.1*sin(uTime*9.); vec2 q = abs(vP);
+        float ray = max(0.,1.-q.x*1.1)*exp(-q.y*mix(26.,70.,q.x)) + .8*max(0.,1.-q.y*1.1)*exp(-q.x*mix(26.,70.,q.y));
+        gl_FragColor = vec4((uCol*(exp(-r*r*9.)*.8+ray*.75)*smoothstep(1.,.6,r) + vec3(1.)*exp(-r*r*140.)*1.6)*uGain*a*clear(.1),1.); }`,
+  }));
+
+  /* and the light that comes down on someone who is healed: soft shafts of it that rise about them, and rings that spread over the ground from their feet */
+  const graceU = { uAt: { value: V() }, uK: { value: 1 }, uCol: { value: new THREE.Color() } };
+  const shafts = put(plane(), mat({
+    uniforms: graceU,
+    vertexShader: `uniform vec3 uAt; varying vec2 vP; varying float vZ; void main(){ vP = vec2(position.x*2., position.y+.5); vec4 m = viewMatrix*vec4(uAt,1.); vec3 up = (viewMatrix*vec4(0.,1.,0.,0.)).xyz; vZ = -m.z - .35; m.xyz += up*vP.y*2.7 + vec3(vP.x*.95,0.,0.); gl_Position = projectionMatrix*m; }`,
+    fragmentShader: `precision highp float; varying vec2 vP; uniform float uK, uTime; uniform vec3 uCol; ${SOFT} ${NOISE}
+      void main(){ float x = vP.x, y = vP.y, on = smoothstep(0.,.12,uK)*smoothstep(1.,.5,uK), top = mix(.25,1.05,smoothstep(0.,.35,uK));
+        float band = noise(vec2(x*11.+2., uTime*.9))*.55+noise(vec2(x*27., uTime*1.6+5.))*.45, body = smoothstep(1.,.45,abs(x)*(1.+.25*y));
+        float shaft = smoothstep(.5,.72,band)*body*smoothstep(top,top-.55,y)*smoothstep(0.,.06,y);
+        gl_FragColor = vec4(mix(uCol,vec3(1.,.95,.7),.35)*(shaft*.42 + body*body*.1*smoothstep(top,0.,y))*on*clear(.3),1.); }`,
+  }));
+  const rings = put(plane().rotateX(-Math.PI / 2), mat({
+    uniforms: graceU,
+    vertexShader: `uniform vec3 uAt; varying vec2 vP; varying float vZ; void main(){ vP = position.xz*2.; vec4 m = viewMatrix*vec4(uAt+vec3(position.x*3.6,.03,position.z*3.6),1.); vZ = -m.z - .25; gl_Position = projectionMatrix*m; }`,
+    fragmentShader: `precision highp float; varying vec2 vP; uniform float uK; uniform vec3 uCol; ${SOFT} ${NOISE}
+      float ring(float r, float k){ if (k <= 0. || k >= 1.) return 0.; float at = 1.-pow(1.-k,2.); return smoothstep(.05*(1.-k)+.012,.0,abs(r-at*.92))*(1.-k)*(1.-k) + .3*smoothstep(at,at*.4,r)*step(r,at)*(1.-k)*(1.-k); }
+      void main(){ float r = length(vP) + (noise(vP*4.)-.5)*.03;
+        gl_FragColor = vec4(uCol*1.5*(ring(r,uK*1.7)+.8*ring(r,uK*1.7-.32)+.5*ring(r,uK*1.7-.64))*clear(.2),1.); }`,
+  }));
+
+  /* sparks and motes. Each goes its own way: up on the heat, down on its weight, or to a point it is sent to */
+  const motes = Array.from({ length: MOTES }, () => ({ p: V(), v: V(), from: V(), by: V(), to: null, life: 0, max: 1, lift: 0, drag: 1, size: 0.02, col: new THREE.Color(), wait: 0, sway: 0 }));
+  const pa = new Float32Array(MOTES * 4), ca = new Float32Array(MOTES * 3), g = quad(MOTES, {});
+  g.setAttribute("aP", new THREE.InstancedBufferAttribute(pa, 4)); g.setAttribute("aC", new THREE.InstancedBufferAttribute(ca, 3));
+  put(g, mat({
+    vertexShader: `attribute vec4 aP; attribute vec3 aC; varying vec2 vUv; varying vec3 vC; varying float vZ; void main(){ vUv = uv-.5; vC = aC; vec4 m = viewMatrix*vec4(aP.xyz,1.); vZ = -m.z - .1; m.xy += position.xy*aP.w*3.; gl_Position = projectionMatrix*m; }`,
+    fragmentShader: `precision highp float; varying vec2 vUv; varying vec3 vC; ${SOFT} void main(){ float r = length(vUv)*6.; gl_FragColor = vec4(vC*(smoothstep(1.,.7,r)*1.6 + .3*exp(-r*r*.55)*smoothstep(3.,2.,r))*clear(.05),1.); }`,
+  }));
+  const rnd = (a = 1) => (Math.random() - 0.5) * 2 * a, at = V();
+  let next = 0;
+  /* n of them from a point. spread: how far about it they begin. v: which way they go, wild: and how much each of them does otherwise.
+     to: a point they all go to instead, over an arc, and are there when their life is up */
+  const scatter = (from, { n = 10, spread = 0.05, v = null, wild = 0.6, lift = 1.2, drag = 1.4, life = 0.7, size = 0.016, color = 0xff8a3a, bright = 2.4, late = 0, to = null, sway = 0 } = {}) => {
+    for (let i = 0; i < n; i++) {
+      const m = motes[next = (next + 1) % MOTES];
+      m.p.copy(from).add(at.set(rnd(spread), rnd(spread), rnd(spread)));
+      m.v.set(rnd(wild), rnd(wild), rnd(wild)); if (v) m.v.addScaledVector(v, 0.5 + Math.random() * 0.8);
+      m.lift = lift; m.drag = drag; m.wait = Math.random() * late; m.sway = sway * (Math.random() < 0.5 ? -1 : 1) * (0.6 + Math.random() * 0.8);
+      m.life = m.max = life * (to ? 1 : 0.55 + Math.random() * 0.75); m.size = size * (0.55 + Math.random() * 0.8);
+      m.col.set(color).multiplyScalar(bright * (0.7 + Math.random() * 0.5));
+      m.to = to ? to.clone().add(at.set(rnd(spread * 2), rnd(spread * 4), rnd(spread * 2))) : null;
+      if (to) { m.from.copy(m.p); m.by.copy(m.p).lerp(m.to, 0.4).add(at.set(rnd(0.35), 0.35 + Math.random() * 0.5, rnd(0.35))); }
+    }
+  };
+  let blastFor = 0.5, graceFor = 1, seed = 0;
+  const all = [flame, blast, halo, shafts, rings], out = () => { for (const o of all) o.visible = false; };
+  out();
+
+  return {
+    scatter,
+    /* the flame, wherever it is now: how large, how bright, and tail, the way its tongues go */
+    flame(p, size, tail, gain = 1) { flameU.uAt.value.copy(p); flameU.uSize.value = Math.max(1e-3, size); flameU.uTail.value.copy(tail); flameU.uGain.value = gain; flame.visible = size > 0.001 && gain > 0; },
+    douse() { flame.visible = false; },
+    blast(p, size, seconds = 0.5) { blastU.uAt.value.copy(p); blastU.uSize.value = size; blastU.uK.value = 0; blastU.uSeed.value = (seed += 3.7); blastFor = seconds; blast.visible = true; },
+    halo(p, size, color, gain) { haloU.uAt.value.copy(p); haloU.uSize.value = size; haloU.uCol.value.set(color); haloU.uGain.value = gain; halo.visible = gain > 0.004; },
+    grace(p, color, seconds) { graceU.uAt.value.copy(p); graceU.uCol.value.set(color); graceU.uK.value = 0; graceFor = seconds; shafts.visible = rings.visible = true; },
+    ready() { for (const o of all) o.visible = true; },
+    calm() { out(); for (const m of motes) m.life = 0; },
+    step(dt) {
+      if (blast.visible && (blastU.uK.value += dt / blastFor) >= 1) blast.visible = false;
+      if (shafts.visible && (graceU.uK.value += dt / graceFor) >= 1) shafts.visible = rings.visible = false;
+      motes.forEach((m, i) => {
+        let k = 0;
+        if (m.life > 0) {
+          if (m.wait > 0) m.wait -= dt;
+          else {
+            m.life -= dt;
+            const t = clamp(1 - m.life / m.max, 0, 1);
+            if (m.to) { const e = t * t * (3 - 2 * t), a = lerp(t, e, 0.6); m.p.copy(m.from).multiplyScalar((1 - a) * (1 - a)).addScaledVector(m.by, 2 * a * (1 - a)).addScaledVector(m.to, a * a); k = smoothstep(t, 0, 0.15) * (1 - 0.6 * smoothstep(t, 0.85, 1)); }
+            else {
+              m.v.y += m.lift * dt; m.v.multiplyScalar(Math.max(0, 1 - m.drag * dt)); m.p.addScaledVector(m.v, dt);
+              if (m.sway) { const c = Math.cos(m.sway * dt), s = Math.sin(m.sway * dt), { x, z } = m.v; m.v.x = x * c - z * s; m.v.z = x * s + z * c; }
+              k = smoothstep(t, 0, 0.08) * (1 - t) ** 0.7;
+            }
+          }
+        }
+        pa.set([m.p.x, m.p.y, m.p.z, k > 0 ? m.size * (0.4 + 0.6 * k) : 0], i * 4); ca.set([m.col.r * k, m.col.g * k, m.col.b * k], i * 3);
+      });
+      g.attributes.aP.needsUpdate = g.attributes.aC.needsUpdate = true;
+    },
+  };
+}

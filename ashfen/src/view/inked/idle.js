@@ -73,8 +73,35 @@ const MAP = {
       upperarm_r: [-0.1962, 0.7151, -0.6655, -0.0851], lowerarm_r: [0.1555, 0.0533, 0.0084, 0.9864], hand_r: [0, 0.054, 0, 0.9985],
     },
   },
+  /* her weight goes slowly round from the one foot to the other, and the hand that holds nothing plays over the air as over a flame */
+  ilya: {
+    from: "Idle_Loop", turn: -0.22, rounds: 2,
+    hips: (s) => [0.02 * wave(s), 0.012 * wave(s, 1, 0.25), -0.016 * dip(s, 2)],
+    add: (s) => ({
+      spine_01: [0.015 * dip(s, 2), 0.05 * wave(s, 1, 0.1), -0.05 * wave(s)], spine_03: [-0.04 - 0.035 * wave(s, 2, 0.15), 0.05 * wave(s, 1, 0.2), 0.035 * wave(s)],
+      neck_01: [0.03 * wave(s, 2, 0.3), 0.05 * wave(s, 1, 0.3), 0.045 * wave(s, 1, 0.12)],
+      upperarm_l: [0.03 * wave(s, 2, 0.25), 0, 0], upperarm_r: [0.07 * wave(s, 2, 0.3), 0, 0], lowerarm_r: [0.12 * wave(s, 2, 0.4), 0, 0], hand_r: [0.2 * wave(s, 2, 0.5), 0.1 * wave(s, 1, 0.3), 0],
+    }),
+    /* ilya */ arm: {
+      upperarm_l: [-0.4546, 0.2381, -0.3216, 0.7958], lowerarm_l: [0.5968, -0.1055, -0.0796, 0.7914], hand_l: [0.0042, -0.1192, -0.2637, 0.9572],
+      upperarm_r: [-0.0883, 0.6466, -0.7043, -0.2793], lowerarm_r: [0.2312, 0.0095, 0.0022, 0.9729], hand_r: [0, 0.0097, 0, 1],
+    },
+  },
+  /* she leans on her staff a little, and looks about her for whoever needs her */
+  mira: {
+    from: "Idle_Loop", turn: -0.18, rounds: 2,
+    hips: (s) => [-0.012 + 0.01 * wave(s), 0, -0.018 * dip(s, 2)],
+    add: (s) => ({
+      spine_01: [0.03 + 0.015 * dip(s, 2), 0, 0.03 + 0.025 * wave(s)], spine_03: [-0.03 - 0.045 * wave(s, 2, 0.18), 0.03 * wave(s, 1, 0.1), -0.03 * wave(s)],
+      neck_01: [0.03 * wave(s, 2, 0.35), 0.16 * wave(s, 1, 0.22), 0.02 * wave(s)],
+      upperarm_l: [0.04 * wave(s, 2, 0.28), 0, 0], upperarm_r: [0.02 * wave(s, 2, 0.28), 0, 0],
+    }),
+    /* mira */ arm: {
+      upperarm_l: [-0.1713, 0.6471, -0.6236, 0.4039], lowerarm_l: [0.4257, -0.0371, -0.0175, 0.904], hand_l: [0, -0.041, 0, 0.9992],
+      upperarm_r: [0.1859, 0.41, -0.6694, -0.591], lowerarm_r: [0.5672, 0.0743, 0.0515, 0.8186], hand_r: [0.0537, 0.0922, 0.3617, 0.9262],
+    },
+  },
 };
-MAP.ilya = MAP.mira = MAP.nessa;
 
 /* a clip's value at one time, for a bone */
 const reader = (clip) => {

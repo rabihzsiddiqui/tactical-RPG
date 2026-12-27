@@ -25,7 +25,7 @@ import { RISE } from "../../remake/fighter.js";
 import { tween, easeInOutQuad, AFTER_BLOW_MS, AFTER_CRIT_MS } from "../anim.js";
 import { playCritCharge } from "../audio.js";
 import { LIFE, TILE, land } from "./figure.js";
-import { strike } from "./moves.js";
+import { mend, strike } from "./moves.js";
 import { climb, rise } from "./relief.js";
 
 const FALL_MS = 1400, RISE_MS = 1300;
@@ -43,6 +43,8 @@ const NEAREST = 0.5;                       // metres the lens keeps from the gro
 const SHOTS = {
   meet: { pos: [-1.5, 1.05, 8.4], at: [-0.75, 1.42, 0], fov: 33 },
   wide: { pos: [0.1, 1.42, 7.3], at: [0.03, 1.12, 0], fov: 27 },
+  mend: { pos: [0.75, 1.3, 4.7], at: [-1.12, 1.5, 0], fov: 28 },      // someone who heals, and then whoever is healed
+  mended: { pos: [-0.35, 1.25, 5.3], at: [1.2, 1.2, 0], fov: 29 },
   close: { pos: [-2.7, 1.5, 4.9], at: [0, 1.12, 0], fov: 30 },
   low: { pos: [-2.1, 0.5, 4.1], at: [0.1, 1.3, 0], fov: 34 },
   fall: { pos: [-1.9, 1, 5.4], at: [0.4, 0.75, 0], fov: 29 },
@@ -131,6 +133,7 @@ export function createExchange({ fx, cast, isEnabled, onHit }) {
      the board, there is no shot to move, and it all comes to nothing */
   const cam = {
     get live() { return !!pair && mix > 0.99; },
+    get far() { return !!pair?.half; },          // whether they stand two tiles off
     get toward() { return pair ? pair.toward : V(0, 0, 1); },
     right: (dir) => (!pair || dir.dot(pair.x) > 0 ? 1 : -1),        // whether that way runs to the right of the picture
     move(s, ms, ease) { return pair ? move(s, ms, ease) : Promise.resolve(); },
@@ -245,7 +248,7 @@ export function createExchange({ fx, cast, isEnabled, onHit }) {
        east. mirror: whether that puts the attacker on the right */
     side(src, tgt) {
       if (Math.abs(tgt.x - src.x) >= Math.abs(tgt.y - src.y)) return { toward: V(0, 0, 1), mirror: tgt.x < src.x };
-      const mirror = tgt.team === "player", below = mirror ? tgt.y > src.y : src.y > tgt.y;
+      const mirror = tgt.team === "player" && src.team !== "player", below = mirror ? tgt.y > src.y : src.y > tgt.y;
       return { toward: V(below ? 1 : -1, 0, 0), mirror };
     },
     /* src walks, tgt waits for him. led is his pace if he is walking already.
@@ -348,7 +351,7 @@ export function createExchange({ fx, cast, isEnabled, onHit }) {
         coming = coming.slice(1);
         const both = [src.view, tgt.view];
         for (const v of both) v.detail(true);       // with the cinematics off it is fought up on the map
-        await strike({ fx, cam }, src.view, tgt.view, { hit, crit, dead, again, more: coming[0]?.srcId === src.id, next: coming[0]?.crit ? (crit ? AFTER_CRIT_MS : AFTER_BLOW_MS) / 1000 : null, onImpact });
+        await (src.team === tgt.team ? mend : strike)({ fx, cam }, src.view, tgt.view, { hit, crit, dead, again, more: coming[0]?.srcId === src.id, next: coming[0]?.crit ? (crit ? AFTER_CRIT_MS : AFTER_BLOW_MS) / 1000 : null, onImpact });
         if (!pair) for (const v of both) v.detail(false);
       },
     },
