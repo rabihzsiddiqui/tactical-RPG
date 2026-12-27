@@ -2,7 +2,7 @@
    coming until he stands as he did before.
 
    The stock clips for this are a third of a second long and hardly move him,
-   so nothing of what is here is a clip. His stance goes on underneath, and
+   so but for Kaelen nothing of what is here is a clip. His stance goes on underneath, and
    on top of it his hips are thrown about, his feet have to follow and catch
    him, and his back, his head and his arms come after, each a little later than
    what it hangs from. Which way he goes is not written down anywhere: it
@@ -17,10 +17,10 @@
 
 import * as THREE from "three";
 import { track } from "../../remake/track.js";
-import { tween } from "../anim.js";
+import { easeOutCubic, tween } from "../anim.js";
 import { Rooted, add, bend, course, HEAD, SPINE } from "./rooted.js";
 
-const { smoothstep, clamp } = THREE.MathUtils;
+const { smoothstep, clamp, lerp } = THREE.MathUtils;
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 
 /* feet: how he keeps on them. "step": the hind foot goes back and catches him, the front one is dragged after it. "slide": he is too
@@ -28,12 +28,13 @@ const V = (x, y, z) => new THREE.Vector3(x, y, z);
    give: how far he is driven back, metres. sink: how far down into his knees. ms: until he stands again. back, turn and head: how much of
    the blow goes into bending his back, turning him round and throwing his head. fold: how far he doubles up over it afterwards.
    arms: how far they are flung, the one with the weapon and the other.
+   clear: how far out he holds his weapon while he is down in his knees, so that it stays out of them.
    wary: how much he shows that he sees it coming. duck: how far he leans out of the way of what he slips.
-   calm: he does not show it either, once he can see again.
+   stock: a blow that hurts him is left to the stock clip, and he does not show that he sees one coming.
    after: something of his own once he has his feet under him again: [bone, which of its three ways, how far, how often, from, to], the times as parts of ms */
 const WAYS = {
-  // hardly troubled: he turns with it, and has his eyes on the other again at once
-  kaelen: { feet: "step", give: 0.36, sink: 0.12, ms: 920, back: 0.8, turn: 1.25, head: 0.8, fold: 0.75, arms: [0.45, 0.9], wary: 0.55, duck: 1, calm: true },
+  // the one who does take it as the stock clip has it, hardly troubled. See jolt()
+  kaelen: { stock: true, give: 0.36, sink: 0.12, duck: 1 },
   // it stops against him. Only his shoulders give, and then he rolls his neck
   garrick: { feet: "slide", give: 0.2, sink: 0.16, ms: 1000, back: 0.75, turn: 0.9, head: 0.95, fold: 0.85, arms: [0.4, 0.8], wary: 0.7, duck: 0.7, after: ["neck_01", 2, 0.2, 1, 0.5, 1] },
   bram: { feet: "slide", give: 0.27, sink: 0.16, ms: 960, back: 0.65, turn: 0.75, head: 0.85, fold: 0.9, arms: [0.35, 0.3], wary: 1, duck: 0.7 },
@@ -48,13 +49,13 @@ const WAYS = {
   mercenary: { feet: "step", give: 0.38, sink: 0.1, ms: 1040, back: 1.15, turn: 1.3, head: 1.4, fold: 0.45, arms: [0.55, 0.9], wary: 0.4, duck: 1.2, after: ["neck_01", 2, 0.16, 0.5, 0.45, 1] },
   doran: { feet: "slide", give: 0.26, sink: 0.17, ms: 1000, back: 0.8, turn: 0.9, head: 1, fold: 0.95, arms: [0.5, 0.75], wary: 0.9, duck: 0.8, after: ["neck_01", 1, 0.2, 2, 0.5, 0.88] },
   // all belly: he folds up over it, and rocks
-  brigand: { feet: "slide", give: 0.22, sink: 0.18, ms: 1060, back: 0.6, turn: 0.7, head: 1, fold: 1.5, arms: [0.55, 0.8], wary: 0.5, duck: 0.7, after: ["spine_02", 2, 0.07, 1.5, 0.45, 1] },
+  brigand: { feet: "slide", give: 0.22, sink: 0.18, ms: 1060, back: 0.6, turn: 0.7, head: 1, fold: 1.5, arms: [0.55, 0.8], clear: 0.3, wary: 0.5, duck: 0.7, after: ["spine_02", 2, 0.07, 1.5, 0.45, 1] },
   // light as he is, he is flung, and is up again in a scramble
   brigand2: { feet: "skip", give: 0.54, sink: 0.24, ms: 960, back: 1.2, turn: 1.3, head: 1.3, fold: 1.4, arms: [0.8, 1.1], wary: 1.2, duck: 1.2 },
 };
 const REELS = 0.042;           // how far he has gone with the blow when the picture stands still on it, seconds
+const SHIELD = 0.22;           // how far up he brings his shield, over what the clip does, radians
 const SEES = 250;              // how long before it lands he sees it coming, at the most
-export const STOPS = REELS * 1000;
 
 export class Struck extends Rooted {
   constructor({ fx, cam }, line, D) {
@@ -64,10 +65,19 @@ export class Struck extends Rooted {
     this.free = Math.max(0.04, line.room(line.len) - 0.4);      // the ground there is behind his heels, metres
     this.turn = 0;                       // each thing he does takes over from the one before it
     this.over = Promise.resolve();
+    this.stops = this.own.stock ? 0 : REELS * 1000;      // how long after it has landed the picture stands still on it, ms
   }
+
+  /* how far aside each foot goes when he goes that far, the hind one and then the front one. The front one is home again first, so the hind
+     one hardly goes along when that is toward it, or he would stand there with his legs crossed. a, b: how much of it is theirs otherwise */
+  astride(side, a, b) { const { prints, hind } = this; return side * (prints[hind].z - prints[1 - hind].z) < 0 ? [0.15 * side, side] : [a * side, b * side]; }
+
+  /* his weapon held away from his legs, see clear in WAYS. k: how much of it, from 0 to 1 */
+  apart(flex, k) { const { own, f } = this, left = f.weapon.parent === f.bones.hand_l; if (own.clear) add(flex, left ? "upperarm_l" : "upperarm_r", 0, 0, (left ? 1 : -1) * own.clear * k); }
 
   /* he has seen it: his weight goes onto the hind leg, his knees give and his hands come up. ms: how long it is until it is there */
   wary(ms) {
+    if (this.own.stock) return null;
     const mine = ++this.turn, { own } = this, w = own.wary * 1.5, long = Math.min(SEES, ms), wait = ms - long;
     return tween(ms, (k) => {
       if (mine !== this.turn) return;
@@ -84,12 +94,23 @@ export class Struck extends Rooted {
   }
 
   /* it has landed. way: which way the weapon was going, in the world. force: how hard, against a sword. For a blow that kills him see fall() */
+  hurt(how) { if (this.own.stock) this.jolt(how); else this.reel(how); }
+
+  /* as the stock clip has it: his chest or his head goes back, and he gives a hand's breadth of ground, and has it back with recover() */
+  jolt({ crit }) {
+    this.jolted = true;
+    this.f.play(crit ? "Hit_Head" : "Hit_Chest", { fade: 0.05, speed: 0.75 });
+    this.shove(this.line.len + (crit ? 0.3 : 0.16), 220);
+  }
+  recover() { if (this.jolted) { this.jolted = false; this.f.idle(0.35); this.shove(this.line.len, 430); } }
+  shove(x, ms) { const { line, D } = this, from = line.local(this.f.root.position); return tween(ms, (k) => { const e = easeOutCubic(k); line.put(D, lerp(from.x, x, e), line.step, lerp(from.z, 0, e)); }); }
+
   reel({ way, crit = false, force = 1 }) {
     this.hold();
     const mine = ++this.turn, { own, now, f, fx, line, hind } = this, fore = 1 - hind, from = structuredClone(now);
     /* the blow, as he feels it: partly straight at him, partly the way the edge was going */
     const j = V(way.dot(line.z), way.y, -way.dot(line.x)).multiplyScalar(0.62).add(V(0, 0, -0.62)); j.normalize();
-    const much = (crit ? 1.5 : 1) * force, give = Math.min(own.give * force * (crit ? 1.75 : 1) * (own.feet === "slide" && crit ? 1.25 : 1), this.free / 1.35), T = own.ms * (crit ? 1.32 : 1), down = own.sink * (crit ? 1.75 : 1) * (1 + 0.6 * Math.max(0, -j.y)), side = 0.16 * j.x * much;
+    const much = (crit ? 1.5 : 1) * force, give = Math.min(own.give * force * (crit ? 1.75 : 1) * (own.feet === "slide" && crit ? 1.25 : 1), this.free / 1.35), T = own.ms * (crit ? 1.32 : 1), down = own.sink * (crit ? 1.75 : 1) * (1 + 0.6 * Math.max(0, -j.y)), side = 0.16 * j.x * much, [far, near] = this.astride(side, 1.2, 0.7);
     const s = T / 1000, light = own.feet === "skip", slides = own.feet === "slide";
     const low = 0.44 + (crit ? 0.06 : 0);                // when he begins to come up out of it, as a part of T
     const x = track([[0, from.x], [45, give * 0.22 + from.x * 0.5], [170 * s, give * 0.82], [330 * s, give], [low * T, give * 0.98], [0.72 * T, give * 0.42], [T, 0]]);
@@ -106,27 +127,28 @@ export class Struck extends Rooted {
     const B = [(-0.55 * j.y + 0.95 * j.z) * 0.42 * own.back * much, 0.75 * j.x * own.turn * much, -0.4 * j.x * own.turn * much], H = [0.5 * own.head * much, 0.75 * j.x * own.head * much, -0.3 * j.x * own.head * much];
     /* his feet. What he is driven back he walks up again, the front foot first */
     const up = low * T, g = give, one = 0.42 * (T - up) + up, mid = up + 0.3 * (T - up), end = 0.94 * T, feet = [];
-    feet[hind] = course(slides ? [[30, 330 * s, g, side, 0, 0], [mid, end, 0, 0, 0.05, 0.3]]
-      : [[light ? 10 : 35, 235 * s, g * 1.12 + 0.06, side * 1.2, light ? 0.13 : 0.09, 0.4], ...(crit ? [[235 * s, 420 * s, g * 1.25 + 0.06, side * 1.2, 0, 0]] : []), [mid, end, 0, 0, 0.08, 0.35]]);
-    feet[fore] = course(slides ? [[30, 350 * s, g * 0.95, side, 0, 0], [up, one + 60, 0, 0, 0.05, 0.2]]
-      : light ? [[25, 300 * s, g * 0.86, side, 0.16, 0.5], [up, one + 60, 0, 0, 0.09, 0.2]] : [[90 * s, 370 * s, g * 0.66, side * 0.7, 0.012, 0.55], [up, one + 60, 0, 0, 0.08, 0.2]]);
+    feet[hind] = course(slides ? [[30, 330 * s, g, far, 0, 0], [mid, end, 0, 0, 0.05, 0.3]]
+      : [[light ? 10 : 35, 235 * s, g * 1.12 + 0.06, far, light ? 0.13 : 0.09, 0.4], ...(crit ? [[235 * s, 420 * s, g * 1.25 + 0.06, far, 0, 0]] : []), [mid, end, 0, 0, 0.08, 0.35]]);
+    feet[fore] = course(slides ? [[30, 350 * s, g * 0.95, near, 0, 0], [up, one + 60, 0, 0, 0.05, 0.2]]
+      : light ? [[25, 300 * s, g * 0.86, near, 0.16, 0.5], [up, one + 60, 0, 0, 0.09, 0.2]] : [[90 * s, 370 * s, g * 0.66, near, 0.012, 0.55], [up, one + 60, 0, 0, 0.08, 0.2]]);
     const at = [{}, {}], dust = [[slides ? 60 : 235 * s, hind, crit ? 16 : 9], ...(crit || slides ? [[180 * s, hind, 7], [280 * s, fore, 7]] : [[300 * s, fore, 5]])];
-    const { after } = own;
+    const { after } = own, left = f.weapon.parent === f.bones.hand_l;
     let opened = false;
     f.mood("lowered");
     return (this.over = tween(T, (k) => {
       if (mine !== this.turn) return;
       const t = k * T, flex = {}, b = back(t), r = round(t), n = nod(t), q = spun(t), a = fling(t), l = lash(t), w = keep(t);
-      if (!opened && t > low * T) { opened = true; f.mood(own.calm ? "calm" : "fierce"); }      // his eyes were shut, and now he is angry
+      if (!opened && t > low * T) { opened = true; f.mood("fierce"); }      // his eyes were shut, and now he is angry
       bend(flex, SPINE, B[0] * b, B[1] * r, B[2] * r);
       bend(flex, HEAD, H[0] * n, H[1] * q, H[2] * q);
-      const [armed, bare] = own.arms, [L, R] = f.weapon.parent === f.bones.hand_l ? [armed, bare] : [bare, armed];
+      const [armed, bare] = own.arms, [L, R] = left ? [armed, bare] : [bare, armed];
       for (const [o, much1, out] of [["l", L * much, 1], ["r", R * much, -1]]) {
         add(flex, `clavicle_${o}`, 0, 0, 0.1 * out * a * much1);
         add(flex, `upperarm_${o}`, -0.7 * a * much1, 0.3 * j.x * a * much1, 0.42 * out * Math.max(-0.2, a) * much1);
         add(flex, `lowerarm_${o}`, -0.5 * l * much1, 0, 0);
         add(flex, `hand_${o}`, -0.22 * l * much1, 0, 0);
       }
+      this.apart(flex, Math.min(1, Math.max(0, -y(t)) / own.sink));
       if (after) { const [bone, i, far, often, a0, a1] = after, u = (k - a0) / (a1 - a0); if (u > 0 && u < 1) { const v = [0, 0, 0]; v[i] = far * Math.sin(u * often * Math.PI * 2) * Math.sin(u * Math.PI); add(flex, bone, ...v); } }
       if (w > 0) for (const bone in from.flex) add(flex, bone, ...from.flex[bone].map((v) => v * w));
       Object.assign(now, { x: x(t), y: y(t), z: z(t), lean: lean(t), flex });
@@ -136,45 +158,69 @@ export class Struck extends Rooted {
     }));
   }
 
-  /* he has turned it aside, on his weapon or his shield. A clip has his arms by now, and this is the rest of him: it still drives
-     him back over the floor, with his weight in his knees, and he walks up again. way as in reel() */
-  parry({ way }) {
+  /* he means to stop it: his shield, or his weapon, is up before it is there, and he is down behind it with his chin on his chest and his
+     weight forward into it. The clip has his arms, and this the rest of him. ms: how long it is until it is there */
+  guard(ms) {
     this.hold();
-    const mine = ++this.turn, { own, now, f, fx, hind } = this, fore = 1 - hind, from = structuredClone(now), T = 760, jx = way.dot(this.line.z), g = Math.min(0.2 + 0.3 * own.give, this.free), down = 0.1 + own.sink * 0.35;
-    const x = track([[0, from.x], [60, g * 0.35], [260, g], [400, g * 0.97], [T, 0]]), y = track([[0, from.y], [150, -down], [380, -down * 0.8], [T, 0]]), lean = track([[0, from.lean], [70, -0.06], [280, 0.1], [T, 0]]);
-    const jar = track([[0, 0], [50, 1], [230, -0.55], [420, -0.2], [T, 0]]), keep = track([[0, 1], [160, 0]]), feet = [], at = [{}, {}], dust = [[60, hind], [130, fore], [210, hind]];
-    feet[hind] = course([[20, 290, g, 0, 0, 0], [500, 720, 0, 0, 0.05, 0.3]]); feet[fore] = course([[20, 270, g * 0.96, 0, 0, 0], [380, 570, 0, 0, 0.05, 0.2]]);
+    const mine = ++this.turn, { own, now, f } = this, from = structuredClone(now), down = 0.09 + own.sink * 0.4;
+    if (f.shield) f.play("Shield_OneShot", { fade: 0.07, from: 0.06 }); else f.play("Sword_Block", { fade: 0.07 });
     f.mood("fierce");
+    return tween(ms, (k) => {
+      if (mine !== this.turn) return;
+      const e = 1 - (1 - k) ** 2, flex = {};
+      bend(flex, SPINE, 0.2 * e, 0, 0); bend(flex, HEAD, 0.08 * e, 0, 0);
+      if (f.shield) add(flex, "upperarm_l", -SHIELD * e, 0, 0);
+      for (const bone in from.flex) add(flex, bone, ...from.flex[bone].map((v) => v * (1 - e)));
+      this.now = { x: lerp(from.x, -0.05, e), y: lerp(from.y, -down, e), z: 0, lean: lerp(from.lean, 0.06, e), flex };
+      this.place(this.now, null);
+    });
+  }
+  /* and there it is. It drives him back over the floor all the same, with his heels dug in, and jars his arm, and then he lets the shield
+     down and walks up again. way and force as in reel() */
+  parry({ way, force = 1 }) {
+    this.hold();
+    const mine = ++this.turn, { own, now, f, fx, hind } = this, fore = 1 - hind, from = structuredClone(now), T = 900, jx = way.dot(this.line.z), g = Math.min((0.24 + 0.4 * own.give) * force, this.free), down = 0.12 + own.sink * 0.5, armed = f.weapon.parent === f.bones.hand_l ? "l" : "r", arm = f.shield ? "l" : armed;
+    const x = track([[0, from.x], [60, g * 0.35], [280, g], [470, g * 0.98], [T, 0]]), y = track([[0, from.y], [150, -down], [430, -down * 0.8], [700, -down * 0.2], [T, 0]]), lean = track([[0, from.lean], [60, -0.05], [280, 0.1], [650, 0], [T, 0]]);
+    const jar = track([[0, 0], [45, 1], [230, -0.4], [430, 0], [T, 0]]), keep = track([[0, 1], [330, 0.7], [560, 0], [T, 0]]), feet = [], at = [{}, {}], dust = [[30, hind, 9], [110, fore, 6], [190, hind, 7], [270, fore, 4]];
+    feet[hind] = course([[15, 310, g, 0, 0, 0], [620, 850, 0, 0, 0.05, 0.3]]); feet[fore] = course([[15, 290, g * 0.96, 0, 0, 0], [490, 690, 0, 0, 0.05, 0.2]]);
+    let lowered = false;
     return (this.over = tween(T, (k) => {
       if (mine !== this.turn) return;
       const t = k * T, flex = {}, a = jar(t), w = keep(t);
-      bend(flex, SPINE, -0.26 * a, 0.3 * jx * a, 0);
-      bend(flex, HEAD, 0.24 * a, -0.2 * jx * a, 0);
-      if (w > 0) for (const bone in from.flex) if (!/arm|hand/.test(bone)) add(flex, bone, ...from.flex[bone].map((v) => v * w));
+      if (!lowered && t > 400) { lowered = true; f.idle(0.35); }
+      bend(flex, SPINE, -0.24 * a, 0.3 * jx * a, 0);
+      bend(flex, HEAD, 0.2 * a, -0.2 * jx * a, 0);
+      add(flex, `upperarm_${arm}`, 0.3 * a, 0, 0); add(flex, `lowerarm_${arm}`, -0.45 * Math.max(0, a), 0, 0);
+      if (w > 0) for (const bone in from.flex) add(flex, bone, ...from.flex[bone].map((v) => v * w));
       Object.assign(now, { x: x(t), y: y(t), z: 0, lean: lean(t), flex });
-      this.place(now, feet.map((go, i) => go(t, at[i])), 1 - smoothstep(k, 0.78, 1));
-      while (dust.length && t > dust[0][0]) { const [, i] = dust.shift(), p = this.prints[i]; fx.puff(p.x + at[i].x, p.z + at[i].z, 1, 6); }
+      this.place(now, feet.map((go, i) => go(t, at[i])), 1 - smoothstep(k, 0.82, 1));
+      while (dust.length && t > dust[0][0]) { const [, i, n] = dust.shift(), p = this.prints[i]; fx.puff(p.x + at[i].x, p.z + at[i].z, 1, n); }
       if (k === 1) { this.release(); f.mood("calm"); }
     }));
   }
 
-  /* he is out of its way before it lands: off both feet, back and aside, his chest and his head drawn away from the edge as it
-     goes by, and then up again on the balls of his feet. lead: how long before that he begins, in ms. aside: to which side of him, 1 or -1 */
-  slip({ lead, aside }) {
+  /* he is out of its way before it lands: off both feet and back until there is air between him and the edge, or, from something that is thrown
+     or shot, to one side of where it goes. His chest and his head are drawn away from it, his shoulders turn to let it by, and then he is up again
+     on the balls of his feet. lead: how long before that he begins, in ms. aside: to which side of him, 1 or -1. shot: whether it flies */
+  slip({ lead, aside, shot = false }) {
     this.hold();
-    const mine = ++this.turn, { own, now, fx, hind } = this, fore = 1 - hind, from = structuredClone(now), T = 980, g = Math.min(0.66, this.free / 1.1), side = 0.2 * aside, w = own.duck, by = lead + 40;
-    const x = track([[0, from.x], [60, 0.1], [by, g * 0.66], [by + 150, g], [by + 260, g], [T, 0]]), y = track([[0, from.y], [50, -0.1], [by - 20, -0.02], [by + 170, -0.17], [by + 280, -0.13], [T, 0]]);
-    const z = track([[0, 0], [by + 60, side], [by + 260, side], [T, 0]]), lean = track([[0, from.lean], [70, 0.08], [by, -0.2 * w], [by + 240, 0.05], [T, 0]]);
-    const away = track([[0, 0], [60, -0.25], [by, 1], [by + 90, 0.95], [by + 300, -0.3], [T - 120, 0]]), later = track([[0, 0], [90, -0.2], [by + 50, 1], [by + 330, -0.25], [T - 80, 0]]), keep = track([[0, 1], [120, 0]]), feet = [], at = [{}, {}];
-    feet[hind] = course([[45, by + 60, g * 1.08, side * 1.2, 0.13, 0.5], [by + 480, T - 60, 0, 0, 0.09, 0.4]]);
-    feet[fore] = course([[70, by + 120, g * 0.9, side, 0.19, 0.6], [by + 290, by + 500, 0, 0, 0.09, 0.3]]);
-    const dust = [[50, hind, -1, 8], [by + 60, hind, 1, 7], [by + 120, fore, 1, 5]];
+    const mine = ++this.turn, { own, now, f, fx, hind } = this, fore = 1 - hind, from = structuredClone(now), T = 1120, g = Math.min(shot ? 0.3 : 1.05, this.free / 1.1), side = (shot ? 0.56 : 0.3) * aside, w = own.duck, by = lead + 50, hop = own.feet === "slide" ? 0.1 : 0.19, [far, near] = this.astride(side, 1.2, 1), mid = (far + near) / 2;
+    const x = track([[0, from.x], [50, 0.08], [by, g * 0.72], [by + 130, g], [by + 250, g], [T, 0]]), y = track([[0, from.y], [45, -0.11], [by - 40, hop * 0.5], [by + 150, -0.19], [by + 280, -0.13], [T, 0]]);
+    const z = track([[0, 0], [by + 40, mid], [by + 260, mid], [T, 0]]), lean = track([[0, from.lean], [60, 0.1], [by, -0.2 * w], [by + 220, 0.08], [T, 0]]);
+    const away = track([[0, 0], [50, -0.25], [by, 1], [by + 90, 0.9], [by + 280, -0.35], [T - 120, 0]]), later = track([[0, 0], [80, -0.2], [by + 50, 1], [by + 310, -0.25], [T - 80, 0]]), keep = track([[0, 1], [120, 0]]), feet = [], at = [{}, {}];
+    feet[hind] = course([[40, by + 50, g * 1.08, far, hop, 0.5], [by + 540, T - 60, 0, 0, 0.09, 0.4]]);
+    feet[fore] = course([[60, by + 110, g * 0.92, near, hop * 1.4, 0.6], [by + 300, by + 560, 0, 0, 0.09, 0.3]]);
+    const dust = [[45, hind, -1, 11], [by + 50, hind, 1, 10], [by + 110, fore, 1, 7]];
     return (this.over = tween(T, (k) => {
       if (mine !== this.turn) return;
       const t = k * T, flex = {}, a = away(t) * w, l = later(t) * w, q = keep(t);
-      bend(flex, SPINE, -0.5 * a, 0.35 * aside * a, -0.3 * aside * a);
-      bend(flex, HEAD, 0.2 * a, -0.3 * aside * a, 0.1 * aside * l);
-      for (const [o, out] of [["l", 1], ["r", -1]]) { add(flex, `upperarm_${o}`, -0.4 * l, 0, 0.42 * out * Math.max(-0.1, l)); add(flex, `lowerarm_${o}`, -0.25 * l, 0, 0); }
+      bend(flex, SPINE, -0.42 * a, 0.55 * aside * a, -0.3 * aside * a);
+      bend(flex, HEAD, 0.2 * a, -0.5 * aside * a, 0.1 * aside * l);      // his eyes stay on the other
+      for (const [o, out] of [["l", 1], ["r", -1]]) {
+        if (f.shield && o === "l") { add(flex, "upperarm_l", 0.35 * a, 0, 0); continue; }      // it stays before him, however far he leans back
+        add(flex, `upperarm_${o}`, -0.4 * l, 0, 0.42 * out * Math.max(-0.1, l)); add(flex, `lowerarm_${o}`, -0.25 * l, 0, 0);
+      }
+      this.apart(flex, smoothstep(t, 0, 70) * (1 - smoothstep(t, by + 280, T - 120)));
       if (q > 0) for (const bone in from.flex) add(flex, bone, ...from.flex[bone].map((v) => v * q));
       Object.assign(now, { x: x(t), y: y(t), z: z(t), lean: lean(t), flex });
       this.place(now, feet.map((go, i) => go(t, at[i])), 1 - smoothstep(k, 0.8, 1));

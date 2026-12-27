@@ -55,7 +55,7 @@ function ends(of, but) {
   return best.filter((b) => b.far > -Infinity).map((b) => b.at);
 }
 
-const toRig = new THREE.Matrix4(), m = new THREE.Matrix4(), t = V(0, 0, 0), to = V(0, 0, 0), dir = V(0, 0, 0), pole = V(0, 0, 0), knee = V(0, 0, 0), side = V(0, 0, 0), X = V(1, 0, 0), Z = V(0, 0, 1), here = V(0, 0, 0), drift = V(0, 0, 0), ankle = V(0, 0, 0);
+const toRig = new THREE.Matrix4(), m = new THREE.Matrix4(), t = V(0, 0, 0), to = V(0, 0, 0), dir = V(0, 0, 0), pole = V(0, 0, 0), knee = V(0, 0, 0), side = V(0, 0, 0), X = V(1, 0, 0), Z = V(0, 0, 1), here = V(0, 0, 0), drift = V(0, 0, 0), ankle = V(0, 0, 0), tread = V(0, 0, 0);
 const hips = Q(), turn = Q();
 
 /* a place for a foot: where its ball goes, how the ankle stands over that, and how foot and toes are turned */
@@ -124,10 +124,12 @@ export class Feet {
      its print when that is moved, so a whole step can be drawn with them. like
      says how far each foot is turned the way it is in his stance by then, and
      knee, from 0 up, how much his knees point ahead of him whatever the clip
-     does with them, as they have to once a leg swings high. on goes down to 0
+     does with them, as they have to once a leg swings high. over is for
+     someone who is moved by hand altogether: his knees go out over his toes as
+     they bend, whatever way the clip has them. on goes down to 0
      to hand him back to the clip little by little. */
   mark() {
-    this.push = { hip: V(0, 0, 0).setFromMatrixPosition(this.pelvis.matrixWorld), lean: 0, aloft: true, hold: [1, 1], lift: [0, 0], tip: [0, 0], like: null, knee: 0, on: 1 };
+    this.push = { hip: V(0, 0, 0).setFromMatrixPosition(this.pelvis.matrixWorld), lean: 0, aloft: true, hold: [1, 1], lift: [0, 0], tip: [0, 0], like: null, knee: 0, over: false, on: 1 };
     return this.legs.map((l) => this.note(l, l.print));
   }
 
@@ -189,7 +191,9 @@ export class Feet {
       to.lerpVectors(here, to, hold);
       turns[2].slerpQuaternions(own.foot, print.foot, still).premultiply(turn);
       turns[3].slerpQuaternions(own.toe, print.toe, still).premultiply(turn);
-      this.fold(l, push.knee);
+      tread.copy(ankle).setY(0).normalize().negate();
+      if (tread.x * (i ? -1 : 1) < 0) tread.x *= 0.5;      // a foot that is turned in does not have to take the knee all the way in with it
+      this.fold(l, push.knee, push.over ? tread : null);
       if (push.on < 1) l.joints.forEach((b, i) => b.quaternion.slerp(l.was[i], 1 - push.on));
     });
     if (push.on < 1) { rig.position.lerp(here.set(0, this.stand, 0), 1 - push.on); this.pelvis.quaternion.slerp(this.upright, 1 - push.on); }
@@ -205,17 +209,25 @@ export class Feet {
   }
 
   /* and fold() bends it so that the ankle comes to to. The hip stays where it
-     is, so the knee can only be in one place that is still in front. ahead
-     turns it further to the front than the clip has it */
-  fold({ joints, turns, at: [h, k, a] }, ahead = 0) {
+     is, so the knee can only be in one place that is still in front. further
+     turns it more to the front than the clip has it. toes: which way his foot
+     points. With that, the knee goes out over it by as much as the leg is bent
+     more than the clip has it, and never in toward the other one */
+  fold({ joints, turns, at: [h, k, a] }, further = 0, toes = null) {
     const thigh = h.distanceTo(k), shin = k.distanceTo(a);
     hips.setFromRotationMatrix(m.multiplyMatrices(toRig, joints[0].parent.matrixWorld));
     dir.subVectors(to, h);
     const far = Math.min(thigh + shin - 1e-4, Math.max(Math.abs(thigh - shin) + 1e-4, dir.length()));
     dir.normalize();
-    pole.subVectors(k, h).addScaledVector(Z, ahead); pole.addScaledVector(dir, -pole.dot(dir)).normalize();
-    const on = (thigh * thigh + far * far - shin * shin) / (2 * far);
-    knee.copy(h).addScaledVector(dir, on).addScaledVector(pole, Math.sqrt(Math.max(0, thigh * thigh - on * on)));
+    const on = (thigh * thigh + far * far - shin * shin) / (2 * far), out = Math.sqrt(Math.max(0, thigh * thigh - on * on));
+    pole.subVectors(k, h);
+    if (toes) {
+      const was = t.subVectors(a, h).normalize();
+      pole.addScaledVector(was, -pole.dot(was)).applyQuaternion(turn.setFromUnitVectors(was, dir));      // his knee as he had it, gone round with the leg
+      pole.addScaledVector(toes.addScaledVector(dir, -toes.dot(dir)).normalize(), Math.max(0, out - pole.length()));
+    } else pole.addScaledVector(Z, further);
+    pole.addScaledVector(dir, -pole.dot(dir)).normalize();
+    knee.copy(h).addScaledVector(dir, on).addScaledVector(pole, out);
     turns[0].premultiply(turn.setFromUnitVectors(k.clone().sub(h).normalize(), t.subVectors(knee, h).normalize()));
     turns[1].premultiply(turn.setFromUnitVectors(a.clone().sub(k).normalize(), t.subVectors(to, knee).normalize()));
     joints.forEach((b, i) => b.quaternion.copy(i ? turns[i - 1] : hips).invert().multiply(turns[i]));

@@ -1006,7 +1006,7 @@ export function mountScene({ mount, menuRef, forecastRef, hudRef, g, camRef, set
            onImpact at the frame of contact, so the feedback below lands
            on the hit rather than after the whole motion */
         await attacks.play(src, tgt, {
-          hit: e.hit, crit, dead: e.hit && e.hpAfter <= 0,
+          hit: e.hit, dmg: e.dmg, crit, dead: e.hit && e.hpAfter <= 0,
           onImpact: () => {
             if (!e.hit) {
               floater(tgt, "miss", "miss");
