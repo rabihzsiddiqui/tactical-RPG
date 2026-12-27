@@ -28,10 +28,10 @@ export const VEILED = [LINEN, SILVER, WINE, 0xffffff].map((c) => new THREE.Color
 /* older than the others by some years and gentle: a long soft oval of a face, full at the cheek and round in the
    chin, and wide dark eyes that turn down at their outer corners, the lids a little heavy, for she sleeps too little */
 const { calm: kind, lowered: closed, fierce: alarmed } = eyes({
-  inner: [18, 97], outer: [66, 92.4], top: 9.6, low: 4.6, peak: 0.4, sag: 0.5, square: 0.68, ink: [0.7, 3.2, 3.6], wing: [8, -2.6], fold: 4.8, iris: 13.4, tall: 1.18, up: 0.4, veil: 3.8, under: 1.1,
+  inner: [18, 97], outer: [66, 92.4], top: 12.6, low: 5.6, peak: 0.4, sag: 0.5, square: 0.68, ink: [0.7, 3.2, 3.6], wing: [8, -2.6], fold: 4.8, iris: 13.4, tall: 1.36, up: 0.4, veil: 3.8, under: 1.1,
   brow: [[13.5, 120.2, 0.2], [17, 121.2, 1.5], [30, 123.4, 2.1], [44, 122.6, 1.8], [57, 119, 1.1], [70, 113, 0.2]],
   /* someone is hurt: the brows go up in the middle and draw together, and the eyes are wide */
-  fierce: { inner: [18, 97], outer: [66, 93.2], top: 11, low: 5, iris: 12.4, brow: [[11, 121, 0.2], [14, 121.4, 1.6], [22, 121, 2.3], [32, 120.8, 2.2], [44, 120.4, 1.9], [57, 117.6, 1.2], [70, 112.6, 0.2]] },
+  fierce: { inner: [18, 97], outer: [66, 93.2], top: 14, low: 6, iris: 12.4, brow: [[11, 121, 0.2], [14, 121.4, 1.6], [22, 121, 2.3], [32, 120.8, 2.2], [44, 120.4, 1.9], [57, 117.6, 1.2], [70, 112.6, 0.2]] },
 });
 const shape = {
   ...WOMAN, hues: ["#160c08", "#42261a", "#8a5a34"], white: "#cbb59c", rouge: 0.6, blush: 0.16, size: [0.98, 0.96, 1, 0.98], back: NAPE,

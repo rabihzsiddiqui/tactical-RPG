@@ -86,7 +86,7 @@ const STOUT = [["pelvis", 0.96, 1.16], ["spine_01", 1.04, 1.3], ["spine_02", 1.1
 /* a head like a boulder: small above the eyes and huge below them, no forehead to speak of, jowls, a nose that
    has been broken flat, and two small eyes close together under one shelf of a brow */
 const { calm: dull, lowered: closed, fierce: raging } = eyes({
-  inner: [24.5, 94.4], outer: [52.5, 94.8], top: 3, low: 2.1, peak: 0.5, sag: 0.5, square: 0.7, ink: [0.6, 1.8, 1.9], wing: [4, -0.6], fold: 0, iris: 6.8, inward: 0, under: 1,
+  inner: [24.5, 94.4], outer: [52.5, 94.8], top: 3.9, low: 2.6, peak: 0.5, sag: 0.5, square: 0.7, ink: [0.6, 1.8, 1.9], wing: [4, -0.6], fold: 0, iris: 6.8, inward: 0, under: 1,
   brow: [[5.5, 98.8, 0.5], [9, 99.8, 3.6], [17, 102, 5.4], [29, 104.6, 5.8], [42, 105.8, 5], [55, 104.6, 3.4], [65, 101.6, 0.5]],
   fierce: { top: 5, low: 3, iris: 6.4, ink: [0.6, 1.6, 1.7] },
 });
@@ -218,7 +218,7 @@ const arch = staring.brow, bar = staring.brow.map(([x, y, w], i) => [x, y - [1, 
 const grin = [[[0, 32.8, 99.8], [31, 46, 76], 2.6, 0.6], [[0, 25.4, 98.6], [28, 41, 76], 3.1, 0.6]], shut = [[[0, 32.4, 99.8], [20, 27, 82], 2.5, 0.5], [[0, 25.6, 98.6], [18, 25.2, 82], 2.8, 0.5]];
 const rises = through([[0, 28.9], [6, 29.2], [13, 32.4], [22, 39.8], [32, 51]]), level = through([[0, 28.9], [4, 29], [14, 28.2], [25, 26.4]]);
 const leer = {
-  calm: { ...MOODS.calm, ...gaunt, ...staring, brow: arch, lips: grin, parting: rises, mouth: 31, right: { brow: bar, lips: shut, parting: level, mouth: 25 } },
+  calm: { ...MOODS.calm, ...gaunt, ...staring, notch: 0.7, brow: arch, lips: grin, parting: rises, mouth: 31, right: { brow: bar, lips: shut, parting: level, mouth: 25 } },
   lowered: { ...MOODS.lowered, ...gaunt, ...closing, lips: grin, parting: rises, mouth: 31, right: { brow: bar, lips: shut, parting: level, mouth: 25 } },
   fierce: { ...MOODS.fierce, ...gaunt, ...wild },
 };

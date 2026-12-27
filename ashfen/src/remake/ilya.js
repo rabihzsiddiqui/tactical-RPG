@@ -29,10 +29,10 @@ export const COLLARED = [GOLD, 0xffffff].map((c) => new THREE.Color(c).getHexStr
 /* a small face, wide at the brow and coming down to next to nothing at the chin, and most of
    it eyes: tall ones, slanted, the colour of embers, under long thin brows */
 const { calm: grave, lowered: closed, fierce: calling } = eyes({
-  inner: [17.5, 92], outer: [66, 99.4], top: 10.4, low: 4.6, peak: 0.5, sag: 0.56, square: 0.7, ink: [0.7, 3, 3.7], wing: [9, 3.8], fold: 4.6, iris: 13, tall: 1.2, up: 0.6, veil: 3.8, under: 1.1,
+  inner: [17.5, 92], outer: [66, 99.4], top: 13.4, low: 5.8, peak: 0.5, sag: 0.56, square: 0.7, ink: [0.7, 3, 3.7], wing: [9, 3.8], fold: 4.6, iris: 13, tall: 1.4, up: 0.6, veil: 3.8, under: 1.1,
   brow: [[14, 116, 0.2], [18, 117.6, 1.2], [32, 122.4, 1.6], [48, 125, 1.3], [61, 124, 0.8], [73, 119.4, 0.2]],
   /* she has the fire in her hand and lets go of it: brows down, eyes wide on the mark */
-  fierce: { top: 8.8, low: 4.4, iris: 11.6 },
+  fierce: { top: 11, low: 5.2, iris: 11.8 },
 });
 const shape = {
   ...WOMAN, hues: ["#2b1206", "#8a4510", "#e8aa48"], white: "#d8c6b0", size: [0.97, 0.92, 1.04, 0.97], skull: [130, -2, 74, 70, 90], back: [100, -36, 56, 56, 50],
@@ -52,10 +52,10 @@ const moods = {
 /* an ear as her people have them: it leaves the head where anyone's does and
    runs up and back to a point, open to the front. at: the head bone; s: 1 for the left */
 function ear(at, s) {
-  const go = V(0.8, 0.4, -0.5).normalize(), out = V(0.4, -0.1, 0.92), long = 104; out.addScaledVector(go, -out.dot(go)).normalize();
+  const go = V(0.8, 0.4, -0.5).normalize(), out = V(0.4, -0.1, 0.92), long = 134; out.addScaledVector(go, -out.dot(go)).normalize();
   const up = go.clone().cross(out).normalize(); if (up.y < 0) up.negate();
   const g = sheet((u, v) => {
-    const k = (s > 0 ? 1 - u : u) * 2 - 1, t = mix(-0.1, 1, v), half = 18.5 * pow(max(0, t + 0.12), 0.32) * pow(max(0, 1 - t), 0.72) + 0.3;
+    const k = (s > 0 ? 1 - u : u) * 2 - 1, t = mix(-0.1, 1, v), half = 20 * pow(max(0, t + 0.12), 0.32) * pow(max(0, 1 - t), 0.72) + 0.3;
     const p = V(73, 78, -15).addScaledVector(go, long * t).addScaledVector(up, k * half * (k < 0 ? 1.15 : 0.95) + 9 * t * t);
     p.addScaledVector(out, 7.5 * pow(abs(k), 2.2) * (1 - 0.75 * t) - 2 + 2.4 * bump(k + 0.1, 0.22) * bump(t - 0.3, 0.3));      // a dish with a rim, and a ridge down the middle of it
     return V(p.x * s, p.y, p.z).divideScalar(1000).add(at);

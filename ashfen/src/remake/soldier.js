@@ -35,7 +35,7 @@ export const MAILED = 0xfefefe;
 /* nobody in particular: a plain round face with a soft jaw and a short nose, and big tired eyes that would
    rather be looking at something else, the brows gone up in the middle */
 const { calm: weary, lowered: closed, fierce: afraid } = eyes({
-  inner: [21.5, 96.2], outer: [60.5, 94.8], top: 5.4, low: 3, peak: 0.5, sag: 0.5, square: 0.62, ink: [0.5, 2, 2.1], wing: [4, -0.8], fold: 3.6, iris: 10.6, veil: 2.8, under: 0.9,
+  inner: [21.5, 96.2], outer: [60.5, 94.8], top: 6.2, low: 3.5, peak: 0.5, sag: 0.5, square: 0.62, ink: [0.5, 2, 2.1], wing: [4, -0.8], fold: 3.6, iris: 10.6, veil: 2.8, under: 0.9,
   brow: [[12, 106.6, 0.3], [15, 107.8, 2.4], [24, 109.4, 3.6], [36, 109.8, 3.7], [48, 108.2, 3], [58, 105.4, 1.9], [68, 101.4, 0.3]],
   fierce: { top: 5.6, low: 3.4, iris: 8.6, outer: [61, 95.6], brow: [[9, 104, 0.3], [12, 104.6, 2.8], [20, 105.4, 4], [33, 107.6, 4], [46, 109.4, 3.2], [57, 109.6, 2], [68, 107.6, 0.3]] },
 });
@@ -47,7 +47,7 @@ const age = [[[25, 87.4, 0.1], [36, 84.6, 0.55], [50, 85.4, 0.5], [59, 88, 0.1]]
 const flat = [[[0, 32.2, 99.6], [21, 25, 82], 2.8, 0.6], [[0, 25.6, 98.6], [19, 23.6, 82], 3.1, 0.6]];
 const parting = through([[0, 28.8], [5, 28.8], [15, 27], [27, 23.2]]);
 const moods = {
-  calm: { ...MOODS.calm, ...shape, ...weary, age, lips: flat, parting },
+  calm: { ...MOODS.calm, ...shape, ...weary, age, lips: flat, parting, notch: 0.7 },
   lowered: { ...MOODS.lowered, ...shape, ...closed, age, lips: flat, parting },
   fierce: { ...MOODS.fierce, ...shape, ...afraid, jaw: 9, age },
 };
