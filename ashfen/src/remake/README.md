@@ -32,7 +32,7 @@ if it cannot keep up.
 | `armour.js` | plate, helm, sword and axe, built from code and moulded to the body |
 | `bram.js` | Bram: his face, beard and cropped hair, his plate, lance, shield and helmet. He fights in the test battle only |
 | `nessa.js` | Nessa: her face and tied hair, her breastplate, laced waist and long coat, bow, quiver and arm guard. She fights in the test battle only |
-| `archery.js` | what makes a bow work: the string that follows the hand, the limbs that bend after it, the arrows, and an archer's poses |
+| `archery.js` | what makes a bow work: the string that follows the hand, the limbs that bend after it, the arrows, an archer's poses, and what keeps the drawing arm out of the body |
 | `ilya.js` | Ilya: her face, ears and circlet, her coat of petals and the robe under it, and the branch that holds her fire. She fights in the test battle only |
 | `mira.js` | Mira: her face, the scarf and the long cloth wound over it, coat, tunic, vials, satchel and staff. She heals in the test battle only |
 | `robes.js` | what Ilya and Mira are both dressed with: a long skirt that stays on their legs when they fall, the skirts of a coat over it, wide sleeves, a sash's hanging ends, cloth over the shoulders, and what hangs from the head |

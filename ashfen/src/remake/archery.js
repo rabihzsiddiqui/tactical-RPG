@@ -6,6 +6,8 @@
    has a `hook` for the right one, reach() below finds how that arm must lie
    for the fist to be on the string, wherever the bow has got to by then. So a
    drawn bow is always drawn along its own middle, however long her arms are.
+   clear() then takes the arm out of her chest and her head, should it have
+   got into them, so the poses need not be made again for another build.
 
    It hangs in Fighter.cloths and works like a Cloth: step(), settle(), and a
    mesh for the scene. The string and the arrows are in world space, for an
@@ -19,6 +21,7 @@ const { clamp, lerp, smoothstep } = THREE.MathUtils;
 const SIDES = 5, MOST = 0.62;          // how far a limb may bend, radians from its root to its tip
 const RING = 0.085, HUM = 24;          // how soon a loosed string is still again, in seconds, and how fast it shakes
 const ABOVE = 0.03;                    // how much higher on the string than the middle of her fist the arrow is, between her fingers
+const SLEEVE = 0.052, FIST = 0.05;     // how thick her arm and her hand are, from the middle out, for her body to be kept clear of them
 const a = V(0, 0, 0), b = V(0, 0, 0), c = V(0, 0, 0), d = V(0, 0, 0), e = V(0, 0, 0), q = new THREE.Quaternion(), m = new THREE.Matrix4(), toRig = new THREE.Matrix4();
 
 /* An archer's arms, from the one pose of hers to the next: how she stands
@@ -29,11 +32,12 @@ export const ARCHER = {
   rest: bowPose(0, [0.46, -1, 0.3], [0.16, -0.62, 0.9], [0.05, 0.9, 0.48], { upper: [0.42, -1, -0.1], fore: [0.1, -1, 0.35], thumb: [-0.5, 0.3, 1] }),
   reach: bowPose(-0.2, [0.3, -0.8, 0.8], [-0.2, -0.2, 1], [0.1, 1, 0.5], { upper: [0.75, 0.85, 0.15], fore: [-0.42, 0.1, -1], thumb: [0, -1, -0.3] }, 0),
   pull: bowPose(-0.25, [0.27, -0.65, 0.9], [-0.18, 0, 1], [0.1, 1, 0.3], { upper: [0.75, 1, 0.25], fore: [-0.3, 0.75, -0.6], thumb: [0, -0.5, -1] }, 0.12),
-  nock: bowPose(-0.35, [0.25, -0.55, 0.9], [-0.18, 0.2, 1], [0.1, 1, 0.12], { upper: [0.8, -0.8, 0.3], fore: [-0.4, 0.2, 1], thumb: [0, 1, 0], hook: 1 }, 1),
+  bring: bowPose(0.05, [0.32, -0.76, 0.75], [-0.35, 0.02, 0.95], [0.1, 1, 0.2], { upper: [1, 0.25, 0.45], fore: [-0.1, 0.35, 1], thumb: [0, 0.7, -0.4] }, 0.5),
+  nock: bowPose(0.3, [0.35, -0.85, 0.6], [-0.5, 0.05, 0.9], [0.1, 1, 0.12], { upper: [1, -0.5, 0.2], fore: [-0.4, 0.2, 1], thumb: [0, 1, 0], hook: 1 }, 1),
   full: bowPose(-0.7, [-0.18, 0.31, 1], [-0.2, 0.25, 1], [0.05, 1, 0], { upper: [1, 0.48, -0.42], fore: [0, 0, 1], thumb: [0, 1, 0], hook: 1, draw: 0.485 }, 1),
   held: bowPose(-0.73, [-0.18, 0.31, 1], [-0.2, 0.26, 1], [0.05, 1, 0], { upper: [1, 0.48, -0.48], fore: [0, 0, 1], thumb: [0, 1, 0], hook: 1, draw: 0.5 }, 1),
-  gone: bowPose(-0.78, [-0.06, 0.28, 1], [-0.1, 0.2, 1], [0.1, 0.92, 0.42], { upper: [1, 0.12, -0.8], fore: [0.1, 0.75, 0.25], thumb: [-0.4, 0.4, -1] }, 1),
-  after: bowPose(-0.55, [0.1, 0.05, 1], [-0.05, 0, 1], [0.12, 0.85, 0.6], { upper: [1, -0.3, -0.7], fore: [0.05, 0.4, 0.7], thumb: [-0.4, 0.8, -0.3] }, 1),
+  gone: bowPose(-0.78, [-0.06, 0.28, 1], [-0.1, 0.2, 1], [0.1, 0.92, 0.42], { upper: [1, 0.12, -0.75], fore: [0.8, 0.35, -0.3], thumb: [-0.4, 0.4, -1], draw: 0.5 }, 1),
+  after: bowPose(-0.55, [0.1, 0.05, 1], [-0.05, 0, 1], [0.12, 0.85, 0.6], { upper: [1, -0.35, -0.65], fore: [0.5, 0.15, 0.5], thumb: [-0.4, 0.8, -0.3] }, 1),
 };
 
 /* the same with the quiver at the hip: her hand goes down behind her for the arrow, and brings it up along her side */
@@ -41,6 +45,7 @@ export const HIP = {
   ...ARCHER,
   reach: bowPose(0.3, [0.4, -0.8, 0.7], [-0.1, -0.3, 1], [0.1, 1, 0.5], { upper: [0.7, -0.3, -0.7], fore: [-0.5, -0.6, -0.6], thumb: [0, -0.6, 0.8] }, 0),
   pull: bowPose(0.1, [0.3, -0.7, 0.85], [-0.18, -0.1, 1], [0.1, 1, 0.3], { upper: [0.7, 0.1, -0.7], fore: [0.8, 0.15, -0.45], thumb: [0, -0.5, 1] }, 0.12),
+  bring: bowPose(0.2, [0.33, -0.78, 0.72], [-0.35, -0.02, 0.95], [0.1, 1, 0.2], { upper: [1, -0.2, 0.05], fore: [0.45, 0.05, 0.9], thumb: [0, 0.6, 0.6] }, 0.5),
 };
 
 export class Archery {
@@ -51,6 +56,8 @@ export class Archery {
   constructor({ fighter, stave, nock, root = 0.075, rest = [0.022, 0.046, 0.012], thick = 0.0024, material, arrow, from: [bone, down], round = 0.9, many = 3 }) {
     Object.assign(this, { f: fighter, stave, nock, root, rest: V(...rest), thick, bone, round });
     this.down = down.clone().normalize().applyQuaternion(bearing(bone, q).invert());
+    fighter.rig.updateMatrixWorld(true);
+    this.back = Object.fromEntries(["spine_02", "spine_03", "neck_01", "Head", "upperarm_r"].map((n) => [n, fighter.bones[n].matrixWorld.clone().invert()]));
     this.pos = this.old = new Float32Array(0);      // nothing for a gust to move
     this.blow = V(0, 0, 0); this.floor = 0;
     this.middle = V(0, 0, nock.z); this.held = 0; this.since = 9; this.empty = false; this.far = 0; this.bent = [0, 0];
@@ -89,6 +96,51 @@ export class Archery {
     return [out.normalize(), on];
   }
 
+  /* what of her is in the way of that arm: her chest, her neck and her head, each a round of its own, { at: its middle, half: half its width and
+     height and depth }, as they are in the bind pose. They are measured on whatever she wears, so a broad man in a hood keeps his arms further off */
+  girth() {
+    const { back } = this, at = (n) => V(0, 0, 0).setFromMatrixPosition(m.copy(back[n]).invert()), shoulder = at("upperarm_r"), wide = Math.abs(shoulder.x), low = at("spine_02").y, top = at("Head").y;
+    const parts = { chest: { bones: ["spine_03", "spine_02"], from: low, to: shoulder.y }, neck: { bones: ["neck_01"], from: shoulder.y, to: top }, head: { bones: ["Head"], from: -Infinity, to: Infinity } };
+    for (const one of Object.values(parts)) one.box = new THREE.Box3();
+    this.f.rig.traverse((o) => {
+      if (!o.isSkinnedMesh) return;
+      const { position, skinIndex, skinWeight } = o.geometry.attributes, { bones, boneInverses } = o.skeleton;
+      const whose = bones.map((b, i) => { const one = Object.values(parts).find((p) => p.bones.includes(b.name)); return one && { one, to: back[b.name].clone().invert().multiply(boneInverses[i]).multiply(o.bindMatrix) }; });
+      for (let i = 0; i < position.count; i++) {
+        const it = skinWeight.getX(i) > 0.6 && whose[skinIndex.getX(i)];
+        if (it && (a.fromBufferAttribute(position, i).applyMatrix4(it.to), a.y > it.one.from && a.y < it.one.to && Math.abs(a.x) < wide)) it.one.box.expandByPoint(a);
+      }
+    });
+    return Object.values(parts).map(({ bones: [bone], box }) => ({ bone, at: box.getCenter(V(0, 0, 0)), half: box.getSize(V(0, 0, 0)).multiplyScalar(0.5), to: new THREE.Matrix4(), from: new THREE.Matrix4() }));
+  }
+
+  /* takes her right arm out of them, wherever a pose or a stretch has put it. upper and fore are the ways it points, as above */
+  clear(upper, fore) {
+    const { rig, bones, head } = this.f, [arm, low, hand] = ["upperarm_r", "lowerarm_r", "hand_r"].map((n) => bones[n]);
+    this.body ??= this.girth();
+    toRig.copy(rig.matrixWorld).invert();
+    bones.Head.parent.updateWorldMatrix(true, false); arm.parent.updateWorldMatrix(true, false);
+    for (const { bone, to, from } of this.body) {
+      if (bone === "Head") to.compose(a.copy(bones.Head.position).applyMatrix4(bones.Head.parent.matrixWorld), bearing(bones.Head, q), b.setScalar(head));      // it is stretched by itself, see poise()
+      else to.copy(bones[bone].matrixWorld);
+      from.copy(to.premultiply(toRig).multiply(this.back[bone])).invert();
+    }
+    const from = a.copy(arm.position).applyMatrix4(arm.parent.matrixWorld).applyMatrix4(toRig), long = low.position.length(), short = hand.position.length() + this.fist(c).y;
+    const elbow = b.copy(from).addScaledVector(upper, long), fist = c.copy(elbow).addScaledVector(fore, short);
+    for (let i = 0; i < 3; i++) {
+      for (const { bone, at, half, to, from: into } of this.body) for (const [p, thick] of [[elbow, SLEEVE], [fist, FIST]]) {
+        const v = d.copy(p).applyMatrix4(into).sub(at), up = bone === "Head" ? v.y / (half.y + thick) : Math.max(0, Math.abs(v.y) - half.y) / thick;      // a head is an egg, the others are posts
+        const far = Math.hypot(v.x / (half.x + thick), v.z / (half.z + thick)), whole = Math.hypot(far, up);
+        if (whole >= 1) continue;
+        if (bone === "Head") v.divideScalar(Math.max(whole, 0.2)); else { const by = Math.sqrt(1 - up * up) / Math.max(far, 0.2); v.x *= by; v.z *= by; }
+        p.copy(v.add(at)).applyMatrix4(to);
+      }
+      elbow.sub(from).setLength(long).add(from);
+      fist.sub(elbow).setLength(short).add(elbow);
+    }
+    upper.subVectors(elbow, from).normalize(); fore.subVectors(fist, elbow).normalize();
+  }
+
   /* lets go: gives back the arrow that was on the string, to be flown by whoever asked for it */
   loose() {
     const one = this.arrows[this.next];
@@ -101,7 +153,7 @@ export class Archery {
   /* and all of them back in the quiver */
   gather() { for (const one of this.arrows) { this.mesh.add(one); one.visible = false; one.scale.setScalar(1); } this.next = 0; this.since = 9; this.empty = false; }
 
-  settle() { this.step(0); }
+  settle() { this.body ??= this.girth(); this.step(0); }
   step(dt) {
     const { stave, middle, nock, f: { pose, bones } } = this, hook = (pose.r?.hook ?? 0) * pose.on, one = this.arrows[this.next], laid = (pose.arrow ?? 0) * pose.on;
     this.since += dt;
