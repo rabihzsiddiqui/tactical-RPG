@@ -261,8 +261,8 @@ export function loose(on, mat, edge, { nu = 48, nv = 16, thick = 0.005, r = 0.00
 
 /* tufts of fur, each a flat curved blade, all over a surface, on(u, v), which goes with the
    bones by(u, v) says. lie(u, v): the way the fur lies there, only(u, v): whether there is any,
-   lift: how much it stands up */
-export function pelt({ bind }, mat, { on, by, rows, n, long = 0.05, wide = 0.012, seed = 2, lie, only = () => true, lift = 0.35 }) {
+   lift: how much it stands up. Without a kit it is only the shape of it, for his sheet */
+export function pelt(kit, mat, { on, by, rows, n, long = 0.05, wide = 0.012, seed = 2, lie, only = () => true, lift = 0.35 }) {
   const rnd = seeded(seed), pos = [], uv = [], idx = [], roots = [], e = 1e-2, N = 5;
   for (let r = 0; r < rows; r++) for (let i = 0; i < n; i++) {
     const u = min(1, max(0, (i + 0.5 + (r % 2 ? 0.5 : 0) + (rnd() - 0.5) * 0.7) / n)), v = min(1, max(0, (r + 0.5 + (rnd() - 0.5) * 0.7) / rows));
@@ -278,7 +278,8 @@ export function pelt({ bind }, mat, { on, by, rows, n, long = 0.05, wide = 0.012
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
-  const m = bind(g, (i) => by(...roots[i]), mat);
+  if (!kit) return g;
+  const m = kit.bind(g, (i) => by(...roots[i]), mat);
   m.userData.light = true;      // or it would lie in its own shadow
   return m;
 }
@@ -299,7 +300,7 @@ export const hairline = (a, drop = 0) => {
    go round it from the chin to the ear, in millimetres above the head bone. long: how long they are,
    by how far round the face and how far up between the two; out: how much they stand off it; droop: how
    straight down they go. As in bram.js, on() is a place on the skin */
-export function beard({ at, face, seed = 9, upper, lower, long, out = 0.5, around = 90, up = 11, wide = [0.0017, 0.0036], reach = 1.66, moustache = 1, strands = 22, wave = 0, gather = 0 }) {
+export function beard({ at, face, seed = 9, upper, lower, long, out = 0.5, around = 90, up = 11, wide = [0.0017, 0.0036], reach = 1.66, moustache = 1, strands = 22, bristle = [0.0022, 0.004], ends = [0, 0], wave = 0, gather = 0 }) {
   const { any, lock, rnd } = locksOf(seed), locks = [], [U, L] = [through(upper), through(lower)];
   const skins = Object.fromEntries([1, -1].map((s) => [s, moulded(face, { z: -0.01, from: 0, to: s * 1.75, top: () => at.y + 0.115, bottom: () => at.y - 0.012, lift: () => 0, reach: 0.16, nu: 60, nv: 50, smooth: 1 })]));
   const on = (th, y, off) => { const p = skins[th < 0 ? -1 : 1](min(1, abs(th) / 1.75), min(1, max(0, (115 - y) / 127))); return p.addScaledVector(V(p.x, 0, p.z + 0.01).normalize(), off); };
@@ -313,8 +314,8 @@ export function beard({ at, face, seed = 9, upper, lower, long, out = 0.5, aroun
   }
   // the moustache, out from under the nose and down past the corners of the mouth
   if (moustache) for (const s of [1, -1]) for (let i = 0; i < strands; i++) {
-    const u = (i + any(0, 0.8)) / strands, x0 = mix(0.015, 0.27, u) * s, y0 = mix(40.5, 37.5, u) + any(-2.5, 1.5), end = mix(28, 15, u) - (moustache - 1) * 9;
-    locks.push(lock([on(x0, y0, 0.0015), on(mix(x0, 0.3 * s, 0.4), y0 - 4, 0.005), on(mix(x0, 0.37 * s, 0.75), mix(y0, 25, 0.55), 0.006), on(mix(x0, 0.44 * s, mix(0.8, 1, u)), end, 0.004)], { wide: any(0.0022, 0.004) }));
+    const u = (i + any(0, 0.8)) / strands, x0 = mix(0.015, 0.27, u) * s, y0 = mix(40.5, 37.5, u) + any(-2.5, 1.5), up = ends[s > 0 ? 0 : 1], end = mix(28, 15, u) - (moustache - 1) * 9 + up;
+    locks.push(lock([on(x0, y0, 0.0015), on(mix(x0, 0.3 * s, 0.4), y0 - 4, 0.005), on(mix(x0, 0.37 * s, 0.75), mix(y0, 25 + up, 0.55), 0.006), on(mix(x0, 0.44 * s, mix(0.8, 1, u)), end, 0.004)], { wide: any(...bristle) }));
   }
   return { locks, on, U, L, shell: (mat, gap = 0.0022) => { const m = new THREE.Mesh(sheet((u, v) => { const th = mix(-reach - 0.02, reach + 0.02, u), a = abs(th); return on(th, mix(L(a) + 1, U(a) - 3, v), gap); }, 90, 24, 0.0002), mat); Object.assign(m.userData, { light: true, grown: true }); return m; }, rnd };
 }

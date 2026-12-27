@@ -56,6 +56,21 @@ function beyond(p, { y, z, h }) {
   return [up, hypot(x, back) - flare(th, min(1, max(0, up)), h)[0]];
 }
 
+/* hair longer than that lies on his chest and his back. body: his trunk as a
+   table of how far out it is, round him and down him, so that it is quick to
+   look up; see rest(). trunk(th, y) is a place on it, th going round from the
+   front to his left, and z the middle of it */
+const ROUND = 32, DOWN = 24;
+export function bodyOf(trunk, { from: high = 1.57, to: low = 1.15, z = -0.037 } = {}) {
+  const r = new Float32Array((ROUND + 1) * (DOWN + 1));
+  for (let j = 0; j <= DOWN; j++) for (let i = 0; i <= ROUND; i++) { const p = trunk((i / ROUND) * 2 * PI - PI, mix(high, low, j / DOWN)); r[j * (ROUND + 1) + i] = hypot(p.x, p.z - z); }
+  return { high, low, z, r };
+}
+const outside = ({ high, low, z, r }, p) => {
+  const u = (Math.atan2(p[0], p[2] - z) / (2 * PI) + 0.5) * ROUND, v = min(1, max(0, (high - p[1]) / (high - low))) * DOWN, i = min(ROUND - 1, Math.floor(u)), j = min(DOWN - 1, Math.floor(v)), k = j * (ROUND + 1) + i;
+  return mix(mix(r[k], r[k + 1], u - i), mix(r[k + ROUND + 1], r[k + ROUND + 2], u - i), v - j);
+};
+
 /* the outline the hair keeps to, measured on his sheet from the front: a dome
    over the crown, then almost straight down beside the face, never much more
    than half a face wider than it on either side. 1 is on it, less is inside */
@@ -378,6 +393,12 @@ export class Hair {
      bows. Else it would go down inside and come out through the cloth */
   rest() {
     through(this.unbody.elements, at, own);
+    const lies = this.collar.body;
+    if (lies) {
+      const r = hypot(own[0], own[2] - lies.z), need = (outside(lies, own) + 0.014) * eased(lies.high + 0.05, lies.high - 0.03, own[1]);
+      if (r < need) { const k = need / max(0.02, r); own[0] *= k; own[2] = lies.z + (own[2] - lies.z) * k; through(this.body.elements, own, at); }
+      return;
+    }
     if (own[2] >= 0.05) return;
     const { z } = this.collar, [up, off] = beyond(n.set(own[0], own[1], own[2]), this.collar), near = eased(1.2, 1, up) * eased(0.05, 0.02, n.z), gap = 0.012 * near - off;
     if (near <= 0 || gap <= 0) return;
@@ -414,7 +435,7 @@ export class Hair {
         at[0] = pos[h] + dx * f; at[1] = pos[h + 1] + dy * f; at[2] = pos[h + 2] + dz * f;
         this.clear(brow, dip);
         if (cheek) this.skim(cheek, path[i].x);
-        if (over && i > N / 2) this.rest();
+        if (over && (i > N / 2 || this.collar.body)) this.rest();
         pos[j] = at[0]; pos[j + 1] = at[1]; pos[j + 2] = at[2];
       }
       // it bends along its whole length, and never in a zigzag where one joint has been pushed aside and the next has not

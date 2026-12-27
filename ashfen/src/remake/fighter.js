@@ -67,12 +67,14 @@ const near = (a, b) => a - Math.round((a - b) / (Math.PI * 2)) * Math.PI * 2;
    turned a little from the enemy if need be so that the chest shows, with
    the sword arm set by hand. The arm is held at one angle to the chest, so
    it still rises and falls with the breath. Any other clip can be had with
-   his arms set the same way */
-export function posed(clips, { from, turn = 0, arm }, name = "Stance") {
+   his arms set the same way. bow is for someone who stoops: how far each of
+   these bones is bent forward out of the clip, radians */
+export function posed(clips, { from, turn = 0, arm, bow = {} }, name = "Stance") {
   const c = clips[from].clone(), q = new THREE.Quaternion(), by = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), turn);
   c.name = name;
   for (const t of c.tracks) {
-    const set = arm[t.name.replace(".quaternion", "")];
+    const bone = t.name.replace(".quaternion", ""), set = arm[bone], bent = bow[bone] && t.name !== bone && new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), bow[bone]);
+    if (bent) { t.values = t.values.slice(); for (let i = 0; i < t.values.length; i += 4) q.fromArray(t.values, i).multiply(bent).toArray(t.values, i); }
     if (set) t.values = t.values.map((_, i) => set[i % 4]);
     else if (t.name === "pelvis.quaternion") for (let i = 0; i < t.values.length; i += 4) q.fromArray(t.values, i).premultiply(by).toArray(t.values, i);
   }
@@ -154,8 +156,8 @@ export class Fighter {
     /* the stock dash carries the body off by itself. Here it stays put, and duel.js does the carrying */
     const dash = kit.clips.Sword_Dash_RM.clone();
     dash.tracks = dash.tracks.filter((t) => t.name !== "root.position");
-    this.clips = { ...kit.clips, Dash_Cut: dash, Stance: posed(kit.clips, W.stance) };
-    for (const [n, arm] of Object.entries(W.carry ?? {})) this.clips[n] = posed(kit.clips, { from: n, arm }, n);
+    this.clips = { ...kit.clips, Dash_Cut: dash, Stance: posed(kit.clips, { ...W.stance, bow: W.bow }) };
+    for (const [n, arm] of Object.entries(W.carry ?? {})) this.clips[n] = posed(kit.clips, { from: n, arm, bow: W.bow }, n);
     this.clips.Brace = brace(this.clips.Stance, W.brace);
     this.now = null;
     this.restless = "Stance";
