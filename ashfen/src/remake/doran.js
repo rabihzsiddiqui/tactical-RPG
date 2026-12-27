@@ -191,6 +191,6 @@ export const doran = {
     const make = () => axe(gear, { haft: [-0.2, 0.6, 0.0155], head: 0.5, out: 0.165, top: [[0, 0.034], [0.4, 0.04], [1, 0.082]], foot: [[0, -0.034], [0.28, -0.036], [0.55, -0.075], [1, -0.165]], bow: 0.026, poll: 0.026, bend: 0.012 });
     f.arm(make(), { edge: 1, turns: true });
     f.reach = [[0, 0.32, 0.03], [0, 0.56, 0.16]];
-    f.gear = () => { const g = new THREE.Group(); for (const p of pieces(1)) { p.position.set(-0.2, -1.45, 0.06); g.add(p); } const b = loose(worn[0][0], cuffs, m.bronze); b.children[0].applyMatrix4(new THREE.Matrix4().makeRotationZ(PI / 2)); return { axe: make(), guard: g, bracer: b }; };      // by themselves, for his sheet
+    f.gear = () => { const g = new THREE.Group(); for (const p of pieces(1)) { p.position.set(-0.2, -1.45, 0.06); g.add(p); } const b = loose(worn[0][0], cuffs, m.bronze); b.children[0].applyMatrix4(new THREE.Matrix4().makeRotationZ(-PI / 2)); return { axe: make(), guard: g, bracer: b }; };      // by themselves, for his sheet
       },
 };
