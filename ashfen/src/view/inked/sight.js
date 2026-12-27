@@ -63,7 +63,7 @@ export function createSight(scene, lights, cast) {
     /* and once everyone has been moved, who is drawn */
     sort() {
       for (const v of cast) {
-        if (!v.dozing) v.measure();
+        if (!v.dozing && v.moved) v.measure();
         v.seen = !v.dozing && ((v.fighter.archery && v.busy) || view.intersectsBox(v.hull));      // an arrow is the archer's until it lands, a long way off
         v.shown(v.seen);
       }

@@ -261,6 +261,7 @@ export function cap(mat, fit) {
    his eye whenever he leans into a blow */
 const HANG = [[0.05, 0.6, 0.9], [0.05, 0.6, 0.1], [0.4, 0.85, 0.85], [0.45, 0.9, 0.5]];
 const STEP = 1 / 90, KEEP = 0.9;   // seconds a step, and how much of its speed a point has left after one
+const LONG = 2;                    // how many of those steps are taken in one for someone who stands about far off
 const UP = new THREE.Vector3(0, 1, 0), tipped = new THREE.Quaternion(), level = new THREE.Quaternion(), between = new THREE.Quaternion();
 const along = new THREE.Vector3(), n = new THREE.Vector3(), out = new THREE.Vector3();
 /* the point that is being moved, and the same one in the head's own space. There are ten thousand of them, a few
@@ -278,6 +279,7 @@ export class Hair {
     this.blow = new THREE.Vector3(0, 0, -1);
     this.gust = 0; this.gustTo = 0;   // 0 the air of the ruin, 1 a gale from below, as a critical blow gathers
     this.time = 0; this.left = 0;
+    this.calm = false; this.pace = 1;      // whether he stands about far off
     this.posed = false;   // for his portrait: out of the wind, and the hair over his right ear put away behind it
     this.locks = locks;
     const M = N + 1, count = this.locks.length * M;
@@ -297,6 +299,7 @@ export class Hair {
         if (u > 0) { this.bend[j] = pow(u, 1.6); this.late[j] = u * 2.6; this.pull[j] = mix(0.42, 0.05, pow(u, 0.7)); }
       }
     });
+    this.fast = this.pull.map((by) => (by < 0 ? by : 1 - pow(1 - by, LONG)));
     // how wide a lock is along its length: soon full, then running out to a long point
     this.taper = Array.from({ length: M }, (_, i) => { const u = i / N; return max(0.05, mix(0.5, 1, eased(0, 0.2, u)) * (1 - pow(max(0, u - 0.3) / 0.7, 1.5))); });
     this.whole = this.head = this.cut(1, 1, 1, 1);
@@ -415,8 +418,9 @@ export class Hair {
   settle() { this.gust = this.gustTo; this.readBones(); this.pos.set(this.to); this.old.set(this.to); this.was = null; for (let i = 0; i < 40; i++) this.substep(); this.draw(); }
 
   substep() {
-    const { pos, old, to, locks, bend, late, pull, long, posed, size } = this, bx = this.blow.x, bz = this.blow.z;
-    this.time += STEP;
+    const { pos, old, to, locks, bend, late, long, posed, size, pace } = this, bx = this.blow.x, bz = this.blow.z;
+    const pull = pace > 1 ? this.fast : this.pull, keep = pow(KEEP, pace), even = 1 - pow(0.4, pace);
+    this.time += STEP * pace;
     const t = this.time, breath = 0.5 + 0.5 * sin(t * 0.9) * sin(t * 0.37 + 1), wild = this.gust, tame = 1 - wild;
     const beat = t * mix(1.7, 13, wild), swing = t * mix(1.1, 9, wild), wide = mix(0.016, 0.025, wild);
     for (const L of this.head.of) {
@@ -430,7 +434,7 @@ export class Hair {
         if (by < 0) { for (let c = j; c < j + 3; c++) pos[c] = old[c] = to[c]; continue; }
         const far = posed ? 0 : bend[g] * size, wave = sin(beat - late[g] + phase);
         const lean = ((0.01 + 0.04 * breath + 0.016 * wave) * tame + (0.26 + 0.04 * wave) * wild) * lee, up = ((0.008 * breath + 0.006 * wave) * tame + (0.13 + 0.04 * wave) * wild) * lee;
-        let x = pos[j] + (pos[j] - old[j]) * KEEP, y = pos[j + 1] + (pos[j + 1] - old[j + 1]) * KEEP, z = pos[j + 2] + (pos[j + 2] - old[j + 2]) * KEEP;
+        let x = pos[j] + (pos[j] - old[j]) * keep, y = pos[j + 1] + (pos[j + 1] - old[j + 1]) * keep, z = pos[j + 2] + (pos[j + 2] - old[j + 2]) * keep;
         old[j] = pos[j]; old[j + 1] = pos[j + 1]; old[j + 2] = pos[j + 2];
         x += (to[j] + (bx * lean + bz * aside) * far - x) * by;
         y += (to[j + 1] + up * far - y) * by;
@@ -444,11 +448,13 @@ export class Hair {
         pos[j] = at[0]; pos[j + 1] = at[1]; pos[j + 2] = at[2];
       }
       // it bends along its whole length, and never in a zigzag where one joint has been pushed aside and the next has not
-      for (let c = k + 3; c < k + N * 3; c++) pos[c] = mix(pos[c], to[c] + (pos[c - 3] - to[c - 3] + pos[c + 3] - to[c + 3]) / 2, 0.6);
+      for (let c = k + 3; c < k + N * 3; c++) pos[c] = mix(pos[c], to[c] + (pos[c - 3] - to[c - 3] + pos[c + 3] - to[c + 3]) / 2, even);
     }
   }
 
   step(dt) {
+    const pace = this.calm ? LONG : 1, ratio = pace / this.pace, { pos, old } = this, h = STEP * pace;
+    if (ratio !== 1) { for (let i = 0; i < old.length; i++) old[i] = pos[i] + (old[i] - pos[i]) * ratio; this.pace = pace; }      // how fast each point goes is counted in steps
     this.readBones();
     const jump = hypot(this.pos[0] - this.to[0], this.pos[1] - this.to[1], this.pos[2] - this.to[2]);
     if (jump > 0.8) { this.settle(); return; }
@@ -457,12 +463,12 @@ export class Hair {
     if (this.was) {
       a.subVectors(out, this.was);
       a.multiplyScalar(0.72 + 0.24 * max(0, a.dot(this.blow)) / (a.length() + 1e-6));
-      for (const q of [this.pos, this.old]) for (let i = 0; i < q.length; i += 3) { q[i] += a.x; q[i + 1] += a.y; q[i + 2] += a.z; }
+      for (const q of [this.pos, this.old]) for (const L of this.head.of) for (let i = L * (N + 1) * 3, end = i + (N + 1) * 3; i < end; i += 3) { q[i] += a.x; q[i + 1] += a.y; q[i + 2] += a.z; }
     } else this.was = new THREE.Vector3();
     this.was.copy(out);
     this.gust += (this.gustTo - this.gust) * min(1, dt * (this.gustTo > this.gust ? 11 : 4));
     this.left = min(this.left + dt, 0.05);
-    while (this.left >= STEP) { this.substep(); this.left -= STEP; }
+    while (this.left >= h) { this.substep(); this.left -= h; }
   }
 
   /* each lock is a flat blade that swells and runs out to a point, the shape

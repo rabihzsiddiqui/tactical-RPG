@@ -37,7 +37,7 @@ import { createAsh } from "../../remake/ash.js";
 import { createFx } from "../../remake/fx.js";
 import { buildBoard } from "./board.js";
 import { afar, createExchange } from "./exchange.js";
-import { Figure, LIFE, TILE, land } from "./figure.js";
+import { Figure, LIFE, TICK, TILE, land } from "./figure.js";
 import { keepPortrait } from "../portrait.js";
 import { preloadBow, preloadCritical } from "../audio.js";
 import { Finish } from "./finish.js";
@@ -114,7 +114,7 @@ export function createLook({ renderer, scene, isEnabled }) {
   const sight = createSight(scene, night.lights, cast);
   const { director, attacks } = createExchange({ fx, cast, isEnabled, onHit: (v) => { paper.sheet.uHit.value = v; } });
   const view = { w: 640, h: 420, dw: 640, dh: 420 }, middle = new THREE.Vector3(), head = new THREE.Vector3();
-  let time = 0, row = null;
+  let time = 0, row = null, dark = 0;                 // dark: how long ago the shadows on the map were drawn
 
   /* the land as it lies now, and all that stands on it */
   const lay = () => {
@@ -124,8 +124,8 @@ export function createLook({ renderer, scene, isEnabled }) {
     board.updateMatrixWorld();
   };
   /* and the light on it. near: 0 over the map, 1 in a fight. wide: how many metres of it need shadows */
-  const light = (near, where, wide) => {
-    night.set({ near, ...where, wide, time });
+  const light = (near, where, wide, hold) => {
+    night.set({ near, ...where, wide, time, hold });
     wash.uTime.value = time; wash.uClose.value = near;
     fx.hall.matrixAutoUpdate = false; fx.hall.matrix.copy(hall.group.matrixWorld); fx.hall.matrixWorldNeedsUpdate = true;
     fx.wick.value = land.s / LIFE; fx.air.visible = near > 0.5;
@@ -212,15 +212,20 @@ export function createLook({ renderer, scene, isEnabled }) {
         v.picked = state === "ready" && mix === 0;
         v.walk(v.led); v.place();
         if (!sight.wants(v)) { v.doze(); continue; }
-        v.rouse(); v.stale = dt <= 0;
-        if (dt > 0) v.step(dt);
+        v.rouse();
+        const by = dt > 0 ? v.due(dt, mix === 0 && !v.led && !v.picked && !v.busy && !v.fallen) : 0;
+        v.stale = dt <= 0;
+        if (by) v.step(by);
       }
       sight.sort();
       if (dt > 0) { fx.step(dt, time); ash.step(dt); }
       paper.sheet.uHit.value = Math.max(0, paper.sheet.uHit.value - Math.max(dtMs, 0) / 1000 * 2.6);
       director.between(wash.uGone.value);
-      light(near, director.scene(middle), Math.exp(lerp(Math.log(26), Math.log(11), near)));
-      for (const f of cast) if (f.group.visible && f.seen) f.fighter.hair?.draw(2 * camera.position.distanceTo(f.fighter.point("Head", head)) * Math.tan(camera.fov * Math.PI / 360) / view.dh);
+      // while nobody does more than stand about, their shadows can do with half as many drawings as they have themselves
+      const hold = mix === 0 && dt > 0 && cast.every((v) => v.calm || v.dozing || !v.group.visible) && (dark += dt) < TICK;
+      if (!hold) dark = 0;
+      light(near, director.scene(middle), Math.exp(lerp(Math.log(26), Math.log(11), near)), hold);
+      for (const f of cast) if (f.group.visible && f.seen && f.moved) { f.moved = false; f.fighter.hair?.draw(2 * camera.position.distanceTo(f.fighter.point("Head", head)) * Math.tan(camera.fov * Math.PI / 360) / view.dh); }
       paper.render(scene, fx.scene, camera, { dist, near, lines: lines !== false, time, bars: table.visible, shut: (mix > 0 && mix < 1) || director.swift ? SHUTTER_MS / Math.max(dtMs, 1) : 0 });
     },
 
