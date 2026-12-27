@@ -156,6 +156,10 @@ export class Fighter {
     this.clips = { ...kit.clips, Dash_Cut: dash, Stance: posed(kit.clips, W.stance) };
     for (const [n, arm] of Object.entries(W.carry ?? {})) this.clips[n] = posed(kit.clips, { from: n, arm }, n);
     this.clips.Brace = brace(this.clips.Stance, W.brace);
+    if (this.grip) for (const t of this.clips.Stance.tracks) {      // and the hand with the staff stays closed on it, as it is while they stand, in clips made for empty hands
+      const bone = t.name.replace(".quaternion", "");
+      if (bone !== t.name && part({ name: bone }) === "hand" && !bone.startsWith("hand")) this.grip[bone] ??= t.values.slice(0, 4);
+    }
     if (this.grip) for (const n in this.clips) this.clips[n] = posed(this.clips, { from: n, arm: this.grip }, n);      // fingers that are never a fist, see fingers() in robes.js
     this.now = null;
     this.restless = "Stance";
