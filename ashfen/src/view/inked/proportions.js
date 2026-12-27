@@ -48,6 +48,11 @@ const CHIBI = {
     bulk: { upperarm: [1.15, 1.05], lowerarm: [1.2, 1.05], hand: [1.6, 1.5], thigh: [1.15, 1], calf: [1.15, 1], foot: [0.86, 0.82], ball: [0.86, 0.82] },
     eyes: 1,
   },
+  soldier: {
+    scale: [1.66, 0.9, 1.66], head: 2.6, neck: 1.45, weapon: [1.35, 1.08], shield: [0.72, 0.72], chin: 0.55, cloth: 1.5, flare: 0,
+    bulk: { upperarm: [1.2, 1.05], lowerarm: [1.3, 1.05], hand: [1.5, 1.4], thigh: [1.2, 1], calf: [1.2, 1], foot: [0.84, 0.8], ball: [0.84, 0.8] },
+    eyes: 1,
+  },
 };
 
 const { lerp, smoothstep } = THREE.MathUtils;

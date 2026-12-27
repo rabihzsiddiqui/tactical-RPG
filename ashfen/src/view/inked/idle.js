@@ -70,6 +70,8 @@ const MAP = {
   },
 };
 
+MAP.soldier = MAP.bram;
+
 /* a clip's value at one time, for a bone */
 const reader = (clip) => {
   const read = Object.fromEntries(clip.tracks.map((t) => [t.name, [t.createInterpolant(), t.times[t.times.length - 1]]]));
