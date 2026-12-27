@@ -60,7 +60,7 @@ const shade = new THREE.MeshDepthMaterial();      // and his shadow
 shade.defines = { ASH: 1 };
 kindle(shade);
 
-const meshes = (fighter) => { const out = []; fighter.group.traverseVisible((o) => { if (o.isMesh) out.push(o); }); return out; };
+const meshes = (fighter) => { const out = []; fighter.group.traverseVisible((o) => { if (o.isMesh && !o.userData.bundle) out.push(o); }); return out; };
 
 /* sets him alight, or puts him back as he was */
 function alight(fighter, on) {

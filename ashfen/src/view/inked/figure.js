@@ -9,6 +9,7 @@
 import * as THREE from "three";
 import { mend } from "../../remake/ash.js";
 import { Fighter } from "../../remake/fighter.js";
+import { bundle } from "./bundle.js";
 import { lighten } from "./light.js";
 import { Proportions } from "./proportions.js";
 import { Ready } from "./ready.js";
@@ -53,6 +54,27 @@ const corners = (o) => {
 const FLESH = 0.42;         // metres that he may be thick about one of his joints. That is his head on the map, which is far larger than it should be
 const hem = new THREE.Box3();
 
+/* The bones hold still for all the passes of a frame, so where they are is worked out for the first of them only. paper.js counts the frames */
+export const frames = { n: 0 };
+const once = (skeleton) => {
+  const { update } = skeleton;
+  let done = null;
+  if (!Object.hasOwn(skeleton, "update")) skeleton.update = () => { if (done !== frames.n) { done = frames.n; update.call(skeleton); } };
+};
+
+/* What is bound to his bones lies in the rig just as the rig itself does. So one matrix will do for all of it, and one for the way back, where
+   three.js would work out both again for each piece, every time his pose is put right */
+const share = (rig) => {
+  const back = new THREE.Matrix4(), all = rig.updateMatrixWorld;
+  rig.updateMatrixWorld(true);
+  rig.traverse((o) => {
+    if (!o.isSkinnedMesh || o.children.length || o.matrixWorld.elements.some((x, i) => Math.abs(x - rig.matrixWorld.elements[i]) > 1e-6)) return;
+    o.matrixWorld = rig.matrixWorld; o.bindMatrixInverse = back; o.updateMatrixWorld = () => {};
+  });
+  rig.updateMatrixWorld = (force) => { all.call(rig, force); back.copy(rig.matrixWorld).invert(); };
+  rig.updateMatrixWorld(true);
+};
+
 export class Figure {
   constructor(kit, key) {
     this.key = key;
@@ -69,6 +91,9 @@ export class Figure {
     if (this.fighter.shield) fuse(still(this.fighter.shield), this.fighter.shield, { apart: true });
     this.wear = lighten(this.fighter);
     this.fighter.group.traverse((o) => { if (o.isMesh) o.renderOrder -= 5; });     // painted before what is behind him, which then need not be painted there
+    this.one = bundle(this.fighter, this.wear, this.build.features);
+    this.fighter.rig.traverse((o) => { if (o.isSkinnedMesh) once(o.skeleton); });
+    share(this.fighter.rig);
     this.root = new THREE.Group(); // the marker, in tiles
     this.group = this.fighter.group;
     this.shift = new THREE.Vector3();
@@ -119,6 +144,7 @@ export class Figure {
 
   /* everything he is made of, or as much as shows from over the map */
   detail(all) {
+    this.one.on = !all;
     for (const [mesh, light, whole] of this.wear) mesh.geometry = all ? whole : light;
     for (const c of this.fighter.cloths) if (c.thin) c.thin(!all); else c.ease = !all;
   }
@@ -161,8 +187,8 @@ export class Figure {
   }
 
   /* whether he is drawn, and whether what is drawn now is his shadow */
-  shown(on) { this.screen.visible = on; }
-  shaded(on) { this.screen.visible = on; }
+  shown(on) { this.screen.visible = on; this.one.dark = false; }
+  shaded(on) { this.screen.visible = this.one.dark = on; }
 
   /* out of the picture he stops where he is, hair and cape and all. When he is wanted again they come along from there to wherever
      he has got to by then, and he goes on as if he had never been away */

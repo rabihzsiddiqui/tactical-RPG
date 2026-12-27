@@ -1,0 +1,112 @@
+/* a figure is made of thirty to ninety pieces: plates, straps, pouches, rims.
+   Each was asked for on its own, once for the picture, once for its lines and
+   once for his shadow, and with twelve people on the map that came to well
+   over a thousand calls a frame. It is the asking that takes the time there,
+   not the drawing.
+
+   So for as long as he is small, all of his pieces are also kept as one: the
+   points of the lighter lists from light.js, gathered in one set, that moves
+   with one set of bones. Three kinds of lists run over it. For the picture
+   there is one for each paint, for his lines a single one, and for his shadow
+   another. The pieces themselves stay where they are and what they were, only
+   nobody is shown them until he is close enough for all of his detail.
+
+   A few stay as they are, because they change while the game runs: his faces,
+   a bow as it bends, and whatever has holes in it. Hair and cloth are not on
+   his bones and do not come into it at all. */
+
+import * as THREE from "three";
+import { INK_LAYER } from "../../remake/fighter.js";
+import { tagOf } from "../../remake/paint.js";
+
+const NOWHERE = new THREE.Matrix4();
+const same = (a, b) => a.elements.every((x, i) => Math.abs(x - b.elements[i]) < 1e-6);
+
+/* wear: what lighten() found. features: what Proportions reshapes on his head as he grows; this adds its own copies of them to that list */
+export function bundle(fighter, wear, features) {
+  const { root, rig, archery } = fighter, light = new Map(wear), parts = [];
+  root.updateMatrixWorld(true);
+  const gather = (o) => {
+    if (!o.visible || o.userData.mood || (archery && o === archery.stave)) return;
+    if (o.isMesh && !o.material.alphaTest && !o.material.transparent && !o.material.userData.crease) parts.push({ o, g: light.get(o) ?? o.geometry });
+    o.children.forEach(gather);
+  };
+  gather(root);
+
+  /* the bones: every one that any piece hangs on, as that piece was bound to it. A piece that is not bound to any hangs on itself */
+  const bones = [], inverses = [];
+  const slot = (bone, inverse) => {
+    let i = bones.findIndex((b, n) => b === bone && (inverses[n] === inverse || same(inverses[n], inverse)));
+    if (i < 0) { i = bones.push(bone) - 1; inverses.push(inverse); }
+    return i;
+  };
+
+  /* the points, only those that the lighter lists still use */
+  const position = [], normal = [], uv = [], skinIndex = [], skinWeight = [], part = [], p = new THREE.Vector3(), into = new THREE.Matrix4(), turn = new THREE.Matrix3();
+  const sets = new Map(), all = [], dark = [], copies = [];
+  for (const { o, g } of parts) {
+    const A = g.attributes, at = new Map(), first = position.length / 3, tag = tagOf(o), index = g.index?.array ?? Array.from({ length: A.position.count }, (_, i) => i), slots = [], own = o.isSkinnedMesh ? 0 : slot(o, NOWHERE);
+    if (o.isSkinnedMesh) turn.setFromMatrix4(o.bindMatrix);
+    else {      // bones turn the way a surface faces without heed to how they stretch it. What was not on one before has that put right beforehand
+      const n = new THREE.Matrix3().setFromMatrix4(into.copy(rig.matrixWorld).invert().multiply(o.matrixWorld)).invert();
+      turn.copy(n).multiply(n.clone().transpose());
+    }
+    const list = Array.from(index, (i) => {
+      if (at.has(i)) return at.get(i);
+      const n = first + at.size;
+      at.set(i, n);
+      p.fromBufferAttribute(A.position, i); if (o.isSkinnedMesh) p.applyMatrix4(o.bindMatrix); position.push(p.x, p.y, p.z);
+      p.fromBufferAttribute(A.normal, i).applyMatrix3(turn).normalize(); normal.push(p.x, p.y, p.z);
+      uv.push(A.uv ? A.uv.getX(i) : 0, A.uv ? A.uv.getY(i) : 0);
+      for (let k = 0; k < 4; k++) {
+        const w = o.isSkinnedMesh ? A.skinWeight.getComponent(i, k) : k ? 0 : 1, b = o.isSkinnedMesh && w > 0 ? A.skinIndex.getComponent(i, k) : -1;
+        skinWeight.push(w); skinIndex.push(b < 0 ? own : (slots[b] ??= slot(o.skeleton.bones[b], o.skeleton.boneInverses[b])));
+      }
+      part.push(tag(A.part ? A.part.getX(i) : 0));
+      return n;
+    });
+    const key = [o.material.uuid, o.receiveShadow, o.renderOrder].join();
+    if (!sets.has(key)) sets.set(key, { like: o, list: [] });
+    for (const to of [sets.get(key).list, all, ...(o.castShadow ? [dark] : [])]) for (const i of list) to.push(i);
+    for (const f of features) if (f.mesh === o && f.attr === A.position) {
+      const pick = (from) => { const q = new Float32Array(at.size * 3); for (const [i, n] of at) for (let c = 0; c < 3; c++) q[(n - first) * 3 + c] = from[i * 3 + c]; return q; };
+      copies.push({ start: first * 3, count: at.size * 3, from: pick(f.from), to: pick(f.to) });
+    }
+  }
+
+  const points = {
+    position: new THREE.Float32BufferAttribute(position, 3), normal: new THREE.Float32BufferAttribute(normal, 3), uv: new THREE.Float32BufferAttribute(uv, 2),
+    skinIndex: new THREE.Uint16BufferAttribute(skinIndex, 4), skinWeight: new THREE.Float32BufferAttribute(skinWeight, 4), part: new THREE.Float32BufferAttribute(part, 1),
+  };
+  const skeleton = new THREE.Skeleton(bones, inverses), Index = position.length / 3 < 65536 ? THREE.Uint16BufferAttribute : THREE.Uint32BufferAttribute;
+  const mesh = (list, material, order) => {
+    const g = new THREE.BufferGeometry();
+    for (const k in points) g.setAttribute(k, points[k]);
+    g.setIndex(new Index(list, 1));
+    const m = new THREE.SkinnedMesh(g, material);
+    m.bind(skeleton, new THREE.Matrix4());
+    m.frustumCulled = false; m.renderOrder = order;
+    m.userData.figure = m.userData.bundle = true;
+    rig.add(m);
+    return m;
+  };
+  const plain = parts[0].o, paints = [...sets.values()].map(({ like, list }) => { const m = mesh(list, like.material, like.renderOrder); m.receiveShadow = like.receiveShadow; return m; });
+  const lines = mesh(all, plain.material, plain.renderOrder); lines.layers.set(INK_LAYER);
+  const shade = mesh(dark, plain.material, plain.renderOrder); shade.castShadow = true;
+  for (const c of copies) features.push({ mesh: lines, from: c.from, to: c.to, attr: { array: points.position.array.subarray(c.start, c.start + c.count), set needsUpdate(_) { points.position.addUpdateRange(c.start, c.count); points.position.needsUpdate = true; } } });
+
+  const drawn = [...paints, lines], pieces = parts.map(({ o }) => [o, o.layers.mask]);
+  let on = null;
+  return {
+    skeleton,
+    /* whether he is shown as one, or as his pieces */
+    set on(is) {
+      if (is === on) return;
+      on = is; shade.visible = false;
+      for (const m of drawn) m.visible = is;
+      for (const [o, mask] of pieces) o.layers.mask = is ? 0 : mask;
+    },
+    /* while his shadow is being drawn, and only then */
+    set dark(is) { shade.visible = is && on; },
+  };
+}
