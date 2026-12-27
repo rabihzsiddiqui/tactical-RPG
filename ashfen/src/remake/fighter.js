@@ -1,7 +1,7 @@
 /* a figure: a body and a head from the free packs, joined onto one
    skeleton, dressed, armed, and given cloth to wear. The WARDROBE table at
    the bottom is what makes one Kaelen and another Garrick, so another
-   unit is another entry there. Bram's is long enough for a file of its own. */
+   unit is another entry there. Bram's and the Mercenary's are long enough for files of their own. */
 
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
@@ -18,6 +18,7 @@ import { bearing } from "./bearing.js";
 import { carve, neck } from "./face.js";
 import { cut, harness, pauldron, warHelm, fur, shamshir, greatAxe } from "./armour.js";
 import { bram } from "./bram.js";
+import { mercenary } from "./mercenary.js";
 
 /* figures draw on this layer as well as the usual one. paint.js renders
    the layer alone to find their outlines. */
@@ -652,4 +653,5 @@ export const WARDROBE = {
     },
   },
   bram,
+  mercenary,
 };

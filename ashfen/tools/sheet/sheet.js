@@ -8,9 +8,9 @@ import { Figure } from "../../src/view/inked/figure.js";
 import { ready } from "../../src/view/inked/light.js";
 import { createPaper } from "../../src/view/inked/paper.js";
 
-/* ?unit=bram draws another unit than Kaelen, and &shots=0,3 only those of its pictures */
+/* ?unit=bram or ?unit=mercenary draws another unit than Kaelen, and &shots=0,3 only those of its pictures */
 const asked = new URLSearchParams(location.search), unit = asked.get("unit") ?? "kaelen", some = asked.get("shots")?.split(",").map(Number);
-const { PAGE, SHOTS } = await (unit === "bram" ? import("./bram.js") : import("./kaelen.js"));
+const { PAGE, SHOTS } = await { kaelen: () => import("./kaelen.js"), bram: () => import("./bram.js"), mercenary: () => import("./mercenary.js") }[unit]();
 
 const FINE = 2;               // every picture is drawn this many times too large and laid down smaller, for clean edges
 const PEN = 2, GRAIN = 1.3;   // how thick the lines are on the sheet and how coarse its paper is, in pixels
