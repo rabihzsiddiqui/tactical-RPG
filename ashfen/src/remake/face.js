@@ -285,7 +285,7 @@ function paint({ skin, ink }, mood, PX) {
       stroke(at(m.brow), ink);
       for (const l of m.age ?? []) stroke(at(l), line, 0.5);
     }
-    if (m.blush) for (const s of [1, -1]) wash([[s * 34, 70, 2], [s * 46, 72, 9], [s * 60, 76, 3]], "#c0563c", m.blush);
+    if (mood.blush) for (const s of [1, -1]) wash([[s * 34, 70, 2], [s * 46, 72, 9], [s * 60, 76, 3]], "#c0563c", mood.blush);
     // over the nose and the tops of the cheeks, closest together in the middle
     if (mood.freckles) {
       const rnd = seeded(7);
@@ -315,7 +315,7 @@ function paint({ skin, ink }, mood, PX) {
       return;
     }
     // the lips have a little colour and no line: that is the ink pass's
-    if (m.rouge) for (const [y, w] of [[31.4, 2.4], [25.4, 3.2]]) wash([[-16, y - 1.6, 0.4], [-7, y, w], [0, y - 0.6, w], [7, y, w], [16, y - 1.6, 0.4]], "#a83c34", m.rouge);
+    if (mood.rouge) for (const [y, w] of [[31.4, 2.4], [25.4, 3.2]]) wash([[-16, y - 1.6, 0.4], [-7, y, w], [0, y - 0.6, w], [7, y, w], [16, y - 1.6, 0.4]], "#a83c34", mood.rouge);
     wash([[-14, 25.5, 1], [0, 24.6, 3], [14, 25.5, 1]], "#a8664a", 0.22);
     wash([[-10, 18.5, 0.5], [0, 17.6, 2], [10, 18.5, 0.5]], rust, 0.5);
   }));
