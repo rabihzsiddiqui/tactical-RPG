@@ -177,6 +177,12 @@ const GRADE = `
     gl_FragColor = vec4(c*uFade, 1.);
   }`;
 
+/* the number a piece of a figure goes by in pass 2, or the one it shares with another it is not to be told apart from. Hair has a part more, to be
+   told from the rest, and loose hair another */
+const numberOf = (o) => 1 + ((o.userData.as ?? o.id) % 500), hairy = ({ defines, userData }) => (defines?.INK_KIND !== 3 ? 0 : userData.loose ? 0.75 : 0.5);
+/* and what the shader makes of that, for each part of the piece. For pieces that have been put together into one: see view/inked/bundle.js */
+export const tagOf = (o) => (part) => 1 + ((numberOf(o) * 37 + part * 11) % 509) + hairy(o.material);
+
 /* pass 2's material, put over the whole scene: which way each point faces,
    how far off it is, and which piece of what it belongs to */
 export function pieces() {
@@ -211,10 +217,10 @@ export function pieces() {
           vec2 across = vec2(dFdx(vU.x), dFdy(vU.x)), up = vec2(dFdx(vU.y), dFdy(vU.y));      // which way the map lies on the screen
           n = normalize(n + vec3(across/max(length(across), 1e-9)*fold.x + up/max(length(up), 1e-9)*fold.y, 0.)*2.);
         }
-        gl_FragColor = vec4(n.xy, vZ - uFocus, uId > 0. ? 1. + mod(uId*37. + vPart*11., 509.) + uHair : uId); }`,
+        gl_FragColor = vec4(n.xy, vZ - uFocus, uId > 0. ? 1. + mod(uId*37. + vPart*11., 509.) + uHair : uId < 0. ? uId : vPart); }`,
     uniforms: { uCut: U(null), uHasCut: U(0), uCrease: U(null), uHasCrease: U(0), uFacing: U(new THREE.Vector3()), uId: U(0), uFocus: U(5), uHair: U(0), uGone: U(new THREE.Vector3(0, 0, 1)), uBurns: U(0), ...ashU }, side: THREE.DoubleSide,
   });
-  // torn cloth keeps its tears in this pass too, and every mesh its own number, or the one it shares with another it is not to be told apart from: above zero for a figure's, below for the rest
+  // torn cloth keeps its tears in this pass too, and every mesh its own number: above zero for a figure's, below for the rest, and none for one that has it written on its points
   const here = figMat.uniforms.uGone.value;
   figMat.onBeforeRender = (r, s, c, g, obj) => {
     const cut = obj.material.alphaTest > 0 ? obj.material.map : null;
@@ -223,8 +229,8 @@ export function pieces() {
     figMat.uniforms.uCrease.value = obj.material.userData.crease || null;
     figMat.uniforms.uHasCrease.value = obj.material.userData.crease ? 1 : 0;
     if (obj.material.userData.facing) figMat.uniforms.uFacing.value.copy(obj.material.userData.facing);
-    figMat.uniforms.uId.value = obj.userData.figure ? 1 + ((obj.userData.as ?? obj.id) % 500) : -1 - (obj.id % 1000);
-    figMat.uniforms.uHair.value = obj.material.defines?.INK_KIND !== 3 ? 0 : obj.material.userData.loose ? 0.75 : 0.5;   // and hair a part more, to be told apart
+    figMat.uniforms.uId.value = obj.userData.bundle ? 0 : obj.userData.figure ? numberOf(obj) : -1 - (obj.id % 1000);
+    figMat.uniforms.uHair.value = hairy(obj.material);
     figMat.uniforms.uGone.value = obj.material.userData.gone?.value ?? here;   // what has been lifted out of the picture has no lines either: see uGone in view/inked/gouache.js
     figMat.uniforms.uBurns.value = obj.material.defines?.ASH ? 1 : 0;       // nor has what has fallen to ash
     figMat.uniformsNeedUpdate = true;

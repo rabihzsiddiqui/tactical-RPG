@@ -263,11 +263,13 @@ export function createLook({ renderer, scene, isEnabled }) {
       bare(true);
       for (let i = 0; i < 2; i++) paper.render(scene, fx.scene, camera, { dist: 30, near: 1, shut: 1, bars: true });      // it takes two for a smear
       bare(false);
-      const all = cast.map((f) => f.fighter);
-      ash.show(all, true);
-      paper.render(scene, fx.scene, camera, { dist: 30, near: 1 });
-      ash.show(all, false);
+      // and the way they are up on the map, which is also how they fall to ash
+      const all = cast.map((f) => f.fighter), small = () => paper.render(scene, fx.scene, camera, { dist: 30, near: 1 });
       for (const f of cast) f.detail(false);
+      small();
+      ash.show(all, true);
+      small();
+      ash.show(all, false);
       for (const o of hidden) o.visible = false;
     },
 

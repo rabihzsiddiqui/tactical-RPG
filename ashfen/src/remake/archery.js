@@ -103,7 +103,7 @@ export class Archery {
     const parts = { chest: { bones: ["spine_03", "spine_02"], from: low, to: shoulder.y }, neck: { bones: ["neck_01"], from: shoulder.y, to: top }, head: { bones: ["Head"], from: -Infinity, to: Infinity } };
     for (const one of Object.values(parts)) one.box = new THREE.Box3();
     this.f.rig.traverse((o) => {
-      if (!o.isSkinnedMesh) return;
+      if (!o.isSkinnedMesh || o.userData.bundle) return;
       const { position, skinIndex, skinWeight } = o.geometry.attributes, { bones, boneInverses } = o.skeleton;
       const whose = bones.map((b, i) => { const one = Object.values(parts).find((p) => p.bones.includes(b.name)); return one && { one, to: back[b.name].clone().invert().multiply(boneInverses[i]).multiply(o.bindMatrix) }; });
       for (let i = 0; i < position.count; i++) {

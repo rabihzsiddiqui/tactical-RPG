@@ -23,7 +23,7 @@ import { INK_LAYER } from "../../remake/fighter.js";
 import { inkShared } from "../../remake/ink.js";
 import { BLUR, BRIGHT, BRUSHED, pieces } from "../../remake/paint.js";
 import { NO_OUTLINE_LAYER } from "../meshes.js";
-import { TILE, land } from "./figure.js";
+import { TILE, frames, land } from "./figure.js";
 
 export const BAR_LAYER = 3;
 
@@ -239,6 +239,7 @@ export function createPaper(renderer) {
        open, or 0 for no smear. plain: without the glow and the dark edge.
        bars: whether there are any to be seen */
     render(scene, fxScene, camera, { dist, near, lines = true, shut = 0, plain = false, bars = false, time = 0 }) {
+      frames.n++;
       this.depth.uNear.value = camera.near; this.depth.uFar.value = camera.far;
       shapes.uniforms.uFocus.value = dist;
       close.value = near;
