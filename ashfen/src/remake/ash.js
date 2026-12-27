@@ -83,7 +83,7 @@ export function createAsh(depth) {
   const flakes = new THREE.Mesh(g, new THREE.ShaderMaterial({
     transparent: true, depthTest: false, depthWrite: false, uniforms: { ...depth, ...ashU, uNow: now, uWind: { value: WIND } },
     /* a flake lies where it is until its turn, lifts, and is carried off, tumbling, smaller and smaller */
-    vertexShader: `attribute vec3 aFrom; attribute vec4 aSeed; uniform float uNow; uniform vec3 uWind; varying vec2 vUv; varying float vZ, vK; varying vec3 vSeed; ${ASH}
+    vertexShader: `attribute vec3 aFrom; attribute vec4 aSeed; uniform float uNow; uniform vec3 uWind; varying vec2 vUv; varying float vZ, vK; varying vec3 vSeed; uniform vec2 uRes; ${ASH}
       void main(){ vUv = uv; vSeed = aSeed.xyz;
         float age = uNow - (ashTurn(aFrom) + ${CHAR.toFixed(2)})*${(EAT / (1 + CHAR)).toFixed(4)}, k = age/mix(.6, 1.6, aSeed.x); vK = k;
         float off = age - (1. - exp(-7.*age))/7., a = age*mix(3., 9., aSeed.y) + aSeed.z*6.3;       // the wind takes a moment to get hold of it
@@ -91,7 +91,8 @@ export function createAsh(depth) {
           + vec3(sin(age*4.1 + aSeed.y*19.), sin(age*5.3 + aSeed.z*23.)*.6, cos(age*3.7 + aSeed.w*17.))*.14*min(age, 1.);
         float size = mix(.030, .092, aSeed.y*aSeed.y)*(1. - k*k*.6);
         vec2 q = position.xy*vec2(1., .35 + .65*abs(sin(a*1.3))); q = mat2(cos(a), sin(a), -sin(a), cos(a))*q;
-        vec4 mv = viewMatrix*vec4(p, 1.); vZ = -mv.z - .12; mv.xy += q*size;
+        vec4 mv = viewMatrix*vec4(p, 1.); vZ = -mv.z - .12;
+        mv.xy += q*max(size, 2.*(1.4 + 1.6*aSeed.y)*-mv.z/(projectionMatrix[1][1]*uRes.y));      // from far up they are still a few dots each
         gl_Position = k < 0. || k > 1. ? vec4(2.,2.,2.,1.) : projectionMatrix*mv; }`,
     // cut out of paper: a few torn corners, one flat grey, and some that still glow
     fragmentShader: `precision highp float; varying vec2 vUv; varying float vK; varying vec3 vSeed; ${SOFT}

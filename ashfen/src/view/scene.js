@@ -970,12 +970,13 @@ export function mountScene({ mount, menuRef, forecastRef, hudRef, g, camRef, set
         /* the veil is back at 1, so this is what relights the ready rings
            applyUnitAlpha put out */
         if (blocked.length) syncUnitVisuals();
-        g.cutIn = null;
-        tick();
+        /* still part of the exchange, so the field's own panels stay away */
         for (const e of after) {
           await sleep(BEFORE_ASH_MS);
           await playEvent(e);
         }
+        g.cutIn = null;
+        tick();
       } else {
         await playEvent(events[i++]);
       }
