@@ -29,12 +29,12 @@ export const GORGET = 0x65686c;      // near enough to the rest of his steel, bu
 /* a big square head: broad in the jaw, blunt in the chin and low in the brow, with a heavy ridge over
    eyes that sit deep and turn down at their outer corners, and a nose that has come down in the world */
 const { calm: grave, lowered: closed, fierce: hard } = eyes({
-  inner: [22, 96.4], outer: [59, 94.2], top: 4.5, low: 2.8, peak: 0.36, square: 0.6, ink: [0.6, 2, 2.2], wing: [5, -1.6], fold: 3.2, iris: 8.6, under: 0.9,
+  inner: [22, 96.4], outer: [59, 94.2], top: 4.5, low: 2.8, peak: 0.36, square: 0.6, ink: [0.7, 2.5, 2.8], wing: [5, -1.6], fold: 3.2, iris: 8.6, under: 0.9,
   brow: [[11, 101.4, 0.3], [13.5, 102.6, 3], [21, 105.4, 4.8], [33, 107.8, 5.1], [46, 108, 4.4], [58, 105.8, 2.7], [68, 101.6, 0.3]],
   fierce: { top: 4.2, low: 2.6, iris: 7.6, outer: [60, 95.4] },
 });
 const shape = {
-  size: [1.07, 0.98, 0.97, 1.02], skull: [130, 0, 77, 69, 91], back: NAPE,
+  size: [1.07, 0.96, 1.02, 1.02], skull: [130, 0, 77, 69, 91], back: NAPE,
   wide: breadth({ chin: 1.36, jaw: 1.1, cheek: 1.01, temple: 1 }), fore: profile({ chin: 2, brow: 3, top: -3 }), jawline: jawline({ ear: 3, chin: 2 }),
   nose: ridge({ tip: 1, hump: 3.4, root: 0.5 }), drop: 4, wall: through([[42, 1.3], [56, 1.6], [80, 1.65], [100, 1.25]]), wings: 16.5, flank: 1.1,
   socket: [34, 98, 101, 21, 10, 15], deepset: -1, ear: { big: 1.12, low: 3 }, hues: ["#11161d", "#2f4356", "#7892a6"], white: "#b8a68e",
@@ -225,7 +225,7 @@ function helmet(m) {
 export const bram = {
   skin: 0xc4966f, skinShade: 0x6b3f48, gloves: 0x241f24,
   dye: { cloth: PADDING, leather: PADDING, metal: STEEL },
-  build: [1.16, 1.08, 1.16], head: 0.96,
+  build: [1.16, 1.08, 1.16], head: 0.99,
   // thicker in the limbs than the body he is made from
   thick: { upperarm: 1.08, lowerarm: 1.12, hand: 1.14, thigh: 1.12, calf: 1.17, foot: 1.1, ball: 1.1, neck: 1.22 },
   // behind his shield, the lance level at his hip

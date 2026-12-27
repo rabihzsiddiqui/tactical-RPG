@@ -28,24 +28,24 @@ export const VEILED = [LINEN, SILVER, WINE, 0xffffff].map((c) => new THREE.Color
 /* older than the others by some years and gentle: a long soft oval of a face, full at the cheek and round in the
    chin, and wide dark eyes that turn down at their outer corners, the lids a little heavy, for she sleeps too little */
 const { calm: kind, lowered: closed, fierce: alarmed } = eyes({
-  inner: [18, 97], outer: [66, 92.4], top: 12.6, low: 5.6, peak: 0.4, sag: 0.5, square: 0.68, ink: [0.7, 3.2, 3.6], wing: [8, -2.6], fold: 4.8, iris: 13.4, tall: 1.36, up: 0.4, veil: 3.8, under: 1.1,
+  inner: [18, 97], outer: [66, 92.4], top: 12.6, low: 5.6, peak: 0.4, sag: 0.5, square: 0.68, ink: [0.9, 3.7, 4.3], wing: [8, -2.6], fold: 4.8, iris: 13.4, tall: 1.36, up: 0.4, veil: 3.8, under: 1.1,
   brow: [[13.5, 120.2, 0.2], [17, 121.2, 1.5], [30, 123.4, 2.1], [44, 122.6, 1.8], [57, 119, 1.1], [70, 113, 0.2]],
   /* someone is hurt: the brows go up in the middle and draw together, and the eyes are wide */
   fierce: { inner: [18, 97], outer: [66, 93.2], top: 14, low: 6, iris: 12.4, brow: [[11, 121, 0.2], [14, 121.4, 1.6], [22, 121, 2.3], [32, 120.8, 2.2], [44, 120.4, 1.9], [57, 117.6, 1.2], [70, 112.6, 0.2]] },
 });
 const shape = {
-  ...WOMAN, hues: ["#160c08", "#42261a", "#8a5a34"], white: "#cbb59c", rouge: 0.6, blush: 0.16, size: [0.98, 0.96, 1, 0.98], back: NAPE,
-  wide: breadth({ chin: 1.16, jaw: 1, cheek: 1, temple: 0.98 }, WOMAN.wide), fore: profile({ chin: 1, mouth: 0.6 }, WOMAN.fore), jawline: jawline({ ear: 1, chin: 2 }, WOMAN.jawline), cheek: [35, 78, 52, 23, 26, 30],
-  nose: ridge({ tip: 0, hump: 0.6, root: 0.4 }, WOMAN.nose), drop: -0.6, wings: 10, flank: 0.88,
-  lips: [[[0, 32, 97.6], [14.5, 28.4, 85], 3.4, 0.7], [[0, 24.6, 97], [13, 26, 85], 4.3, 0.7]],
+  ...WOMAN, hues: ["#160c08", "#42261a", "#8a5a34"], white: "#cbb59c", rouge: 0.36, blush: 0.16, size: [0.98, 0.88, 1.08, 0.98], back: NAPE,
+  wide: breadth({ chin: 0.94, jaw: 0.9, cheek: 1, temple: 0.99 }, WOMAN.wide), fore: profile({ chin: 1, mouth: 0.6 }, WOMAN.fore), jawline: jawline({ ear: 1, chin: 2 }, WOMAN.jawline), cheek: [35, 78, 52, 23, 26, 30],
+  nose: ridge({ tip: -2.4, hump: -0.6, root: 0.2 }, WOMAN.nose), drop: -1.6, wings: 9.6, flank: 0.88,
+  mouth: 15, raise: 3.4, parting: through([[0, 32], [4, 32.4], [10, 31.8], [18, 32]]), lips: [[[0, 35.2, 97.6], [12, 32, 86], 3.2, 0.7], [[0, 28.2, 97], [10.5, 29.6, 86], 4, 0.7]],
 };
 const moods = {
   calm: { ...MOODS.calm, ...shape, ...kind },
   lowered: { ...MOODS.lowered, ...shape, ...closed },
   fierce: {
     ...MOODS.fierce, ...shape, ...alarmed, ridge: [16, 111, 81], jaw: 2,
-    lips: [[[0, 32.6, 97.4], [12, 28.4, 86], 3.1, 0.7], [[0, 21.6, 95.6], [11, 24.8, 86], 3.7, 0.7]],
-    gape: [through([[0, 30.2], [5, 30.4], [10, 28.8], [14, 26.8], [22, 26]]), through([[0, 23.6], [5, 23.8], [10, 25], [14, 26.2], [22, 25.9]])],
+    lips: [[[0, 36, 97.4], [11.5, 32, 86.4], 3, 0.7], [[0, 25.2, 95.6], [10.5, 28.2, 86.4], 3.5, 0.7]], corner: 13,
+    gape: [through([[0, 33.6], [5, 33.8], [9, 32.4], [13, 30]]), through([[0, 27], [5, 27.2], [9, 28.2], [13, 29.6]])],
   },
 };
 
@@ -158,7 +158,7 @@ const trunk = trunkOf(BODY);
 export const mira = {
   skin: 0xb58863, skinShade: 0x6b3f48,
   dye: { cloth: 0x79573a, leather: BOOT, metal: 0x8a8a80 },
-  build: [0.86, 0.97, 0.9], head: 0.81,
+  build: [0.86, 0.97, 0.9], head: 0.93,
   thick: { hand: 0.82, neck: 0.8, upperarm: 0.94, lowerarm: 0.94, calf: 0.9 },
   // the staff upright beside her
   stance: { from: "Idle_Loop", turn: -0.5, arm: {
