@@ -141,6 +141,18 @@ export function createFx(depth, flames, { weather = true, gone = { value: new TH
     fragmentShader: `precision highp float; varying vec2 vUv; varying float vL; uniform vec3 uCol; ${SOFT} void main(){ gl_FragColor = vec4(uCol*vL*smoothstep(0.,.8,vUv.x)*(1.-abs(vUv.y-.5)*2.)*clear(.05),1.); }`,
   }));
 
+  /* the line an arrow leaves in the air behind it, thin and gone at the far end */
+  const wakeU = { uFrom: { value: new THREE.Vector3() }, uTo: { value: new THREE.Vector3() }, uCol: { value: new THREE.Color() }, uGain: { value: 0 } };
+  const wake = put(new THREE.PlaneGeometry(1, 1), mat({
+    uniforms: wakeU,
+    vertexShader: `uniform vec3 uFrom, uTo; varying vec2 vUv; varying float vZ; void main(){ vUv = uv; vec4 a = viewMatrix*vec4(uFrom,1.), b = viewMatrix*vec4(uTo,1.); vec2 d = b.xy-a.xy; d = length(d)>1e-4 ? normalize(d) : vec2(1.,0.);
+      vec4 m = mix(a,b,uv.x); m.xy += vec2(-d.y,d.x)*position.y*.075; vZ = -m.z - .1; gl_Position = projectionMatrix*m; }`,
+    fragmentShader: `precision highp float; varying vec2 vUv; uniform vec3 uCol; uniform float uGain; ${SOFT} void main(){ float y = abs(vUv.y-.5)*2., x = vUv.x;
+      gl_FragColor = vec4(uCol*uGain*x*x*(smoothstep(.35*x,.0,y)*1.5 + .4*smoothstep(x,0.,y))*smoothstep(1.,.9,x)*clear(.05),1.); }`,
+  }));
+  wake.visible = false;
+  let waning = false;
+
   /* the flare on contact: a slash of light across the wound */
   const flareU = { uK: { value: 1 }, uCol: { value: new THREE.Color() }, uRot: { value: 0 }, uSize: { value: 1 }, uAt: { value: new THREE.Vector3() } };
   const flare = put(new THREE.PlaneGeometry(1, 1), mat({
@@ -306,10 +318,12 @@ export function createFx(depth, flames, { weather = true, gone = { value: new TH
     lightning(head, color, seconds, side) { headAt.copy(head); boltU.uCol.value.set(color); boltU.uLen.value = seconds; boltU.uSide.value = side; boltU.uT.value = 0; bolt.visible = true; },
     /* builds and shows all that is only seen in a fight, once, behind the
        loading screen, or the first blow would stutter while it is made */
-    ready(fighters) { for (const f of fighters) for (const g of (ghosts[f.key] ??= haunt(f))) g.group.visible = true; bolt.visible = lines.visible = trail.visible = flare.visible = true; },
-    calm() { bolt.visible = lines.visible = flare.visible = false; for (const g of Object.values(ghosts).flat()) { g.life = 0; g.group.visible = false; } for (const d of dust) d.life = 0; },
+    ready(fighters) { for (const f of fighters) for (const g of (ghosts[f.key] ??= haunt(f))) g.group.visible = true; bolt.visible = lines.visible = trail.visible = flare.visible = wake.visible = true; },
+    calm() { bolt.visible = lines.visible = flare.visible = wake.visible = false; for (const g of Object.values(ghosts).flat()) { g.life = 0; g.group.visible = false; } for (const d of dust) d.life = 0; },
     trail(fighter, color, gain = 1) { owner = fighter; letGo = false; past.length = 0; rp.fill(0); trailU.uCol.value.set(color); trailU.uGain.value = gain; trail.visible = true; },
     endTrail() { letGo = true; },
+    wake(from, to, color, gain = 1) { waning = false; wakeU.uFrom.value.copy(from); wakeU.uTo.value.copy(to); wakeU.uCol.value.set(color); wakeU.uGain.value = gain; wake.visible = true; },
+    endWake() { waning = true; },
     burst(at, dir, { n = 34, crit = false, rot = 0.6 } = {}) {
       let k = 0;
       for (const s of sp) {
@@ -350,6 +364,7 @@ export function createFx(depth, flames, { weather = true, gone = { value: new TH
         if (letGo) { trailU.uGain.value *= Math.exp(-dt * 18); if (trailU.uGain.value < 0.01) trail.visible = false; }
         ribbon.attributes.position.needsUpdate = true;
       }
+      if (waning && wake.visible) { wakeU.uGain.value *= Math.exp(-dt * 11); wakeU.uFrom.value.lerp(wakeU.uTo.value, 1 - Math.exp(-dt * 7)); if (wakeU.uGain.value < 0.01) wake.visible = false; }
       const floor = frame.value.elements[13];
       sp.forEach((s, i) => {
         if (s.life > 0) { s.life -= dt; s.v.y -= 9 * dt; s.v.multiplyScalar(1 - 1.6 * dt); s.p.addScaledVector(s.v, dt); if (s.p.y < floor + 0.02) { s.p.y = floor + 0.02; s.v.y *= -0.4; } }

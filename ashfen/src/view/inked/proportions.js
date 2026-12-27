@@ -44,7 +44,7 @@ const CHIBI = {
     eyes: 1,
   },
   nessa: {
-    scale: [1.52, 0.88, 1.52], head: 2.3, neck: 1.4, weapon: [1.9, 0.9], chin: 0.4, cloth: 1.5, flare: 0,
+    scale: [1.52, 0.88, 1.52], head: 2.3, neck: 1.4, weapon: [1.15, 0.95], chin: 0.4, cloth: 1.5, flare: 0,
     bulk: { upperarm: [1.15, 1.05], lowerarm: [1.2, 1.05], hand: [1.6, 1.5], thigh: [1.15, 1], calf: [1.15, 1], foot: [0.86, 0.82], ball: [0.86, 0.82] },
     eyes: 1,
   },

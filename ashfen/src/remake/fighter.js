@@ -440,7 +440,10 @@ export class Fighter {
      1. For each arm the pose has the ways its upper arm and its forearm point,
      and for the empty hand the way its thumb does, for the other the way the
      blade does and its edge. All of them are [out to that side, up, ahead].
-     twist is how far his shoulders turn to his left, radians */
+     twist is how far his shoulders turn to his left, radians. An archer's
+     right hand may have a hook, how far it has gone to the string of the bow
+     instead, from 0 to 1, and draw, how far back it has that, in metres; and
+     the pose an arrow, from 0 in the quiver to 1 on the bow. See archery.js */
   hold() {
     const { on } = this.pose;
     if (!on || on > 0.999) this.went.clear();
@@ -451,7 +454,9 @@ export class Fighter {
       const p = this.pose[s];
       const way = ([out, up, ahead]) => new THREE.Vector3(s === "l" ? out : -out, up, ahead).divide(rig.scale).normalize();   // as the rig has it before it is stretched
       const off = (v, from) => v.clone().addScaledVector(from, -v.dot(from)).normalize();   // squared up with from
-      const upper = way(p.upper), fore = way(p.fore), hinge = upper.clone().cross(fore).normalize();   // an elbow only bends the one way
+      const upper = way(p.upper), fore = way(p.fore);
+      if (p.hook) { const to = this.archery.reach({ upper, thumb: way(p.thumb), draw: p.draw }); upper.lerp(to[0], p.hook).normalize(); fore.lerp(to[1], p.hook).normalize(); }
+      const hinge = upper.clone().cross(fore).normalize();   // an elbow only bends the one way
       let hand;
       if (p.blade) {   // arm() has how it lies in the fist
         const along = way(p.blade), sharp = off(way(p.edge), along), lean = Math.atan2(this.along.y, this.along.z);

@@ -30,7 +30,7 @@ import { CX, CZ, lvlH } from "../../core/map.js";
 import { loadWardrobe } from "../../remake/fighter.js";
 import { createFx } from "../../remake/fx.js";
 import { buildBoard } from "./board.js";
-import { createExchange } from "./exchange.js";
+import { afar, createExchange } from "./exchange.js";
 import { Figure, LIFE, TILE, land } from "./figure.js";
 import { keepPortrait } from "../portrait.js";
 import { preloadCritical } from "../audio.js";
@@ -47,7 +47,12 @@ const figures = {};
 const { lerp, smoothstep } = THREE.MathUtils;
 const keyOf = (u) => u.name.toLowerCase();
 
-export async function loadLook(units, onProgress = () => {}) {
+/* One at a time. React mounts everything twice while it is being worked on, and
+   two of these side by side would each build a keep, one for the board and the
+   other for the light, which then has the wrong one to look after */
+let last = Promise.resolve();
+export const loadLook = (...how) => (last = last.catch(() => {}).then(() => load(...how)));
+async function load(units, onProgress = () => {}) {
   preloadCritical();
   kit ??= await loadWardrobe((p) => onProgress(p * 0.5));
   await ready;
@@ -138,7 +143,9 @@ export function createLook({ renderer, scene, isEnabled }) {
 
   const look = {
     table, director, attacks, barLayer: BAR_LAYER, pace: PACE,
-    leave: (at, foe) => (climb(at, foe) ? 0.08 : 0.35),        // how far along the last step to a fight the camera's fall begins. at is the tile he steps onto; if it is lower or higher than the enemy's he has less far to go from there
+    /* how far along the last step to a fight the camera's fall begins. at is the tile he steps onto; if it is lower or higher
+       than the enemy's he has less far to go from there. Whoever strikes from afar is there once he has stopped */
+    leave: (at, foe) => (afar(at, foe) ? Infinity : climb(at, foe) ? 0.08 : 0.35),
     over: (v, lift, out) => { land.place(v.root.position, out).y += lift * TILE; },    // a point so many tiles above a unit's feet, in the scene
     tint: (name) => wetMat(TINT[name]),
     laid, flat,
@@ -186,7 +193,7 @@ export function createLook({ renderer, scene, isEnabled }) {
       director.between(wash.uGone.value);
       light(near, director.scene(middle), Math.exp(lerp(Math.log(26), Math.log(11), near)));
       for (const f of cast) f.fighter.hair?.draw(2 * camera.position.distanceTo(f.fighter.point("Head", head)) * Math.tan(camera.fov * Math.PI / 360) / view.dh);
-      paper.render(scene, fx.scene, camera, { dist, near, lines: lines !== false, time, bars: table.visible, shut: mix > 0 && mix < 1 ? SHUTTER_MS / Math.max(dtMs, 1) : 0 });
+      paper.render(scene, fx.scene, camera, { dist, near, lines: lines !== false, time, bars: table.visible, shut: (mix > 0 && mix < 1) || director.swift ? SHUTTER_MS / Math.max(dtMs, 1) : 0 });
     },
 
     /* the faces on the panels: the same figures at their real proportions,
