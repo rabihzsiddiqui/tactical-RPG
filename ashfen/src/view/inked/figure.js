@@ -78,7 +78,7 @@ export class Figure {
   /* back to a living unit on its tile, for a new battle */
   reset() {
     const { fighter: f } = this;
-    f.feet.push = null; f.pose = { on: 0 }; f.pitch = 0; f.flash(0, 0, 0);
+    f.feet.push = null; f.pose = { on: 0 }; f.pitch = 0; f.flash(0, 0, 0); f.archery?.gather();
     f.mixer.stopAllAction(); f.now = null; f.restless = "Stance";
     this.gait = "idle"; this.busy = this.fallen = this.picked = false; this.led = 0; this.shift.set(0, 0, 0);
     this.ready.reset();
