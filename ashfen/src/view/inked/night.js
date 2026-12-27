@@ -15,6 +15,7 @@ import { createKeep } from "../../remake/keep.js";
 import { LIFE, TILE, land } from "./figure.js";
 import { wash } from "./gouache.js";
 import { createHorizon } from "./horizon.js";
+import { FEW, lighter, ready } from "./light.js";
 import { fuse } from "./shapes.js";
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -25,6 +26,8 @@ const HOME = 1.53;                           // where Garrick stands in the hall
 const WEST = -9.15;                          // how far along the west end the bays there are shifted
 const DOOR = 1.4;                            // the middle of the bay that is left open as a doorway, on the way up to Garrick from the north
 const WIDE = 1.15;                           // and half its width
+const ENDS = [-6, 0, 6, Infinity];           // where one stretch of the ruin ends and the next begins
+const STRAY = 0.01;                          // metres a stone may be off its shape on the map
 const LOW = 0.62;                            // how tall the ruin is on the map, against what it should be, so as not to hide the tiles behind it
 
 /* leaves out whatever of a material is on the camera's side of a fight: the
@@ -143,10 +146,18 @@ export async function buildHall() {
   /* the thorns are finer than a dot of the screen on the map, so they are only drawn in a fight */
   const fine = new THREE.Group();
   group.add(fine);
-  fuse(thicket.filter((o) => o !== thorns), fine); fine.add(thorns);
-  fuse(masses, group);
+  /* both in a few stretches, so that a fight that has one end of the ruin behind it leaves out the other */
+  group.updateMatrixWorld(true);
+  const middle = new THREE.Vector3(), stretches = (all) => { const out = ENDS.map(() => []); for (const o of all) out[ENDS.findIndex((x) => box.setFromObject(o).getCenter(middle).x < x)].push(o); return out; };
+  for (const some of stretches(thicket.filter((o) => o !== thorns))) fuse(some, fine);
+  fine.add(thorns);
+  // the stones have a shorter list of triangles too, for the map, where one of them is a few dots across
+  const sizes = [];
+  await ready;
+  for (const some of [...stretches(masses.filter((o) => o.material === masonry)), masses.filter((o) => o.material !== masonry)]) for (const o of fuse(some, group)) if (o.geometry.index.count > FEW * 3) sizes.push([o, lighter(o.geometry, STRAY, 0, true), o.geometry]);
+  const near = (is) => { for (const [o, far, whole] of sizes) o.geometry = is ? whole : far; };
   group.position.set(KEEP.x - CX - HOME / REAL, cell(KEEP.x, KEEP.y).h, KEEP.y - CZ);
-  return { group, fine, flames, step: keep.step };
+  return { group, fine, near, flames, step: keep.step };
 }
 
 /* where the light of the candles comes from, in the hall, how strong it is,
@@ -233,7 +244,7 @@ export function createNight(scene, hall) {
       const size = land.s / LIFE;
       hall.group.scale.set(1, lerp(LOW, 1, near), 1).divideScalar(REAL);
       hall.group.position.y = cell(KEEP.x, KEEP.y).h / land.s;      // its floor stays as high as it was while it grows
-      hall.fine.visible = near > 0;
+      hall.fine.visible = near > 0; hall.near(near > 0);
       hall.group.updateWorldMatrix(true, true);
       pools.forEach((l, i) => {
         const { at, power, map, reach = 7.5 } = POOLS[i];

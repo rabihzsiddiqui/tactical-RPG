@@ -16,7 +16,7 @@ import { MeshoptSimplifier } from "meshoptimizer/simplifier";
    of the screen is one or two centimetres there. The head is three times its
    size on the map, and a weapon is a good deal thicker than it is */
 const STRAY = 0.003, HEAD = 0.0008, ARMS = 0.0015;
-const FEW = 400;            // triangles. Below this there is nothing to win
+export const FEW = 400;            // triangles. Below this there is nothing to win
 
 export const ready = MeshoptSimplifier.ready;
 
@@ -45,8 +45,9 @@ function measure(o, plain) {
 }
 
 /* outer: how many of its points, from the first, are on the outside, for a piece with a lining. Two sheets so close together
-   would come through one another, and from up there the inner one is not seen */
-function lighter(geometry, stray, outer) {
+   would come through one another, and from up there the inner one is not seen. loose: whether the paint may slip a little where
+   two faces meet, as it may on stone, which has a seam along every edge */
+export function lighter(geometry, stray, outer, loose = false) {
   const { position, normal, uv } = geometry.attributes, all = geometry.index.array, out = outer ? all.filter((_, i) => all[i - (i % 3)] < outer && all[i - (i % 3) + 1] < outer && all[i - (i % 3) + 2] < outer) : all;
   // only the points that are left, or the simplifier would take the ones that are not for the other side of a seam
   const list = single(out, geometry.attributes), used = [...new Set(list)], at = new Map(used.map((i, k) => [i, k])), n = used.length, points = new Float32Array(n * 3), extra = new Float32Array(n * 5);
@@ -54,7 +55,7 @@ function lighter(geometry, stray, outer) {
     p.fromBufferAttribute(position, i).toArray(points, k * 3);
     extra.set([normal.getX(i), normal.getY(i), normal.getZ(i), uv ? uv.getX(i) : 0, uv ? uv.getY(i) : 0], k * 5);
   });
-  const [few] = MeshoptSimplifier.simplifyWithAttributes(Uint32Array.from(list, (i) => at.get(i)), points, 3, extra, 5, [0.002, 0.002, 0.002, 0.02, 0.02], null, 0, stray, ["ErrorAbsolute", "Prune"]);
+  const [few] = MeshoptSimplifier.simplifyWithAttributes(Uint32Array.from(list, (i) => at.get(i)), points, 3, extra, 5, [0.002, 0.002, 0.002, 0.02, 0.02], null, 0, stray, ["ErrorAbsolute", "Prune", ...(loose ? ["Permissive"] : [])]);
   const index = few.map((k) => used[k]);
   const g = new THREE.BufferGeometry();
   for (const k in geometry.attributes) g.setAttribute(k, geometry.attributes[k]);
