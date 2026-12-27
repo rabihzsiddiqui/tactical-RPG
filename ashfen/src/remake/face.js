@@ -109,6 +109,9 @@ function form(x, y, z, m) {
   return d;
 }
 
+/* what a mood is on one side of his face: s is 1 for his left */
+const sideOf = (m, s) => (s < 0 && m.right ? (m.onRight ??= { ...m, ...m.right }) : m);
+
 const LIPS = [[[0, 32.6, 99.8], [20, 25.8, 82], 3.1, 0.6], [[0, 25.6, 98.6], [18, 24.2, 82], 3.2, 0.6]];
 const PARTING = through([[0, 29.1], [4, 29.3], [14, 27.9], [27, 24.4]]);
 /* the side of the nose, from the wing up into the eyebrow: how far out at each height */
@@ -131,7 +134,9 @@ const EYEBALL = (a) => 81 + 5.6 * bell(a - 38, 7);
 /* what changes from one mood to the next. lid and under are the edges of the
    eye, and brow, lash and low the brush strokes round it: [x, y, half the
    width]. gape is an open mouth, its upper edge and its lower one, out to
-   the CORNER of it. age is the lines of his years.
+   the CORNER of it. age is the lines of his years. scar is one stroke, on
+   the one side it is drawn on: x is not mirrored there. right is whatever is
+   different on the right half of his face, for a crooked smile or one brow up.
    wide, fore, jawline and wall stand in for WIDE, FORE, JAW
    and WALL in a head that is not Kaelen's; see carve(). So do hues, the
    colours of the iris from its rim to its lower half, freckles, how many
@@ -201,7 +206,7 @@ const uvOf = (x, y, z) => (z > 30 ? [clamp((x - SHEET.x0) / 160), clamp((y - SHE
    lips part, thinning out to the corners of the mouth, the side of the nose,
    light at the brow and heavier toward the tip, and the tick under it. In a
    rage, the edges of the open mouth and the furrow between the brows. */
-function folds(m) {
+function folds(mood) {
   const N = 1024, mm = N / 160, [x0, y0, w, h] = [N / 2 - 200, N - 145 * mm, 400, 135 * mm];
   return texture(canvas(N, N, (g) => {
     g.fillStyle = "rgb(128,128,0)";
@@ -209,7 +214,7 @@ function folds(m) {
     const im = g.getImageData(x0, y0, w, h);
     const tip = (off, reach, deep) => 128 - 127 * Math.sign(off) * clamp(1 - abs(off) / reach) * deep;
     for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
-      const x = (i + 0.5 - w / 2) / mm, y = SHEET.y0 + (N - y0 - j - 0.5) / mm, a = abs(x), k = (j * w + i) * 4, nose = y > 41;
+      const x = (i + 0.5 - w / 2) / mm, y = SHEET.y0 + (N - y0 - j - 0.5) / mm, a = abs(x), k = (j * w + i) * 4, nose = y > 41, m = sideOf(mood, x);
       if (nose) im.data[k] = tip((a - FLANK(y) * (m.flank ?? 1)) * Math.sign(x), 7, clamp((y - 42) / 3) * clamp((104 - y) / 2) * mix(1, 0.7, clamp((y - 55) / 30)) * (m.bridge ?? 1));
       // under the tip of the nose, as far as the nostrils
       if (nose) im.data[k + 1] = tip(y - UNDERSIDE(a), 5, clamp((9 - a) / 4) * 0.8);
@@ -225,7 +230,7 @@ function folds(m) {
 /* a corner of the painting that no part of the face reaches: skin on the left, the shade inside an ear on the right */
 const INNER = [0.05, 0.02];
 
-function paint({ skin, ink }, m, PX) {
+function paint({ skin, ink }, mood, PX) {
   return texture(canvas(PX, PX, (g) => {
     g.fillStyle = skin;
     g.fillRect(0, 0, PX, PX);
@@ -245,7 +250,7 @@ function paint({ skin, ink }, m, PX) {
     const wash = (pts, fill, alpha) => { for (let i = 1; i <= 12; i++) stroke(pts, fill, alpha / 7, i / 9); };
     const line = "#4a2418", rust = "#8a3f28";
     for (const s of [1, -1]) {
-      const at = (p) => p.map(([x, y, w]) => [x * s, y, w]);
+      const at = (p) => p.map(([x, y, w]) => [x * s, y, w]), m = sideOf(mood, s);
       wash(at([[17, 98.5, 0.5], [26, 102, 3], [40, 105.2, 4], [56, 106, 3], [70, 105.6, 0.2]]), rust, 0.4);                  // under the brow
       wash(at([[26, 92.2, 1], [44, 91.7, 2.2], [61, 94.2, 1]]), rust, 0.2);                   // under the eye
       // the eye, filled to the lids
@@ -268,22 +273,24 @@ function paint({ skin, ink }, m, PX) {
       for (const l of m.age ?? []) stroke(at(l), line, 0.5);
     }
     // over the nose and the tops of the cheeks, closest together in the middle
-    if (m.freckles) {
+    if (mood.freckles) {
       const rnd = seeded(7);
       g.fillStyle = "#8a4a2c";
-      for (const s of [1, -1]) for (let i = 0; i < m.freckles; i++) {
+      for (const s of [1, -1]) for (let i = 0; i < mood.freckles; i++) {
         const x = 6 + 50 * pow(rnd(), 0.85), y = 73 + 5 * bell(x - 6, 14) + (rnd() - 0.5) * 20 * (0.45 + 0.55 * bell(x - 34, 20)), r = 0.55 + rnd() * 0.55;
         g.globalAlpha = 0.34 + rnd() * 0.3; g.beginPath(); g.ellipse(...px(x * s, y), (r / 160) * PX, (r * 0.85 / 160) * PX, 0, 0, 7); g.fill();
       }
       g.globalAlpha = 1;
     }
+    // an old cut: healed pale, with a darker lip to it
+    if (mood.scar) { stroke(mood.scar.map(([x, y, w]) => [x + 0.5, y - 0.6, w * 1.7]), rust, 0.35); stroke(mood.scar, "#f0c9a4"); }
     // the shade inside the ears
     const shade = g.createLinearGradient(0, 0, INNER[0] * PX, 0);
     shade.addColorStop(0, skin); shade.addColorStop(1, "#b06a3c");
     g.fillStyle = shade; g.fillRect(0, (1 - INNER[1] * 2) * PX, INNER[0] * PX * 1.2, INNER[1] * 2 * PX);
-    if (m.gape) {
+    if (mood.gape) {
       // clenched teeth, dark at the corners and where the two rows meet
-      const [up, down] = m.gape, inside = () => { g.beginPath(); for (let x = -CORNER; x <= CORNER; x++) g.lineTo(...px(x, up(abs(x)))); for (let x = CORNER; x >= -CORNER; x--) g.lineTo(...px(x, down(abs(x)))); g.closePath(); };
+      const [up, down] = mood.gape, inside = () => { g.beginPath(); for (let x = -CORNER; x <= CORNER; x++) g.lineTo(...px(x, up(abs(x)))); for (let x = CORNER; x >= -CORNER; x--) g.lineTo(...px(x, down(abs(x)))); g.closePath(); };
       inside(); g.fillStyle = "#d3b39c"; g.fill(); g.save(); g.clip();
       for (const s of [1, -1]) wash([[s * 27, 38, 3], [s * 23.5, 27, 6], [s * 27, 16, 3]], "#2a0e0c", 1.4);
       wash([[-24, 33, 1], [-7, 36, 2.2], [0, 35, 2.2], [7, 36, 2.2], [24, 33, 1]], "#5a2a20", 0.8);          // the shade of the upper lip
@@ -343,17 +350,17 @@ export function carve({ at, make, skin, ink, moods = MOODS }) {
   const place = (p) => [p[0] / 1000 + at.x, p[1] / 1000 + at.y, p[2] / 1000 + at.z];
   const calm = new Map();
   const sculpt = (m) => {
-    // one half is sculpted and the other is its reflection
+    // one half is sculpted and the other is its reflection, unless the mood has a right side of its own
     const half = m === moods.calm ? calm : new Map();
     const point = (turn, tilt) => {
-      const key = abs(turn).toFixed(4) + tilt.toFixed(4);
+      const own = sideOf(m, turn), key = (own === m ? "" : "r") + abs(turn).toFixed(4) + tilt.toFixed(4);
       if (!half.has(key)) {
         const was = calm.get(key);
         if (was && was[0][2] < 20) half.set(key, was);   // no mood reaches the back of his head
         else {
-          const p = cast(sin(abs(turn)) * cos(tilt), sin(tilt), cos(turn) * cos(tilt), m);
+          const p = cast(sin(abs(turn)) * cos(tilt), sin(tilt), cos(turn) * cos(tilt), own);
           // light it as broad planes: near the nose and mouth its own form, elsewhere a simpler one
-          const fine = p[2] > 60 ? bell(p[0], 18) * bell(p[1] - 62, 44) : 0, a = slope(p, 1.5, m), b = slope(p, 18, m), n = a.map((v, k) => mix(b[k], v, 0.1 + 0.9 * fine)), l = hypot(...n);
+          const fine = p[2] > 60 ? bell(p[0], 18) * bell(p[1] - 62, 44) : 0, a = slope(p, 1.5, own), b = slope(p, 18, own), n = a.map((v, k) => mix(b[k], v, 0.1 + 0.9 * fine)), l = hypot(...n);
           half.set(key, [p, n.map((v) => v / l)]);
         }
       }

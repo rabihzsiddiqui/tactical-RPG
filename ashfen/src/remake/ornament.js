@@ -93,6 +93,43 @@ export function border(x, x0, y0, len, h) {
   }
 }
 
+/* what the enemies wear in place of tulips and scrolls: a bare stem with
+   thorns, that sways as it climbs and throws off a barbed hook to either
+   side in turn. len: how long it is; wide: how far it sways, which is also
+   the measure of its thorns */
+export function briar(x, px, py, ang, len, wide, dir = 1, hooks = true) {
+  const n = Math.max(12, Math.round(len / wide * 7)), turns = len / wide * 1.15, C = Math.cos(ang), S = Math.sin(ang);
+  const at = (t) => { const a = t * len, b = Math.sin(t * turns) * wide * 0.36 * dir; return [px + C * a - S * b, py + S * a + C * b]; };
+  const barb = (cx, cy, a, long, fat) => {
+    x.beginPath();
+    x.moveTo(cx + Math.cos(a - 1.57) * fat, cy + Math.sin(a - 1.57) * fat);
+    x.quadraticCurveTo(cx + Math.cos(a) * long * 0.4, cy + Math.sin(a) * long * 0.4, cx + Math.cos(a - 0.35) * long, cy + Math.sin(a - 0.35) * long);
+    x.quadraticCurveTo(cx + Math.cos(a + 0.4) * long * 0.4, cy + Math.sin(a + 0.4) * long * 0.4, cx + Math.cos(a + 1.57) * fat, cy + Math.sin(a + 1.57) * fat);
+    x.fill();
+  };
+  x.lineCap = "round";
+  for (let i = 0; i < n; i++) {
+    const t = i / n, [ax, ay] = at(t), [bx, by] = at((i + 1) / n), a = Math.atan2(by - ay, bx - ax), slim = 1 - t * 0.55;
+    x.lineWidth = Math.max(1, wide * 0.13 * slim);
+    x.beginPath(); x.moveTo(ax, ay); x.lineTo(bx, by); x.stroke();
+    if (i % 3 === 1) barb(ax, ay, a + (i % 2 ? 1 : -1) * 1.05, wide * 0.44 * slim, wide * 0.09 * slim);
+    // a hook leaves on the outside of each bend, and winds in on itself
+    if (hooks && i % 9 === 5) {
+      const s = i % 2 ? 1 : -1;
+      let hx = ax, hy = ay, h = a + s * 0.9;
+      for (let k = 0; k < 14; k++) {
+        const d = wide * 0.085 * slim, nx = hx + Math.cos(h) * d, ny = hy + Math.sin(h) * d;
+        x.lineWidth = Math.max(0.8, wide * 0.1 * slim * (1 - k / 18));
+        x.beginPath(); x.moveTo(hx, hy); x.lineTo(nx, ny); x.stroke();
+        if (k === 5) barb(hx, hy, h + s * 1.2, wide * 0.3 * slim, wide * 0.06 * slim);
+        hx = nx; hy = ny; h -= s * (0.12 + k * 0.035);
+      }
+    }
+  }
+  const [ex, ey] = at(1), [fx, fy] = at(1 - 1 / n);
+  barb(ex, ey, Math.atan2(ey - fy, ex - fx) + 0.35, wide * 0.5, wide * 0.05);
+}
+
 export function canvas(w, h, draw) {
   const c = document.createElement("canvas");
   c.width = w; c.height = h;

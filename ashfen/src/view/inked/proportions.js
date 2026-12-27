@@ -38,6 +38,11 @@ const CHIBI = {
     bulk: { upperarm: [1.2, 1.05], lowerarm: [1.3, 1.05], hand: [1.5, 1.4], thigh: [1.2, 1], calf: [1.2, 1], foot: [0.84, 0.8], ball: [0.84, 0.8] },
     eyes: 0,
   },
+  mercenary: {
+    scale: [1.68, 0.92, 1.68], head: 2.7, neck: 1.45, weapon: [1.9, 0.95], chin: 0.4, cloth: 1.55, flare: 0.1,
+    bulk: { upperarm: [1.2, 1.05], lowerarm: [1.3, 1.05], hand: [1.6, 1.5], thigh: [1.2, 1], calf: [1.2, 1], foot: [0.84, 0.8], ball: [0.84, 0.8] },
+    eyes: 1,
+  },
   bram: {
     scale: [1.78, 0.94, 1.78], head: 2.85, neck: 1.45, weapon: [1.35, 1.12], shield: [0.66, 0.86], chin: 0.55, cloth: 1, flare: 0,
     bulk: { upperarm: [1.2, 1.05], lowerarm: [1.3, 1.05], hand: [1.5, 1.4], thigh: [1.2, 1], calf: [1.2, 1], foot: [0.84, 0.8], ball: [0.84, 0.8] },

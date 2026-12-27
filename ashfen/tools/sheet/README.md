@@ -8,6 +8,7 @@ A page that draws one of the remake's 3D units as a reference sheet for an image
 - `kaelen.js` says which pictures, and where each goes
 - `bram.js` does the same for Bram, opened with `/tools/sheet/?unit=bram`
 - `nessa.js` for Nessa, `?unit=nessa`
+- `mercenary.js` does it for the Mercenary, opened with `/tools/sheet/?unit=mercenary`
 
 The units themselves are in `src/remake`.
 

@@ -51,7 +51,7 @@ export const READY = {
     ring: 0.24, round: 2.4,
   },
 };
-READY.garrick = READY.kaelen;
+READY.garrick = READY.mercenary = READY.kaelen;
 
 /* his lance goes up off the ground and level over his head, and comes down
    under his arm with the shield before him */

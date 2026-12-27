@@ -31,6 +31,7 @@ if it cannot keep up.
 | `armour.js` | plate, helm, sword and axe, built from code and moulded to the body |
 | `bram.js` | Bram: his face, beard and cropped hair, his plate, lance, shield and helmet. He fights in the test battle only |
 | `nessa.js` | Nessa: her face, scarf, hood and mantle, her tunic and jerkin, bow, quiver and arm guard. So far she is on her reference sheet only |
+| `mercenary.js` | the Mercenary: his face with the cut on it, close beard and combed back hair, his coat, shoulder plates and longsword |
 | `fullplate.js` | Kaelen's harness and circlet, after his character sheet |
 | `face.js` | his head, sculpted from solid forms after the sheet, once for each expression in `MOODS`. Only colour is painted on it; its lines come from `paint.js` |
 | `bearing.js` | which way a bone is turned in the world, without the figure's stretch getting into it |
