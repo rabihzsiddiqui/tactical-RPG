@@ -156,6 +156,28 @@ export class Laid {
   }
 }
 
+/* what hangs from the head and down over the back: a long veil, or long hair.
+   On the map a head is three times too large for the rest of the body, so this
+   is cut by two measures, the upper rows by the head and the lower ones by the
+   body. size() is how much larger than real the head is. back is as for any
+   cape, its last two the neck and the head. skull: capsules that grow with the
+   head, and capsules those that go with the body */
+export class Train extends Cloth {
+  constructor({ size, skull = [], capsules = [], back = null, ...o }) {
+    super({ ...o, back, capsules: [...skull, ...capsules] });
+    this.size = size; this.skulls = skull.length; this.onHead = true;
+  }
+  tailor(wide, tall, thick) {
+    const h = this.size(), { cols, rows, scale } = this, flat = this.rest.flat(), { from, to, long } = this.links, last = (this.back?.length ?? 0) - 1;
+    // how much of a row goes by the head and how much by the body
+    const by = (i) => ease(0.42, 0.12, Math.floor(i / cols) / (rows - 1)), span = (i, j) => { const k = (by(i) + by(j)) / 2, w = mix(wide, h, k), t = mix(tall, h, k); return Math.hypot((flat[i].x - flat[j].x) * w, (flat[i].y - flat[j].y) * t, (flat[i].z - flat[j].z) * w) * scale; };
+    for (let l = 0; l < long.length; l++) long[l] = span(from[l], to[l]);
+    for (let i = cols; i < flat.length; i++) { this.hang[i] = span(i, i - cols); this.far[i] = this.far[i - cols] + this.hang[i]; }
+    this.capsules.forEach((k, i) => { k.made ??= k.r; k.r = k.made * (i < this.skulls ? h : thick); });
+    this.back?.forEach((k, i) => { k.made ??= k.gap; k.gap = k.made * (i >= last ? h : i === last - 1 ? (h + thick) / 2 : thick); });
+  }
+}
+
 /* ------------------------------------------------------- what lies close */
 
 /* which of the spine a point at that height goes with */

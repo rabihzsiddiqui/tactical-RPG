@@ -6,16 +6,15 @@
 
 import * as THREE from "three";
 import { cut, sheet } from "./armour.js";
-import { Cloth } from "./cloth.js";
 import { MIDDLE, MOODS, carve, cast, neck, through } from "./face.js";
 import { lift, stitched, tailor, wrap } from "./nessa.js";
 import { crest, gilding, scroll, seeded } from "./ornament.js";
-import { Laid, armOf, bell, bump, drape, ease, fingers, mix, skirt, trunkOf, upright } from "./robes.js";
+import { Laid, Train, armOf, bell, bump, drape, ease, fingers, mix, skirt, trunkOf, upright } from "./robes.js";
 
 const { PI, abs, cos, max, min, pow, sin } = Math;
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 
-const CREAM = "#aaa292", IVORY = 0xd6cfc0, BLUE = "#5c7a96", VEIL = "#6f8aa3", MIST = 0x6f8aa3, THREAD = "#d5dde2", SILVER = 0xccd1d6, LEATHER = 0x5d4227, HIDE = 0x3b291a, WOOD = 0x9a8262, SHOE = 0x4a3a2c, SKIN = "#ba9072";
+const CREAM = "#aaa292", IVORY = 0xd6cfc0, BLUE = "#5c7a96", VEIL = "#6f8aa3", THREAD = "#d5dde2", SILVER = 0xccd1d6, LEATHER = 0x5d4227, HIDE = 0x3b291a, WOOD = 0x9a8262, SHOE = 0x4a3a2c, SKIN = "#ba9072";
 /* for her sheet, which takes some of her apart: what goes with her head */
 export const VEILED = [IVORY, SILVER, 0xffffff].map((c) => new THREE.Color(c).getHexString());
 
@@ -120,21 +119,6 @@ function veil(at, joint) {
   return {
     on: (th, v, off) => down(on(th, v, off), share(th, v)[2][1]), hung: on, by: share,
   };
-}
-
-/* the longer one behind. It is pinned to her head, and on the map that is
-   three times too large for the rest of her, so it is cut by two measures */
-class Train extends Cloth {
-  constructor({ size, ...o }) { super(o); this.size = size; this.onHead = true; }
-  tailor(wide, tall, thick) {
-    const h = this.size(), { cols, rows, scale } = this, flat = this.rest.flat(), { from, to, long } = this.links, last = this.back.length - 1;
-    // how much of a row goes by her head and how much by her body
-    const by = (i) => ease(0.42, 0.12, Math.floor(i / cols) / (rows - 1)), span = (i, j) => { const k = (by(i) + by(j)) / 2, w = mix(wide, h, k), t = mix(tall, h, k); return Math.hypot((flat[i].x - flat[j].x) * w, (flat[i].y - flat[j].y) * t, (flat[i].z - flat[j].z) * w) * scale; };
-    for (let l = 0; l < long.length; l++) long[l] = span(from[l], to[l]);
-    for (let i = cols; i < flat.length; i++) { this.hang[i] = span(i, i - cols); this.far[i] = this.far[i - cols] + this.hang[i]; }
-    for (const k of this.capsules) { k.made ??= k.r; k.r = k.made * h; }
-    this.back.forEach((k, i) => { k.made ??= k.gap; k.gap = k.made * (i >= last ? h : i === last - 1 ? (h + thick) / 2 : thick); });
-  }
 }
 
 /* ------------------------------------------------------------------ gear */
@@ -271,7 +255,7 @@ export const mira = {
       return V(p.x * (1 + 0.62 * ease(0, 0.6, t) + 0.75 * t), mix(p.y, 0.5 + 0.1 * abs(w) ** 3, t), p.z - 0.05 * ease(0, 0.3, t) - 0.1 * t);
     }));
     const train = new Train({
-      size: () => f.head / mira.head, rest, bones: Array(cols).fill(bones.Head), capsules: [[bones.neck_01, bones.Head, 0.1, 1.15]],
+      size: () => f.head / mira.head, rest, bones: Array(cols).fill(bones.Head), skull: [[bones.neck_01, bones.Head, 0.1, 1.15]],
       back: [["pelvis", 0.255], ["spine_01", 0.235], ["spine_02", 0.23], ["spine_03", 0.22], ["neck_01", 0.17], ["Head", 0.11]].map(([n, k]) => [bones[n], k]), quick: true, wind: 0.8, scale: 1.0,
       material: cloth({ map: stitched({ field: VEIL, dark: BLUE, thread: THREAD, w: 1024, h: 1200, deep: 110, sides: 40, n: 8, seed: 8 }), lining: 0x4c627a }),
     });
