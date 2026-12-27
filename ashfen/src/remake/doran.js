@@ -168,7 +168,7 @@ export const doran = {
     for (const back of [0, 1]) { const p = back ? TRUNK(PI, 1.29, 0.022) : TRUNK(0, 1.315, 0.025), disc = new THREE.Group(); disc.add(lathe([[0.0002, 0.013], [0.012, 0.011], [0.016, 0.006], [0.026, 0.0075], [0.034, 0.003], [0.036, -0.004]], m.bronze, 28), new THREE.Mesh(new THREE.TorusGeometry(0.034, 0.0045, 7, 30).rotateX(PI / 2), m.bronze)); disc.rotation.x = back ? -PI / 2 : PI / 2; f.bolt("spine_03", disc, p.x, p.y, p.z); }
 
     /* the hide about his hips, fur inward, and turned over at the edges so that it shows. It leaves his right side free */
-    const wrapped = (u, v) => { const th = mix(-0.5, 3.75, u), low = mix(0.86, 0.79, bump(u - 0.45, 0.3)) + 0.05 * bump(u, 0.12) + 0.05 * bump(u - 1, 0.12), y = mix(1.05, low, v); return TRUNK(th, y, 0.03 + 0.05 * pow(v, 0.8) + 0.004 * sin(th * 6) * v); };
+    const wrapped = (u, v) => { const th = mix(-0.5, 3.75, u), low = mix(0.86, 0.79, bump(u - 0.45, 0.3)) + 0.05 * bump(u, 0.12) + 0.05 * bump(u - 1, 0.12), y = mix(1.05, low, v); return TRUNK(th, y, 0.03 + 0.05 * pow(max(0, v), 0.8) + 0.004 * sin(th * 6) * v); };
     const hangs = (u, v) => { const x = wrapped(u, v).x, k = 0.55 * ease(0.1, 1, v) * ease(0.02, 0.1, abs(x)); return [["pelvis", 1 - k], [x > 0 ? "thigh_l" : "thigh_r", k]]; };
     wear(wrapped, hangs, m.hide, { nu: 70, nv: 14, thick: 0.006 });
     const fur = ink({ kind: "hair", loose: true, color: FUR, shade: 0x54404a }), down = V(0, -1, 0);
