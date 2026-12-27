@@ -11,7 +11,7 @@ import { MOODS, carve, neck, through } from "./face.js";
 import { CAP, Hair, SKULL, cap, crop } from "./hair.js";
 import { tailor } from "./nessa.js";
 import { crest, gilding, scroll } from "./ornament.js";
-import { armhole, arms, axe, beard, belt, boots, buckle, bump, chest, coarse, ease, flesh, hairline, hands, laced, locksOf, loose, mix, pelt, rooted, scalp, skirt, trousers, trunkOf, tunic } from "./rough.js";
+import { armhole, arms, axe, beard, belt, boots, buckle, bump, chest, coarse, ease, flesh, hairline, hands, laced, locksOf, loose, mix, pelt, rooted, scalp, sew, skirt, trousers, trunkOf, tunic } from "./rough.js";
 
 const { PI, abs, cos, hypot, max, min, pow, sin } = Math;
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -143,7 +143,7 @@ export const doran = {
 
     /* the tunic, and his chest in the opening of it */
     tunic(kit, TRUNK, { cloth: m.russet, edge: m.edge, slit: 1.385, bare: pale({ map: chest({ skin: SKIN, hair: "#5a2c18" }), color: 0xfefefe }) });
-    for (const s of [1, -1]) armhole(kit, arm, s, { cloth: m.russet, edge: m.edge, from: -0.035, off: 0.002 });
+    for (const s of [1, -1]) armhole(kit, arm, s, { cloth: m.russet, edge: m.edge, from: -0.035, off: 0.002, lifts: 1 });
     skirt(f, bones, TRUNK, { ink, lining: 0x33180c, map: coarse({ field: RUSSET, foot: 0.7, seed: 4, draw: (x, w, h) => {
       x.fillStyle = "#2e1409"; x.fillRect(0, h - 74, w, 74); x.fillStyle = x.strokeStyle = "#a8794a"; x.fillRect(0, h - 78, w, 5); x.fillRect(0, h - 10, w, 10); x.scale(0.5, 1); vine(x, 0, h - 41, w * 2, 58);
     } }) });
@@ -200,6 +200,7 @@ export const doran = {
     const make = () => axe(gear, { haft: [-0.2, 0.6, 0.0155], head: 0.5, out: 0.165, top: [[0, 0.034], [0.4, 0.04], [1, 0.082]], foot: [[0, -0.034], [0.28, -0.036], [0.55, -0.075], [1, -0.165]], bow: 0.026, poll: 0.026, bend: 0.012 });
     f.arm(make(), { edge: 1, turns: true });
     f.reach = [[0, 0.32, 0.03], [0, 0.56, 0.16]];
+    sew(f);
     f.gear = () => { const g = new THREE.Group(); for (const p of pieces(1)) { p.position.set(-0.2, -1.45, 0.06); g.add(p); } const b = loose(worn[0][0], cuffs, m.bronze); b.children[0].applyMatrix4(new THREE.Matrix4().makeRotationZ(-PI / 2)); return { axe: make(), guard: g, bracer: b }; };      // by themselves, for his sheet
       },
 };

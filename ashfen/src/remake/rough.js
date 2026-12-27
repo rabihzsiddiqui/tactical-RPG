@@ -7,6 +7,7 @@
    Garments bend with several bones. kit, below, is what tailor() in nessa.js gives. */
 
 import * as THREE from "three";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { cut, moulded, sheet } from "./armour.js";
 import { Cloth } from "./cloth.js";
 import { through } from "./face.js";
@@ -90,8 +91,25 @@ export function arms({ wear, at }, build, skin) {
     wear(f, share, mat, { nu, nv, thick, round: !open });
     return [f, share];
   };
-  if (skin) for (const [s, S] of limb) wear((u, v) => on(s, (s > 0 ? u : 1 - u) * 2 * PI, mix(-0.075, 0.482, v)), (u, v) => by(S, mix(-0.075, 0.482, v)), skin(s), { nu: 44, nv: 90, thick: 0, round: true });
+  if (skin) for (const [s, S] of limb) outside(wear((u, v) => on(s, (s > 0 ? u : 1 - u) * 2 * PI, mix(-0.075, 0.482, v)), (u, v) => by(S, mix(-0.075, 0.482, v)), skin(s), { nu: 44, nv: 90, thick: 0, round: true }).geometry);
   return { on, by, wrap };
+}
+
+/* skin has no inside anyone will see, so this leaves out the back of a sheet(), which is every second pair of triangles. With both
+   there, one on the other, light.js could make nothing simpler of it either */
+const outside = (g) => { const { index: { array: I }, attributes: { uv: { array: U } } } = g, n = U.length / 4, seen = []; for (let k = 0; k < I.length; k += 3) if (I[k] < n && I[k + 1] < n && I[k + 2] < n) seen.push(I[k], I[k + 1], I[k + 2]); g.setIndex(seen); };
+
+/* all he wears that is of one stuff and moves with his bones in one, so that it costs one draw and not one for each lace
+   and strip. Each keeps a number of its own for the ink, or there would be no line between them. The last thing in dress() */
+export function sew(f) {
+  const sets = new Map();
+  for (const m of f.rig.children) if (m.isSkinnedMesh && m.visible) { const key = [m.material.uuid, m.skeleton.uuid, !!m.userData.light].join(); sets.set(key, [...(sets.get(key) ?? []), m]); }
+  for (const set of sets.values()) if (set.length > 1) {
+    const one = new THREE.SkinnedMesh(mergeGeometries(set.map((m) => m.geometry.setAttribute("part", new THREE.BufferAttribute(new Float32Array(m.geometry.attributes.position.count).fill(m.id % 1000), 1)))), set[0].material);
+    Object.assign(one.userData, set[0].userData);
+    for (const m of set) m.removeFromParent();
+    f.rig.add(one); one.bind(set[0].skeleton, new THREE.Matrix4());
+  }
 }
 
 /* his hands, which are the kit's: gloves made of skin, and the fingertips that go with them */
@@ -161,12 +179,13 @@ export function tunic(kit, trunk, { cloth, edge, slit = 1.4, throat = 0.62, belt
   const on = (u, v) => { const th = (u - 0.5) * 2 * PI, y = mix(top(th), belt, v); return trunk(th, y, 0.007 + fold(th, y) + lie(th, y) + 0.004 * ease(0.06, 0, v)); }, by = (u, v) => upright(on(u, v).y, spine);
   wear(on, by, cloth, { nu: 96, nv: 44, thick: 0.004, round: true });
   hem(on, by, 0, 0.0042, edge, { n: 90, round: true });
-  if (bare) wear((u, v) => { const th = (0.5 - u) * 2 * PI, y = mix(1.575, slit - 0.05, v), a = abs(th); return trunk(th, y, -0.002 - sink * ease(1.508, 1.562, y) + 0.012 * bump(y - 1.492, 0.022) * ease(0.42, 0.1, a) + 0.007 * bump(a - 0.42, 0.24) * bump(y - 1.39, 0.05) - 0.003 * bump(a, 0.07) * ease(1.47, 1.42, y) + 0.0045 * bump(y - 1.492 - 0.02 * a, 0.0085) * ease(0.12, 0.3, a) * ease(1.35, 1.0, a) * ease(PI, 2, a)); }, (u, v) => upright(mix(1.575, slit - 0.05, v), spine), bare, { nu: 72, nv: 40, thick: 0, round: true });
+  if (bare) outside(wear((u, v) => { const th = (u - 0.5) * 2 * PI, y = mix(1.575, slit - 0.05, v), a = abs(th); return trunk(th, y, -0.002 - sink * ease(1.508, 1.562, y) + 0.012 * bump(y - 1.492, 0.022) * ease(0.42, 0.1, a) + 0.007 * bump(a - 0.42, 0.24) * bump(y - 1.39, 0.05) - 0.003 * bump(a, 0.07) * ease(1.47, 1.42, y) + 0.0045 * bump(y - 1.492 - 0.02 * a, 0.0085) * ease(0.12, 0.3, a) * ease(1.35, 1.0, a) * ease(PI, 2, a)); }, (u, v) => upright(mix(1.575, slit - 0.05, v), spine), bare, { nu: 72, nv: 40, thick: 0, round: true }).geometry);
   return { on, by, cord };
 }
-/* the hole his arm comes out of: a band of the tunic's cloth, standing off it a little */
-export function armhole(kit, arm, s, { cloth, edge, from = -0.05, to = 0.012, off = 0.011 }) {
-  const S = s > 0 ? "l" : "r", share = () => [["spine_03", 0.5], [`clavicle_${S}`, 0.5]];
+/* the hole his arm comes out of: a band of the tunic's cloth, standing off it a little. lifts is how far it goes up with his
+   shoulder: all the way under a guard, or it comes through the top of it */
+export function armhole(kit, arm, s, { cloth, edge, from = -0.05, to = 0.012, off = 0.011, lifts = 0.5 }) {
+  const S = s > 0 ? "l" : "r", share = () => [["spine_03", 1 - lifts], [`clavicle_${S}`, lifts]];
   const on = (u, v) => arm.on(s, s * u * 2 * PI, mix(from, to, v) - 0.018 * cos(u * 2 * PI) * v, off + 0.003 * v);
   kit.wear(on, share, cloth, { nu: 40, nv: 5, thick: 0.004, round: true });
   if (edge) kit.hem(on, share, 1, 0.0036, edge, { n: 40, round: true });

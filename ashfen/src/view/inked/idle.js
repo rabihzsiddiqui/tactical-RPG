@@ -32,7 +32,7 @@ const AT = 0.32;
 const wave = (s, n = 1, late = 0) => Math.sin((s * n - late) * Math.PI * 2), dip = (s, n) => (1 - Math.cos(s * n * Math.PI * 2)) / 2;
 /* he lifts the blade off his shoulder and lets it drop back, twice, and then leaves it there for the rest of the round */
 const tap = (s) => { const t = s * 6; return t > 1 && t < 3 ? Math.sin((t % 1) * Math.PI) ** 2 : 0; };
-/* and Doran the head of his axe into his palm, once in every third of it. dip is how far off it is */
+/* and Doran the head of his axe into his palm, three times a round */
 const pat = (s) => { const t = (s * 3) % 1; return t < 0.45 ? Math.sin((t / 0.45) * Math.PI) ** 1.5 : 0; };
 /* a laugh, that shakes him for a third of the round and dies away */
 const laugh = (s) => { const t = (s - 0.45) / 0.35; return t > 0 && t < 1 ? Math.sin(t * Math.PI) * Math.sin(t * Math.PI * 12) : 0; };
