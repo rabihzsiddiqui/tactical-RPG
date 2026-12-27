@@ -100,7 +100,7 @@ const SPINE = [["pelvis", 1.03, 1.1], ["spine_01", 1.12, 1.2], ["spine_02", 1.23
 const upright = (y) => { let left = 1; return SPINE.map(([b, from, to]) => { const k = left * (1 - ease(from, to, y)); left -= k; return [b, k]; }); };
 
 /* what a garment is made with: her bones as they are now, and a way to bind to them */
-function tailor(f, bones) {
+export function tailor(f, bones) {
   const names = Object.keys(bones), skeleton = new THREE.Skeleton(Object.values(bones)), at = (n) => bones[n].getWorldPosition(V(0, 0, 0));
   const bind = (g, share, mat) => {
     const n = g.attributes.position.count, idx = new Uint16Array(n * 4), w = new Float32Array(n * 4);
@@ -137,7 +137,7 @@ function tailor(f, bones) {
   };
   /* the rolled edge of a garment, at v */
   const hem = (on, by, v, r, mat, { n = 48, round = false } = {}) => { const us = Array.from({ length: round ? n : n + 1 }, (_, i) => i / n); return cord(us.map((u) => on(u, v)), us.map((u) => by(u, v)), r, mat, { closed: round }); };
-  return { at, wear, cord, hem };
+  return { at, wear, cord, hem, bind };
 }
 
 /* A garment over the shoulders is drawn as it lies when the arms hang down,

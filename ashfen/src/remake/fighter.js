@@ -21,6 +21,7 @@ import { cut, harness, pauldron, warHelm, fur, shamshir, greatAxe } from "./armo
 import { bram } from "./bram.js";
 import { nessa } from "./nessa.js";
 import { mercenary } from "./mercenary.js";
+import { doran } from "./doran.js";
 
 /* figures draw on this layer as well as the usual one. paint.js renders
    the layer alone to find their outlines. */
@@ -654,5 +655,5 @@ export const WARDROBE = {
       f.reach = [[0, 0.45, 0], [0, 0.95, 0]];
     },
   },
-  bram, nessa, mercenary,
+  bram, nessa, mercenary, doran,
 };

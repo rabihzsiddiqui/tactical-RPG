@@ -81,7 +81,7 @@ READY.bram = {
   ring: 0.12, round: 2.8,
 };
 
-READY.nessa = READY.kaelen;
+READY.nessa = READY.doran = READY.kaelen;
 
 const mix = (a, b, k) => (typeof a === "number" ? THREE.MathUtils.lerp(a, b, k) : Array.isArray(a) ? a.map((x, i) => mix(x, b[i], k)) : Object.fromEntries(Object.keys(a).map((n) => [n, mix(a[n], b[n], k)])));
 /* his arms with the ring laid over them, s of the way round it and so wide. The wrist leads, his forearm and
