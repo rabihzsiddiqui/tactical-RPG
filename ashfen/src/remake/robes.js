@@ -58,7 +58,7 @@ class Skirt extends Sewn {
     this.pelvis = pelvis; bearing(pelvis, turn).invert(); this.up = V(0, 1, 0).applyQuaternion(turn); this.front = V(0, 0, 1).applyQuaternion(turn);
     // the line half way between her legs, and how high each joint on it and each row was when it was cut
     this.trail = trail.map(([A, B]) => ({ A, B, l: V(0, 0, 0), r: V(0, 0, 0), at: V(0, 0, 0), y: A.getWorldPosition(a).y }));
-    this.high = this.rest.map((row) => row[0].y); this.thick = 1; this.over = 0;
+    this.high = this.rest.map((row) => row.reduce((s, p) => s + p.y, 0) / row.length); this.thick = 1; this.over = 0;
     this.lap = new Float32Array(this.pos.length);
   }
   tailor(wide, tall, thick) { super.tailor(wide, tall, thick); this.thick = thick; }
