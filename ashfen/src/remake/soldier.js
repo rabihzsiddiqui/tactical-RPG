@@ -258,8 +258,8 @@ export const soldier = {
   },
   chin: -0.12,
   dress(f, { ink, legs, parts, bones }) {
-    const { at, wear, cord, hem } = tailor(f, bones), cloth = (color, o = {}) => ink({ kind: "cloth", color, ...o }), iron = (color, o = {}) => ink({ kind: "metal", lit: true, color, gloss: 1, ...o });
-    const m = { iron: iron(IRON, { sheen: 0.42 }), edge: iron(EDGE), hat: iron(HAT, { sheen: 0.32 }), brim: iron(BRIM, { sheen: 0.5 }), leather: cloth(LEATHER), strap: cloth(STRAP), wrap: cloth(WRAP), boot: cloth(BOOT), sole: cloth(0x1f1715), crimson: cloth(CRIMSON) };
+    const { at, wear, cord, hem } = tailor(f, bones), cloth = (color, o = {}) => ink({ kind: "cloth", color, ...o }), iron = (color, o = {}) => ink({ kind: "metal", matter: "iron", lit: true, color, gloss: 1, ...o });
+    const m = { iron: iron(IRON, { sheen: 0.42 }), edge: iron(EDGE), hat: iron(HAT, { sheen: 0.32 }), brim: iron(BRIM, { sheen: 0.5 }), leather: cloth(LEATHER, { matter: "leather" }), strap: cloth(STRAP, { matter: "leather" }), wrap: cloth(WRAP), boot: cloth(BOOT, { matter: "leather" }), sole: cloth(0x1f1715, { matter: "leather" }), crimson: cloth(CRIMSON) };
     for (const [n, o] of Object.entries(parts)) if (!/_Legs$|_Arms_[12]$/.test(n)) o.visible = false;
 
     // gloves, from the wrist down, and the trousers above his boots, drawn in under the tunic
@@ -287,12 +287,12 @@ export const soldier = {
       const l = hypot(p[0] - MIDDLE[0], p[1] - MIDDLE[1], p[2] - MIDDLE[2]) + k;
       return V(MIDDLE[0] + d.x * l, MIDDLE[1] + d.y * l, MIDDLE[2] + d.z * l).multiplyScalar(0.001).add(head);
     };
-    f.bolt("Head", new THREE.Mesh(sheet(under, 60, 3, 0.002), cloth(0x453024)));
+    f.bolt("Head", new THREE.Mesh(sheet(under, 60, 3, 0.002), cloth(0x453024, { matter: "leather" })));
 
     /* the mail: its collar, and its sleeves down to the gloves */
     const collar = (u, v) => { const th = (u - 0.5) * 2 * PI, r = mix(0.079, 0.165, pow(v, 1.5)) + 0.004 * sin(v * PI * 3); return V(sin(th) * r * mix(1, 1.05, v), mix(1.588 - (cos(th) > 0 ? 0.022 : 0.047) * cos(th), 1.49 - 0.012 * cos(th), pow(v, 0.85)), -0.03 - 0.004 * v + cos(th) * (r * mix(0.95, 0.74, v) + (cos(th) > 0 ? 0.014 * bump(v - 0.5, 0.3) : 0))); };
-    wear(collar, (u, v) => { const k = ease(0.05, 0.6, v); return [["neck_01", 1 - k], ["spine_03", k]]; }, cloth(MAILED, { map: rings(26, 5) }), { nu: 60, nv: 14, thick: 0.004, round: true });
-    const chain = cloth(MAILED, { map: rings(13, 21) });
+    wear(collar, (u, v) => { const k = ease(0.05, 0.6, v); return [["neck_01", 1 - k], ["spine_03", k]]; }, cloth(MAILED, { matter: "mail", map: rings(26, 5) }), { nu: 60, nv: 14, thick: 0.004, round: true });
+    const chain = cloth(MAILED, { matter: "mail", map: rings(13, 21) });
     for (const s of [1, -1]) {
       const S = s > 0 ? "l" : "r", J = at(`upperarm_${S}`), W = at(`hand_${S}`), x0 = J.x - s * 0.05, elbow = 0.251;
       const along = (from, to, r) => (u, v) => { const th = s * u * 2 * PI, x = mix(from, to, v), t = (x - J.x) * s, R = r(t, th, v); return V(x, J.y + cos(th) * R - 0.004 * bump(t - elbow - 0.12, 0.1), mix(J.z, W.z, ease(0, 0.49, t)) - 0.004 * bump(t - elbow, 0.1) + sin(th) * R); };
@@ -378,7 +378,7 @@ export const soldier = {
       wear(over, () => [[`foot_${S}`, 1]], m.strap, { nu: 20, nv: 4, thick: 0.004 });
     }
 
-    const gear = { iron: m.iron, edge: m.edge, wood: cloth(WOOD), cord: m.crimson, bright: iron(0x85868a), board: cloth(0xffffff, { map: board() }), hat: m.hat, brim: m.brim };
+    const gear = { iron: m.iron, edge: m.edge, wood: cloth(WOOD, { matter: "wood" }), cord: m.crimson, bright: iron(0x85868a, { matter: "blade" }), board: cloth(0xffffff, { matter: "paint", map: board() }), hat: m.hat, brim: m.brim };
     f.arm(spear(gear), {});
     f.reach = [[0, 0.7, 0], [0, 1.1, 0]];
     f.strap(shield(gear));

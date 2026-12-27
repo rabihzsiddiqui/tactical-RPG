@@ -239,8 +239,8 @@ export const mercenary = {
   dress(f, { ink, body, legs, parts, bones }) {
     const part = (end) => Object.entries(parts).find(([n]) => n.endsWith(end))[1];
     for (const n of ["_Belt_1", "_Belt_2", "_Bracer"]) part(n).visible = false;
-    const iron = (o = {}) => ink({ kind: "metal", lit: true, color: IRON, gilt: SILVER, gloss: 1.1, sheen: 0.36, ...o }), cloth = (color, o = {}) => ink({ kind: "cloth", color, ...o });
-    const m = { iron: iron(), cap: iron({ gild: thorned() }), silver: iron({ color: SILVER, sheen: 1 }), coat: cloth(CRIMSON), facing: cloth(LINING), leather: cloth(LEATHER), strap: cloth(0x231a1d), scarf: cloth(0x2b242e), sole: cloth(0x4a383a) };
+    const iron = (o = {}) => ink({ kind: "metal", matter: "iron", lit: true, color: IRON, gilt: SILVER, gloss: 1.1, sheen: 0.36, ...o }), cloth = (color, o = {}) => ink({ kind: "cloth", color, ...o });
+    const m = { iron: iron(), cap: iron({ gild: thorned() }), silver: iron({ color: SILVER, sheen: 1 }), coat: cloth(CRIMSON), facing: cloth(LINING), leather: cloth(LEATHER, { matter: "leather" }), strap: cloth(0x231a1d, { matter: "leather" }), scarf: cloth(0x2b242e), sole: cloth(0x4a383a, { matter: "leather" }) };
 
     /* what he is made from: the tunic becomes the coat, its sleeves end under the elbow, and from there his arms are bare down to the gloves */
     cut(body, (v) => v.y > 1.05 && v.y < 1.46);
@@ -326,7 +326,7 @@ export const mercenary = {
       wind: 0.45, scale: 1.04, material: skirt,
     }));
 
-    const gear = { bright: iron({ color: STEEL, sheen: 1 }), iron: iron({ color: 0x5a5a62 }), grip: cloth(GRIP), wrap: cloth(0x3d0d12) };
+    const gear = { bright: iron({ matter: "blade", color: STEEL, sheen: 1 }), iron: iron({ color: 0x5a5a62 }), grip: cloth(GRIP, { matter: "leather" }), wrap: cloth(0x3d0d12, { matter: "leather" }) };
     f.arm(longsword(gear), {});
     f.reach = [[0, 0.2, 0], [0, 1.02, 0]];
     f.gear = () => ({ sword: longsword(gear), plate: shoulderAlone(m) });      // by themselves, for his sheet

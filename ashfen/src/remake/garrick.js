@@ -99,12 +99,12 @@ export const garrick = {
   dress(f, { ink, body, legs, parts, bones }) {
     for (const end of ["_Belt_1", "_Belt_2", "_Bracer", "_Boots"]) Object.entries(parts).find(([n]) => n.endsWith(end))[1].visible = false;
     const { wear, cord, bind } = tailor(f, bones), cloth = (color, o = {}) => ink({ kind: "cloth", color, ...o });
-    const iron = (o = {}) => ink({ kind: "metal", lit: true, color: IRON, gilt: BRASS, gloss: 1.1, sheen: 0.55, wash: 0.03, ...o }), brass = iron({ color: BRASS, sheen: 0.9 });
+    const iron = (o = {}) => ink({ kind: "metal", matter: "iron", lit: true, color: IRON, gilt: BRASS, gloss: 1.1, sheen: 0.55, wash: 0.03, ...o }), brass = iron({ matter: "brass", color: BRASS, sheen: 0.9 });
     // two lines of brass inside the foot of a plate, and thorns between them where there is room
     const lined = iron({ gild: gilding((x, w, h) => { x.fillRect(0, h * 0.8, w, h * 0.022); }) });
     const thorns = (at, wide, n = 1) => gilding((x, w, h) => { for (let i = 0; i < n; i++) briar(x, w * (i + 0.03) / n, h * at, 0, w * 0.94 / n, wide, i % 2 ? -1 : 1); x.fillRect(0, h * (at - 0.17), w, h * 0.014); }, 1024);
     const m = {
-      steel: lined, gold: brass, edge: iron({ color: EDGE, sheen: 0.8 }), dark: iron({ color: DEEP }), belt: cloth(0x2a1a14), leather: cloth(0x2a1a14), collar: iron(), wing: iron(),
+      steel: lined, gold: brass, edge: iron({ color: EDGE, sheen: 0.8 }), dark: iron({ color: DEEP }), belt: cloth(0x2a1a14, { matter: "leather" }), leather: cloth(0x2a1a14, { matter: "leather" }), collar: iron(), wing: iron(),
       breast: iron({ gild: gilding((x, w, h) => { crest(x, w / 2, h * 0.52, w * 0.13); for (const d of [1, -1]) { briar(x, w * (0.5 + d * 0.12), h * 0.6, d > 0 ? -0.5 : PI + 0.5, w * 0.34, 74, d); scroll(x, w * (0.5 + d * 0.09), h * 0.76, d > 0 ? 0.4 : PI - 0.4, w * 0.08, d, 1); } x.fillRect(0, h * 0.045, w, 7); }, 1024) }),
       elbow: iron({ gild: thorns(0.72, 70) }), knee: iron({ gild: thorns(0.74, 76) }),
       greave: iron({ gild: gilding((x, w, h) => { briar(x, w * 0.5, h * 0.86, -PI / 2, h * 0.76, 92); for (const k of [0.4, 0.6]) x.fillRect(w * k - 3, h * 0.05, 6, h * 0.84); }, 1024) }),
@@ -138,22 +138,22 @@ export const garrick = {
     for (const [sag, r] of [[0.03, 0.0052], [0.055, 0.0042]]) { const pts = Array.from({ length: 13 }, (_, i) => { const t = i / 6 - 1; return V(t * 0.08, 1.424 - sag * (1 - t * t), 0.15 + 0.014 * (1 - t * t)); }); cord(pts, pts.map(() => [["spine_03", 1]]), r, brass, { n: 40 }); }
 
     f.coal = new THREE.MeshBasicMaterial();
-    f.bolt("Head", helm({ steel: iron(), bright: iron({ color: 0x474551, gild: gilding((x, w, h) => { for (const d of [1, -1]) briar(x, w * (0.5 + d * 0.2), h * 0.86, d > 0 ? -0.95 : PI + 0.95, h * 0.66, 56, d); }, 1024) }), brass, bone: cloth(BONE), glow: f.coal }), 0, 1.632, 0.0);
+    f.bolt("Head", helm({ steel: iron(), bright: iron({ color: 0x474551, gild: gilding((x, w, h) => { for (const d of [1, -1]) briar(x, w * (0.5 + d * 0.2), h * 0.86, d > 0 ? -0.95 : PI + 0.95, h * 0.66, 56, d); }, 1024) }), brass, bone: cloth(BONE, { matter: "bone" }), glow: f.coal }), 0, 1.632, 0.0);
 
     /* the cape, and the skirt of the same cloth under his tassets, both torn */
     const shoulders = 13;
     f.cloths.push(new Cloth({
       rest: capeRest({ cols: shoulders, rows: 17, half: 0.18, top: 1.44, len: 1.22, flare: 1.1, z: -0.17 }),
       bones: shoulderLine(bones, shoulders), capsules: limbs(bones, 1.15), back: spine(bones, [0.17, 0.17, 0.17, 0.17, 0.16]), wind: 1.3, scale: 1.14,
-      material: cloth(0xffffff, { map: brocade({ field: "#5a0f17", field2: "#22060a", torn: 13, sides: false, seed: 23, folds: (x, w, h) => fallen(x, w, h, { n: 8, seed: 5 }) }), alphaTest: 0.5, lining: 0x1d0a0c }),
+      material: cloth(0xffffff, { matter: "velvet", thread: true, map: brocade({ field: "#5a0f17", field2: "#22060a", torn: 13, sides: false, seed: 23, folds: (x, w, h) => fallen(x, w, h, { n: 8, seed: 5 }) }), alphaTest: 0.5, lining: 0x1d0a0c }),
     }));
     f.cloths.push(new Cloth({
       rest: skirtRest({ cols: 23, rows: 9, y: 1.0, rx: 0.178, rz: 0.15, len: 0.46, flare: 0.6, gap: 0.3 }),
       bones: Array(23).fill(bones.pelvis), capsules: limbs(bones, 1.15), wind: 0.6, scale: 1.14,
-      material: cloth(0xffffff, { map: brocade({ field: "#4a0d14", field2: "#1a0508", h: 512, torn: 8, sides: false, sprigs: false, seed: 31, folds: (x, w, h) => hanging(x, w, h, { n: 9, seed: 7 }) }), alphaTest: 0.5, lining: 0x140708 }),
+      material: cloth(0xffffff, { matter: "velvet", thread: true, map: brocade({ field: "#4a0d14", field2: "#1a0508", h: 512, torn: 8, sides: false, sprigs: false, seed: 31, folds: (x, w, h) => hanging(x, w, h, { n: 9, seed: 7 }) }), alphaTest: 0.5, lining: 0x140708 }),
     }));
 
-    f.arm(greatAxe({ steel: iron({ color: 0x9c98a0, sheen: 1 }), trim: brass, haft: cloth(0x2a1a14), gildMat: iron({ color: 0x827e88, sheen: 1, gild: chasing({ big: 0.2, rim: 4 }), gilt: 0x7a4e24 }) }), { edge: -1, turns: true });
+    f.arm(greatAxe({ steel: iron({ matter: "blade", color: 0x9c98a0, sheen: 1 }), trim: brass, haft: cloth(0x2a1a14, { matter: "wood" }), gildMat: iron({ matter: "blade", color: 0x827e88, sheen: 1, gild: chasing({ big: 0.2, rim: 4 }), gilt: 0x7a4e24 }) }), { edge: -1, turns: true });
     f.reach = [[0, 0.45, 0], [0, 0.95, 0]];
     f.gear = () => ({ axe: f.weapon.clone() });
   },

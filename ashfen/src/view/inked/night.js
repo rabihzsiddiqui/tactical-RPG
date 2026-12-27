@@ -12,6 +12,7 @@ import { createBackdrop } from "../../remake/backdrop.js";
 import { INK_LAYER } from "../../remake/fighter.js";
 import { inkShared } from "../../remake/ink.js";
 import { createKeep } from "../../remake/keep.js";
+import { burnish, surround } from "../../remake/matter.js";
 import { LIFE, TILE, land } from "./figure.js";
 import { wash } from "./gouache.js";
 import { createHorizon } from "./horizon.js";
@@ -60,9 +61,9 @@ export async function buildHall() {
   const group = new THREE.Group(), keep = await createKeep(group), made = [...group.children];
 
   /* its floor, but only on the tiles that are stone, for those are its floor here */
-  const [floor] = keep.floor, stone = floor.material.clone(), P = floor.geometry.parameters, pos = [], uv = [], idx = [];
+  const [floor] = keep.floor, stone = burnish(floor.material.clone(), 0.12), P = floor.geometry.parameters, pos = [], uv = [], idx = [];
   group.remove(...keep.floor);
-  for (const t of [stone.map, stone.normalMap]) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.needsUpdate = true; }
+  for (const t of [stone.map, stone.normalMap, stone.roughnessMap]) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.needsUpdate = true; }
   for (const [x, y] of PAVED) {
     if (!cell(x, y)) continue;
     const X = HOME + (x - KEEP.x) * REAL, Z = (y - KEEP.y) * REAL, b = pos.length / 3, r = REAL * 0.5;
@@ -257,6 +258,7 @@ export function createNight(scene, hall) {
       low.copy(MOON_LOW); if (yaw < 0) low.x = -low.x;
       dir.lerpVectors(MOON_HIGH, low, near).normalize();
       inkShared.uMoonDir.value.copy(dir);
+      surround(dir, lit * smoothstep(near, 0.3, 1), glow !== undefined);      // like the lamp: over the map the candles light what is near them, and nothing else shows them
       cast(moon, wide, 60);
       moon.target.position.copy(mid); moon.position.copy(mid).addScaledVector(dir, 60);
       moon.intensity = lerp(1.5, 1.1, near * lit);       // where there is nothing else it is as bright as over the map

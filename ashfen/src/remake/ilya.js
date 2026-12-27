@@ -231,8 +231,8 @@ export const ilya = {
     f.grip = fingers(bones, "r", [0.25, 0.38, 0.28], [0, 0.15, 0.15]);
     const { at, wear, cord, hem } = tailor(f, bones), cloth = (o) => ink({ kind: "cloth", ...o });
     const m = {
-      coat: cloth({ color: PEACOCK }), night: cloth({ color: NIGHT }), shoe: cloth({ color: SHOE }), dark: cloth({ color: 0x1d141c }), ember: cloth({ color: 0x6e2c14 }), thread: cloth({ color: THREAD }),
-      gold: ink({ kind: "metal", lit: true, color: GOLD }), amber: ink({ kind: "metal", lit: true, color: 0xc8691c, emissive: 0x4a1c04 }), cord: cloth({ color: 0x8a3a1c }),
+      coat: cloth({ color: PEACOCK }), night: cloth({ color: NIGHT }), shoe: cloth({ matter: "leather", color: SHOE }), dark: cloth({ matter: "leather", color: 0x1d141c }), ember: cloth({ color: 0x6e2c14 }), thread: cloth({ matter: "silk", color: THREAD }),
+      gold: ink({ kind: "metal", matter: "brass", lit: true, color: GOLD }), amber: ink({ kind: "metal", matter: "glass", lit: true, color: 0xc8691c, emissive: 0x4a1c04 }), cord: cloth({ color: 0x8a3a1c }),
     };
     const bare = ink({ kind: "skin", color: 0xd3a789, shade: 0x7a4a50 }), wrist = abs(at("hand_l").x) - 0.02;
     for (const [n, o] of Object.entries(parts)) { o.visible = /_Arms_[12]$|_Boots$|_Legs$/.test(n); if (/_Arms/.test(n)) { if (/_Arms_1$/.test(n)) cut(o, (p) => abs(p.x) > wrist); o.material = bare; } else if (/_Boots$/.test(n)) { o.material = m.shoe; cut(o, (p) => p.y < 0.3); } }
@@ -285,10 +285,10 @@ export const ilya = {
     const round = (u) => (u - 0.5) * 2 * PI, chest = (u, v) => trunk((u - 0.5) * 1.5, mix(1.52, 1.06, v), -0.003), spines = (u, v) => upright(mix(1.52, 1.03, v));
     wear(chest, spines, m.night, { nu: 18, nv: 30, thick: 0.002 });      // only what shows of it
     const left = (v) => mix(0.62, -0.2, pow(v, 0.8)), right = (v) => mix(-0.62, 0.02, pow(v, 0.7)), coat = (u, v) => { const a = left(v), b = right(v) + 2 * PI, y = mix(1.5, 1.05, v); return trunk(mix(a, b, u), y, 0.0095 + 0.003 * ease(0.12, 0, u)); }, its = (u, v) => upright(mix(1.5, 1.05, v));
-    wear(coat, its, cloth({ map: coarse({ field: PEACOCK, foot: 0.9, seed: 9, folds: (x, w, h) => girt(x, w, h, { n: 13, seed: 4, arms: [0.19, 0.81] }) }) }), { nu: 72, nv: 30, thick: 0.003 });
+    wear(coat, its, cloth({ matter: "silk", map: coarse({ field: PEACOCK, foot: 0.9, seed: 9, folds: (x, w, h) => girt(x, w, h, { n: 13, seed: 4, arms: [0.19, 0.81] }) }) }), { nu: 72, nv: 30, thick: 0.003 });
     for (const u of [0, 1]) { const vs = Array.from({ length: 31 }, (_, i) => i / 30); cord(vs.map((v) => coat(u, v)), vs.map((v) => its(u, v)), 0.0052, m.gold, { n: 90 }); }
     const thickness = through([[-0.06, 0.05], [0, 0.056], [0.1, 0.053], [0.2, 0.049], [0.27, 0.05], [0.34, 0.043], [0.44, 0.034], [0.5, 0.032]]);
-    const etched = cloth({ color: 0x4a2a22, gilt: 0xb58a48, gild: gilding((x, w, h) => { x.lineWidth = 5; for (const k of [0.06, 0.94]) { x.beginPath(); x.moveTo(0, h * k); x.lineTo(w, h * k); x.stroke(); } x.save(); x.scale(1, 0.55); for (const a of [0.25, 0.75]) { crest(x, w * a, h * 0.95, w * 0.07); for (const d of [1, -1]) scroll(x, w * (a + d * 0.05), h * 1.1, d > 0 ? -0.7 : PI + 0.7, w * 0.08, d, 1); } x.restore(); }, 512) });
+    const etched = cloth({ matter: "leather", leaf: true, color: 0x4a2a22, gilt: 0xb58a48, gild: gilding((x, w, h) => { x.lineWidth = 5; for (const k of [0.06, 0.94]) { x.beginPath(); x.moveTo(0, h * k); x.lineTo(w, h * k); x.stroke(); } x.save(); x.scale(1, 0.55); for (const a of [0.25, 0.75]) { crest(x, w * a, h * 0.95, w * 0.07); for (const d of [1, -1]) scroll(x, w * (a + d * 0.05), h * 1.1, d > 0 ? -0.7 : PI + 0.7, w * 0.08, d, 1); } x.restore(); }, 512) });
     for (const s of [1, -1]) {
       const S = s > 0 ? "l" : "r", J = at(`upperarm_${S}`), E = at(`lowerarm_${S}`), W = at(`hand_${S}`), arm = armOf({ s, J, E, W, r: thickness });
       wear(arm.on, arm.by, cloth({ map: coarse({ field: NIGHT, foot: 0.9, w: 512, seed: 2, folds: (x, w, h) => rucked(x, w, h, { at: 0.52, seed: 5 + s }) }) }), { nu: 28, nv: 54, thick: 0.002, round: true });
@@ -298,22 +298,22 @@ export const ilya = {
       for (const v of [0, 1]) hem(guard, own, v, 0.0034, m.gold, { n: 32, round: true });
       for (const v of [0.36, 0.42, 0.7]) hem((u, w) => guard(u, w).add(V(0, 0, 0)), own, v, 0.0044, m.cord, { n: 28, round: true });
     }
-    const robe = skirt({ bones, trunk, top: 1.06, wide: 0.288, deep: 0.27, scale: 1.05, pleats: [12, 0.016], material: cloth({ map: stitched({ field: NIGHT, dark: "#14121f", thread: THREAD, w: 2048, h: 1100, deep: 96, n: 18, climb: 0, seed: 5, folds: (x, w, h) => hanging(x, w, h, { n: 15, seed: 3 }) }), lining: 0x15101c }) });
+    const robe = skirt({ bones, trunk, top: 1.06, wide: 0.288, deep: 0.27, scale: 1.05, pleats: [12, 0.016], material: cloth({ matter: "cloth", thread: true, map: stitched({ field: NIGHT, dark: "#14121f", thread: THREAD, w: 2048, h: 1100, deep: 96, n: 18, climb: 0, seed: 5, folds: (x, w, h) => hanging(x, w, h, { n: 15, seed: 3 }) }), lining: 0x15101c }) });
     f.cloths.push(robe);
     const COUNT = 5, long = (th) => { const k = petal(th, COUNT, PI); return [mix(0.3, 0.76, k) - 0.05 * max(0, cos(th)), k]; };
-    f.cloths.push(new Petals({ on: robe, reach: long, off: 0.013, material: cloth({ map: stitched({ field: PEACOCK, dark: DEEP, thread: THREAD, w: 2048, h: 900, deep: 96, n: 15, seed: 7, folds: (x, w, h) => hanging(x, w, h, { n: 14, seed: 12, wide: 0.17, deep: 0.85 }) }), lining: EMBER }) }));
+    f.cloths.push(new Petals({ on: robe, reach: long, off: 0.013, material: cloth({ matter: "silk", thread: true, map: stitched({ field: PEACOCK, dark: DEEP, thread: THREAD, w: 2048, h: 900, deep: 96, n: 15, seed: 7, folds: (x, w, h) => hanging(x, w, h, { n: 14, seed: 12, wide: 0.17, deep: 0.85 }) }), lining: EMBER }) }));
 
     /* the sash, a gold leaf to close it, and what hangs from it */
     const wound = (u, v) => { const t = round(u) + PI, y = mix(1.112, 1.03, v) - 0.008 * sin(t + 0.6); return trunk(t, y, 0.015 + 0.004 * sin(v * PI * 3 + 0.4 * sin(t * 3))); };
     wear(wound, (u, v) => upright(wound(u, v).y), m.ember, { nu: 64, nv: 14, thick: 0.002, round: true });
-    const belt = (u, v) => { const t = round(u) + PI; return trunk(t, 1.066 + mix(0.009, -0.009, v) - 0.008 * sin(t + 0.6), 0.023); }; wear(belt, (u, v) => upright(belt(u, v).y), cloth({ color: 0x4a2a22 }), { nu: 64, nv: 3, thick: 0.004, round: true });
+    const belt = (u, v) => { const t = round(u) + PI; return trunk(t, 1.066 + mix(0.009, -0.009, v) - 0.008 * sin(t + 0.6), 0.023); }; wear(belt, (u, v) => upright(belt(u, v).y), cloth({ matter: "leather", color: 0x4a2a22 }), { nu: 64, nv: 3, thick: 0.004, round: true });
     const seat = trunk(0, 1.064, 0.03);
     for (const [r, l, w] of [[0, 0.056, 0.013], [0.72, 0.042, 0.0105], [-0.72, 0.042, 0.0105]]) { const o = leaf(l, w, m.gold, { bend: 0.06 }); o.rotation.z = r; f.bolt("pelvis", o, seat.x, seat.y - 0.02, seat.z); }
     { const o = new THREE.Mesh(new THREE.SphereGeometry(0.0115, 14, 10), m.amber); f.bolt("pelvis", o, seat.x, seat.y - 0.018, seat.z + 0.006); }
 
     /* the cape of petals on her shoulders */
     const hung = drape({ joint: at("upperarm_l"), side: 0.23, front: 0.17, back: 0.164, deep: 0.206, folds: 0.5 }), N7 = 7;
-    const mantle = cloth({ map: stitched({ field: PEACOCK, dark: DEEP, thread: THREAD, w: 2048, h: 512, deep: 84, n: 14, climb: 0, seed: 3, folds: (x, w, h) => fallen(x, w, h, { n: 18, seed: 2 }) }), lining: EMBER });
+    const mantle = cloth({ matter: "silk", thread: true, map: stitched({ field: PEACOCK, dark: DEEP, thread: THREAD, w: 2048, h: 512, deep: 84, n: 14, climb: 0, seed: 3, folds: (x, w, h) => fallen(x, w, h, { n: 18, seed: 2 }) }), lining: EMBER });
     const far = (th) => mix(0.6, 1.0, petal(th, N7, PI)), over = (u, v) => hung.at(round(u), 0.045 + v * (far(round(u)) - 0.045), 0.004 + 0.012 * v * v * petal(round(u), N7, PI)), holds = (u, v) => hung.by(round(u), 0.045 + v * (far(round(u)) - 0.045));
     const cape = wear(over, holds, mantle, { nu: 168, nv: 20, thick: 0.0035, round: true });
     cape.userData.outer = cape.geometry.attributes.position.count / 2;
@@ -321,7 +321,7 @@ export const ilya = {
     hem(over, holds, 0, 0.0042, m.gold, { n: 60, round: true });
 
     /* her branch, in her left hand */
-    const gear = { ...jewels, wood: cloth({ color: WOOD }), cord: m.cord, feather: cloth({ color: 0x7a3a1e }), feather2: cloth({ color: 0xa8946c }), coal: ink({ kind: "metal", lit: true, color: 0xd8641c, emissive: 0x7a2404 }), flame: cloth({ color: 0xe8842a, emissive: 0xa84a0c }) };
+    const gear = { ...jewels, wood: cloth({ matter: "wood", color: WOOD }), cord: m.cord, feather: cloth({ matter: "feather", color: 0x7a3a1e }), feather2: cloth({ matter: "feather", color: 0xa8946c }), coal: ink({ kind: "metal", matter: "glass", lit: true, color: 0xd8641c, emissive: 0x7a2404 }), flame: cloth({ color: 0xe8842a, emissive: 0xa84a0c }) };
     f.arm(branch(gear), { hand: "l", lean: 0.2 });
     f.fire = V(0, COAL.y, COAL.z);      // where it burns, along the branch
     f.reach = [[0, 0.3, 0], [0, 0.6, 0]];

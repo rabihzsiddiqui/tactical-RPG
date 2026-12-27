@@ -221,8 +221,8 @@ export const sniper = {
   dress(f, { ink, legs, parts, bones }) {
     for (const s of ["l", "r"]) bones[`upperarm_${s}`].position.multiplyScalar(0.95);
     f.rig.updateMatrixWorld(true);
-    const { at, wear, cord, hem } = tailor(f, bones), cloth = (color, o = {}) => ink({ kind: "cloth", color, ...o }), iron = (color, o = {}) => ink({ kind: "metal", lit: true, color, gloss: 1, ...o });
-    const m = { iron: iron(IRON, { sheen: 0.3 }), edge: iron(EDGE), cut: iron(IRON, { sheen: 0.3, gilt: CUT, gild: thorned() }), hood: cloth(HOOD), veil: cloth(VEIL), scarf: cloth(SCARF), leather: cloth(LEATHER), strap: cloth(STRAP), glove: cloth(GLOVE), boot: cloth(BOOT), sole: cloth(0x1a1415), seam: cloth(0x3f1017) };
+    const { at, wear, cord, hem } = tailor(f, bones), cloth = (color, o = {}) => ink({ kind: "cloth", color, ...o }), iron = (color, o = {}) => ink({ kind: "metal", matter: "iron", lit: true, color, gloss: 1, ...o });
+    const m = { iron: iron(IRON, { sheen: 0.3 }), edge: iron(EDGE), cut: iron(IRON, { sheen: 0.3, gilt: CUT, gild: thorned() }), hood: cloth(HOOD), veil: cloth(VEIL), scarf: cloth(SCARF), leather: cloth(LEATHER, { matter: "leather" }), strap: cloth(STRAP, { matter: "leather" }), glove: cloth(GLOVE, { matter: "leather" }), boot: cloth(BOOT, { matter: "leather" }), sole: cloth(0x1a1415, { matter: "leather" }), seam: cloth(0x3f1017) };
     for (const [n, o] of Object.entries(parts)) if (!/_Legs$|_Arms_[12]$/.test(n)) o.visible = false;
 
     // gloves, from the wrist down, and his trousers, drawn in under the coat
@@ -288,7 +288,7 @@ export const sniper = {
       const th = -u * 2 * PI, front = ease(0.45, 0.95, cos(th)), left = mix(ease(-0.75, 0.75, sin(th)), u > 0.5 ? 1 : 0, front);
       return [["pelvis", 1 - k], ["thigh_l", k * left], ["thigh_r", k * (1 - left)]];
     };
-    const hide = cloth(0xffffff, { map: creased((TOPS - 1.075) / (TOPS - FOOTS)), gilt: PRESSED, gild: pressed(), lining: 0x2a1116 });
+    const hide = cloth(0xffffff, { matter: "leather", map: creased((TOPS - 1.075) / (TOPS - FOOTS)), gilt: PRESSED, gild: pressed(), lining: 0x2a1116 });
     wear(coat(), goes, hide, { nu: 96, nv: 80, thick: 0 });
     const side = (u) => { const vs = Array.from({ length: 50 }, (_, i) => mix(0.14, 1, i / 49)); return [vs.map((v) => coat(0.001)(u, v)), vs.map((v) => goes(u, v))]; };
     for (const u of [0, 1]) cord(...side(u), 0.0046, m.strap, { n: 90 });
@@ -316,7 +316,7 @@ export const sniper = {
       const S = s > 0 ? "l" : "r", J = at(`upperarm_${S}`), W = at(`hand_${S}`), end = W.x - s * 0.012, x0 = J.x - s * 0.05, elbow = 0.251;
       const along = (from, to, r) => (u, v) => { const th = s * u * 2 * PI, x = mix(from, to, v), t = (x - J.x) * s, R = r(t, th, v); return V(x, J.y + cos(th) * R - 0.004 * bump(t - elbow - 0.12, 0.1), mix(J.z, W.z, ease(0, 0.49, t)) - 0.004 * bump(t - elbow, 0.1) + sin(th) * R); };
       const by = (from, to) => (u, v) => { const t = (mix(from, to, v) - J.x) * s, a = ease(0.215, 0.285, t), c = 1 - ease(-0.05, 0.045, t); return [[`clavicle_${S}`, c * 0.7], [`upperarm_${S}`, (1 - c * 0.7) * (1 - a)], [`lowerarm_${S}`, a]]; };
-      wear(along(x0, end, (t, th) => mix(mix(0.06, 0.0525, ease(0, 0.2, t)), 0.0385, ease(0.29, 0.46, t)) + 0.006 * bump(t - elbow - 0.025, 0.07) + 0.0042 * sin(t * 150 + 1.6 * cos(th)) * bump(t - elbow, 0.05) + 0.0024 * sin(t * 120 + 1.3 * sin(th + 1)) * ease(0.34, 0.4, t)), by(x0, end), cloth(0xffffff, { map: coarse({ field: LEATHER, foot: 0.9, w: 512, h: 512, seed: 3, folds: (x, w, h) => rucked(x, w, h, { at: 0.56, n: 11, seed: 8 + s }) }) }), { nu: 30, nv: 60, thick: 0, round: true });
+      wear(along(x0, end, (t, th) => mix(mix(0.06, 0.0525, ease(0, 0.2, t)), 0.0385, ease(0.29, 0.46, t)) + 0.006 * bump(t - elbow - 0.025, 0.07) + 0.0042 * sin(t * 150 + 1.6 * cos(th)) * bump(t - elbow, 0.05) + 0.0024 * sin(t * 120 + 1.3 * sin(th + 1)) * ease(0.34, 0.4, t)), by(x0, end), cloth(0xffffff, { matter: "leather", map: coarse({ field: LEATHER, foot: 0.9, w: 512, h: 512, seed: 3, folds: (x, w, h) => rucked(x, w, h, { at: 0.56, n: 11, seed: 8 + s }) }) }), { nu: 30, nv: 60, thick: 0, round: true });
       const lower = () => [[`lowerarm_${S}`, 1]];
       const cuff = along(W.x - s * 0.062, W.x + s * 0.008, (t, th, v) => mix(0.0465, 0.042, v) + 0.002 * bump(v - 0.05, 0.1));
       wear(cuff, lower, m.strap, { nu: 28, nv: 6, thick: 0.004, round: true });
@@ -356,9 +356,9 @@ export const sniper = {
       wear(slab, (u, v) => step(slab(u, v).z), m.sole, { nu: 60, nv: 2, thick: 0 });
     }
 
-    const gear = { iron: m.iron, edge: m.edge, gold: iron(0x55555c), wood: cloth(WOOD), cord: m.seam, grip: m.leather, hide: m.strap, dark: cloth(0x120e10), string: cloth(0xb9ae9c), shaft: cloth(0x4a382c), steel: iron(0x85868a), feather: cloth(0x1d1c24), feather2: cloth(0x2f2d3a),
-      tooled: cloth(LEATHER, { gilt: PRESSED, gild: gilding((x, w, h) => { for (const u of [0.5, 0, 1]) briar(x, w * u, h * 0.86, -PI / 2, h * 0.7, 120); }, 1024) }),
-      guard: cloth(LEATHER, { gilt: PRESSED, gild: gilding((x, w, h) => briar(x, w * 0.5, h * 0.92, -PI / 2, h * 0.82, 170), 1024) }) };
+    const gear = { iron: m.iron, edge: m.edge, gold: iron(0x55555c), wood: cloth(WOOD, { matter: "wood" }), cord: m.seam, grip: m.leather, hide: m.strap, dark: cloth(0x120e10, { matter: "leather" }), string: cloth(0xb9ae9c), shaft: cloth(0x4a382c, { matter: "wood" }), steel: iron(0x85868a, { matter: "blade" }), feather: cloth(0x1d1c24, { matter: "feather" }), feather2: cloth(0x2f2d3a, { matter: "feather" }),
+      tooled: cloth(LEATHER, { matter: "leather", gilt: PRESSED, gild: gilding((x, w, h) => { for (const u of [0.5, 0, 1]) briar(x, w * u, h * 0.86, -PI / 2, h * 0.7, 120); }, 1024) }),
+      guard: cloth(LEATHER, { matter: "leather", gilt: PRESSED, gild: gilding((x, w, h) => briar(x, w * 0.5, h * 0.92, -PI / 2, h * 0.82, 170), 1024) }) };
 
     /* the guard on his left forearm, its closed side to the inside of the arm, where the string goes by, and buckled behind */
     const guard = () => {
