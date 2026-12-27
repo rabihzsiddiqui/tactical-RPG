@@ -202,13 +202,14 @@ export const belt = ({ wear, hem }, trunk, y0, y1, mat, { off = 0.016, edge, tip
   if (edge) for (const v of [0, 1]) hem(on, by, v, 0.0034, edge, { n: 72, round: true });
   return on;
 };
-/* a square buckle on it, in front */
-export function buckle(f, on, mat, { u = 0.5, wide = 0.05, high = 0.05, r = 0.0055 } = {}) {
+/* a square buckle on it, in front. clasp() is one by itself */
+export function clasp(on, mat, { u = 0.5, wide = 0.05, high = 0.05, r = 0.0055 } = {}) {
   const p = on(u, 0.5), q = on(u + 0.01, 0.5), g = new THREE.Group(), pts = [[-1, -1], [0, -1.04], [1, -1], [1.03, 0], [1, 1], [0, 1.04], [-1, 1], [-1.03, 0]].map(([x, y]) => V(x * wide / 2, y * high / 2, 0));
   g.add(tube(pts, r, mat, { closed: true, n: 48, sides: 7 }), tube([V(-wide / 2, 0, 0.002), V(0, 0.001, 0.007), V(wide / 2 + 0.004, 0, 0.004)], r * 0.75, mat, { n: 8 }));
-  g.rotation.y = Math.atan2(q.x - p.x, q.z - p.z) - PI / 2;
-  f.bolt("pelvis", g, p.x, p.y, p.z + 0.006);
+  g.rotation.y = Math.atan2(q.x - p.x, q.z - p.z) - PI / 2; g.position.set(p.x, p.y, p.z + 0.006);
+  return g;
 }
+export const buckle = (f, on, mat, o) => { const g = clasp(on, mat, o); f.bolt("pelvis", g, ...g.position.toArray()); };
 
 /* his boots: a foot in one skin from heel to toe on a sole, and a shaft up to top. round(u, v) is
    anything that goes round the shaft, by how much it stands off it: strips of cloth, or laces */
@@ -246,11 +247,12 @@ export function laced({ cord, wear }, { leg, share }, from, to, top, mat, tongue
   }
 }
 
-/* something he wears, by itself for his sheet: on(u, v) as wear() has it, with a rolled edge above and below, the middle of it at the origin */
-export function loose(on, mat, edge, { nu = 48, nv = 16, thick = 0.005, r = 0.0045 } = {}) {
+/* something he wears, by itself for his sheet: on(u, v) as wear() has it, with a rolled edge above and below, the middle of it at the origin. more: what goes on it */
+export function loose(on, mat, edge, { nu = 48, nv = 16, thick = 0.005, r = 0.0045 } = {}, more = []) {
   const g = new THREE.Group(), mid = new THREE.Box3();
   g.add(new THREE.Mesh(sheet((u, v) => on(u, 1 - v), nu, nv, thick), mat));
   if (edge) for (const v of [0, 1]) g.add(tube(Array.from({ length: 40 }, (_, i) => on(i / 40, v)), r, edge, { closed: true, n: 80 }));
+  if (more.length) g.add(...more);
   mid.setFromObject(g).getCenter(g.position).negate();
   return new THREE.Group().add(g);
 }

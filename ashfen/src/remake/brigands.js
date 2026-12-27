@@ -11,7 +11,7 @@ import { MIDDLE, MOODS, carve, cast, neck, through } from "./face.js";
 import { crop } from "./hair.js";
 import { tailor } from "./nessa.js";
 import { briar, canvas, gilding, seeded, texture } from "./ornament.js";
-import { arms, axe, beard, belt, boots, buckle, chest, coarse, ease, flesh, hands, hairline, loose, mix, rooted, scalp, skirt, trousers, trunkOf, tunic, upright } from "./rough.js";
+import { arms, axe, beard, belt, boots, buckle, chest, clasp, coarse, ease, flesh, hands, hairline, loose, mix, rooted, scalp, skirt, trousers, trunkOf, tunic, upright } from "./rough.js";
 
 const { PI, abs, cos, hypot, max, min, sin } = Math;
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -50,10 +50,10 @@ const scrap = (color, thread = "#a08a6c") => texture(canvas(256, 256, (x, w, h) 
 const bound = (turns, thick) => (u, v) => { const t = v * turns + u + 0.12 * sin(v * 17), k = t - Math.floor(t); return 0.002 + thick * ease(0, 0.12, k) * (1 - 0.72 * k); };
 
 /* thorns scratched into leather with the point of a knife */
-const thorned = (n, tall) => gilding((x, w, h) => { for (let i = 0; i < n; i++) briar(x, w * (i + 0.05) / n, h * (0.5 + (i % 2 ? 0.05 : -0.05)), 0.12 * (i % 2 ? -1 : 1), w * 0.92 / n, h * tall, i % 2 ? -1 : 1); }, 1024);
+const thorned = (n, tall) => gilding((x, w, h) => { for (const [y, d] of [[0.3, 0], [0.68, 0.5]]) for (let i = 0; i < n; i++) briar(x, w * (i + d + 0.03) / n, h * y, 0.1 * (i % 2 ? -1 : 1), w * 0.9 / n, h * tall, i % 2 ? -1 : 1); }, 1024);
 
-/* round-headed iron nails over a belt, on(u, v) with each bone's share by(u, v) */
-function studs({ bind }, on, by, mat, { rows, n, r = 0.0062, clear = 0 }) {
+/* round-headed iron nails over a belt, on(u, v). roots: where on it each point of them is */
+function studs(on, { rows, n, r = 0.0062, clear = 0 }) {
   const pos = [], idx = [], uv = [], roots = [], e = 0.004, A = 9, B = 3;
   for (const v of rows) for (let i = 0; i < n; i++) {
     const u = (i + 0.5) / n; if (abs(u - 0.5) < clear) continue;
@@ -64,7 +64,7 @@ function studs({ bind }, on, by, mat, { rows, n, r = 0.0062, clear = 0 }) {
   }
   const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
   const P = g.attributes.normal, d = V(0, 0, 0); d.fromBufferAttribute(P, B * A); const o = V(pos[B * A * 3], 0, pos[B * A * 3 + 2]); if (d.dot(o) < 0) { for (let k = 0; k < idx.length; k += 3) [idx[k], idx[k + 1]] = [idx[k + 1], idx[k]]; g.setIndex(idx); g.computeVertexNormals(); }
-  return bind(g, (i) => by(...roots[i]), mat);
+  return { g, roots };
 }
 
 /* ------------------------------------------------------------- the heavy one */
@@ -101,7 +101,7 @@ const glower = {
 
 /* what is left of his hair after shaving: a shadow on the skin */
 function stubble(at, mood, mat) {
-  const on = (u, v) => { const s = u * 2 - 1, a = s * 1.36, b = mix(hairline(a, 0.02) + 0.02, 1.95 - 0.35 * abs(s), v), q = scalp(a, b), d = V(q.x * 1000, (q.y - 1.6) * 1000 - MIDDLE[1], (q.z + 0.017) * 1000 - MIDDLE[2]).normalize(), p = cast(d.x, d.y, d.z, mood); return V(at.x + (p[0] + d.x * 0.5) / 1000, at.y + (p[1] + d.y * 0.5) / 1000, at.z + (p[2] + d.z * 0.5) / 1000); };
+  const on = (u, v) => { const s = u * 2 - 1, a = s * 1.36, b = mix(hairline(a, 0.02) + 0.02 + 0.05 * sin(a * 9) * sin(a * 4), 2.35 - 0.5 * abs(s), v), q = scalp(a, b), d = V(q.x * 1000, (q.y - 1.6) * 1000 - MIDDLE[1], (q.z + 0.017) * 1000 - MIDDLE[2]).normalize(), p = cast(d.x, d.y, d.z, mood), off = mix(-0.6, 0.8, ease(0, 0.12, min(v, (1 - abs(s)) * 2))); return V(at.x + (p[0] + d.x * off) / 1000, at.y + (p[1] + d.y * off) / 1000, at.z + (p[2] + d.z * off) / 1000); };      // it comes up out of the skin at its edge
   const m = new THREE.Mesh(sheet((u, v) => on(u, 1 - v), 48, 40, 0.0002), mat);
   Object.assign(m.userData, { light: true, grown: true });
   return m;
@@ -135,10 +135,11 @@ export const brigand = {
 
     /* his belt, as wide as two hands and set with nails, under the belly */
     const share = (u, v) => upright(min(1.05, wide(u, v).y), STOUT), wide = belt(kit, TRUNK, 1.055, 0.93, m.leather, { off: 0.018, edge: m.strap, sag: 0.03, spine: STOUT });
-    studs(kit, wide, share, m.iron, { rows: [0.2, 0.8], n: 34, clear: 0.055 });
-    buckle(f, wide, m.iron, { wide: 0.085, high: 0.095, r: 0.008 });
+    const nails = studs(wide, { rows: [0.2, 0.8], n: 34, clear: 0.055 }), big = { wide: 0.085, high: 0.095, r: 0.008 };
+    kit.bind(nails.g.clone(), (i) => share(...nails.roots[i]), m.iron);
+    buckle(f, wide, m.iron, big);
 
-    const scored = cloth(LEATHER, { gild: thorned(3, 0.3), gilt: 0x6e563c }), cuffs = [1, -1].map((s) => arm.wrap(s, 0.33, 0.476, (u, v) => 0.006 + 0.003 * ease(0.15, 0, v), scored, { nu: 40, nv: 16, thick: 0.005 }));
+    const scored = cloth(LEATHER, { gild: thorned(2, 0.2), gilt: 0x6e563c }), cuffs = [1, -1].map((s) => arm.wrap(s, 0.33, 0.476, (u, v) => 0.006 + 0.003 * ease(0.15, 0, v), scored, { nu: 40, nv: 16, thick: 0.005 }));
     for (const [on, by] of cuffs) for (const v of [0, 1]) hem(on, by, v, 0.0045, m.strap, { n: 40, round: true });
 
     boots(kit, f, { mat: m.leather, sole: m.sole, shaft: m.rag, top: 0.43, wide: 1.1, calf: 1.08, round: bound(8, 0.0085) });
@@ -147,8 +148,9 @@ export const brigand = {
     /* his head */
     const spot = at("Head"), { head, face } = carve({ at: spot, skin: SKIN, ink: "#120d10", moods: glower, make: (map, crease) => pale({ map, crease }) });
     f.rig.add(rooted(neck({ bones: [bones.neck_01, bones.Head], foot: at("neck_01"), at: spot, make: (map) => pale({ map }), skin: "#a16c53" }), at("neck_01"), 0.7, spot));
+    head.add(stubble(spot, glower.calm, pale({ map: shaved("#7a5748") })));
+    for (const o of head.children) if (o.userData.mood || o.userData.grown) o.userData.as = face.id;      // no line between the two
     f.bolt("Head", head);
-    f.bolt("Head", stubble(spot, glower.calm, ink({ kind: "hair", loose: true, map: shaved("#5b423b"), color: 0xffffff, shade: 0x54404a })));
     const black = ink({ kind: "hair", loose: true, color: BLACK, shade: 0x3a3040 }), under = ink({ kind: "hair", loose: true, color: 0x0f0c12, shade: 0x2a2434 });
     const grown = beard({ at: spot, face, seed: 5, out: 0.42, up: 13, around: 120, reach: 1.62, wide: [0.0022, 0.0052], moustache: 1.5, strands: 34, wave: 0.0035, gather: 0.22,
       upper: [[0, 14], [0.16, 16], [0.3, 25], [0.44, 38], [0.62, 44], [0.9, 50], [1.15, 64], [1.35, 90], [1.5, 104], [1.75, 108]],
@@ -162,7 +164,7 @@ export const brigand = {
     const make = () => axe(gear, { haft: [-0.2, 0.55, 0.0175], head: 0.46, out: 0.15, top: [[0, 0.045], [0.4, 0.052], [1, 0.1]], foot: [[0, -0.045], [0.4, -0.055], [1, -0.115]], bow: 0.02, poll: 0.034, bend: 0.018, chips: [[0.2, 0.035, 0.013], [0.37, 0.022, 0.008], [0.66, 0.04, 0.016], [0.86, 0.02, 0.007]], turns: 7 });
     f.arm(make(), { edge: 1, turns: true });
     f.reach = [[0, 0.3, 0.03], [0, 0.52, 0.14]];
-    f.gear = () => { const b = loose(cuffs[0][0], scored, m.strap), band = loose(wide, m.leather, m.strap, { nu: 90 }); b.children[0].applyMatrix4(new THREE.Matrix4().makeRotationZ(-PI / 2)); return { axe: make(), bracer: b, belt: band }; };
+    f.gear = () => { const b = loose(cuffs[0][0], scored, m.strap), band = loose(wide, m.leather, m.strap, { nu: 90 }, [new THREE.Mesh(nails.g, m.iron), clasp(wide, m.iron, big)]); b.children[0].applyMatrix4(new THREE.Matrix4().makeRotationZ(-PI / 2)); return { axe: make(), bracer: b, belt: band }; };
     void max;
   },
 };

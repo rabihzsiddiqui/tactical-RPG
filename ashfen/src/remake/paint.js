@@ -212,7 +212,7 @@ export function pieces() {
         gl_FragColor = vec4(n.xy, vZ - uFocus, uId > 0. ? 1. + mod(uId*37. + vPart*11., 509.) + uHair : uId); }`,
     uniforms: { uCut: U(null), uHasCut: U(0), uCrease: U(null), uHasCrease: U(0), uFacing: U(new THREE.Vector3()), uId: U(0), uFocus: U(5), uHair: U(0), uGone: U(new THREE.Vector3(0, 0, 1)) }, side: THREE.DoubleSide,
   });
-  // torn cloth keeps its tears in this pass too, and every mesh its own number: above zero for a figure's, below for the rest
+  // torn cloth keeps its tears in this pass too, and every mesh its own number, or the one it shares with another it is not to be told apart from: above zero for a figure's, below for the rest
   const here = figMat.uniforms.uGone.value;
   figMat.onBeforeRender = (r, s, c, g, obj) => {
     const cut = obj.material.alphaTest > 0 ? obj.material.map : null;
@@ -221,7 +221,7 @@ export function pieces() {
     figMat.uniforms.uCrease.value = obj.material.userData.crease || null;
     figMat.uniforms.uHasCrease.value = obj.material.userData.crease ? 1 : 0;
     if (obj.material.userData.facing) figMat.uniforms.uFacing.value.copy(obj.material.userData.facing);
-    figMat.uniforms.uId.value = obj.userData.figure ? 1 + (obj.id % 500) : -1 - (obj.id % 1000);
+    figMat.uniforms.uId.value = obj.userData.figure ? 1 + ((obj.userData.as ?? obj.id) % 500) : -1 - (obj.id % 1000);
     figMat.uniforms.uHair.value = obj.material.defines?.INK_KIND !== 3 ? 0 : obj.material.userData.loose ? 0.75 : 0.5;   // and hair a part more, to be told apart
     figMat.uniforms.uGone.value = obj.material.userData.gone?.value ?? here;   // what has been lifted out of the picture has no lines either: see uGone in view/inked/gouache.js
     figMat.uniformsNeedUpdate = true;
