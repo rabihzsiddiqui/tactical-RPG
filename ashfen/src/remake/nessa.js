@@ -175,7 +175,7 @@ export function tailor(f, bones) {
   };
   /* the rolled edge of a garment, at v */
   const hem = (on, by, v, r, mat, { n = 48, round = false } = {}) => { const us = Array.from({ length: round ? n : n + 1 }, (_, i) => i / n); return cord(us.map((u) => on(u, v)), us.map((u) => by(u, v)), r, mat, { closed: round }); };
-  return { at, wear, cord, hem };
+  return { at, wear, cord, hem, bind };
 }
 
 /* A garment over the shoulders is drawn as it lies when the arms hang down,

@@ -40,6 +40,10 @@ if it cannot keep up.
 | `spells.js` | the light of magic: a flame, a burst of fire, sparks and motes, and the ring and shafts of a healing. `fx.js` has it as `fx.spells` |
 | `soldier.js` | The Soldier: his face, stubble and cropped hair, his kettle hat, mail and quilted tunic, chest plate, spear and round shield |
 | `sniper.js` | The Sniper: his hood and face veil, ragged mantle, the iron on his bow arm, buckled coat, bow and quiver. He shoots as Nessa does |
+| `mercenary.js` | the Mercenary: his face with the cut on it, close beard and combed back hair, his coat, shoulder plates and longsword. He fights in the test battle only |
+| `rough.js` | what the axe fighters share: bare arms muscle by muscle, sleeveless tunic, belts, boots, beards, long hair, pelts and an axe |
+| `doran.js` | Doran: his face and red beard, tied back hair, shoulder guards, bracers, the hide about his hips and his axe. He fights in the test battle only |
+| `brigands.js` | the two Brigands, `brigand` heavy and bald and `brigand2` thin and long haired, each with his own chipped and rusted axe. They fight in the test battle only |
 | `fullplate.js` | Kaelen's harness and circlet, after his character sheet |
 | `face.js` | his head, sculpted from solid forms after the sheet, once for each expression in `MOODS`. Only colour is painted on it; its lines come from `paint.js` |
 | `bearing.js` | which way a bone is turned in the world, without the figure's stretch getting into it |

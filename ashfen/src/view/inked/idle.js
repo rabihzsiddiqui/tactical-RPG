@@ -6,7 +6,11 @@
    with every breath, Bram square and steady, his lance stood beside him like a
    post, putting his weight on the one leg and then on the other, the Soldier
    propped on his spear and half asleep on his feet, the Sniper dead still but
-   for his head, which turns slowly as he looks for someone.
+   for his head, which turns slowly as he looks for someone, the Mercenary
+   lounging, one hand on his hip and the flat of his sword bouncing on his shoulder.
+   Doran weighs the head of his axe in his palm. The heavy Brigand rocks on wide
+   legs and laughs at something, the thin one stoops with his arms hanging, and
+   cannot keep still.
 
    There is still only one clip. It has two sets of values, the map's and the
    fight's, and to() mixes them, so a unit goes from the one way of standing
@@ -34,6 +38,15 @@ const nod = (s) => smoothstep(s, 0.02, 0.52) * (1 - smoothstep(s, 0.56, 0.64));
 const peer = (s) => smoothstep(s, 0.6, 0.68) * (1 - smoothstep(s, 0.72, 0.82) * 2) + smoothstep(s, 0.72, 0.82) * smoothstep(s, 0.88, 0.99);
 /* the Sniper keeps so still that only his head is seen to move, slowly round to the one side, where it stays, and round to the other */
 const watch = (s) => smoothstep(s, 0.14, 0.27) - 2 * smoothstep(s, 0.46, 0.66) + smoothstep(s, 0.86, 0.99);
+/* he lifts the blade off his shoulder and lets it drop back, twice, and then leaves it there for the rest of the round */
+const tap = (s) => { const t = s * 6; return t > 1 && t < 3 ? Math.sin((t % 1) * Math.PI) ** 2 : 0; };
+/* and Doran the head of his axe into his palm, three times a round */
+const pat = (s) => { const t = (s * 3) % 1; return t < 0.45 ? Math.sin((t / 0.45) * Math.PI) ** 1.5 : 0; };
+/* a laugh, that shakes him for a third of the round and dies away */
+const laugh = (s) => { const t = (s - 0.45) / 0.35; return t > 0 && t < 1 ? Math.sin(t * Math.PI) * Math.sin(t * Math.PI * 12) : 0; };
+/* there and back in quick jerks: at one side, at the other, and still in between */
+const jerk = (s, late = 0) => { const t = (((s - late) % 1) + 1) % 1; return ease(0.1, 0.16, t) - ease(0.3, 0.36, t) - ease(0.55, 0.6, t) + ease(0.84, 0.92, t); };
+const ease = (a, b, t) => { const k = Math.min(1, Math.max(0, (t - a) / (b - a))); return k * k * (3 - 2 * k); };
 const MAP = {
   kaelen: {
     from: "Idle_Loop", turn: -0.22, rounds: 1,
@@ -129,6 +142,61 @@ const MAP = {
     arm: {
       upperarm_l: [-0.326, 0.4678, -0.5382, 0.6206], lowerarm_l: [0.2641, -0.0834, -0.0229, 0.9606], hand_l: [0.3403, -0.1011, -0.0262, 0.9345],
       upperarm_r: [-0.1962, 0.7151, -0.6655, -0.0851], lowerarm_r: [0.1555, 0.0533, 0.0084, 0.9864], hand_r: [0, 0.054, 0, 0.9985],
+    },
+  },
+  mercenary: {
+    from: "Idle_Loop", turn: 0.2, rounds: 2,
+    hips: (s) => [-0.026 - 0.016 * wave(s), 0, -0.02 * dip(s, 1)],
+    add: (s) => ({
+      spine_01: [-0.05 + 0.02 * dip(s, 2), 0.05 * wave(s), 0.07 + 0.05 * wave(s)], spine_03: [-0.06 - 0.04 * wave(s, 2, 0.2), 0.05 * wave(s, 1, 0.1), -0.05 - 0.03 * wave(s)],
+      upperarm_l: [0.03 * wave(s, 2, 0.25), 0, 0], upperarm_r: [0.03 * wave(s, 2, 0.25), 0, 0], hand_r: [0.13 * tap(s), 0, 0],
+      neck_01: [0.03 * wave(s, 2, 0.3), 0.14 * wave(s, 1, 0.2), 0.05 + 0.04 * wave(s, 1, 0.15)],
+    }),
+    arm: {
+      upperarm_r: [-0.356, -0.3517, 0.5561, 0.6636], lowerarm_r: [0.8991, 0.0969, 0.2539, 0.3431], hand_r: [-0.121, 0.2686, 0.042, 0.9547],
+      upperarm_l: [-0.0139, 0.8447, -0.5134, 0.1504], lowerarm_l: [0.4684, 0.323, 0.1891, 0.8003], hand_l: [0, 0.3743, 0, 0.9273],
+    },
+  },
+  doran: {
+    from: "Idle_Loop", turn: -0.2, rounds: 2,
+    hips: (s) => [0.012 * wave(s), 0, -0.018 * dip(s, 2)],
+    add: (s) => ({
+      spine_01: [0.02 + 0.015 * dip(s, 2), 0, -0.03 * wave(s)], spine_03: [-0.03 - 0.045 * wave(s, 2, 0.2), 0.04 * wave(s, 1, 0.1), 0.02 * wave(s)],
+      hand_r: [0, 0, 0.42 * pat(s)], lowerarm_r: [0.08 * pat(s), 0, 0], lowerarm_l: [-0.1 * pat(s + 0.2), 0, 0],
+      neck_01: [0.06 + 0.03 * wave(s, 2, 0.3), 0, 0.02 * wave(s)],
+      thigh_l: [0, 0, -0.07], foot_l: [0, 0, 0.07], thigh_r: [0, 0, 0.07], foot_r: [0, 0, -0.07],
+    }),
+    arm: {
+      upperarm_r: [-0.1646, 0.6771, -0.7011, -0.151], lowerarm_r: [0.3537, -0.3093, -0.1252, 0.8738], hand_r: [0.0989, -0.15, -0.6476, 0.7405],
+      upperarm_l: [0.2306, -0.5605, 0.6273, -0.489], lowerarm_l: [0.4182, -0.1041, -0.0483, 0.9011], hand_l: [0, -0.1147, 0, 0.9934],
+    },
+  },
+  brigand: {
+    from: "Idle_Loop", turn: 0.15, rounds: 2,
+    hips: (s) => [0.03 * wave(s), 0, -0.03 - 0.012 * dip(s, 2) + 0.006 * laugh(s)],
+    add: (s) => ({
+      spine_01: [-0.08 + 0.015 * dip(s, 2), 0.03 * wave(s), -0.08 * wave(s)], spine_02: [-0.02 - 0.02 * laugh(s), 0, 0.02 * wave(s)], spine_03: [0.02 - 0.05 * wave(s, 2, 0.2) - 0.035 * laugh(s), 0.04 * wave(s, 1, 0.1), 0.05 * wave(s, 1, 0.04)],
+      upperarm_l: [0.03 * wave(s, 2, 0.25), 0, 0], upperarm_r: [0.03 * laugh(s), 0, 0], hand_r: [0.05 * laugh(s - 0.02), 0, 0],
+      neck_01: [-0.05 * dip(s, 1) + 0.05 * laugh(s), 0, 0.05 * wave(s, 1, 0.1)],
+      thigh_l: [0, 0, -0.17], foot_l: [0, 0, 0.17], thigh_r: [0, 0, 0.17], foot_r: [0, 0, -0.17],
+    }),
+    arm: {
+      upperarm_r: [0.353, 0.3398, -0.585, -0.6463], lowerarm_r: [0.8898, 0.1079, 0.2777, 0.3457], hand_r: [-0.1497, 0.2883, 0.0808, 0.9423],
+      upperarm_l: [-0.0483, 0.7985, -0.5485, 0.2433], lowerarm_l: [0.4597, 0.3117, 0.1763, 0.8127], hand_l: [0, 0.3581, 0, 0.9337],
+    },
+  },
+  brigand2: {
+    from: "Idle_Loop", turn: 0.12, rounds: 1,
+    hips: (s) => [0.014 * jerk(s), 0.01, -0.05 - 0.016 * dip(s, 3)],
+    add: (s) => ({
+      spine_01: [0.13 + 0.02 * dip(s, 3), 0.07 * jerk(s, 0.02), -0.04 * jerk(s)], spine_02: [0.08, 0, 0], spine_03: [0.1 - 0.04 * wave(s, 3, 0.2), 0.08 * jerk(s, 0.03), 0.03 * jerk(s, 0.02)],
+      upperarm_l: [0.05 * wave(s, 1, 0.1), 0, 0.03 * jerk(s, 0.06)], upperarm_r: [0.04 * wave(s, 1, 0.35), 0, 0.03 * jerk(s, 0.06)], hand_r: [0.05 * wave(s, 1, 0.5), 0.08 * jerk(s, 0.08), 0],
+      neck_01: [-0.08, 0.2 * jerk(s), 0.1 * jerk(s, 0.02)],
+      thigh_l: [0, 0, -0.08], foot_l: [0, 0, 0.08], thigh_r: [0, 0, 0.08], foot_r: [0, 0, -0.08],
+    }),
+    arm: {
+      upperarm_r: [-0.155, 0.6044, -0.7326, -0.2719], lowerarm_r: [0.1125, 0.1735, 0.02, 0.9782], hand_r: [-0.1909, 0.1631, 0.0733, 0.9652],
+      upperarm_l: [0.0284, 0.5909, -0.7003, 0.3995], lowerarm_l: [0.1014, -0.1115, -0.0114, 0.9885], hand_l: [0, -0.1121, 0, 0.9937],
     },
   },
 };

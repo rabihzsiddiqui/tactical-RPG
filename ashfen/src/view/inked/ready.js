@@ -52,7 +52,7 @@ export const READY = {
     ring: 0.24, round: 2.4,
   },
 };
-READY.garrick = READY.kaelen;
+READY.garrick = READY.mercenary = READY.kaelen;
 
 /* his lance goes up off the ground and level over his head, and comes down
    under his arm with the shield before him */
@@ -148,6 +148,35 @@ READY.mira = {
   ],
   ring: 0.09, round: 3.4,
 };
+/* the head of his axe comes up out of his palm, out and round behind his shoulder, and down into both fists' guard:
+   the edge toward the enemy, his empty hand open beside the haft */
+const GUARD = { low: { upper: [0.35, -1, 0.2], fore: [-0.35, -0.42, 0.9], thumb: [-0.2, 0.2, 1] }, up: { upper: [0.55, -0.9, 0.35], fore: [-0.25, 0.4, 1], thumb: [-0.5, 0.9, 0] } };
+const weigh = { twist: 0, l: GUARD.low, r: { upper: [0.45, -1, 0.02], fore: [-0.25, -0.6, 0.9], blade: [-1, 0.16, 0.28], edge: [0.1, 0.3, 1] } };
+READY.doran = {
+  body: {
+    from: "Idle_Loop", turn: -0.3, rounds: 1,
+    hips: (s) => [0.012 * wave(s), 0, -0.085 - 0.012 * wave(s, 0.1)],
+    add: (s) => ({
+      spine_01: [0.12 + 0.02 * wave(s), 0, 0], spine_03: [-0.02 - 0.03 * wave(s, 0.15), 0, 0], neck_01: [-0.05, 0, 0],
+      thigh_l: [0, 0, -0.2], foot_l: [0, 0, 0.2], thigh_r: [0, 0, 0.2], foot_r: [0, 0, -0.2],
+    }),
+  },
+  toward: [
+    [0, weigh],
+    [0.4, { twist: -0.15, l: GUARD.up, r: { upper: [1, 0.2, 0.2], fore: [0.6, 0.8, 0.5], blade: [0.7, 1, 0.1], edge: [0.6, -0.1, 1] } }],
+    [0.8, { twist: -0.25, l: GUARD.up, r: { upper: [1, 0.35, -0.1], fore: [0.5, 1, 0.1], blade: [0.8, 0.8, -0.7], edge: [0.4, 0.5, 1] } }],
+    [1.4, { twist: -0.1, l: GUARD.up, r: { upper: [1, -0.6, 0], fore: [0.55, 0.45, 0.85], blade: [0.5, 1, 0.05], edge: [0.35, -0.1, 1] } }],
+  ],
+  across: [
+    [0, weigh],
+    [0.4, { twist: -0.1, l: GUARD.up, r: { upper: [1, 0.3, 0.6], fore: [0.5, 0.8, 0.7], blade: [0.35, 1, 0.6], edge: [0.2, -0.5, 1] } }],
+    [0.8, { twist: -0.2, l: GUARD.up, r: { upper: [1, 0.3, 0.3], fore: [0.45, 1, 0.3], blade: [0.35, 1, -0.4], edge: [0.2, 0.4, 1] } }],
+    [1.4, { twist: 0, l: GUARD.up, r: { upper: [1, -0.6, 0.45], fore: [0.4, 0.1, 1], blade: [0.15, 0.9, 0.75], edge: [0.1, -0.75, 0.9] } }],
+  ],
+  ring: 0.2, round: 2.6,
+};
+
+READY.brigand = READY.brigand2 = READY.kaelen;
 
 const mix = (a, b, k) => (typeof a === "number" ? THREE.MathUtils.lerp(a, b, k) : Array.isArray(a) ? a.map((x, i) => mix(x, b[i], k)) : Object.fromEntries(Object.keys(a).map((n) => [n, mix(a[n], b[n], k)])));
 /* his arms with the ring laid over them, s of the way round it and so wide. The wrist of the arm with the weapon leads, its

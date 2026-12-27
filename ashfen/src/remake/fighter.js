@@ -1,8 +1,8 @@
 /* a figure: a body and a head from the free packs, joined onto one
    skeleton, dressed, armed, and given cloth to wear. The WARDROBE table at
    the bottom is what makes one Kaelen and another Garrick, so another
-   unit is another entry there. Bram's and Nessa's are long enough for files
-   of their own. */
+   unit is another entry there. Those of the units that came after them are
+   long enough for files of their own. */
 
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
@@ -24,6 +24,9 @@ import { ilya } from "./ilya.js";
 import { mira } from "./mira.js";
 import { sniper } from "./sniper.js";
 import { soldier } from "./soldier.js";
+import { mercenary } from "./mercenary.js";
+import { doran } from "./doran.js";
+import { brigand, brigand2 } from "./brigands.js";
 
 /* figures draw on this layer as well as the usual one. paint.js renders
    the layer alone to find their outlines. */
@@ -68,12 +71,15 @@ const near = (a, b) => a - Math.round((a - b) / (Math.PI * 2)) * Math.PI * 2;
    turned a little from the enemy if need be so that the chest shows, with
    the sword arm set by hand. The arm is held at one angle to the chest, so
    it still rises and falls with the breath. Any other clip can be had with
-   his arms set the same way */
-export function posed(clips, { from, turn = 0, arm }, name = "Stance") {
+   his arms set the same way. bow is for someone who stoops: how far each of
+   these bones is bent forward out of the clip, radians. grip is for a clip
+   with an open right hand: another one, to take his fingers from */
+export function posed(clips, { from, turn = 0, arm, bow = {}, grip }, name = "Stance") {
   const c = clips[from].clone(), q = new THREE.Quaternion(), by = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), turn);
   c.name = name;
   for (const t of c.tracks) {
-    const set = arm[t.name.replace(".quaternion", "")];
+    const bone = t.name.replace(".quaternion", ""), shut = grip && /^(thumb|index|middle|ring|pinky)_.*_r$/.test(bone) && clips[grip].tracks.find((o) => o.name === t.name), set = shut ? shut.values.slice(0, 4) : arm[bone], bent = bow[bone] && t.name !== bone && new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), bow[bone]);
+    if (bent) { t.values = t.values.slice(); for (let i = 0; i < t.values.length; i += 4) q.fromArray(t.values, i).multiply(bent).toArray(t.values, i); }
     if (set) t.values = t.values.map((_, i) => set[i % 4]);
     else if (t.name === "pelvis.quaternion") for (let i = 0; i < t.values.length; i += 4) q.fromArray(t.values, i).premultiply(by).toArray(t.values, i);
   }
@@ -155,8 +161,8 @@ export class Fighter {
     /* the stock dash carries the body off by itself. Here it stays put, and duel.js does the carrying */
     const dash = kit.clips.Sword_Dash_RM.clone();
     dash.tracks = dash.tracks.filter((t) => t.name !== "root.position");
-    this.clips = { ...kit.clips, Dash_Cut: dash, Stance: posed(kit.clips, W.stance) };
-    for (const [n, arm] of Object.entries(W.carry ?? {})) this.clips[n] = posed(kit.clips, { from: n, arm }, n);
+    this.clips = { ...kit.clips, Dash_Cut: dash, Stance: posed(kit.clips, { ...W.stance, bow: W.bow }) };
+    for (const [n, arm] of Object.entries(W.carry ?? {})) this.clips[n] = posed(kit.clips, { from: n, arm, bow: W.bow }, n);
     this.clips.Brace = brace(this.clips.Stance, W.brace);
     if (this.grip) for (const t of this.clips.Stance.tracks) {      // and the hand with the staff stays closed on it, as it is while they stand, in clips made for empty hands
       const bone = t.name.replace(".quaternion", "");
@@ -667,6 +673,6 @@ export const WARDROBE = {
       f.reach = [[0, 0.45, 0], [0, 0.95, 0]];
     },
   },
-  bram, nessa, ilya, mira,
-  soldier, sniper,
+  bram, nessa, ilya, mira, doran,
+  mercenary, brigand, brigand2, soldier, sniper,
 };

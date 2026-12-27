@@ -47,7 +47,9 @@ import { DRAPE, aside, climb, drape, flat, rise } from "./relief.js";
 let kit = null, board = null, hall = null;
 const figures = {};
 const { lerp, smoothstep } = THREE.MathUtils;
-const keyOf = (u) => u.name.toLowerCase();
+/* whose body a unit has: the one made for his name. There are two Brigands, and the second has a body of his own */
+const BODY = { u10: "brigand2" };
+const keyOf = (u) => BODY[u.id] ?? u.name.toLowerCase();
 
 /* One at a time. React mounts everything twice while it is being worked on, and
    two of these side by side would each build a keep, one for the board and the
@@ -85,6 +87,10 @@ const PORTRAIT = {
   mira: { turn: 1.35, look: 0.95, chin: -0.06, from: [0, 0.03, 1.4], at: [0, 0.03], bare: true },
   soldier: { turn: 1.35, look: 0.95, chin: -0.1, from: [0, 0.08, 1.3], at: [0, 0.075] },
   sniper: { turn: 1.35, look: 0.95, chin: -0.1, from: [0, 0.08, 1.3], at: [0, 0.075] },
+  mercenary: { turn: 1.05, look: 0.8, chin: 0.02, from: [0, 0.03, 1.4], at: [0, 0.03] },
+  doran: { turn: 1.2, look: 0.85, chin: -0.05, from: [0, 0.03, 1.4], at: [0, 0.03] },
+  brigand: { turn: 0.9, look: 0.7, chin: -0.05, from: [0, 0.03, 1.45], at: [0, 0.02] },
+  brigand2: { turn: 1.1, look: 0.8, chin: -0.05, from: [0, 0.03, 1.4], at: [0, 0.03] },
 };
 const PACE = 2.9;             // tiles a second over the map. His steps do not keep up with that, see walk() in figure.js
 const SHUTTER_MS = 80;        // how long the shutter is open while the camera falls

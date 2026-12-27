@@ -113,7 +113,8 @@ export function createFx(depth, flames, { weather = true, gone = { value: new TH
       // a crescent: full at the blade, thinning to the line of the tip, and breaking up into dry bristle marks as it goes
       void main(){ float age = vUv.x, body = smoothstep(mix(.25,1.,sqrt(age)), 1.02, vUv.y);
         float bristle = smoothstep(age*.75, age*.75+.3, .5*noise(vec2(age*5., vUv.y*34.))+.5*noise(vec2(age*9.+7., vUv.y*90.)));
-        float a = (1.-age)*(body*bristle*.9 + smoothstep(.93,1.,vUv.y)*(1.-age)*1.6)*smoothstep(0.,.07,age);      // soft where the blade was last, too
+        float a = (1.-age)*(body*bristle*.9 + smoothstep(.93,1.,vUv.y)*(1.-age)*1.6)*smoothstep(0.,.07,age)      // soft where the blade was last, too
+          *(1.-smoothstep(.5,1.4,fwidth(vUv.y)));      // and gone where it is seen so nearly edge on that only dots of it would be left
         gl_FragColor = vec4(uCol*a*uGain*clear(.1),1.); }`,
   }));
   trail.visible = false;
