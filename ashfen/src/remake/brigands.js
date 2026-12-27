@@ -86,12 +86,12 @@ const STOUT = [["pelvis", 0.96, 1.16], ["spine_01", 1.04, 1.3], ["spine_02", 1.1
 /* a head like a boulder: small above the eyes and huge below them, no forehead to speak of, jowls, a nose that
    has been broken flat, and two small eyes close together under one shelf of a brow */
 const { calm: dull, lowered: closed, fierce: raging } = eyes({
-  inner: [24.5, 94.4], outer: [52.5, 94.8], top: 3.9, low: 2.6, peak: 0.5, sag: 0.5, square: 0.7, ink: [0.6, 1.8, 1.9], wing: [4, -0.6], fold: 0, iris: 6.8, inward: 0, under: 1,
+  inner: [24.5, 94.4], outer: [52.5, 94.8], top: 3.9, low: 2.6, peak: 0.5, sag: 0.5, square: 0.7, ink: [0.7, 2.2, 2.4], wing: [4, -0.6], fold: 0, iris: 6.8, inward: 0, under: 1,
   brow: [[5.5, 98.8, 0.5], [9, 99.8, 3.6], [17, 102, 5.4], [29, 104.6, 5.8], [42, 105.8, 5], [55, 104.6, 3.4], [65, 101.6, 0.5]],
   fierce: { top: 5, low: 3, iris: 6.4, ink: [0.6, 1.6, 1.7] },
 });
 const broad = {
-  size: [1.12, 0.99, 0.86, 1.06], skull: [122, -1, 74, 72, 90], back: [92, -38, 65, 60, 54],
+  size: [1.12, 0.98, 0.92, 1.06], skull: [122, -1, 74, 72, 90], back: [92, -38, 65, 60, 54],
   wide: breadth({ chin: 1.72, jaw: 1.22, cheek: 1.06, temple: 0.96 }), fore: profile({ chin: 4, mouth: 2, brow: 5, top: -9 }), jawline: jawline({ ear: 6, chin: 4 }), cheek: [38, 72, 50, 26, 28, 32],
   nose: through([[40, 123], [50, 122.6], [53.5, 121.4], [58, 118.8], [64, 114.8], [70, 110], [77, 107], [84, 106.4], [92, 104], [111, 96.4], [118, 92]]), bulb: 10,
   wall: through([[42, 0.8], [56, 0.95], [80, 1.4], [100, 1.3]]), wings: 20, flank: 1.5, bridge: 0.9, socket: [34, 97.5, 103, 22, 10, 17], deepset: -1.5,
@@ -202,12 +202,12 @@ const LEAN = trunkOf({
 /* long and starved: a high narrow skull, a lantern jaw, a hook of a nose, one brow up, and pale
    eyes that stand too wide open, with white all the way round the iris */
 const { calm: staring, lowered: closing, fierce: wild } = eyes({
-  inner: [20, 97.6], outer: [59.5, 93.8], top: 5.2, low: 4.4, peak: 0.44, sag: 0.54, square: 0.7, ink: [0.5, 1.6, 1.7], wing: [4, -1.4], fold: 3.4, iris: 6.4, under: 1,
+  inner: [20, 97.6], outer: [59.5, 93.8], top: 5.2, low: 4.4, peak: 0.44, sag: 0.54, square: 0.7, ink: [0.7, 2.1, 2.3], wing: [4, -1.4], fold: 3.4, iris: 6.4, under: 1,
   brow: [[11, 103.6, 0.2], [14, 105.6, 1.8], [22, 110.4, 2.7], [34, 114.4, 2.6], [47, 114.4, 2], [58, 111.4, 1.3], [68, 106.6, 0.2]],
   fierce: { inner: [19, 96], outer: [61, 95], top: 5.6, low: 4, iris: 5.6 },
 });
 const gaunt = {
-  size: [0.94, 1.13, 1.04, 0.99], skull: [132, -3, 74, 70, 91], back: NAPE,
+  size: [0.94, 1.09, 1.11, 1], skull: [132, -3, 74, 70, 91], back: NAPE,
   wide: breadth({ chin: 0.86, jaw: 0.86, cheek: 0.99, temple: 0.97 }), fore: profile({ chin: 4, mouth: -1, brow: 2 }), jawline: jawline({ ear: -2, chin: 2 }), cheek: [38, 86, 50, 20, 20, 29],
   nose: through([[40, 125], [46, 128.4], [50, 129.4], [54, 129.2], [59, 127], [65, 123.6], [73, 119.8], [81, 114.6], [92, 105], [111, 93.4], [118, 89]]), drop: 3,
   wings: 13, flank: 0.92, socket: [36, 98, 101, 21, 12, 14],
@@ -267,7 +267,7 @@ function tangled() {
 export const brigand2 = {
   skin: THIN, skinShade: 0x5c3a3c,
   dye: { cloth: CRIMSON, leather: LEATHER, metal: IRON },
-  build: [0.94, 1.18, 0.94], head: 0.85,
+  build: [0.94, 1.18, 0.94], head: 0.93,
   thick: { thigh: 0.9, calf: 0.94, hand: 1, foot: 0.96, neck: 0.92 },
   // crouched and stooping, one long arm out before him and the hatchet cocked behind it
   stance: { from: "Sword_Idle", turn: 0.4, arm: {

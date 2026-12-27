@@ -33,24 +33,24 @@ export const COLLARED = [GOLD, 0xffffff].map((c) => new THREE.Color(c).getHexStr
 /* a keen face, like a fox's: high cheekbones, a narrow jaw, a straight fine nose, and long green eyes
    that run up to their outer corners under brows with an angle in them */
 const { calm: keen, lowered: closed, fierce: aiming } = eyes({
-  inner: [16.5, 92.6], outer: [68, 101.4], top: 8.8, low: 4, peak: 0.6, sag: 0.4, square: 0.62, ink: [0.8, 2.7, 3.5], wing: [10, 4], fold: 4, iris: 11.4, tall: 1.2, veil: 2.4,
+  inner: [16.5, 92.6], outer: [68, 101.4], top: 8.8, low: 4, peak: 0.6, sag: 0.4, square: 0.62, ink: [0.9, 3.3, 4.2], wing: [10, 4], fold: 3.8, iris: 12, tall: 1.2, veil: 2.4,
   brow: [[12, 106.4, 0.2], [15, 107.6, 1.7], [30, 114, 2.4], [47, 120, 2.1], [59, 120.6, 1.3], [74, 116, 0.2]],
   /* taking aim: brows down, eyes narrowed on the mark, lips parted on a held breath */
-  fierce: { top: 7.4, low: 3.6, iris: 10.4, veil: 1, ink: [0.7, 2.3, 3.1] },
+  fierce: { top: 7.4, low: 3.6, iris: 11, veil: 1, ink: [0.8, 2.8, 3.8] },
 });
 const shape = {
-  ...WOMAN, blush: 0.1, hues: ["#0f1c14", "#28523c", "#82b47c"], white: "#d2bea4", size: [0.96, 1.04, 1.01, 0.99], back: NAPE,
-  wide: breadth({ chin: 0.84, jaw: 0.89, cheek: 1.02, temple: 0.98 }, WOMAN.wide), fore: profile({ chin: 2.4 }, WOMAN.fore), jawline: jawline({ ear: 1 }, WOMAN.jawline), cheek: [37, 86, 50, 19, 21, 27],
-  nose: ridge({ tip: 1.6, hump: 3, root: 1.4 }, WOMAN.nose), drop: 1.4, wall: through([[42, 1.6], [56, 2], [80, 2.05], [100, 1.35]]),
-  lips: [[[0, 31.6, 97.4], [14.5, 28.8, 84.6], 2.9, 0.6], [[0, 25, 96.8], [12.5, 26.4, 85], 3.6, 0.6]],
+  ...WOMAN, blush: 0.1, hues: ["#0f1c14", "#28523c", "#82b47c"], white: "#d2bea4", size: [0.96, 0.95, 1.12, 1], back: NAPE,
+  wide: breadth({ chin: 0.78, jaw: 0.83, cheek: 1.01, temple: 0.99 }, WOMAN.wide), fore: profile({ chin: 2.4 }, WOMAN.fore), jawline: jawline({ ear: 1 }, WOMAN.jawline), cheek: [37, 86, 50, 19, 21, 27],
+  nose: ridge({ tip: -0.6, hump: 2.2, root: 1.2 }, WOMAN.nose), drop: 0.4, wall: through([[42, 1.6], [56, 2], [80, 2.05], [100, 1.35]]),
+  mouth: 15.5, raise: 3, rouge: 0.24, parting: through([[0, 31.6], [4, 31.9], [10, 31.4], [18, 31.8]]), lips: [[[0, 34.6, 97.4], [12, 32, 85.8], 2.8, 0.6], [[0, 28.2, 96.8], [10.5, 29.6, 86], 3.4, 0.6]],
 };
 const moods = {
   calm: { ...MOODS.calm, ...shape, ...keen },
   lowered: { ...MOODS.lowered, ...shape, ...closed },
   fierce: {
     ...MOODS.fierce, ...shape, ...aiming, ridge: [13, 106, 85], jaw: 2,
-    lips: [[[0, 32.8, 97.4], [14.5, 28.2, 84], 3, 0.6], [[0, 22.6, 95.8], [13, 25.6, 84], 3.6, 0.6]],
-    gape: [through([[0, 30.6], [5, 31.2], [10, 30], [15, 27.6], [25, 26.6]]), through([[0, 25.4], [6, 25], [11, 25.6], [15, 26.8], [25, 26.5]])],
+    lips: [[[0, 35.8, 97.4], [13, 31.4, 85], 3, 0.6], [[0, 25.6, 95.8], [12, 28.6, 85], 3.5, 0.6]], corner: 15,
+    gape: [through([[0, 33.6], [5, 34.2], [10, 33], [15, 30.2]]), through([[0, 28.4], [6, 28], [11, 28.6], [15, 29.8]])],
   },
 };
 
@@ -75,7 +75,7 @@ function swept() {
   for (const s of [1, -1]) {
     for (const [row, n, lift, wide] of [[0, 62, 0.008, 0.0085], [0.16, 48, 0.0125, 0.01], [0.36, 36, 0.0155, 0.0115], [0.58, 22, 0.0165, 0.012]]) for (let i = 0; i < n; i++) {
       const a = PI * (i + any(0, 0.8)) / n, high = 1 + 0.55 * ease(1.1, 0.2, a);      // fuller over the brow
-      back(slerp(hairline(a, s), TIE, row + any(0, 0.08)), { lift: lift * high * any(0.8, 1.15), wide: wide * any(0.75, 1.2), start: row ? 0.009 : 0.003, veer: any(-0.05, 0.05) });
+      back(slerp(hairline(a, s), TIE, row + any(0, 0.08)), { lift: 1.3 * lift * high * any(0.8, 1.15), wide: wide * any(0.75, 1.2), start: row ? 0.009 : 0.003, veer: any(-0.05, 0.05) });
     }
     for (let i = 0; i < 16; i++) back(slerp(hairline(any(0.1, 3), s), TIE, any(0, 0.5)), { lift: any(0.016, 0.022), wide: any(0.0016, 0.0035), start: 0.01, veer: any(-0.12, 0.12) });      // fine ones that lie over the rest
   }
@@ -319,7 +319,7 @@ export const guardOf = (off = 0) => (u, v) => {
 export const nessa = {
   skin: 0xd8ab8c, skinShade: 0x6b3f48,
   dye: { cloth: COAT, leather: LEATHER, metal: 0x8a8a80 },
-  build: [0.86, 1.03, 0.88], head: 0.79,
+  build: [0.86, 1.03, 0.88], head: 0.9,
   thick: { hand: 0.82, neck: 0.8 },
   // at her ease, the bow before her and low: ARCHER.rest in archery.js, as it is on her
   stance: { from: "Idle_Loop", turn: -0.5, arm: {
@@ -345,7 +345,7 @@ export const nessa = {
     const head = at("Head"), pale = (o) => ink({ kind: "skin", drawn: true, facing: f.facing, ...o });
     const fit = fitted(moods.calm, head, SKULL), { head: skull, face } = carve({ at: head, skin: SKIN, ink: "#1d1210", moods, make: (map, crease) => pale({ map, crease }) });
     f.bolt("Head", skull);
-    f.rig.add(neck({ bones: [bones.neck_01, bones.Head], foot: at("neck_01"), at: head, make: (map) => pale({ map }), skin: SKIN, nape: 0.016 }));
+    f.rig.add(neck({ bones: [bones.neck_01, bones.Head], foot: at("neck_01"), at: head, make: (map) => pale({ map }), skin: SKIN, nape: 0.016, girth: 0.95 }));
     const hair = ink({ kind: "hair", loose: true, color: HAIR, shade: 0x3a2440 });
     f.bolt("Head", cap(hair, fit));
     f.cloths.push(f.hair = new Hair({ bone: bones.Head, neck: bones.neck_01, collar: { y: 1.48, z: -0.02, h: 0.1 }, face, material: hair, locks: swept().map((l) => ({ ...l, path: l.path.map(fit) })), skull: fit.skull }));

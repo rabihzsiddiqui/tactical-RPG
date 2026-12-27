@@ -81,16 +81,16 @@ const TINT = { move: [0x2f5cae, 0.5], attack: [0xa02430, 0.5], heal: [0x3f8456, 
 const PORTRAIT = {
   kaelen: { turn: 2.38, look: 0.99, chin: -0.15, from: [0, 0.02, 1.25], at: [0, 0.035] },
   garrick: { turn: 0.62, from: [0.1, 0.09, 1.6], at: [0.02, 0.1] },
-  bram: { turn: 1.35, look: 0.95, chin: -0.1, from: [0, 0.03, 1.4], at: [0, 0.02] },
-  nessa: { turn: 1.35, look: 0.95, chin: -0.1, from: [0, 0.03, 1.38], at: [0, 0.045] },
-  ilya: { turn: 1.35, look: 0.95, chin: -0.06, from: [0, 0.03, 1.4], at: [0, 0.02], bare: true },
+  bram: { turn: 1.35, look: 0.95, chin: -0.1, from: [0, 0.04, 1.52], at: [0, 0.04] },
+  nessa: { turn: 1.35, look: 0.95, chin: -0.1, from: [0, 0.04, 1.55], at: [0, 0.06] },
+  ilya: { turn: 1.35, look: 0.95, chin: 0, from: [0, 0.04, 1.62], at: [0, 0.045], bare: true },
   mira: { turn: 1.35, look: 0.95, chin: -0.06, from: [0, 0.03, 1.4], at: [0, 0.03], bare: true },
   soldier: { turn: 1.35, look: 0.95, chin: -0.1, from: [0, 0.08, 1.3], at: [0, 0.075] },
   sniper: { turn: 1.35, look: 0.95, chin: -0.1, from: [0, 0.08, 1.3], at: [0, 0.075] },
-  mercenary: { turn: 1.05, look: 0.8, chin: 0.02, from: [0, 0.03, 1.4], at: [0, 0.03] },
-  doran: { turn: 1.2, look: 0.85, chin: -0.05, from: [0, 0.03, 1.4], at: [0, 0.03] },
+  mercenary: { turn: 1.05, look: 0.8, chin: 0.02, from: [0, 0.04, 1.55], at: [0, 0.05] },
+  doran: { turn: 1.2, look: 0.85, chin: -0.05, from: [0, 0.04, 1.5], at: [0, 0.045] },
   brigand: { turn: 0.9, look: 0.7, chin: -0.05, from: [0, 0.03, 1.45], at: [0, 0.02] },
-  brigand2: { turn: 1.1, look: 0.8, chin: -0.05, from: [0, 0.03, 1.4], at: [0, 0.03] },
+  brigand2: { turn: 1.1, look: 0.8, chin: -0.05, from: [0, 0.03, 1.48], at: [0, 0.035] },
 };
 const PACE = 2.9;             // tiles a second over the map. His steps do not keep up with that, see walk() in figure.js
 const SHUTTER_MS = 80;        // how long the shutter is open while the camera falls

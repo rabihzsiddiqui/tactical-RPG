@@ -26,12 +26,12 @@ const RUSSET = 0x55301d, LEATHER = 0x3b2519, STRAP = 0x2a1a13, BRONZE = 0x9a6f3c
 /* a round broad head, no longer than it has to be, full in the cheek, with a blunt fat nose
    and round eyes that are easily amused */
 const { calm: merry, lowered: closed, fierce: roused } = eyes({
-  inner: [23.5, 95.6], outer: [58, 96.8], top: 6.4, low: 2.9, peak: 0.52, sag: 0.5, square: 0.72, ink: [0.5, 1.9, 2.1], wing: [4, 0.4], fold: 3.8, iris: 9.8, tall: 1.05, veil: 1.8,
+  inner: [23.5, 95.6], outer: [58, 96.8], top: 6.4, low: 2.9, peak: 0.52, sag: 0.5, square: 0.72, ink: [0.7, 2.5, 2.8], wing: [4, 0.4], fold: 3.8, iris: 9.8, tall: 1.05, veil: 1.8,
   brow: [[12, 105, 0.3], [14.5, 106.4, 3], [21, 109.8, 4.9], [32, 113.2, 5.2], [45, 114.8, 4.4], [57, 113.4, 2.8], [68, 109.8, 0.4]],
   fierce: { top: 5.2, low: 2.6, iris: 8.2, veil: 0.8 },
 });
 const shape = {
-  size: [1.1, 0.92, 0.95, 0.99], skull: [128, 0, 77, 70, 88], back: NAPE,
+  size: [1.1, 0.92, 1.04, 1], skull: [128, 0, 77, 70, 88], back: NAPE,
   wide: breadth({ chin: 1.32, jaw: 1.17, cheek: 1.05, temple: 0.99 }), fore: profile({ chin: 1, brow: 1 }), jawline: jawline({ ear: 4, chin: 2 }), cheek: [36, 80, 52, 24, 27, 31],
   nose: ridge({ tip: 1, hump: -3.4, root: -2 }), bulb: 9.5, wall: through([[42, 1], [56, 1.25], [80, 1.6], [100, 1.3]]), wings: 17.5, flank: 1.28, bridge: 0.7,
   hues: ["#1f1409", "#4d3517", "#8a6a30"], ear: { big: 1.08 },
@@ -129,7 +129,7 @@ const TRUNK = trunkOf({
 export const doran = {
   skin: BARE, skinShade: SHADE,
   dye: { cloth: RUSSET, leather: LEATHER, metal: BRONZE },
-  build: [1.17, 1.01, 1.17], head: 0.93,
+  build: [1.17, 1.01, 1.17], head: 0.96,
   thick: { hand: 1.1, thigh: 1.06, calf: 1.05 },
   // the axe upright before him and his other fist up
   stance: { from: "Idle_Shield_Loop", turn: -0.35, arm: {

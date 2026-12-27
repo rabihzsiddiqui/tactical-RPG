@@ -38,7 +38,7 @@ export const SCARF = 0x25202a, MANTLE = 0xfefefe;
 /* narrow, the cheeks fallen in under the bone, a long chin and a beak of a nose. All that shows of it is
    the eyes, and those are a hawk's: the upper lid straight as a rule, the iris small and pale, with white under it */
 const { calm: watching, lowered: closed, fierce: struck } = eyes({
-  inner: [17.5, 93.2], outer: [65, 98], top: 4.4, low: 3.8, peak: 0.6, sag: 0.42, square: 0.45, ink: [0.9, 2.6, 2.8], wing: [7, 1.4], fold: 2.8, iris: 7.6, up: 1, veil: 0.8, under: 1.1,
+  inner: [17.5, 93.2], outer: [65, 98], top: 4.4, low: 3.8, peak: 0.6, sag: 0.42, square: 0.45, ink: [1, 3, 3.5], wing: [7, 1.4], fold: 2.8, iris: 7.6, up: 1, veil: 0.8, under: 1.1,
   brow: [[9, 98.6, 0.3], [11.5, 99.6, 2.2], [24, 103.6, 3.1], [41, 109.4, 2.7], [56, 113.6, 1.7], [71, 114.4, 0.2]],
   fierce: { top: 5, low: 4.2, iris: 6.8, veil: 0.4 },
 });
@@ -195,7 +195,7 @@ const wing = (u, v) => {
 export const sniper = {
   skin: BARE, skinShade: SHADE,
   dye: { cloth: LEATHER, leather: LEATHER, metal: IRON },
-  build: [0.9, 1.12, 0.9], head: 0.81,
+  build: [0.9, 1.12, 0.9], head: 0.9,
   thick: { hand: 0.98, thigh: 0.93, calf: 0.94, neck: 0.95 },
   stance: { from: "Idle_Loop", turn: -0.5, arm: {
     upperarm_l: [-0.2809, 0.4785, -0.4063, 0.726], lowerarm_l: [0.3574, -0.1444, -0.056, 0.921], hand_l: [0.046, -0.157, -0.0756, 0.9836],
