@@ -144,7 +144,7 @@ const SMEAR = `
 
 const SHEET = `
   precision highp float; varying vec2 vUv;
-  uniform sampler2D tIn, tB0, tB1, tB2; uniform vec2 uTexel; uniform float uPx, uAspect, uHit, uClose, uPlain, uTime;
+  uniform sampler2D tIn, tB0, tB1, tB2; uniform vec2 uTexel; uniform float uPx, uAspect, uHit, uClose, uPlain, uTime, uGrain; uniform vec2 uOff;
   ${NOISE}
   float lum(vec3 c){ return dot(c, vec3(.3,.59,.11)); }
   vec3 film(vec3 x){ return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14), 0., 1.); }
@@ -168,7 +168,7 @@ const SHEET = `
     c += vec3(.5,.03,.02)*uHit*smoothstep(.2,.75,length(q));
     c = pow(max(c, 0.), vec3(1./2.2));
     // the light rakes across the sheet from the upper left. Up on the map the grain is the coarser, for there the picture is the smaller
-    vec2 p = vUv/uTexel/uPx;
+    vec2 p = (vUv/uTexel + uOff)/uGrain;
     float t = tooth(p), lit = t - tooth(p + vec2(1.1, -1.1)), tone = lum(c), rough = mix(1., .55, uClose);
     c *= 1. + lit*.24*rough*(.55 + .45*tone);
     c *= 1. - smoothstep(.62,.30,t)*.075*rough*(1.25-tone);
@@ -201,7 +201,7 @@ export function createPaper(renderer) {
   let brush = null, wanted = null;
   const smear = pass(SMEAR, { tIn: U(rtInk.texture), tDepth: U(rtScene.depthTexture), tFig: U(rtFig.texture), uBack: U(new THREE.Matrix4()), uThen: U(new THREE.Matrix4()), uAt: U(new THREE.Vector3()), uGrown: U(1), uShut: U(0), uAspect: U(1.7), uTaps: U(22) });
   const bright = pass(BRIGHT, { tIn: U(null) }), blur = pass(BLUR, { tIn: U(null), uDir: U(new THREE.Vector2()) });
-  const sheet = pass(SHEET, { tIn: U(null), tB0: U(blooms[0][0].texture), tB1: U(blooms[1][0].texture), tB2: U(blooms[2][0].texture), uTexel: texel, uPx: inkShared.uPx, uAspect: U(1.7), uHit: U(0), uClose: close, uPlain: U(0), uTime: U(0) });
+  const sheet = pass(SHEET, { tIn: U(null), tB0: U(blooms[0][0].texture), tB1: U(blooms[1][0].texture), tB2: U(blooms[2][0].texture), uTexel: texel, uPx: inkShared.uPx, uAspect: U(1.7), uHit: U(0), uClose: close, uPlain: U(0), uTime: U(0), uGrain: inkShared.uPx, uOff: U(new THREE.Vector2()) });
   const rtAway = new THREE.WebGLRenderTarget(4, 4, { depthBuffer: false }), pixel = new Uint8Array(4);
   const then = { view: new THREE.Matrix4(), s: 1, moving: false };       // the camera and the land a frame ago
   const shapes = pieces();
