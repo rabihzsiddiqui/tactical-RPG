@@ -8,6 +8,10 @@
    If one of them stands higher than the other they do not fight in the
    middle of a tile but on the way between the two, one at the head of the
    slope or the steps and one at the foot.
+   Whoever strikes from two tiles off, with a bow or a spell, stays there.
+   Then each of the two stands on the tile that is his own, on the side of it
+   that looks to the other, and there is a stretch of open ground between them
+   that the camera has to cross.
    scene.js asks for two things here, a director and an attack player, and
    these answer to the same names as the ones in camera.js and attacks.js,
    so it plays core's events just as it always did and does not know what it
@@ -43,6 +47,19 @@ const SHOTS = {
   low: { pos: [-2.1, 0.5, 4.1], at: [0.1, 1.3, 0], fov: 34 },
   fall: { pos: [-1.9, 1, 5.4], at: [0.4, 0.75, 0], fov: 29 },
 };
+/* and those of a fight from afar. on: whether x is counted from the one who strikes, -1, or from the one who is struck, 1.
+   z runs partly away from the line between them, if that does not lie straight across the picture */
+const FAR_SHOTS = {
+  wide: { pos: [0.1, 2.1, 1], at: [0, 1.25, 0], fov: 27, fit: 1.35 },      // as far off as it takes to have both in it, with so many metres to spare on either side
+  aim: { on: -1, pos: [2.0, 1.32, 4.1], at: [0.32, 1.28, 0], fov: 31 },
+  behind: { on: -1, pos: [-1.75, 1.72, 1.05], at: [3.4, 1.3, 0], fov: 36 },
+  struck: { on: 1, pos: [-2.5, 1.35, 4.4], at: [-0.12, 1.15, 0], fov: 31 },
+  fall: { on: 1, pos: [-2.1, 1, 5.2], at: [0.15, 0.75, 0], fov: 30 },
+};
+const CLEAR = 2.6;                         // and how far anyone else keeps back from the line between them
+const OWN = 4.6;                           // metres from the middle of such a fight to either of them, at the least
+
+export const afar = (a, b) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y) > 1;
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const { lerp, smoothstep, clamp } = THREE.MathUtils;
 const plunge = (k) => { const e = k * k * k * (k * (k * 6 - 15) + 10); return lerp(e, easeInOutQuad(k), 0.25); };   // off gently, then all at once
@@ -88,8 +105,8 @@ function approach(from, via, end, begin, stride, togo) {
 
 export function createExchange({ fx, cast, isEnabled, onHit }) {
   const shot = { pos: V(0, 5, 10), at: V(0, 0, 0), fov: 30, roll: 0 };
-  let mix = 0, up = 0, shake = 0, time = 0, cutId = 0, pair = null, struck = new Set(), coming = [];
-  const target = V(0, 0, 0), jolt = V(0, 0, 0), spot = V(0, 0, 0);
+  let mix = 0, up = 0, shake = 0, time = 0, cutId = 0, pair = null, struck = new Set(), coming = [], swift = false;
+  const target = V(0, 0, 0), jolt = V(0, 0, 0), beam = V(0, 0, 0), spot = V(0, 0, 0);
 
   const move = (s, ms, ease = easeInOutQuad) => {
     const id = ++cutId, p0 = shot.pos.clone(), a0 = shot.at.clone(), f0 = shot.fov, r0 = shot.roll;
@@ -102,9 +119,13 @@ export function createExchange({ fx, cast, isEnabled, onHit }) {
   const cut = (s) => { cutId++; shot.pos.copy(s.pos); shot.at.copy(s.at); shot.fov = s.fov; shot.roll = s.roll ?? 0; };
   /* one of SHOTS, for whoever comes along dir */
   const framed = (name, dir) => {
-    const s = SHOTS[name], out = ([x, y, z]) => pair.mid.clone().addScaledVector(dir, x).addScaledVector(pair.toward, z).add(V(0, y, 0));
+    const s = (pair.half && FAR_SHOTS[name]) || SHOTS[name], from = s.on ? pair.mid.clone().addScaledVector(dir, s.on * pair.half).setY(standing(s.on * dir.dot(pair.way))) : pair.mid;
+    const back = s.fit ? (pair.half + s.fit) / (Math.tan(s.fov * Math.PI / 360) * 1.62) : 1, side = s.on ? pair.beside : pair.toward;
+    const out = ([x, y, z]) => from.clone().addScaledVector(dir, x).addScaledVector(side, z * back).add(V(0, y, 0));
     return { pos: out(s.pos), at: out(s.at), fov: s.fov, roll: 0 };
   };
+  /* how high the ground is under the one who stands that way along the line, in metres */
+  const standing = (way) => pair.both[way < 0 ? 0 : 1].root.position.y * TILE;
 
   /* what moves.js may do with the camera. With the cinematics off, or on
      the board, there is no shot to move, and it all comes to nothing */
@@ -116,6 +137,8 @@ export function createExchange({ fx, cast, isEnabled, onHit }) {
     cut(s) { if (pair) cut(s); },
     shot(name, dir, now = false, ms = 420) { if (!pair) return; if (now) cut(framed(name, dir)); else move(framed(name, dir), ms); },
     home(ms) { if (pair) move(framed("wide", pair.x), ms); },
+    /* over to whoever is being shot at along dir, together with the arrow */
+    follow(dir, ms) { if (!pair) return; move(framed("struck", dir), ms * 1.06, (k) => { swift = k < 0.85; return smoothstep(k, 0.12, 1); }); },
     shake(v) { if (isEnabled()) shake = Math.max(shake, pair ? v : v * 0.5); },
     hit: onHit,
   };
@@ -123,6 +146,8 @@ export function createExchange({ fx, cast, isEnabled, onHit }) {
   const build = (k) => {
     for (const v of pair.both) if (!v.fallen) v.grow(k);
     for (const v of pair.behind) v.build.to(k);
+    for (const [v, z] of pair.between) v.shift.copy(pair.beside).multiplyScalar(z * k);
+    for (const v of pair.before) v.group.visible = k < 0.3;      // in the thick of the blur
     for (const v of cast) v.adrift = k > 0 && k < 1 && !pair.both.includes(v);
   };
   /* the others stay on their tiles, and by the time the camera is down those
@@ -144,14 +169,36 @@ export function createExchange({ fx, cast, isEnabled, onHit }) {
     if (who & 2) set(D, off(foe) * TILE, far);
   };
 
+  /* two who fight from afar. Each stands as near the middle as his own tile goes, where that is level. Whoever
+     is on the line between them stands back from it, and whoever is in front of it is left out of the picture */
+  const apart = (src, tgt) => {
+    const A = src.view, D = tgt.view, foe = D.root.position.clone(), { toward } = director.side(src, tgt), via = V(src.x - tgt.x, 0, src.y - tgt.y).add(foe); via.y = rise(via.x, via.z);
+    const at = via.clone().lerp(foe, 0.5), way = foe.clone().sub(via).setY(0).normalize(), most = foe.clone().sub(via).setY(0).length() / 2 * TILE * LIFE;
+    const own = (s, home) => { let m = Math.min(OWN, most); while (m < most && Math.abs(rise(at.x + way.x * s * m / (TILE * LIFE), at.z + way.z * s * m / (TILE * LIFE)) - home.y) > 0.012) m += 0.1; return m; };
+    const near = own(-1, via), far = own(1, foe), beside = toward.clone().addScaledVector(way, -toward.dot(way)).normalize();
+    const mid = at.clone().multiplyScalar(TILE).addScaledVector(way, (far - near) / 2).setY((foe.y + via.y) / 2 * TILE);
+    pair = { both: [A, D], src, tgt, foe, via, way, at, slope: null, near: -near, far, half: (near + far) / 2, x: V(toward.z, 0, -toward.x), toward, beside, mid, between: [], before: [], behind: [] };
+    A.build.tilt = (foe.y - via.y) * TILE / (near + far) * 0.6; D.build.tilt = -A.build.tilt;
+    for (const v of cast) {
+      if (v === A || v === D || v.fallen) continue;
+      const go = v.root.position.clone().sub(at).multiplyScalar(TILE * LIFE).addScaledVector(way, (near - far) / 2), off = -go.dot(beside), along = Math.abs(go.dot(way));
+      if (off < -1.5) { if (along < pair.half + 9) pair.before.push(v); continue; }
+      if (along > pair.half + 5 + off * 1.2) continue;
+      if (off < CLEAR && along < pair.half + 1) pair.between.push([v, off - CLEAR]);
+      pair.behind.push(v);
+    }
+  };
+
   /* the two who fight, where each of them is to stand, and which way the camera looks. src has yet to come up */
   const meet = (src, tgt) => {
+    if (afar(src, tgt)) { apart(src, tgt); struck = new Set(); land.spread(1, pair.at); src.anim.state = tgt.anim.state = "led"; return pair; }
     const A = src.view, D = tgt.view, foe = D.root.position.clone(), { toward } = director.side(src, tgt);
     const via = V(src.x - tgt.x, 0, src.y - tgt.y).add(foe); via.y = rise(via.x, via.z);
     const way = foe.clone().sub(via).setY(0).normalize(), slope = climb(src, tgt), above = foe.y > via.y;
     const at = slope ? (above ? foe : via).clone().addScaledVector(way, above ? -slope : slope) : foe;
     pair = { both: [A, D], src, tgt, foe, via, way, at, slope, near: slope ? -WIDER / 2 : -GAP, far: slope ? WIDER / 2 : 0, x: V(toward.z, 0, -toward.x), toward, mid: at.clone().multiplyScalar(TILE).addScaledVector(way, slope ? 0 : -GAP / 2).setY((foe.y + (slope ? via.y : foe.y)) / 2 * TILE) };
     pair.behind = cast.filter((v) => v !== A && v !== D && !v.fallen && inSight(v));
+    pair.beside = toward; pair.between = []; pair.before = [];
     struck = new Set();
     land.spread(1, at);
     src.anim.state = tgt.anim.state = "led";       // from here on scene.js leaves them where they are
@@ -166,19 +213,28 @@ export function createExchange({ fx, cast, isEnabled, onHit }) {
     get enabled() { return isEnabled(); },
     get active() { return mix > 0; },
     get mix() { return mix; },
+    get swift() { return swift; },        // whether the camera goes so fast that it smears
     target,
     /* the ground between the camera and the two of them, for look.js to
        clear of trees and walls. It is swept from beyond the edge of the
        board to just in front of them on the way down */
     between(out) {
       if (!pair) return out.set(0, 0, 1);
-      return out.set(pair.toward.x, pair.toward.z, pair.mid.dot(pair.toward) + lerp(60, 0.9, smoothstep(mix, 0.1, 0.8)));
+      const { beside, mid, half } = pair;
+      return out.set(beside.x, beside.z, mid.x * beside.x + mid.z * beside.z + lerp(60, half ? -CLEAR * 0.7 : 0.9, smoothstep(mix, 0.1, 0.8)));
     },
     /* what the light and the backdrop go by: the middle of the fight, which
        way round it the camera looks, and whether the player's man is on the right */
     scene(out) {
       if (!pair) return { mid: out.set(0, 0, 0), yaw: 0, flip: false };
-      return { mid: out.copy(pair.mid), yaw: Math.atan2(pair.toward.x, pair.toward.z), flip: pair.way.dot(pair.x) > 0 !== (pair.src.team === "player") };
+      /* the lamp by the camera is too near to shine on two who are far apart, so it turns to whoever is looked at, and is further off and brighter while both are in the picture */
+      let lamp = null, off = 1;
+      if (pair.half) {
+        off = clamp(shot.pos.distanceTo(shot.at) / 9, 1, 1.7);
+        lamp = beam.copy(shot.at).sub(pair.mid); const x = clamp(lamp.dot(pair.way), -pair.half, pair.half);
+        lamp.copy(pair.mid).addScaledVector(pair.way, x);
+      }
+      return { mid: out.copy(pair.mid), yaw: Math.atan2(pair.toward.x, pair.toward.z), flip: pair.way.dot(pair.x) > 0 !== (pair.src.team === "player"), lamp, off };
     },
     shake() {},                // the blows see to their own
     /* which side the camera comes down on: one that looks across the fight
@@ -196,7 +252,7 @@ export function createExchange({ fx, cast, isEnabled, onHit }) {
        If he has come to stand beside him before this, he stays where he is */
     async flyIn(src, tgt) {
       const A = src.view, from = A.root.position.clone(), { way, via, at, slope } = meet(src, tgt);
-      if (!A.led && from.distanceTo(via) < 0.02) {
+      if (pair.half || (!A.led && from.distanceTo(via) < 0.02)) {
         src.anim.targetYaw = Math.atan2(way.x, way.z);
         cut(framed("wide", way));
         await tween(FALL_MS, (k) => { mix = plunge(k); land.spread(LIFE ** mix); build(smoothstep(k, 0.18, 0.95)); stand(); });
@@ -225,6 +281,7 @@ export function createExchange({ fx, cast, isEnabled, onHit }) {
       const { src, tgt, via, foe, both: [A, D] } = pair;
       await tween(RISE_MS, (k) => {
         mix = 1 - plunge(k);
+        if (mix < 0.4) for (const { fighter: f } of [A, D]) f.archery?.gather();
         land.spread(LIFE ** mix);
         build(1 - smoothstep(k, 0.05, 0.82));
         stand();
@@ -291,7 +348,7 @@ export function createExchange({ fx, cast, isEnabled, onHit }) {
         coming = coming.slice(1);
         const both = [src.view, tgt.view];
         for (const v of both) v.detail(true);       // with the cinematics off it is fought up on the map
-        await strike({ fx, cam }, src.view, tgt.view, { hit, crit, dead, again, next: coming[0]?.crit ? (crit ? AFTER_CRIT_MS : AFTER_BLOW_MS) / 1000 : null, onImpact });
+        await strike({ fx, cam }, src.view, tgt.view, { hit, crit, dead, again, more: coming[0]?.srcId === src.id, next: coming[0]?.crit ? (crit ? AFTER_CRIT_MS : AFTER_BLOW_MS) / 1000 : null, onImpact });
         if (!pair) for (const v of both) v.detail(false);
       },
     },

@@ -50,9 +50,10 @@ const GRAPHICS = ["Auto", "High", "Medium", "Low"];
 const OPTIMIZE_KEY = "tactical-rpg-optimize";
 /* whether the full window's game takes the whole screen on Begin. It does unless that was switched off */
 const FULLSCREEN_KEY = "tactical-rpg-fullscreen";
-/* /?duel is the test battle for the inked look: Kaelen and Bram against
-   Garrick and nobody else, on the same map, drawn by view/inked. Without it the game is
-   what it always was, and none of that code is fetched. */
+/* /?duel is the test battle for the inked look: Kaelen, Bram and Nessa
+   against Garrick and nobody else, on the same map, drawn by view/inked.
+   Without it the game is what it always was, and none of that code is
+   fetched. */
 const DUEL = typeof location !== "undefined" && new URLSearchParams(location.search).has("duel");
 if (DUEL) setRemakeMusic();
 /* the test battle's map has the whole window, with FieldHud.jsx over it in

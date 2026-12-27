@@ -7,6 +7,7 @@
    as well. fighter.js has her in its WARDROBE. */
 
 import * as THREE from "three";
+import { Archery } from "./archery.js";
 import { cut, plate, sheet } from "./armour.js";
 import { Cloth } from "./cloth.js";
 import { MIDDLE, MOODS, carve, cast, neck, through } from "./face.js";
@@ -209,7 +210,7 @@ const tube = (pts, r, mat, { closed = false, n = 60, sides = 7 } = {}) => new TH
    the tips, with vines cut into them the whole way */
 const LIMB = new THREE.CatmullRomCurve3([[0, 0.012], [0.07, 0.014], [0.16, 0.004], [0.28, -0.032], [0.4, -0.082], [0.51, -0.126], [0.59, -0.146], [0.65, -0.142], [0.695, -0.116], [0.715, -0.08]].map(([y, z]) => V(0, y, z)));
 export const NOCK = { y: 0.612, z: -0.152 };
-function bow(m) {
+function bow(m, strung = true) {
   const g = new THREE.Group(), stave = new THREE.Group();
   stave.name = "blade"; g.add(stave);
   for (const s of [1, -1]) {
@@ -227,9 +228,8 @@ function bow(m) {
   }
   stave.add(tube([V(0, -0.062, 0.013), V(0, -0.02, 0.011), V(0, 0.02, 0.011), V(0, 0.062, 0.013)], 0.0265, m.grip, { n: 20, sides: 12 }));
   for (let i = 0; i < 7; i++) { const r = new THREE.Mesh(new THREE.TorusGeometry(0.0268, 0.0022, 5, 18), m.hide); r.position.set(0, -0.051 + i * 0.017, 0.012); r.rotation.x = PI / 2 + 0.22; stave.add(r); }
-  /* the string is by itself, for it moves when she draws */
-  const string = tube([V(0, NOCK.y, NOCK.z), V(0, 0, NOCK.z - 0.002), V(0, -NOCK.y, NOCK.z)], 0.0034, m.string, { n: 24, sides: 5 });
-  string.name = "string"; g.add(string);
+  // in her hand it has one that moves; see archery.js
+  if (strung) g.add(tube([V(0, NOCK.y, NOCK.z), V(0, 0, NOCK.z - 0.002), V(0, -NOCK.y, NOCK.z)], 0.0034, m.string, { n: 24, sides: 5 }));
   return g;
 }
 
@@ -274,9 +274,12 @@ export const nessa = {
   dye: { cloth: TUNIC, leather: LEATHER, metal: 0x8a8a80 },
   build: [0.85, 1.05, 0.88], head: 0.79,
   thick: { hand: 0.86, thigh: 0.96 },
-  // at her ease, the bow held low beside her
-  stance: { from: "Idle_Loop", turn: -0.5, arm: {} },
-  brace: { arm: {} },
+  // at her ease, the bow before her and low: ARCHER.rest in archery.js, as it is on her
+  stance: { from: "Idle_Loop", turn: -0.5, arm: {
+    upperarm_l: [-0.2809, 0.4785, -0.4063, 0.726], lowerarm_l: [0.3574, -0.1444, -0.056, 0.921], hand_l: [0.046, -0.157, -0.0756, 0.9836],
+    upperarm_r: [-0.3212, 0.7453, -0.5758, -0.0995], lowerarm_r: [0.2989, 0.052, 0.0163, 0.9527], hand_r: [0, 0.0545, 0, 0.9985],
+  } },
+  brace: { arm: {}, lean: 0.04 },      // her arms draw the bow meanwhile, see shoot() in view/inked/moves.js
   chin: -0.05,
   dress(f, { ink, legs, parts, bones }) {
     // a woman's shoulders are nearer together than those of the body she is made from
@@ -456,7 +459,8 @@ export const nessa = {
     const shares = (u, v) => { const k = v * (line.length - 1), i = min(line.length - 2, Math.floor(k)), t = k - i, out = new Map(); for (const [set, by] of [[line[i][2], 1 - t], [line[i + 1][2], t]]) for (const [b, w] of set) out.set(b, (out.get(b) ?? 0) + w * by); return [...out]; };
     wear(strap, shares, m.hide, { nu: 4, nv: 90, thick: 0.004 });
 
-    f.arm(bow(gear), { lean: 0.12, hand: "l" });
+    f.arm(bow(gear, false), { lean: 0.12, hand: "l" });
+    f.cloths.push(f.archery = new Archery({ fighter: f, stave: f.weapon.getObjectByName("blade"), nock: NOCK, material: gear.string, arrow: () => arrow(gear), from: [bones.spine_03, slant.clone().negate()] }));
     f.reach = [[0, 0.2, 0], [0, 0.7, -0.1]];
     f.gear = () => { const b = bow(gear); return { bow: b, quiver: quiver(gear), guard: guard(), arrow: arrow(gear) }; };      // by themselves, for her sheet
 

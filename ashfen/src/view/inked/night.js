@@ -207,8 +207,10 @@ export function createNight(scene, hall) {
     /* near: 0 over the map, 1 in the hall. mid: the point between the two who
        fight. yaw: which way round it the camera looks from. flip: whether
        Kaelen is on the right, for the lamp shines in his face. wide: how
-       much of the ground needs shadows */
-    set({ near, mid, yaw, flip = false, wide, time }) {
+       much of the ground needs shadows. lamp: for two who are far
+       apart, which of them it shines on. Then it stands between them, off
+       times as far away as it usually does */
+    set({ near, mid, yaw, flip = false, lamp, off = 1, wide, time }) {
       spin.setFromAxisAngle(UP, yaw);
       // the moon keeps to the north, on whichever side of it is behind the two of them
       low.copy(MOON_LOW); if (yaw < 0) low.x = -low.x;
@@ -218,10 +220,10 @@ export function createNight(scene, hall) {
       moon.target.position.copy(mid); moon.position.copy(mid).addScaledVector(dir, 60);
       moon.intensity = lerp(1.5, 1.1, near);
 
-      key.intensity = 330 * smoothstep(near, 0.3, 1);
+      key.intensity = 330 * off ** 1.75 * smoothstep(near, 0.3, 1);
       key.shadow.autoUpdate = near > 0;              // out on the map, so there is no shadow of it to draw
-      key.target.position.set(-0.2, 0.9, 0).applyQuaternion(spin).add(mid);
-      key.position.set(flip ? -4.6 : 4.6, 4.7, 6.6).applyQuaternion(spin).add(mid);
+      key.target.position.set(-0.2, 0.9, 0).applyQuaternion(spin).add(lamp ?? mid);
+      key.position.set(lamp ? 0 : flip ? -4.6 : 4.6, 4.7, 6.6).multiplyScalar(off).applyQuaternion(spin).add(mid);
       fill.intensity = 1.5 * (1 - near);
       fill.target.position.copy(mid); fill.position.set(5, 7, 9).applyQuaternion(spin.setFromAxisAngle(UP, yaw * near)).add(mid);
 
