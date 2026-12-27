@@ -4,7 +4,8 @@
    cape. So each has an idle of its own there, drawn for its chibi build: Kaelen
    upright and light, rocking on his feet, Garrick planted wide, heaving
    with every breath, Bram square and steady, his lance stood beside him like a
-   post, putting his weight on the one leg and then on the other.
+   post, putting his weight on the one leg and then on the other, the Mercenary
+   lounging, one hand on his hip and the flat of his sword bouncing on his shoulder.
 
    There is still only one clip. It has two sets of values, the map's and the
    fight's, and to() mixes them, so a unit goes from the one way of standing
@@ -26,6 +27,8 @@ const turnBy = (x, y, z) => Q().setFromEuler(EULER.set(x, y, z, "YXZ"));
    fight */
 const AT = 0.32;
 const wave = (s, n = 1, late = 0) => Math.sin((s * n - late) * Math.PI * 2), dip = (s, n) => (1 - Math.cos(s * n * Math.PI * 2)) / 2;
+/* he lifts the blade off his shoulder and lets it drop back, twice, and then leaves it there for the rest of the round */
+const tap = (s) => { const t = s * 6; return t > 1 && t < 3 ? Math.sin((t % 1) * Math.PI) ** 2 : 0; };
 const MAP = {
   kaelen: {
     from: "Idle_Loop", turn: -0.22, rounds: 1,
@@ -60,9 +63,20 @@ const MAP = {
       upperarm_l: [-0.1918, 0.6624, -0.5313, 0.492], lowerarm_l: [0.7819, -0.0493, -0.0623, 0.6183], hand_l: [0, -0.0795, 0, 0.9968],
     },
   },
+  mercenary: {
+    from: "Idle_Loop", turn: 0.2, rounds: 2,
+    hips: (s) => [-0.026 - 0.016 * wave(s), 0, -0.02 * dip(s, 1)],
+    add: (s) => ({
+      spine_01: [-0.05 + 0.02 * dip(s, 2), 0.05 * wave(s), 0.07 + 0.05 * wave(s)], spine_03: [-0.06 - 0.04 * wave(s, 2, 0.2), 0.05 * wave(s, 1, 0.1), -0.05 - 0.03 * wave(s)],
+      upperarm_l: [0.03 * wave(s, 2, 0.25), 0, 0], upperarm_r: [0.03 * wave(s, 2, 0.25), 0, 0], hand_r: [0.13 * tap(s), 0, 0],
+      neck_01: [0.03 * wave(s, 2, 0.3), 0.14 * wave(s, 1, 0.2), 0.05 + 0.04 * wave(s, 1, 0.15)],
+    }),
+    arm: {
+      upperarm_r: [-0.356, -0.3517, 0.5561, 0.6636], lowerarm_r: [0.8991, 0.0969, 0.2539, 0.3431], hand_r: [-0.121, 0.2686, 0.042, 0.9547],
+      upperarm_l: [-0.0139, 0.8447, -0.5134, 0.1504], lowerarm_l: [0.4684, 0.323, 0.1891, 0.8003], hand_l: [0, 0.3743, 0, 0.9273],
+    },
+  },
 };
-
-MAP.mercenary = MAP.kaelen;
 
 /* a clip's value at one time, for a bone */
 const reader = (clip) => {

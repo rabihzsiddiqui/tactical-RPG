@@ -209,14 +209,21 @@ export const mercenary = {
   dye: { cloth: BOOTS, leather: BOOTS, metal: SILVER },
   build: [1.0, 1.115, 1.0], head: 0.835,
   thick: { upperarm: 1.1, lowerarm: 1.04, thigh: 1.02, neck: 1.08 },
-  stance: { from: "Idle_Loop", turn: -0.5, arm: { upperarm_r: [0.3192, -0.6689, 0.6413, 0.2374], lowerarm_r: [0.2151, 0.1896, 0.1212, 0.9464], hand_r: [-0.2744, 0.0393, 0.122, 0.9473] } },
-  brace: { arm: { upperarm_r: [0.0621, -0.0689, 0.8651, 0.5377], lowerarm_r: [-0.5994, 0.1607, -0.2237, -0.7358], hand_r: [0.2239, 0.029, 0.1184, -0.956] }, twist: 0.55 },
+  // side on, the way one waits for somebody who is late: the point of his sword at the other's chest and his left hand on his hip
+  stance: { from: "Idle_Loop", turn: 0.8, arm: {
+    upperarm_r: [-0.2916, -0.3753, 0.5931, 0.6499], lowerarm_r: [0.5449, 0.0508, 0.0331, 0.8363], hand_r: [-0.4522, 0.0318, 0.0709, 0.8885],
+    upperarm_l: [0.2794, 0.8719, -0.3992, 0.0477], lowerarm_l: [0.6885, 0.2452, 0.2691, 0.6273], hand_l: [0, 0.364, 0, 0.9314],
+  } },
+  // he strolls with it on his shoulder
+  carry: { Walk_Loop: { upperarm_r: [-0.4114, -0.2261, 0.5571, 0.685], lowerarm_r: [0.8991, 0.0969, 0.2539, 0.3431], hand_r: [-0.121, 0.2686, 0.042, 0.9547] } },
+  // a salute before a critical blow, and he does not mean it
+  brace: { arm: { upperarm_r: [0.0162, -0.5566, 0.6032, 0.5711], lowerarm_r: [0.809, -0.187, -0.3465, 0.4365], hand_r: [-0.577, 0.1121, -0.5184, 0.6211] }, lean: 0.04, twist: 0.2 },
   chin: -0.3,
   dress(f, { ink, body, legs, parts, bones }) {
     const part = (end) => Object.entries(parts).find(([n]) => n.endsWith(end))[1];
     for (const n of ["_Belt_1", "_Belt_2", "_Bracer"]) part(n).visible = false;
-    const iron = (o = {}) => ink({ kind: "metal", lit: true, color: IRON, gilt: SILVER, gloss: 1.1, ...o }), cloth = (color, o = {}) => ink({ kind: "cloth", color, ...o });
-    const m = { iron: iron(), cap: iron({ gild: thorned() }), silver: iron({ color: SILVER }), coat: cloth(CRIMSON), facing: cloth(LINING), leather: cloth(LEATHER), strap: cloth(0x231a1d), scarf: cloth(0x2b242e), sole: cloth(0x4a383a) };
+    const iron = (o = {}) => ink({ kind: "metal", lit: true, color: IRON, gilt: SILVER, gloss: 1.1, sheen: 0.36, ...o }), cloth = (color, o = {}) => ink({ kind: "cloth", color, ...o });
+    const m = { iron: iron(), cap: iron({ gild: thorned() }), silver: iron({ color: SILVER, sheen: 1 }), coat: cloth(CRIMSON), facing: cloth(LINING), leather: cloth(LEATHER), strap: cloth(0x231a1d), scarf: cloth(0x2b242e), sole: cloth(0x4a383a) };
 
     /* what he is made from: the tunic becomes the coat, its sleeves end under the elbow, and from there his arms are bare down to the gloves */
     cut(body, (v) => v.y > 1.05 && v.y < 1.46);
@@ -299,7 +306,7 @@ export const mercenary = {
       wind: 0.45, scale: 1.04, material: skirt,
     }));
 
-    const gear = { bright: iron({ color: STEEL }), iron: iron({ color: 0x5a5a62 }), grip: cloth(GRIP), wrap: cloth(0x3d0d12) };
+    const gear = { bright: iron({ color: STEEL, sheen: 1 }), iron: iron({ color: 0x5a5a62 }), grip: cloth(GRIP), wrap: cloth(0x3d0d12) };
     f.arm(longsword(gear), {});
     f.reach = [[0, 0.2, 0], [0, 1.02, 0]];
     f.gear = () => ({ sword: longsword(gear), plate: shoulderAlone(m) });      // by themselves, for his sheet
