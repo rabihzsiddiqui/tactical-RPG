@@ -77,7 +77,7 @@ const PORTRAIT = {
   kaelen: { turn: 2.38, look: 0.99, chin: -0.15, from: [0, 0.02, 1.25], at: [0, 0.035] },
   garrick: { turn: 0.62, from: [0.1, 0.09, 1.6], at: [0.02, 0.1] },
   bram: { turn: 1.35, look: 0.95, chin: -0.1, from: [0, 0.03, 1.4], at: [0, 0.02] },
-  nessa: { turn: 1.35, look: 0.95, chin: -0.1, from: [0, 0.03, 1.3], at: [0, 0.02] },
+  nessa: { turn: 1.35, look: 0.95, chin: -0.1, from: [0, 0.03, 1.38], at: [0, 0.045] },
   ilya: { turn: 1.35, look: 0.95, chin: -0.06, from: [0, 0.02, 1.6], at: [0, 0.05] },
   mira: { turn: 1.35, look: 0.95, chin: -0.06, from: [0, 0.02, 1.4], at: [0, 0.02] },
 };

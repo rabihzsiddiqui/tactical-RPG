@@ -16,7 +16,7 @@
    become one. */
 
 import * as THREE from "three";
-import { ARCHER } from "../../remake/archery.js";
+import { HIP } from "../../remake/archery.js";
 import { RISE } from "../../remake/fighter.js";
 import { track, tracks } from "../../remake/track.js";
 import { tween, hitStop, easeOutCubic, easeOutQuart, easeInOutQuad } from "../anim.js";
@@ -65,14 +65,15 @@ const THRUST = {
     [1.3, guard],
   ]),
 };
-/* when an archer is in each of the poses of ARCHER, in seconds. loose: when the arrow goes. down: when her arms are back at her sides */
-const shot = (at, loose, down) => ({ loose, down, at: tracks([...at, [loose, ARCHER.held], [loose + 0.09, ARCHER.gone], [loose + 0.42, ARCHER.after], [down, ARCHER.rest]]) });
-const { rest, reach, pull, nock, full } = ARCHER;
-const SHOT = {
-  first: shot([[0, rest], [0.31, reach], [0.38, reach], [0.52, pull], [0.8, nock], [1.14, full]], 1.32, 2.25),
-  again: shot([[0, rest], [0.24, reach], [0.3, reach], [0.42, pull], [0.64, nock], [0.92, full]], 1.04, 1.95),
-  on: shot([[0, ARCHER.after], [0.22, reach], [0.28, reach], [0.4, pull], [0.62, nock], [0.9, full]], 1.02, 1.93),      // one that follows upon another, with the bow still up
-  crit: shot([[0, nock], [RISE, full]], RISE + GLARE_S + 0.16, RISE + GLARE_S + 1.15),      // from the string on, for the rest of it is not seen
+/* when an archer is in each of her poses, ARCHER or HIP, in seconds. loose: when the arrow goes. down: when her arms are back at her sides */
+const shots = ({ rest, reach, pull, nock, full, held, gone, after }) => {
+  const shot = (at, loose, down) => ({ loose, down, at: tracks([...at, [loose, held], [loose + 0.09, gone], [loose + 0.42, after], [down, rest]]) });
+  return {
+    first: shot([[0, rest], [0.31, reach], [0.38, reach], [0.52, pull], [0.8, nock], [1.14, full]], 1.32, 2.25),
+    again: shot([[0, rest], [0.24, reach], [0.3, reach], [0.42, pull], [0.64, nock], [0.92, full]], 1.04, 1.95),
+    on: shot([[0, after], [0.22, reach], [0.28, reach], [0.4, pull], [0.62, nock], [0.9, full]], 1.02, 1.93),      // one that follows upon another, with the bow still up
+    crit: shot([[0, nock], [RISE, full]], RISE + GLARE_S + 0.16, RISE + GLARE_S + 1.15),      // from the string on, for the rest of it is not seen
+  };
 };
 const HOME = 0.75, LETGO = 0.3;    // seconds he keeps his guard after the blow has run out, on the way home, and how many more it takes him to let go of it
 
@@ -98,7 +99,7 @@ const SWING = {
     crit: { clip: "Sword_Regular_C", at: 0.66, close: 4.6, hold: 0.26, rot: 0, arms: THRUST.leap },
     back: { sink: 0.12, coil: 130, kick: 170, high: 0.03, clear: 0.1, give: 0.22, rise: 440 }, trail: 0xc4ccd8, ghost: 0x50688c, bolt: 0x8fb0e8, near: [0.05, 14],
   },
-  nessa: { shot: SHOT, slips: true, trail: 0xdfe8bc, ghost: 0x3f7a4c, bolt: 0x5fce7e, near: [0.03, 15] },
+  nessa: { shot: shots(HIP), slips: true, trail: 0xdfe8bc, ghost: 0x3f7a4c, bolt: 0x5fce7e, near: [0.03, 15] },
 };
 const SLIP = 0.13;   // how far he slides on over the floor after a blow lands, in metres
 const AIM = 0.75;    // how much of the way up or down to the enemy his back bends into a blow, the rest is in his arm

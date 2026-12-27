@@ -315,7 +315,7 @@ export const nessa = {
     // a woman's shoulders are nearer together than those of the body she is made from
     for (const s of ["l", "r"]) bones[`upperarm_${s}`].position.multiplyScalar(0.78);
     f.rig.updateMatrixWorld(true);
-    const { at, wear, cord, hem } = tailor(f, bones), cloth = (o) => ink({ kind: "cloth", ...o }), steel = (o) => ink({ kind: "metal", lit: true, color: STEEL, gilt: 0xc2a25a, gloss: 1.1, ...o });
+    const { at, wear, cord, hem } = tailor(f, bones), cloth = (o) => ink({ kind: "cloth", ...o }), steel = (o) => ink({ kind: "metal", lit: true, color: STEEL, gilt: 0xc2a25a, gloss: 1.1, wash: 0.022, ...o });
     const m = {
       coat: cloth({ color: COAT }), under: cloth({ color: 0x2a2226 }), leather: cloth({ color: LEATHER }), hide: cloth({ color: HIDE }), dark: cloth({ color: 0x1c1412 }), wine: cloth({ color: WINE }),
       gold: ink({ kind: "metal", lit: true, color: GOLD }), steel: steel(), thread: cloth({ color: THREAD }), lace: cloth({ color: 0xa8905c }), stone: ink({ kind: "metal", lit: true, color: STONE, gloss: 1.5 }),
@@ -360,7 +360,7 @@ export const nessa = {
       const sleeve = (u, v) => {
         const th = s * u * 2 * PI, x = mix(x0, end, v), t = (x - J.x) * s, elbow = 0.251;
         // fuller at the shoulder, where it is gathered, and close to the arm from there on
-        const r = thick(t) + 0.0032 * sin(th * 9 + t * 8) * bump(t - 0.05, 0.05) + 0.0032 * sin(t * 150 + 1.6 * cos(th)) * bump(t - elbow, 0.04);
+        const r = thick(t) - (s > 0 ? 0.007 * ease(0.265, 0.31, t) : 0) + 0.0032 * sin(th * 9 + t * 8) * bump(t - 0.05, 0.05) + 0.0032 * sin(t * 150 + 1.6 * cos(th)) * bump(t - elbow, 0.04);
         return V(x, J.y + cos(th) * r * 1.03 - 0.004 * ease(0, 0.1, t), mix(J.z, W.z, ease(0, 0.49, t)) - 0.004 * bump(t - elbow, 0.1) + sin(th) * r);
       };
       const by = (u, v) => { const t = (mix(x0, end, v) - J.x) * s, a = ease(0.215, 0.285, t), c = 1 - ease(-0.05, 0.045, t); return [[`clavicle_${S}`, c * 0.7], [`upperarm_${S}`, (1 - c * 0.7) * (1 - a)], [`lowerarm_${S}`, a]]; };
@@ -389,14 +389,15 @@ export const nessa = {
       for (const s of [1, -1]) { const a = on(hi, s), b = on(lo, -s), c = a.clone().lerp(b, 0.5); c.z += 0.003 + (s > 0 ? 0.003 : 0); cord([a, c, b], [upright(hi), upright((hi + lo) / 2), upright(lo)], 0.0028, m.lace, { n: 10 }); }
     }
     const top = (th) => 1.474 - 0.016 * bump(th, 0.35) - 0.115 * bump(abs(th) - 1.6, 0.6) - 0.012 * bump(abs(th) - PI, 0.8), foot = (th) => 1.238 - 0.062 * bump(th, 0.34) - 0.03 * bump(abs(th) - PI, 0.5);
-    const cuirass = (u, v) => { const th = round(u), t = Math.atan2(sin(th), cos(th)), y = mix(top(t), foot(t), v); return trunk(th, y, 0.0125 + 0.004 * bump(t, 0.05) + 0.007 * v * v * cos(t) ** 2); }, holds = (u, v) => { const k = ease(1.19, 1.33, cuirass(u, v).y); return [["spine_03", 0.12 + 0.88 * k], ["spine_02", 0.88 * (1 - k)]]; };
+    const cuirass = (u, v) => { const th = round(u), t = Math.atan2(sin(th), cos(th)), y = mix(top(t), foot(t), v); return trunk(th, y, 0.0125 - 0.007 * pow(1 - v, 4) + 0.004 * bump(t, 0.05) + 0.007 * v * v * cos(t) ** 2); }, holds = (u, v) => { const k = ease(1.19, 1.33, cuirass(u, v).y); return [["spine_03", 0.12 + 0.88 * k], ["spine_02", 0.88 * (1 - k)]]; };
     const chased = (x, w, h) => { for (const o of [0, w]) {      // her front is at the two ends of it
       x.save(); x.scale(1, 3.4); const y = h / 3.4; crest(x, o, y * 0.4, w * 0.046);
       for (const d of [1, -1]) for (const [dx, at, a, k] of [[0.012, 0.62, -0.35, 0.046], [0.05, 0.42, 0.35, 0.042], [0.092, 0.54, -0.4, 0.038], [0.128, 0.38, 0.3, 0.03], [0.02, 0.8, -0.2, 0.034]]) scroll(x, o + d * w * dx, y * at, d > 0 ? a : PI - a, w * k, d * (a < 0 ? 1 : -1), 1);
       x.restore();
     } };
     wear(cuirass, holds, steel({ gild: gilding(chased, 2048) }), { nu: 110, nv: 26, thick: 0.005, round: true });
-    for (const v of [0, 1]) hem(cuirass, holds, v, 0.0046, m.gold, { n: 100, round: true });
+    hem(cuirass, holds, 1, 0.0046, m.gold, { n: 100, round: true });
+    for (const o of [0.25, 0.75]) { const us = Array.from({ length: 31 }, (_, i) => o + (i / 30 - 0.5) * 0.27); cord(us.map((u) => cuirass(u, 0)), us.map((u) => holds(u, 0)), 0.0046, m.gold, { n: 60 }); }      // the rest of that edge is under the gorget
     // and a gorget above it, from the foot of her collar to where the breastplate begins
     const gorget = (u, v) => { const th = round(u), t = Math.atan2(sin(th), cos(th)), y = mix(1.548 - 0.012 * cos(t), 1.448 - 0.036 * bump(t, 0.55) + 0.034 * bump(abs(t) - 1.57, 0.5), v); return trunk(th, y, 0.007 + 0.013 * v); }, rides = (u, v) => [["spine_03", mix(0.75, 1, v)], ["neck_01", mix(0.25, 0, v)]];
     wear(gorget, rides, steel({ gild: gilding((x, w, h) => { x.save(); x.scale(1, 2.4); for (const o of [0, w]) for (const d of [1, -1]) for (const [dx, a, k] of [[0.04, -0.5, 0.04], [0.095, 0.5, 0.036], [0.145, -0.5, 0.03]]) scroll(x, o + d * w * dx, h * (a < 0 ? 0.25 : 0.2), d > 0 ? a : PI - a, w * k, d * (a < 0 ? 1 : -1), 1); x.restore(); }, 2048) }), { nu: 90, nv: 14, thick: 0.004, round: true });
@@ -497,7 +498,7 @@ export const nessa = {
     for (const k of [0.36, 0.2]) { const p = hung.clone().addScaledVector(slant, k - 0.3), q = trunk(-1.6 + (0.36 - k) * 2.4, 0.965, 0.016); f.bolt("pelvis", tube([q, q.clone().lerp(p, 0.5).add(V(-0.012, 0.012, 0)), p], 0.0055, m.hide, { n: 12 }), 0, 0, 0); }
 
     f.arm(bow(gear, false), { lean: 0.12, hand: "l" });
-    f.cloths.push(f.archery = new Archery({ fighter: f, stave: f.weapon.getObjectByName("blade"), nock: NOCK, material: gear.string, arrow: () => arrow(gear), from: [bones.pelvis, slant.clone().negate()] }));
+    f.cloths.push(f.archery = new Archery({ fighter: f, stave: f.weapon.getObjectByName("blade"), nock: NOCK, material: gear.string, arrow: () => arrow(gear), from: [bones.pelvis, slant.clone().negate()], round: 0.2 }));
     f.reach = [[0, 0.2, 0], [0, 0.7, -0.1]];
     f.gear = () => { const b = bow(gear); return { bow: b, quiver: quiver(gear), guard: guard(), arrow: arrow(gear) }; };      // by themselves, for her sheet
   },

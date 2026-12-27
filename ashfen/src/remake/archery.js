@@ -36,12 +36,20 @@ export const ARCHER = {
   after: bowPose(-0.55, [0.1, 0.05, 1], [-0.05, 0, 1], [0.12, 0.85, 0.6], { upper: [1, -0.3, -0.7], fore: [0.05, 0.4, 0.7], thumb: [-0.4, 0.8, -0.3] }, 1),
 };
 
+/* the same with the quiver at the hip: her hand goes down behind her for the arrow, and brings it up along her side */
+export const HIP = {
+  ...ARCHER,
+  reach: bowPose(0.3, [0.4, -0.8, 0.7], [-0.1, -0.3, 1], [0.1, 1, 0.5], { upper: [0.7, -0.3, -0.7], fore: [-0.5, -0.6, -0.6], thumb: [0, -0.6, 0.8] }, 0),
+  pull: bowPose(0.1, [0.3, -0.7, 0.85], [-0.18, -0.1, 1], [0.1, 1, 0.3], { upper: [0.7, 0.1, -0.7], fore: [0.8, 0.15, -0.45], thumb: [0, -0.5, 1] }, 0.12),
+};
+
 export class Archery {
   /* stave: what bends, her fist at its origin and the limbs along y. nock: where the string is tied, y up from there and z ahead.
      root: how far up a limb begins to give. rest: where on the stave an arrow lies. thick: of the string.
+     round: how wide an arrow swings on its way from the quiver to the bow.
      arrow: makes one, its nock at the origin and its point along +y. from: [bone, the way arrows point in the quiver, in the bind pose] */
-  constructor({ fighter, stave, nock, root = 0.075, rest = [0.022, 0.046, 0.012], thick = 0.0024, material, arrow, from: [bone, down], many = 3 }) {
-    Object.assign(this, { f: fighter, stave, nock, root, rest: V(...rest), thick, bone });
+  constructor({ fighter, stave, nock, root = 0.075, rest = [0.022, 0.046, 0.012], thick = 0.0024, material, arrow, from: [bone, down], round = 0.9, many = 3 }) {
+    Object.assign(this, { f: fighter, stave, nock, root, rest: V(...rest), thick, bone, round });
     this.down = down.clone().normalize().applyQuaternion(bearing(bone, q).invert());
     this.pos = this.old = new Float32Array(0);      // nothing for a gust to move
     this.blow = V(0, 0, 0); this.floor = 0;
@@ -105,14 +113,15 @@ export class Archery {
     else middle.set(0, 0, nock.z - this.far * 0.16 * Math.exp(-this.since / RING) * Math.cos(this.since * HUM * Math.PI * 2));
     this.bend();
     this.draw();
+    a.copy(this.fist(a)).applyMatrix4(bones.hand_r.matrixWorld);      // again, for those two have used it
     one.visible = !this.empty && laid > 0.015;
     if (!one.visible) return;
-    // out of the quiver and over her shoulder, round on the outside of her, onto the bow
+    // out of the quiver, round on the outside of her, onto the bow
     const nockAt = c.copy(a).lerp(d.copy(middle).setY(middle.y + ABOVE).applyMatrix4(stave.matrixWorld), smoothstep(hook, 0.9, 1));
     d.copy(this.down).applyQuaternion(bearing(this.bone, q));
     e.copy(this.rest).applyMatrix4(stave.matrixWorld).sub(nockAt).normalize();
     const k = smoothstep(pose.arrow, 0, 1);
-    d.lerp(e, k).addScaledVector(e.set(-1, 0.25, 0).applyQuaternion(this.f.root.quaternion), Math.sin(Math.PI * k) * 0.9).normalize();
+    d.lerp(e, k).addScaledVector(e.set(-1, 0.25, 0).applyQuaternion(this.f.root.quaternion), Math.sin(Math.PI * k) * this.round).normalize();
     this.lay(one, nockAt, d);
   }
   /* puts an arrow somewhere, its nock at at, pointing along way */

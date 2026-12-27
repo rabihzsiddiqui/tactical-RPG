@@ -11,7 +11,7 @@
    idle or a blow. */
 
 import * as THREE from "three";
-import { ARCHER, bowPose } from "../../remake/archery.js";
+import { HIP, bowPose } from "../../remake/archery.js";
 import { tracks } from "../../remake/track.js";
 import { mapClip } from "./idle.js";
 
@@ -83,7 +83,7 @@ READY.bram = {
 };
 
 /* she has an arrow out of her quiver and on the string, half drawn, and the bow looks about for its mark */
-const { rest, reach, pull, nock } = ARCHER;
+const { rest, reach, pull, nock } = HIP;
 const half = (upper, fore, blade) => bowPose(-0.45, upper, fore, blade, { upper: [1, 0.05, -0.2], fore: [0, 0, 1], thumb: [0, 1, 0], hook: 1, draw: 0.2 }, 1);
 const archer = (last) => [[0, rest], [0.36, reach], [0.44, reach], [0.66, pull], [0.98, nock], [1.4, last]];
 READY.nessa = {
