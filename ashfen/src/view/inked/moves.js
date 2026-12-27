@@ -381,7 +381,7 @@ export async function strike(stage, A, D, how) {
   line.tipped(fx.frame);
   A.busy = D.busy = true;
   const foe = new Struck(stage, line, D);
-  if (near) { await closeUp(stage, line, A); cam.shot("low", line.x, true); } else cam.shot(again ? "low" : "close", line.x);
+  if (near) { await closeUp(stage, line, A); cam.shot(sw.leap ? "leap" : "low", line.x, true); if (sw.leap) cam.shot("low", line.x, false, (sw.leap.crouch + sw.leap.air) * 1000); } else cam.shot(again ? "low" : "close", line.x);
 
   const due = (sw.leap ? sw.leap.crouch + sw.leap.air : sw.go ? sw.go / sw.coil + sw.at - sw.go : sw.at) * 1000;      // until it lands
   foe.wary(due);

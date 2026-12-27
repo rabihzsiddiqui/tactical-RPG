@@ -47,6 +47,7 @@ const SHOTS = {
   mended: { pos: [-0.35, 1.25, 5.3], at: [1.2, 1.2, 0], fov: 29 },
   close: { pos: [-2.7, 1.5, 4.9], at: [0, 1.12, 0], fov: 30 },
   low: { pos: [-2.1, 0.5, 4.1], at: [0.1, 1.3, 0], fov: 34 },
+  leap: { pos: [-1.2, 0.62, 6.6], at: [-0.45, 1.62, 0], fov: 35 },      // room over the two of them for someone who jumps. It closes in to low as he comes down
   fall: { pos: [-1.9, 1, 5.4], at: [0.4, 0.75, 0], fov: 29 },
   flung: { pos: [-1.5, 0.85, 6.2], at: [0.85, 0.85, 0], fov: 29 },     // the same, for someone who comes down a good way off
 };
