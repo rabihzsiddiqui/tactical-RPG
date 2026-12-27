@@ -62,9 +62,14 @@ const THRUST = {
     [1.3, guard],
   ]),
 };
+/* the Soldier thrusts the same way, but he is seen from his shield's side, and behind that there would be nothing to see
+   of it. So his goes out behind him as the spear goes in, for the balance. when: draws back, is in, comes out, is done */
+const FRONT = { upper: [0.5, -1, 0.5], fore: [-0.3, -0.02, 1], thumb: [0, 1, -0.05] }, BEHIND = { upper: [0.6, -0.75, -0.8], fore: [0.45, -0.9, -0.25], thumb: [0.2, 0.3, 1] };
+const flung = (arms, when) => { const l = tracks(when.map((t, i) => [t, i % 3 ? BEHIND : FRONT])); return (t) => ({ ...arms(t), l: l(t) }); };
+const STAB = { under: flung(THRUST.under, [0.16, 0.42, 0.68, 0.98]), over: flung(THRUST.over, [0.16, 0.42, 0.68, 0.98]), leap: flung(THRUST.leap, [0.42, 0.66, 0.92, 1.28]) };
 const HOME = 0.75, LETGO = 0.3;    // seconds he keeps his guard after the blow has run out, on the way home, and how many more it takes him to let go of it
 
-/* see SWING in duel.js for what each of these is. arms: one of THRUST */
+/* see SWING in duel.js for what each of these is. arms: one of THRUST or STAB */
 const SWING = {
   kaelen: {
     first: { clip: "Dash_Cut", go: 0.18, at: 0.33, close: 1.2, coil: 0.75, hold: 0.18, rot: -0.12 },
@@ -83,6 +88,12 @@ const SWING = {
     again: { clip: "Sword_Attack", go: 0.24, at: 0.44, close: 2.2, coil: 0.8, hold: 0.24, rot: 0, arms: THRUST.over },
     crit: { clip: "Sword_Regular_C", at: 0.66, close: 4.6, hold: 0.26, rot: 0, arms: THRUST.leap },
     back: { sink: 0.12, coil: 130, kick: 170, high: 0.03, clear: 0.1, give: 0.22, rise: 440 }, trail: 0xc4ccd8, ghost: 0x50688c, bolt: 0x8fb0e8, near: [0.05, 14],
+  },
+  soldier: {
+    first: { clip: "Sword_Attack", go: 0.24, at: 0.44, close: 2.2, coil: 0.8, hold: 0.24, rot: 0, arms: STAB.over },
+    again: { clip: "Sword_Attack", go: 0.24, at: 0.44, close: 2.3, coil: 0.75, hold: 0.24, rot: 0, arms: STAB.under },
+    crit: { clip: "Sword_Regular_C", at: 0.66, close: 4.6, hold: 0.26, rot: 0, arms: STAB.leap },
+    back: { sink: 0.12, coil: 120, kick: 160, high: 0.03, clear: 0.1, give: 0.2, rise: 410 }, trail: 0xffb8b4, ghost: 0x801024, bolt: 0xe8204a, near: [0.05, 14],
   },
 };
 const SLIP = 0.13;   // how far he slides on over the floor after a blow lands, in metres

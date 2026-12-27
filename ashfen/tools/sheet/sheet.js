@@ -75,6 +75,7 @@ function strip(only, keep = () => true, hide) {
 
 /* one picture, w by h, of what is `span` metres tall round the point `at`, or
    round that point counted from a bone.
+     turned    how far to his right his body is turned in his idle stance
      yaw       which way he is turned. He looks straight ahead of him
      pose      his arms, as Fighter.hold() has them, or his idle stance
      steps     how many frames his hair and cloth get to settle
@@ -84,13 +85,13 @@ function strip(only, keep = () => true, hide) {
      mood      his face
      power     of the lamp, and from, how far to the side it hangs
      shade     whether it casts shadows */
-function shot(w, h, left, top, { yaw = 0.5, at, bone, span, pose, steps = 60, only, keep, cape: worn = true, weapon = true, capeOnly, sword, gear, turn, mood = "calm", from = -4.6, shade = true, power = 330 }) {
+function shot(w, h, left, top, { turned = 0.5, yaw = turned, at, bone, span, pose, steps = 60, only, keep, cape: worn = true, weapon = true, capeOnly, sword, gear, turn, mood = "calm", from = -4.6, shade = true, power = 330 }) {
   renderer.setSize(w, h, false); paper.size(w, h); inkShared.uPx.value = PEN * FINE;
   paper.sheet.uOff.value.set(left, PAGE[1] * FINE - top - h);       // so that the grain runs on from one picture into the next
   const hidden = [], hide = (o) => { if (o.visible) { o.visible = false; hidden.push(o); } }, undo = [];
 
   f.root.position.set(0, 0, 0); f.root.rotation.y = yaw; f.lift = 1;
-  f.look = yaw - 0.5; f.chin = 0; if (f.hair) f.hair.posed = true;
+  f.look = yaw - turned; f.chin = 0; if (f.hair) f.hair.posed = true;
   for (const c of f.cloths) if (c !== f.hair) c.wind = 0;
   f.pose = pose ? { on: 1, ...pose } : { on: 0 };
   f.mixer.stopAllAction(); f.now = null; f.idle(0); f.mixer.update(0.4);

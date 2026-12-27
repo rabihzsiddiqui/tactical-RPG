@@ -11,7 +11,6 @@
 
 import * as THREE from "three";
 import { cut, plate, sheet } from "./armour.js";
-import { Cloth } from "./cloth.js";
 import { MIDDLE, MOODS, carve, cast, neck, through } from "./face.js";
 import { CAP, SKULL, cap, crop } from "./hair.js";
 import { tailor, upright } from "./nessa.js";
@@ -23,9 +22,9 @@ const mix = (a, b, t) => a + (b - a) * t, mid = (u) => abs(u * 2 - 1), bump = (x
 const ease = (a, b, x) => { const t = min(1, max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
 const SKIN = "#b98a63", BARE = 0xb98a63, SHADE = 0x6b3f48;
-const CRIMSON = "#5b131b", STITCH = "#2a0a11", LINING = 0x2a1016, IRON = 0x44444a, EDGE = 0x7c7a78, MAIL = "#24242b", RING = "#77777d", LEATHER = 0x3a2a22, STRAP = 0x2a1e1a, TROUSERS = 0x2a262c, WRAP = 0x3b312c, BOOT = 0x35271f, WOOD = 0x4d3522;
+const CRIMSON = "#5b131b", STITCH = "#2a0a11", LINING = 0x2a1016, IRON = 0x3c3c43, EDGE = 0x7c7a78, MAIL = "#24242b", RING = "#77777d", LEATHER = 0x3a2a22, STRAP = 0x2a1e1a, TROUSERS = 0x2a262c, WRAP = 0x3b312c, BOOT = 0x35271f, WOOD = 0x4d3522;
 /* the iron of his hat, by itself, so that his sheet can take it off him */
-export const HAT = 0x45454b, BRIM = 0x7d7b79;
+export const HAT = 0x3a3a41, BRIM = 0x7d7b79;
 /* and his mail, which is all in its picture. This is only as good as white */
 export const MAILED = 0xfefefe;
 
@@ -110,6 +109,12 @@ const crown = (th, v) => {      // v from the brim up
 const brim = (th, v) => {      // v from the crown out
   const s = sin(th), c = cos(th), out = 0.063 * v + 0.004, drop = mix(0.027, 0.0145, ease(-0.9, 0.9, c));
   return V(s * (FIT.wide + out), FIT.base - drop * pow(v, 1.25) + 0.004 * (1 - v), FIT.z + c * (FIT.deep + out * 0.98));
+};
+/* on the map he is seen from above, and under this brim he would have no face. There it is
+   cut shorter and sits further back on his head; see warp() in proportions.js */
+const pushedBack = ([x, y, z]) => {
+  const w = FIT.wide * 1000, d = FIT.deep * 1000, dz = z - FIT.z * 1000, r = hypot(x / w, dz / d), k = r > 1 ? (1 + (r - 1) * 0.42) / r : 1, a = 0.24, low = y - FIT.base * 1000, up = r > 1 ? low * 0.3 : low, out = dz * k;
+  return [x * k, FIT.base * 1000 + up * cos(a) + out * sin(a), FIT.z * 1000 + out * cos(a) - up * sin(a)];
 };
 function hat(m) {
   const g = new THREE.Group(), round = (u) => u * 2 * PI - PI, mesh = (geo, mat) => { const o = new THREE.Mesh(geo, mat); g.add(o); return o; };
@@ -228,30 +233,36 @@ export const soldier = {
   dye: { cloth: LEATHER, leather: LEATHER, metal: IRON },
   build: [1.04, 1.055, 1.04], head: 0.875,
   thick: { upperarm: 1.02, lowerarm: 1.05, hand: 1.08, thigh: 1.05, calf: 1.08, foot: 1.04, ball: 1.04, neck: 1.15 },
-  stance: { from: "Idle_Shield_Loop", turn: -0.35, arm: {
-    upperarm_r: [-0.0401, 0.7656, -0.5611, -0.312], lowerarm_r: [0.7836, 0.0597, 0.0762, 0.6137], hand_r: [-0.4287, 0.0654, 0.0867, 0.8969],
-    upperarm_l: [-0.1531, 0.3722, -0.493, 0.7714], lowerarm_l: [0.614, -0.0981, -0.0773, 0.7794], hand_l: [0, -0.1249, 0, 0.9922],
+  // his shield before his belly, the spear drawn back at his hip and its point at the other's throat
+  stance: { from: "Idle_Shield_Loop", turn: 0.4, arm: {
+    upperarm_r: [0.2149, 0.7492, -0.3063, -0.5465], lowerarm_r: [0.9055, 0.07, 0.1648, 0.3846], hand_r: [-0.513, 0.1313, 0.1276, 0.8386],
+    upperarm_l: [-0.0446, 0.5222, -0.6247, 0.5788], lowerarm_l: [0.5895, -0.1105, -0.0818, 0.796], hand_l: [0, -0.1375, 0, 0.9905],
   } },
-  brace: { arm: { upperarm_r: [-0.153, -0.007, -0.4856, -0.8607], lowerarm_r: [0.5918, 0.3602, 0.3334, 0.6395], hand_r: [-0.8277, 0.1131, 0.4783, 0.2707] }, lean: 0.06, twist: -0.2 },
+  // over his head before a critical blow
+  brace: { arm: {
+    upperarm_r: [-0.0573, -0.1918, -0.2013, -0.9589], lowerarm_r: [0.5205, 0.4102, 0.3141, 0.6797], hand_r: [-0.8107, 0.1335, 0.4995, 0.2743],
+    upperarm_l: [-0.0151, 0.3866, -0.583, 0.7145], lowerarm_l: [0.5895, -0.1105, -0.0818, 0.796], hand_l: [0, -0.1375, 0, 0.9905],
+  }, lean: 0.1, twist: -0.2 },
+  // on the move he has it upright beside him, and he keeps hold of it level while he takes a blow on the shield
   carry: {
     Walk_Loop: {
       upperarm_r: [0.2152, 0.4248, -0.5688, -0.6706], lowerarm_r: [0.4915, 0.0683, 0.0387, 0.8674], hand_r: [0.2917, 0.192, 0.3922, 0.851],
       upperarm_l: [-0.1127, 0.681, -0.5621, 0.4555], lowerarm_l: [0.7819, -0.0493, -0.0623, 0.6183], hand_l: [0, -0.0795, 0, 0.9968],
     },
-    Shield_OneShot: { upperarm_r: [-0.0401, 0.7656, -0.5611, -0.312], lowerarm_r: [0.7836, 0.0597, 0.0762, 0.6137], hand_r: [-0.4287, 0.0654, 0.0867, 0.8969] },
+    Shield_OneShot: { upperarm_r: [-0.0348, 0.7873, -0.3951, -0.472], lowerarm_r: [0.9056, 0.07, 0.1648, 0.3846], hand_r: [-0.513, 0.1314, 0.1276, 0.8386] },
   },
   chin: -0.12,
   dress(f, { ink, legs, parts, bones }) {
     const { at, wear, cord, hem } = tailor(f, bones), cloth = (color, o = {}) => ink({ kind: "cloth", color, ...o }), iron = (color, o = {}) => ink({ kind: "metal", lit: true, color, gloss: 1, ...o });
-    const m = { iron: iron(IRON), edge: iron(EDGE), hat: iron(HAT), brim: iron(BRIM), leather: cloth(LEATHER), strap: cloth(STRAP), wrap: cloth(WRAP), boot: cloth(BOOT), sole: cloth(0x1f1715), crimson: cloth(CRIMSON) };
+    const m = { iron: iron(IRON, { sheen: 0.42 }), edge: iron(EDGE), hat: iron(HAT, { sheen: 0.32 }), brim: iron(BRIM, { sheen: 0.5 }), leather: cloth(LEATHER), strap: cloth(STRAP), wrap: cloth(WRAP), boot: cloth(BOOT), sole: cloth(0x1f1715), crimson: cloth(CRIMSON) };
     for (const [n, o] of Object.entries(parts)) if (!/_Legs$|_Arms_[12]$/.test(n)) o.visible = false;
 
-    // gloves, from the wrist down, and the trousers where the tunic does not hide them
+    // gloves, from the wrist down, and the trousers above his boots, drawn in under the tunic
     const wrist = abs(at("hand_l").x) - 0.02;
     for (const [n, o] of Object.entries(parts)) if (/_Arms_[12]$/.test(n)) { if (n.endsWith("1")) cut(o, (p) => abs(p.x) > wrist); o.visible = true; o.material = m.strap; }
-    cut(legs, (p) => p.y > 0.4 && p.y < 0.6);
+    cut(legs, (p) => p.y > 0.4 && p.y < 0.93);
     const seat = legs.geometry.attributes.position, hip = at("thigh_l"), knee = at("calf_l");
-    for (let i = 0; i < seat.count; i++) { const y = seat.getY(i), k = 0.42 * ease(0.5, 0.7, y), t = ease(knee.y, hip.y, y); seat.setX(i, mix(seat.getX(i), sign(seat.getX(i)) * mix(knee.x, hip.x, t), k)); seat.setZ(i, mix(seat.getZ(i), mix(knee.z, hip.z, t), k)); }
+    for (let i = 0; i < seat.count; i++) { const y = seat.getY(i), k = 0.5 * ease(0.48, 0.68, y) + 0.16 * ease(0.68, 0.88, y), t = ease(knee.y, hip.y, y); seat.setX(i, mix(seat.getX(i), sign(seat.getX(i)) * mix(knee.x, hip.x, t), k)); seat.setZ(i, mix(seat.getZ(i), mix(knee.z, hip.z, t), k)); }
     legs.material = cloth(TROUSERS, { normalMap: legs.material.normalMap, normalScale: 1.1 });
 
     /* head, hair and hat */
@@ -262,6 +273,7 @@ export const soldier = {
     const black = ink({ kind: "hair", loose: true, color: 0x211d22, shade: 0x352f48 });
     f.bolt("Head", cap(black)).userData.grown = true;
     f.bolt("Head", crop({ bone: bones.Head, neck: bones.neck_01, material: black, locks: cropped() }));
+    m.hat.userData.chibi = m.brim.userData.chibi = pushedBack;
     const kettle = hat(m);
     f.bolt("Head", kettle, ...head.toArray());
     // its strap, from under the brim before the ears round under his chin
@@ -305,13 +317,14 @@ export const soldier = {
     // it lies closer to him under the plate, or it would come out below that when he bends
     const tunic = (u, v) => { const y = mix(1.52, 1.05, v); return trunk(back(u), y, plated(u, y)); }, share = (u, v) => upright(mix(1.52, 1.05, v));
     wear(tunic, share, cloth(0xffffff, quilted(14, 6)), { nu: 80, nv: 40, thick: 0.003, round: true });
-    const cols = 35, rows = 13, gap = 0.05, skirt = Array.from({ length: rows }, (_, r) => Array.from({ length: cols }, (_, c) => {
-      const th = gap + (c / (cols - 1)) * (2 * PI - gap * 2), t = r / (rows - 1), p = trunk(th, 1.05, -0.01), k = 1 + 0.86 * pow(t, 0.85);
-      return V(p.x * k, 1.05 - 0.5 * t, (p.z + 0.02) * k - 0.02);
-    }));
-    const limb = ["l", "r"].flatMap((s) => [[bones[`thigh_${s}`], bones[`calf_${s}`], 0.112], [bones[`calf_${s}`], bones[`foot_${s}`], 0.1]]);
-    f.cloths.push(new Cloth({ rest: skirt, bones: Array(cols).fill(bones.pelvis), capsules: limb, wind: 0.25, scale: 1.02, spread: 0.1, about: ["thigh", "calf", "foot"].map((n) => [bones[`${n}_l`], bones[`${n}_r`]]),
-      material: cloth(0xffffff, { ...quilted(17, 5, { w: 1536, h: 640, band: 0.075 }), lining: LINING }) }));
+    /* its skirt is too thick with padding to fly about, so it is no Cloth but goes with his thighs, each side with the one under it */
+    const skirt = (u, v) => { const th = -u * 2 * PI, p = trunk(th, 1.05, -0.01), k = 1 + 0.64 * pow(v, 0.8); return V(p.x * k, 1.05 - 0.5 * v, (p.z + 0.02) * k - 0.02); };
+    const strides = (u, v) => { const k = 0.94 * ease(0, 0.42, v), left = ease(-0.75, 0.75, -sin(u * 2 * PI)); return [["pelvis", 1 - k], ["thigh_l", k * left], ["thigh_r", k * (1 - left)]]; };
+    // a stride pulls it flat between his legs, which the normals it was made with know nothing of, so it is lit by the way it really lies
+    const padded = cloth(0xffffff, { ...quilted(17, 5, { w: 1536, h: 640, band: 0.075 }), lining: LINING });
+    padded.flatShading = true;
+    wear(skirt, strides, padded, { nu: 84, nv: 24, thick: 0, round: true });
+    hem(skirt, strides, 1, 0.0056, m.leather, { n: 60, round: true });
 
     /* the plate on his chest, and the straps that hold it there */
     const chest = (u, v) => { const k = mid(u), th = (u - 0.5) * 2 * 1.22, top = 1.462 - 0.022 * bump(k, 0.35) - 0.1 * pow(max(0, k - 0.55) / 0.45, 1.6), low = 1.168 - 0.03 * bump(k, 0.5) + 0.03 * k, y = mix(top, low, v); return trunk(th, y, 0.013 + 0.012 * sin(v * PI) * (1 - 0.6 * k) + 0.004 * bump(k, 0.07) + 0.02 * v * v); };

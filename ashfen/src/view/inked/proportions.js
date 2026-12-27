@@ -110,14 +110,16 @@ export class Proportions {
     this.to(1);
   }
 
-  /* both sets of points for everything that rides the head alone. Of the hair only what grows on his face, see crop() in hair.js */
+  /* both sets of points for everything that rides the head alone. Of the hair only what grows on his face, see crop() in hair.js.
+     What is on his head and not of it, a hat, says by its material how it goes: userData.chibi, a function like caricature(),
+     from the head bone as the mesh itself was made with it */
   warp() {
-    const head = this.f.bones.Head, out = [], centre = new THREE.Vector3().setFromMatrixPosition(this.binds.head.clone().invert());
-    const both = (mesh, { position }) => {
+    const head = this.f.bones.Head, out = [], middle = new THREE.Vector3().setFromMatrixPosition(this.binds.head.clone().invert());
+    const both = (mesh, { position }, bend = caricature, centre = middle) => {
       const from = position.array.slice(), to = from.slice(), p = new THREE.Vector3();
       for (let i = 0; i < position.count; i++) {
         p.fromArray(from, i * 3).sub(centre).multiplyScalar(1000);
-        p.fromArray(caricature(p.toArray())).multiplyScalar(0.001).add(centre).toArray(to, i * 3);
+        p.fromArray(bend(p.toArray())).multiplyScalar(0.001).add(centre).toArray(to, i * 3);
       }
       out.push({ mesh, attr: position, from: to, to: from });
     };
@@ -127,7 +129,8 @@ export class Proportions {
       if (!o.isSkinnedMesh) { if (grown) for (const g of [o.geometry, far]) both(o, g.attributes); return; }
       const { skinIndex, skinWeight } = o.geometry.attributes, at = o.skeleton.bones.indexOf(head);
       for (let i = 0; i < skinIndex.count; i += 97) if (skinIndex.getX(i) !== at || skinWeight.getX(i) < 0.99) return;
-      both(o, o.geometry.attributes);
+      const { chibi } = o.material.userData;
+      if (chibi) both(o, o.geometry.attributes, chibi, new THREE.Vector3().setFromMatrixPosition(o.skeleton.boneInverses[at].clone().invert())); else both(o, o.geometry.attributes);
     });
     return out;
   }

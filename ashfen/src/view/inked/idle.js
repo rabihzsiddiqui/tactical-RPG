@@ -4,7 +4,8 @@
    cape. So each has an idle of its own there, drawn for its chibi build: Kaelen
    upright and light, rocking on his feet, Garrick planted wide, heaving
    with every breath, Bram square and steady, his lance stood beside him like a
-   post, putting his weight on the one leg and then on the other.
+   post, putting his weight on the one leg and then on the other, the Soldier
+   propped on his spear and half asleep on his feet.
 
    There is still only one clip. It has two sets of values, the map's and the
    fight's, and to() mixes them, so a unit goes from the one way of standing
@@ -26,6 +27,10 @@ const turnBy = (x, y, z) => Q().setFromEuler(EULER.set(x, y, z, "YXZ"));
    fight */
 const AT = 0.32;
 const wave = (s, n = 1, late = 0) => Math.sin((s * n - late) * Math.PI * 2), dip = (s, n) => (1 - Math.cos(s * n * Math.PI * 2)) / 2;
+/* the Soldier's long watch: he sinks slowly onto his spear until his chin is nearly on his chest, is up again with a start, and looks to the one side and the other */
+const { smoothstep } = THREE.MathUtils;
+const nod = (s) => smoothstep(s, 0.02, 0.52) * (1 - smoothstep(s, 0.56, 0.64));
+const peer = (s) => smoothstep(s, 0.6, 0.68) * (1 - smoothstep(s, 0.72, 0.82) * 2) + smoothstep(s, 0.72, 0.82) * smoothstep(s, 0.88, 0.99);
 const MAP = {
   kaelen: {
     from: "Idle_Loop", turn: -0.22, rounds: 1,
@@ -68,9 +73,20 @@ const MAP = {
       neck_01: [0.03 * wave(s, 2, 0.3), 0.06 * wave(s, 1, 0.2), 0.02 * wave(s, 1, 0.1)],
     }),
   },
+  soldier: {
+    from: "Idle_Loop", turn: 0.2, rounds: 2,
+    hips: (s) => [-0.03 - 0.01 * nod(s), 0, -0.012 - 0.016 * nod(s)],
+    add: (s) => ({
+      spine_01: [0.02 + 0.04 * nod(s), 0, 0.05 + 0.02 * nod(s)], spine_03: [0.02 + 0.07 * nod(s) - 0.02 * wave(s, 2, 0.2), 0.05, 0.03],
+      upperarm_l: [0.03 * wave(s, 2, 0.25), 0, 0], upperarm_r: [-0.06 * nod(s), 0, 0],
+      neck_01: [0.04 + 0.2 * nod(s), 0.24 * peer(s), 0.03],
+    }),
+    arm: {
+      upperarm_r: [0.2008, 0.2222, -0.496, -0.815], lowerarm_r: [0.6705, 0.1665, 0.1582, 0.7055], hand_r: [-0.0706, 0.1821, 0.2906, 0.9367],
+      upperarm_l: [-0.2161, 0.6287, -0.5866, 0.4625], lowerarm_l: [0.1829, -0.1059, -0.0198, 0.9772], hand_l: [0, -0.1077, 0, 0.9942],
+    },
+  },
 };
-
-MAP.soldier = MAP.bram;
 
 /* a clip's value at one time, for a bone */
 const reader = (clip) => {
