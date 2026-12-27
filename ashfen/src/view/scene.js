@@ -676,8 +676,10 @@ export function mountScene({ mount, menuRef, forecastRef, hudRef, g, camRef, set
     });
   }
 
+  const crumbles = (u) => !!look && u.team === "enemy";
   async function die(u) {
-    if (look) return sleep(700); // the blow has already felled him, and he stays where he lies
+    /* the blow has already felled him. An enemy falls to ash there, one of ours stays where he lies */
+    if (look) return crumbles(u) ? look.crumble(u.view) : sleep(700);
     await tween(420, (k) => {
       u.view.root.position.y = lvlH(u.x, u.y) - k * 0.5;
       u.view.mats.forEach((m) => (m.opacity = 1 - k));
@@ -842,6 +844,9 @@ export function mountScene({ mount, menuRef, forecastRef, hudRef, g, camRef, set
      move event between them, and one cut-in framing the first pair would
      hold through the second pair's exchange off camera.
 
+     In the inked look an enemy's death waits for the camera instead: he lies
+     where he fell until it is back over the map, and falls to ash there.
+
      A staff heal gets the same treatment as a one-event run, so the staff
      beat plays from the cut-in camera like every other weapon. Instant
      heals (vulnerary, terrain) stay out: nothing animates for them. */
@@ -865,6 +870,7 @@ export function mountScene({ mount, menuRef, forecastRef, hudRef, g, camRef, set
   const VEIL_END = 0.15;     // keeps the two fighters themselves out of the test
   const VEIL_OUT_MS = 220;   // finishes inside the 300ms fly-in
   const VEIL_IN_MS = 260;
+  const BEFORE_ASH_MS = 140; // the board is there to be seen before anything happens on it
 
   /* the units standing on the line a projectile is about to fly down.
      Measured flat, since a projectile's arc is vertical and only its
@@ -950,7 +956,9 @@ export function mountScene({ mount, menuRef, forecastRef, hudRef, g, camRef, set
           veilTo(blocked, 0, VEIL_OUT_MS),
         ]);
         let crit = false;
+        const after = [];
         for (; i < end; i++) {
+          if (events[i].type === "death" && crumbles(g.units.find((z) => z.id === events[i].unitId))) { after.push(events[i]); continue; }
           crit = crit || (events[i].type === "strike" && events[i].hit && events[i].crit);
           await playEvent(events[i]);
         }
@@ -964,6 +972,10 @@ export function mountScene({ mount, menuRef, forecastRef, hudRef, g, camRef, set
         if (blocked.length) syncUnitVisuals();
         g.cutIn = null;
         tick();
+        for (const e of after) {
+          await sleep(BEFORE_ASH_MS);
+          await playEvent(e);
+        }
       } else {
         await playEvent(events[i++]);
       }
