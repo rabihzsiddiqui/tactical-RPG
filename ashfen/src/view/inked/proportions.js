@@ -50,7 +50,7 @@ const ONE = [1, 1];
 /* the row of a bone in a unit's bulk table */
 const bulkOf = (C, b) => C.bulk[part(b)];
 const STOPS = [0, 0.2, 0.4, 0.6, 0.8, 1]; // builds at which the feet are measured
-const m4 = new THREE.Matrix4();
+const m4 = new THREE.Matrix4(), along = new THREE.Vector3(), hips = new THREE.Vector3();
 
 /* where a point of the face goes in the chibi, in millimetres from the head
    bone, the measure face.js is written in: x to his left, y up, z forward */
@@ -147,6 +147,17 @@ export class Proportions {
      when he is not, or he would look over the head of whoever is beside him */
   regard(yaw) {
     this.f.chin = lerp(this.chibi.chin * smoothstep(Math.cos(yaw), 0.4, 0.95), this.real.chin + this.tilt, this.k);
+  }
+
+  /* once he has fallen. The rig is stretched the way he stands, so on his back
+     a chibi would come out long and flat, like a tall man. Here the stretch
+     goes down with his spine, and he lies there as short and as stout as he
+     stood. The nearer he is to his real build the less there is to put right */
+  lie() {
+    const { f: { rig, bones }, k, chibi: { scale: C }, real: { scale: R } } = this;
+    along.setFromMatrixPosition(bones.neck_01.matrixWorld).sub(hips.setFromMatrixPosition(bones.pelvis.matrixWorld)).transformDirection(m4.copy(rig.matrixWorld).invert());
+    const [wide, tall, deep] = C.map((s, i) => lerp(s, R[i], k)), turned = (a, stood) => lerp(lerp(deep, tall, a * a), stood, k);
+    rig.scale.set(turned(along.x, wide), turned(along.y, tall), turned(along.z, deep));
   }
 
   shape(k) {

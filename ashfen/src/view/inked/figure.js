@@ -122,7 +122,7 @@ export class Figure {
   step(dt) {
     this.place();
     this.carry(dt);
-    this.build.regard(this.root.rotation.y);
+    if (this.fallen) this.build.lie(); else this.build.regard(this.root.rotation.y);
     this.ready.step(dt, this.picked && this.gait === "idle" && !this.busy, this.busy, this.root.rotation.y);
     this.fighter.step(dt);
   }
