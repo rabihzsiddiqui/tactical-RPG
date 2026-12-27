@@ -6,7 +6,6 @@
    bone, so a pauldron can be placed by looking at a T-pose. */
 
 import * as THREE from "three";
-import { seeded } from "./ornament.js";
 
 /* a plate beaten to fit. Rays are cast at the body from outside, toward an
    upright axis through the torso or a thigh, and where they land is

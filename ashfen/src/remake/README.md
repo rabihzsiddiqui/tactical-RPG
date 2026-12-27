@@ -29,7 +29,8 @@ if it cannot keep up.
 | `ink.js` | the material every figure wears |
 | `ash.js` | how a beaten unit goes: he falls to ash and the wind takes it. Any figure in ink can |
 | `fighter.js` | a character: body, face, hair, armour, cloth, animation. `WARDROBE` is where a new one goes |
-| `armour.js` | plate, helm, sword and axe, built from code and moulded to the body |
+| `armour.js` | plate, sword and axe, built from code and moulded to the body |
+| `garrick.js` | Garrick: his horned helm, black plate, spiked shoulders, the pelt round his neck and his torn cape |
 | `bram.js` | Bram: his face, beard and cropped hair, his plate, lance, shield and helmet. He fights in the test battle only |
 | `nessa.js` | Nessa: her face and tied hair, her breastplate, laced waist and long coat, bow, quiver and arm guard. She fights in the test battle only |
 | `archery.js` | what makes a bow work: the string that follows the hand, the limbs that bend after it, the arrows, an archer's poses, and what keeps the drawing arm out of the body |
@@ -44,12 +45,14 @@ if it cannot keep up.
 | `rough.js` | what the axe fighters share: bare arms muscle by muscle, sleeveless tunic, belts, boots, beards, long hair, pelts and an axe |
 | `doran.js` | Doran: his face and red beard, tied back hair, shoulder guards, bracers, the hide about his hips and his axe. He fights in the test battle only |
 | `brigands.js` | the two Brigands, `brigand` heavy and bald and `brigand2` thin and long haired, each with his own chipped and rusted axe. They fight in the test battle only |
-| `fullplate.js` | Kaelen's harness and circlet, after his character sheet |
+| `fullplate.js` | Kaelen's harness and circlet, after his character sheet. Bram and Garrick wear the same in other steel |
 | `face.js` | his head, sculpted from solid forms after the sheet, once for each expression in `MOODS`. Only colour is painted on it; its lines come from `paint.js` |
+| `features.js` | what the shape of a face is given with: how broad it is, its profile, jaw, nose and the back of the skull, and `eyes()`, which makes an eye open, shut and angry from a few numbers. Everyone but Kaelen is made with it |
 | `bearing.js` | which way a bone is turned in the world, without the figure's stretch getting into it |
 | `feet.js` | keeps boots and weapons on the floor and out of it, whatever the clip does, and holds a foot on its print while someone kicks off it |
 | `hair.js` | collar-length hair: each lock is grown from the scalp, then sways and streams as a small chain. `crop()` is for hair too short to move |
 | `cloth.js` | capes and coat skirts |
+| `drapery.js` | the folds painted into everyone's clothes: hanging cloth, a tunic drawn in by a belt, sleeves and boots, shawls, and seams |
 | `tail.js` | something long and narrow that hangs from a head and swings: a chain of points, and a skin over it |
 | `ponytail.js` | hair tied at the back of the head, laid round such a chain lock by lock |
 | `ornament.js` | the gilt scrollwork on armour, cloth, floor and HUD |

@@ -13,7 +13,7 @@ import { NAPE, breadth, eyes, jawline, profile, ridge } from "./features.js";
 import { CAP, Hair, SKULL, cap, crop } from "./hair.js";
 import { tailor } from "./nessa.js";
 import { crest, gilding, scroll } from "./ornament.js";
-import { armhole, arms, axe, beard, belt, boots, buckle, bump, chest, coarse, ease, flesh, hairline, hands, laced, locksOf, loose, mix, pelt, rooted, scalp, sew, skirt, trousers, trunkOf, tunic, knife, pouch, strapped, lathe } from "./rough.js";
+import { armhole, arms, axe, beard, belt, boots, buckle, bump, chest, coarse, ease, flesh, hairline, hands, knife, laced, lathe, locksOf, loose, mix, pelt, pouch, rooted, scalp, sew, skirt, strapped, trousers, trunkOf, tunic } from "./rough.js";
 
 const { PI, abs, cos, hypot, max, min, pow, sin } = Math;
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
