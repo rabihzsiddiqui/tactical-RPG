@@ -37,7 +37,7 @@ export const land = {
   lay(out) { return out.set(this.at.x, 0, this.at.z, 0).multiplyScalar(TILE * (1 - this.s)).setW(TILE * this.s); },
 };
 
-const STRIDE = { kaelen: 0.98, garrick: 1.21, bram: 1.19, nessa: 0.95, ilya: 0.98, mira: 0.93, soldier: 1.1, sniper: 1.18, mercenary: 1.03, doran: 1.14, brigand: 1.2, brigand2: 1.01 };   // metres a second the walk covers as it was made, on their legs
+const STRIDE = { kaelen: 0.98, garrick: 1.21, bram: 1.27, nessa: 0.95, ilya: 0.98, mira: 0.93, soldier: 1.1, sniper: 1.18, mercenary: 1.03, doran: 1.14, brigand: 1.2, brigand2: 1.01 };   // metres a second the walk covers as it was made, on their legs
 const BRISK = 1.9;                                // and how much quicker than that it may go before it stops looking like walking
 const WIND = 3;                                   // the most wind walking may blow through his cape and hair, in metres a second
 const CLOSE = 0.3;                                // how far along from chibi to real he is when he takes on all his detail: halfway down, in the thick of the blur

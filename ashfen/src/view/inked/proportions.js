@@ -45,7 +45,7 @@ const CHIBI = {
     eyes: 1,
   },
   doran: {
-    scale: [1.78, 0.94, 1.78], head: 2.75, neck: 1.45, weapon: [1.6, 1], chin: 0.45, cloth: 1.5, flare: 0,
+    scale: [1.78, 0.94, 1.78], head: 2.75, neck: 1.45, weapon: [1.6, 1], chin: 0.45, cloth: 1.85, flare: 0,
     bulk: { upperarm: [1.15, 1.05], lowerarm: [1.2, 1.05], hand: [1.5, 1.4], thigh: [1.2, 1], calf: [1.2, 1], foot: [0.84, 0.8], ball: [0.84, 0.8] },
     eyes: 1,
   },
@@ -60,7 +60,7 @@ const CHIBI = {
     eyes: 1,
   },
   bram: {
-    scale: [1.78, 0.94, 1.78], head: 2.85, neck: 1.45, weapon: [1.35, 1.12], shield: [0.66, 0.86], chin: 0.55, cloth: 1.5, flare: 0,
+    scale: [1.8, 0.98, 1.8], head: 2.85, neck: 1.45, weapon: [1.35, 1.12], shield: [0.66, 0.86], chin: 0.55, cloth: 1.5, flare: 0,
     bulk: { upperarm: [1.2, 1.05], lowerarm: [1.3, 1.05], hand: [1.5, 1.4], thigh: [1.2, 1], calf: [1.2, 1], foot: [0.84, 0.8], ball: [0.84, 0.8] },
     eyes: 1,
   },
