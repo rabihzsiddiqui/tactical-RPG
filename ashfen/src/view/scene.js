@@ -641,7 +641,9 @@ export function mountScene({ mount, menuRef, forecastRef, hudRef, g, camRef, set
     bar.translateY(-0.34);
     u.view.hpBar.fill.scale.x = Math.max(0.001, HP_BAR_W * (u.hp / u.maxHp));
     u.view.readyRing.position.set(root.position.x, lvlH(u.x, u.y) + 0.05 * lie, root.position.z);
-    if (g.tutorial && u.lord) {
+    /* the first figures' lord swells on turn 1 as well, to say "start here".
+       In the inked look every ring keeps the one beat RING_FRAG gives it */
+    if (!look && g.tutorial && u.lord) {
       const pulse = 1 + Math.sin(performance.now() / 260) * 0.22;
       u.view.readyRing.scale.setScalar(pulse);
     } else {

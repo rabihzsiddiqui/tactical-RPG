@@ -254,9 +254,12 @@ export const TILE_FRAG = `
     gl_FragColor=linearToOutputTexel(vec4(uColor,(edge*0.75+0.26)*pulse));
   }`;
 
+/* uTime is highp: it counts seconds since the page opened, and a phone's
+   mediump has only quarter-second steps left after four minutes, so the
+   ring would beat in jerks */
 export const RING_FRAG = `
   precision mediump float;
-  uniform float uTime; uniform vec3 uColor; varying vec2 vUv;
+  uniform highp float uTime; uniform vec3 uColor; varying vec2 vUv;
   void main(){
     float d=length(vUv-0.5)*2.0;
     float r=0.74+sin(uTime*4.5)*0.06;
