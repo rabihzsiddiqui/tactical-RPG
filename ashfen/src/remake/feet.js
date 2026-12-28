@@ -260,8 +260,8 @@ export class Feet {
       const { print, own, at: [h, k, a], turns } = l, hold = push.hold[i], still = push.like ? 1 - push.like[i] : hold;
       this.read(l);
       ankle.lerpVectors(own.ankle, print.ankle, push.like ? still : 1);
-      tread.copy(ankle).setY(0).normalize().negate();      // which way his toes point. A foot goes up on them the way it is turned, or one that is turned out would roll over onto its edge
-      turn.setFromAxisAngle(side.set(tread.z, 0, -tread.x), push.tip[i]);
+      side.copy(X).applyQuaternion(turn.slerpQuaternions(own.foot, print.foot, still)).setY(0).normalize(); tread.set(-side.z, 0, side.x);      // across his foot, and which way his toes point
+      turn.setFromAxisAngle(side, push.tip[i]);      // it goes up on them the way it is turned, or one that is turned out would roll over onto its edge
       const over = (stands) => to.applyMatrix4(toRig).add(t.copy(stands).applyQuaternion(turn));   // the ankle, for a ball that is at to
       root.localToWorld(to.copy(own.ball)).add(drift).y += push.lift[i];
       here.copy(over(own.ankle));
