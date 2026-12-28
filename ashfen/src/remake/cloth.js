@@ -156,7 +156,7 @@ export class Cloth {
     this.back?.forEach((k) => { k.gap *= A.stout(k.bone, true); k.made = undefined; });
     return () => {
       this.pins.forEach((q, c) => { for (const h of q.holds) h.local = h.bone.worldToLocal(at[0][c].clone()); });
-      this.rest = at.map((row, r) => row.map((p, c) => A.cut(p, this.pins[c].holds)));
+      this.rest = at.map((row) => row.map((p, c) => A.cut(p, this.pins[c].holds)));
       this.tailor(1, 1, 1);
       return at;
     };
