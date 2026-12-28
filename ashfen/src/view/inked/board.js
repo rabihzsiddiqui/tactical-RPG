@@ -204,7 +204,7 @@ function brush(rnd) {
 
 export function buildBoard() {
   const board = new THREE.Group(), rnd = seeded(41);
-  const paint = { ground: gouache("ground"), wall: gouache("wall"), prop: gouache("prop", { stands: true }), leaf: gouache("prop", { side: THREE.DoubleSide, stands: true, sway: true }), water: gouache("water"), step: gouache("prop"), whole: gouache("prop", { stands: true, whole: true }) };
+  const paint = { ground: gouache("ground"), wall: gouache("wall"), prop: gouache("prop", { stands: true }), leaf: gouache("prop", { side: THREE.DoubleSide, stands: true, sway: true }), water: gouache("water"), step: gouache("prop"), whole: gouache("prop", { stands: true, whole: true }), timber: gouache("prop", { open: true }), railing: gouache("prop", { stands: true, whole: true, open: true }) };
   const add = (geo, mat, { cast = true, ink = true } = {}) => {
     const m = new THREE.Mesh(geo, mat);
     m.castShadow = cast; m.receiveShadow = true;
@@ -237,7 +237,7 @@ export function buildBoard() {
     if (t.bush) stand(brush(rnd), paint.leaf, 0.08, 1.1);
     if (t.bridge && !(inB(x - 1, y) && cell(x - 1, y).bridge)) { let w = 1; while (inB(x + w, y) && cell(x + w, y).bridge) w++; const { frame, rails } = buildBridge(seeded(x + 5), w, X + (w - 1) / 2, Z); timber.push(frame); railings.push(rails); for (let i = 0; i < 51; i++) rnd(); }      // the woods stand where they have always stood
   }
-  slim.push(add(join(timber), paint.step), add(join(railings), paint.whole));
+  slim.push(add(join(timber), paint.timber), add(join(railings), paint.railing));
   // one mesh of all the bushes, so each point has to know how it stirs in the wind: which way and how far, and when
   for (const m of bushes) {
     const P = m.geometry.attributes.position, stir = new Float32Array(P.count * 4), at = m.position, c = Math.cos(m.rotation.y), s = Math.sin(m.rotation.y);
