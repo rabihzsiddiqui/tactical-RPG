@@ -21,6 +21,7 @@
 import * as THREE from "three";
 import { INK_LAYER } from "../../remake/fighter.js";
 import { inkShared } from "../../remake/ink.js";
+import { VEILED, faintU } from "../../remake/ash.js";
 import { BLUR, BRIGHT, BRUSHED, pieces } from "../../remake/paint.js";
 import { NO_OUTLINE_LAYER } from "../meshes.js";
 import { TILE, land } from "./figure.js";
@@ -33,6 +34,9 @@ const NOISE = `
   float noise(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f);
     return mix(mix(hash(i),hash(i+vec2(1,0)),f.x), mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x), f.y); }`;
 
+/* how much is left of what a dot of pass 2 shows: all of it, but for those who fade, see fade() in remake/ash.js. Needs uFaint */
+const FAINT = `float faint(vec4 f){ return f.x > 2. ? uFaint : 1.; }`;
+
 /* the pen. The rules for where a line goes are the ones remake/paint.js
    sets out: a figure's outline, a seam between two pieces, a fold, a crease.
    What differs is the weight. A unit on the map is a tenth of the height it
@@ -42,11 +46,11 @@ const INK = `
   precision highp float;
   varying vec2 vUv;
   uniform sampler2D tScene, tFig, tBrushed;
-  uniform vec2 uTexel; uniform float uPx, uSpan, uClose;
-  ${NOISE}
+  uniform vec2 uTexel; uniform float uPx, uSpan, uClose, uFaint;
+  ${NOISE} ${FAINT} ${VEILED}
   bool loose(vec4 f){ return f.w > .5 && fract(f.w) > .6; }     // hair, which has no outline
   bool before(vec4 f, vec4 o){ return loose(f) != loose(o) && (loose(f) ? f.z - o.z : o.z - f.z) > .012; }
-  vec3 facing(vec4 f){ return vec3(f.xy, sqrt(max(0., 1.-dot(f.xy,f.xy)))); }
+  vec3 facing(vec4 f){ if (f.x > 2.) f.x -= 4.; return vec3(f.xy, sqrt(max(0., 1.-dot(f.xy,f.xy)))); }
   // on the map a unit is a hand high, and has to be told from the night at a glance: its darks are opened up and its colour made strong
   vec3 held(vec3 x){ vec3 up = pow(min(x, 1.)*.80, vec3(.80)); up = max(mix(vec3(dot(up, vec3(.3,.59,.11))), up, 1.35), 0.); return mix(up, x, smoothstep(.1, .9, uClose)); }
   void main(){
@@ -72,8 +76,8 @@ const INK = `
         }
         if (fa != fig || fb != fig) {
           // up on the map the line lies outside the unit, or a thin blade would be all line, and even hair has one
-          if (fig ? !strand : (fa && !loose(a)) || (fb && !loose(b))) outline = max(outline, (r==2 ? .65 : k)*(fig ? mix(.22, 1., uClose) : 1.));
-          else if (!fig) outline = max(outline, k*.8*(1.-uClose));
+          if (fig ? !strand : (fa && !loose(a)) || (fb && !loose(b))) outline = max(outline, (r==2 ? .65 : k)*(fig ? mix(.22, 1., uClose) : 1.)*min(faint(a), faint(b)));
+          else if (!fig) outline = max(outline, k*.8*(1.-uClose)*min(faint(a), faint(b)));
           continue;
         }
         if (strand || loose(a) || loose(b)) { if (r < 2 && (before(f, a) || before(f, b))) inner = max(inner, k*.9); continue; }
@@ -93,7 +97,13 @@ const INK = `
       }
     }
     vec3 col = texture2D(tScene, vUv).rgb;
-    if (fig) col = held(col);
+    float left = faint(f);
+    if (left < 1.) {      // the sixteen dots round this one, some his and some of what is behind him, make one colour. While he is nearly all there he stays as sharp as he was
+      vec3 mean = (texture2D(tScene, vUv + uTexel*vec2(-.5,-.5)).rgb + texture2D(tScene, vUv + uTexel*vec2(1.5,-.5)).rgb + texture2D(tScene, vUv + uTexel*vec2(-.5,1.5)).rgb + texture2D(tScene, vUv + uTexel*vec2(1.5,1.5)).rgb)*.25;
+      if (!veiled(gl_FragCoord.xy)) mean = mix(mean, col, smoothstep(.7, 1., left));
+      col = mix(mean, held(mean), left);
+      inner *= left; outline *= left;
+    } else if (fig) col = held(col);
     else if (uClose > .02 && !wisps) col = mix(col, texture2D(tBrushed, vUv).rgb, smoothstep(0., .5, uClose));
     if (fill.w > 3.5) col = mix(col, fill.rgb/fill.w, .8*uClose);
     vec3 ink = vec3(.010,.006,.014);
@@ -118,24 +128,25 @@ const BACKDROP = `
    smeared with themselves, or they would leave ghosts on the ground */
 const SMEAR = `
   precision highp float; varying vec2 vUv;
-  uniform sampler2D tIn, tDepth, tFig; uniform mat4 uBack, uThen; uniform vec3 uAt; uniform float uGrown, uShut, uAspect, uTaps;
+  uniform sampler2D tIn, tDepth, tFig; uniform mat4 uBack, uThen; uniform vec3 uAt; uniform float uGrown, uShut, uAspect, uTaps, uFaint;
+  ${FAINT}
+  float figure(vec4 f){ return f.w > .5 ? faint(f) : 0.; }
   float hash(vec2 p){ p = fract(p*vec2(123.34, 456.21)); p += dot(p, p+45.32); return fract(p.x*p.y); }
   void main(){
     float z = texture2D(tDepth, vUv).x;
     vec4 p = uBack*vec4(vec3(vUv, z)*2. - 1., 1.); p.xyz /= p.w;
-    bool fig = texture2D(tFig, vUv).w > .5;
-    if (!fig && z < .99999) p.xyz = uAt + (p.xyz - uAt)*uGrown;
+    float fig = figure(texture2D(tFig, vUv));       // someone who fades is less and less of one
+    if (z < .99999) p.xyz = uAt + (p.xyz - uAt)*mix(uGrown, 1., fig);
     vec4 q = uThen*vec4(p.xyz, 1.);
     vec2 went = q.w > .05 ? (vUv - (q.xy/q.w*.5 + .5))*uShut : vec2(0.);
-    if (fig) went *= .45;                          // the eye follows the two of them down
+    went *= mix(1., .45, fig);                     // the eye follows the two of them down
     float len = length(went*vec2(uAspect, 1.));
     if (len > .42) went *= .42/len;
     vec3 sum = vec3(0.); float n = 0., jit = hash(gl_FragCoord.xy) - .5;
     for (float i=0.; i<uTaps; i++) {
       vec2 uv = vUv + went*((i + jit + .5)/uTaps - .5);
       if (uv.x < 0. || uv.y < 0. || uv.x > 1. || uv.y > 1.) continue;
-      bool f = texture2D(tFig, uv).w > .5;
-      float w = f == fig ? 1. : fig ? .35 : .04;
+      float f = figure(texture2D(tFig, uv)), w = mix(mix(1., .04, f), mix(.35, 1., f), fig);
       sum += min(texture2D(tIn, uv).rgb, vec3(6.))*w; n += w;
     }
     vec3 c = n > 0. ? sum/n : texture2D(tIn, vUv).rgb;
@@ -194,12 +205,12 @@ export function createPaper(renderer) {
   const U = (v) => ({ value: v });
   const pass = (frag, uniforms, defines = {}) => new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: frag, uniforms, defines, depthTest: false, depthWrite: false });
   const texel = U(new THREE.Vector2()), close = U(0);
-  const ink = pass(INK, { tScene: U(rtScene.texture), tFig: U(rtFig.texture), uTexel: texel, uPx: inkShared.uPx, uSpan: U(0.003), uClose: close, tBrushed: U(rtBrushed.texture) });
+  const ink = pass(INK, { tScene: U(rtScene.texture), tFig: U(rtFig.texture), uTexel: texel, uPx: inkShared.uPx, uSpan: U(0.003), uClose: close, tBrushed: U(rtBrushed.texture), ...faintU });
   /* the brush reaches as far however many hairs it has */
   const REACH = 4.6, brushes = {};
   const brushOf = (hairs) => (brushes[hairs] ??= pass(BACKDROP, { tScene: U(rtScene.texture), tFig: U(rtFig.texture), uTexel: texel, uPx: inkShared.uPx }, { BRUSH: hairs, HAIR: (REACH / hairs).toFixed(2) }));
   let brush = null, wanted = null;
-  const smear = pass(SMEAR, { tIn: U(rtInk.texture), tDepth: U(rtScene.depthTexture), tFig: U(rtFig.texture), uBack: U(new THREE.Matrix4()), uThen: U(new THREE.Matrix4()), uAt: U(new THREE.Vector3()), uGrown: U(1), uShut: U(0), uAspect: U(1.7), uTaps: U(22) });
+  const smear = pass(SMEAR, { tIn: U(rtInk.texture), tDepth: U(rtScene.depthTexture), tFig: U(rtFig.texture), uBack: U(new THREE.Matrix4()), uThen: U(new THREE.Matrix4()), uAt: U(new THREE.Vector3()), uGrown: U(1), uShut: U(0), uAspect: U(1.7), uTaps: U(22), ...faintU });
   const bright = pass(BRIGHT, { tIn: U(null) }), blur = pass(BLUR, { tIn: U(null), uDir: U(new THREE.Vector2()) });
   const sheet = pass(SHEET, { tIn: U(null), tB0: U(blooms[0][0].texture), tB1: U(blooms[1][0].texture), tB2: U(blooms[2][0].texture), uTexel: texel, uPx: inkShared.uPx, uAspect: U(1.7), uHit: U(0), uClose: close, uPlain: U(0), uTime: U(0), uGrain: inkShared.uPx, uOff: U(new THREE.Vector2()) });
   const rtAway = new THREE.WebGLRenderTarget(4, 4, { depthBuffer: false }), pixel = new Uint8Array(4);
