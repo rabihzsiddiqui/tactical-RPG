@@ -908,7 +908,7 @@ const reaching = ({ send, down }) => ({
   back: [[0, 0], [0.36, 0.05], [send - 0.2, -0.07], [send + 0.1, 0.07], [down - 0.7, 0.06], [down - 0.05, 0]],
   feet: [[[0.36, send, 0, 0, 0, 0.4], [send, down - 0.5, 0, 0, 0, 0.4]], [[0.36, send - 0.18, 0, 0, 0, 0.35], [send - 0.18, send + 0.06, 0.23, 0, 0.07, 0.1], [down - 0.62, down - 0.24, 0, 0, 0.05, 0.25]]],
 });
-const SOAKS = 420, HEEDS = 760, SEEN = 260;      // how long somebody has been healed before they say thank you, how long before the end of that the camera goes back to both, and when she can be seen in it and answers, ms
+const SOAKS = 340, HEEDS = 700, SEEN = 220;      // how long somebody has been healed before they say thank you, how long before the end of that the camera goes back to both, and when she can be seen in it and answers, ms
 export async function mend(stage, A, D, { onImpact }) {
   const { fx, cam } = stage, { spells } = fx, line = new Line(A, D), sw = SWING[A.key].mend, a = A.fighter, d = D.fighter, stone = V(0, 0, 0), p = V(0, 0, 0), up = V(0, 0, 0);
   line.tipped(fx.frame);
@@ -949,14 +949,15 @@ export async function mend(stage, A, D, { onImpact }) {
   });
   // and before it has quite gone they thank her for it, each in a way of their own, see thanks.js
   await wait(SOAKS);
-  cam.shot("thanks", line.x, false, 620);
-  const thanks = new Thanks(stage, line, D, a.point("spine_03").clone()), told = thanks.play();
+  const thanks = new Thanks(stage, line, D, a.point("spine_03").clone());
+  cam.shot(thanks.own.shot ?? "thanks", line.x, false, 620);
+  const told = thanks.play();
   await glow;
   d.pitch = 0;
   a.idle(0.5);
   await arms;
   a.pose = { on: 0 }; a.pitch = 0; a.flash(0, 0, 0); spells.halo(stone, 0, 0, 0);
-  await wait(Math.max(0, thanks.own.long * 1000 - HEEDS - (sw.down - sw.there) * 1000 + SOAKS));
+  await wait(Math.max(0, thanks.ms - HEEDS - (sw.down - sw.there) * 1000 + SOAKS));
   cam.home(HEEDS);
   await Promise.all([told, cam.live && wait(SEEN).then(() => new Thanks(stage, line, A, p, -1).play())]);
   A.busy = false; D.busy = false;

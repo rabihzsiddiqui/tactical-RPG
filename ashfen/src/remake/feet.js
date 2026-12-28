@@ -79,6 +79,7 @@ export class Feet {
     this.arms = [[weapon, ends(weapon, blade)], [blade, ends(blade)]];   // the hilt, or the haft, and then the blade
     this.under = null;   // how high the ground lies at (x, z), for a figure on uneven ground. Null where it is level with his root
     this.slope = null;   // and the same without its steps, as a ramp
+    this.raised = 0;   // how much higher uneven ground had him stand the last time it was up to the clip. He is handed back to it at that height
     this.still = 1; this.came = V(0, 0, 0);   // 1 once he has come to a stand, and where he was the last time
     this.stand = null;   // how far the clips have to be raised for this figure to stand on the floor. Until level() finds out, plant() leaves him as he was made
     this.legs = ["l", "r"].map((s) => {
@@ -158,7 +159,7 @@ export class Feet {
     rig.parent.updateMatrixWorld(true);
     if (this.stand === null) return;
     this.rest.setFromMatrixPosition(this.pelvis.matrixWorld);
-    if (this.push) this.reach(); else if (this.under && this.uneven()) this.straddle(); else this.settle(this.lowest());
+    if (this.push) this.reach(); else if (this.under && this.uneven()) { this.straddle(); this.raised = rig.position.y - this.stand; } else { this.settle(this.lowest()); this.raised = 0; }
     let moved = this.tilt(CLEAR);
     // a stretched arm turns his hand a little otherwise than it was told to, so look again
     for (let k = 0; moved && k < 2; k++) { rig.parent.updateMatrixWorld(true); if (!this.tilt(CLEAR - 0.001)) break; }
@@ -277,7 +278,7 @@ export class Feet {
       this.fold(l, push.knee, push.over ? tread : null);
       if (push.on < 1) l.joints.forEach((b, i) => b.quaternion.slerp(l.was[i], 1 - push.on));
     });
-    if (push.on < 1 && !push.free) { rig.position.lerp(here.set(0, this.stand, 0), 1 - push.on); this.pelvis.quaternion.slerp(this.upright, 1 - push.on); }
+    if (push.on < 1 && !push.free) { rig.position.lerp(here.set(0, this.stand + this.raised, 0), 1 - push.on); this.pelvis.quaternion.slerp(this.upright, 1 - push.on); }
     root.updateMatrixWorld(true);
   }
 

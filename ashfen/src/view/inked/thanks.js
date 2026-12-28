@@ -21,7 +21,8 @@ import { HEAD, Rooted, SPINE, add, bend, course } from "./rooted.js";
 
 const { lerp, smoothstep } = THREE.MathUtils;
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
-const spot = V(), tail = V(), was = V(), fist = V();
+const spot = V(), tail = V(), was = V(), fist = V(), across = V(), UP = V(0, 1, 0), round = new THREE.Quaternion(), rolls = new THREE.Quaternion();
+const PACE = 1.18;           // how much quicker all of it goes than the times below say
 const LANCE = 0.86;          // how much of his lance is below his fist
 const BACK = 0.45;           // how long before the end the arms begin to go back to where the stance has them
 
@@ -37,11 +38,45 @@ const AXE = {
 const ROLLED = { upper: [0.7, -1, 0.05], fore: [0.3, 0.1, 1], thumb: [-0.4, 1, 0] }, OPEN = { upper: [0.6, -1, 0.1], fore: [0.12, -0.35, 1], thumb: [-0.5, 0.8, 0.2] };
 const axe = (l, r = AXE.over) => ({ twist: 0, l: { ...l, haft: 0.34, clasp: 0 }, r });
 
-/* long: how long it takes in all.
+/* Bram comes to attention out of his wide stance. His weight goes over onto the front leg first, the heel of the hind one comes up, and that foot steps
+   in beside the other. As it lands his hips face her, they are over the middle of both feet, and his knees are straight. On the way back his hips go
+   first as well, and the foot reaches back after them and comes down on its toes.
+   Everything here is counted from where his stance has him by then: ahead, and to his right. Gives where his hips go, [ahead, to his right, up], what
+   his feet do, how far each of them is turned, how far his hips are, and how much his knees point straight ahead */
+const APART = 0.24, TOES = [-0.13, 0.2];       // how far his feet are apart when he stands at attention, in his own measure, and which way the front one points then and the hind one, radians to his right
+const STRAIGHT = 0.985;                      // and how straight his legs are, 1 is all the way
+function attention({ f, line, back, prints, hind, steep }) {
+  const { x: wide, y: tall } = f.rig.scale, fore = 1 - hind;      // on the map he is drawn wider than he is tall
+  const own = (p) => ({ ahead: -p.x * back, right: -p.z * back, y: p.y }), at = (n) => own(line.local(f.point(n, V())));
+  const feet = [fore, hind].map((i, k) => {      // the front one, and the hind one
+    const { print: { ankle }, at: [thigh, calf, foot] } = f.feet.legs[i], long = Math.hypot(ankle.x, ankle.z) * wide, now = Math.atan2(ankle.x, -ankle.z);
+    return { ...own(prints[i]), long, now, by: TOES[k] - now, high: ankle.y * tall, leg: (thigh.distanceTo(calf) + calf.distanceTo(foot)) * tall };
+  });
+  const [front, rear] = feet, goal = { ahead: front.ahead + 0.01, right: front.right + APART * wide };
+  const hips = [at("thigh_l"), at("thigh_r")], middle = (k) => (hips[0][k] + hips[1][k]) / 2, face = Math.atan2(hips[0].ahead - hips[1].ahead, hips[1].right - hips[0].right);
+  const go = goal.ahead - rear.ahead, over = goal.right - rear.right, ahead = front.ahead - middle("ahead") - 0.4 * front.long, right = front.right + APART * wide / 2 - middle("right");
+  const climbs = line.step ? line.rise(-goal.ahead * back) - line.rise(prints[hind].x) : 0;      // place() lifts his hips by half of that already
+  const up = front.y + front.high + STRAIGHT * Math.min(front.leg, rear.leg) - middle("y") - (Math.abs(climbs) < steep ? climbs / 2 : 0);
+  const steps = [
+    tracks([[0, [0, 0, 0, 0, 0]], [0.3, [0, 0, 0, 0, 0]], [0.44, [0, 0, 0, 0.16, 0.55]], [0.6, [0, 0, 0, 0, 1]], [1.7, [0, 0, 0, 0, 1]], [1.88, [0, 0, 0, 0.14, 0.45]], [2.06, [0, 0, 0, 0, 0]]]),
+    tracks([[0, [0, 0, 0, 0, 0]], [0.1, [0, 0, 0, 0, 0]], [0.28, [0.04, 0, 0.015, 0.6, 0.05]], [0.45, [0.62, 0.3, 0.075, 0.42, 0.7]], [0.56, [0.96, 0.9, 0.035, 0.04, 1]], [0.61, [1, 1, 0, 0, 1]],
+      [1.64, [1, 1, 0, 0, 1]], [1.76, [0.95, 1, 0.02, 0.3, 0.92]], [1.92, [0.48, 0.52, 0.06, 0.4, 0.48]], [2.08, [0.03, 0.03, 0.006, 0.4, 0.04]], [2.2, [0, 0, 0, 0, 0]]]),
+  ];
+  return {
+    hips: tracks([[0, [0, 0, 0]], [0.12, [ahead * 0.06, right * 0.2, -0.015]], [0.3, [ahead * 0.45, right * 0.65, -0.02]], [0.5, [ahead * 0.88, right * 0.95, up * 0.55]], [0.64, [ahead, right, up * 0.95]], [0.76, [ahead, right, up]],
+      [1.54, [ahead, right, up]], [1.72, [ahead * 0.86, right, up * 0.45]], [1.92, [ahead * 0.42, right * 0.7, -0.01]], [2.12, [ahead * 0.05, right * 0.1, -0.02]], [2.28, [0, 0, 0]]]),
+    faces: ((k) => (t) => face * k(t))(tracks([[0, 0], [0.16, 0.05], [0.6, 1], [1.62, 1], [2.1, 0]])),
+    knees: tracks([[0, 0], [0.34, 0.5], [1.9, 0.5], [2.3, 0.1]]),
+    foot: (k, t) => { const [part, side, high, tip, turned] = steps[k](t); return { x: k * part * go, z: k * side * over, y: high, tip, turned: turned * feet[k].by, way: feet[k].now + turned * feet[k].by }; },
+  };
+}
+
+/* long: how long it takes in all. shot: which one of those in exchange.js they are seen in, if it is not the usual.
    arms: poses for hold() in fighter.js on the way. up: how soon they are in the first of them.
    hand: an empty hand that goes to a place on them, [which, the bone that is on, where from there as [to their left, up, ahead], how much of the way it is
    there by then, which way the elbow points].
    hips: [toward her, up, to their left], or what works that out from how far the front foot is from the hind one. spine, head and limbs: bends, as [forward, round to their left, over onto their right side].
+   legs: for one whose steps are more than that, what works out his hips and both of his feet, see attention().
    feet: the moves of the hind foot and of the front one, as in course(), or what works them out from how far the front one is from the hind one.
    face: which one they show from when on. deeds: what else happens, and when. each: and what goes on all the while */
 export const THANKS = {
@@ -60,25 +95,24 @@ export const THANKS = {
     face: [[0.62, "glad"], [1.75, "calm"]],
   },
   bram: {
-    long: 2.2, up: 0.34,
+    long: 2.3, up: 0.34, shot: "attention",
     arms: [
       [0, { twist: 0, l: SHIELD.low, r: { upper: [0.75, -1, 0.15], fore: [0.35, 0.05, 1], blade: [0.1, 1, 0.25], edge: [0, -0.25, 1] } }],
       [0.42, { twist: 0, l: SIDE, r: { upper: [0.75, -0.8, 0.3], fore: [0.3, 0.3, 1], blade: [0.03, 1, 0.05], edge: [0, -0.05, 1] } }],
       [0.62, { twist: 0, l: SIDE, r: { upper: [0.7, -1, 0.15], fore: [0.3, 0.05, 1], blade: [0.03, 1, 0.02], edge: [0, -0.02, 1] } }],
       [1.7, { twist: 0, l: SIDE, r: { upper: [0.7, -1, 0.15], fore: [0.3, 0.05, 1], blade: [0.03, 1, 0.02], edge: [0, -0.02, 1] } }],
-      [2.2, { twist: 0, l: SHIELD.low, r: { upper: [0.75, -1, 0.15], fore: [0.35, 0.05, 1], blade: [0.1, 0.7, 0.8], edge: [0, -0.8, 0.7] } }],
+      [2.3, { twist: 0, l: SHIELD.low, r: { upper: [0.75, -1, 0.15], fore: [0.35, 0.05, 1], blade: [0.1, 0.7, 0.8], edge: [0, -0.8, 0.7] } }],
     ],
     /* his fist is as high over the ground as the lance is long below it, and a hand's breadth more before it strikes */
     each(t, me, pose) {
       const { f } = me, { r } = pose, high = LANCE * f.weapon.getWorldScale(spot).y;
-      me.raised ??= tracks([[0, 0.1], [0.42, 0.17], [0.6, 0.004], [2.2, 0.004]]); me.holds ??= tracks([[0, 0], [0.36, 1], [1.72, 1], [2.05, 0]]);
+      me.raised ??= tracks([[0, 0.1], [0.42, 0.17], [0.6, 0.004], [2.3, 0.004]]); me.holds ??= tracks([[0, 0], [0.36, 1], [1.72, 1], [2.05, 0]]);
       const { y } = f.root.position;
       r.fist = me.beside(f.point("upperarm_r", fist), 0.27, 0, 0.2).setY(y + high + me.raised(t)); r.elbow = [0.9, -0.7, -0.5]; r.grip = me.holds(t);
     },
-    hips: (x) => [[0, [0, 0, 0]], [0.3, [0.02, 0.01, 0]], [0.62, [x * 0.42, 0.045, 0]], [1.68, [x * 0.42, 0.045, 0]], [2.02, [0.02, 0.01, 0]], [2.15, [0, 0, 0]]],
+    legs: attention,
     spine: [[0, [0, 0, 0]], [0.42, [-0.1, 0.3, 0]], [0.64, [-0.02, 0.34, 0]], [0.8, [-0.06, 0.34, 0]], [1.6, [-0.05, 0.32, 0]], [2.15, [0, 0, 0]]],
     head: [[0, [0, 0, 0]], [0.45, [-0.08, -0.24, 0]], [0.66, [0.04, -0.26, 0]], [0.8, [0, -0.26, 0]], [1.05, [0.24, -0.26, 0]], [1.3, [0.24, -0.26, 0]], [1.55, [-0.02, -0.24, 0]], [2.15, [0, 0, 0]]],
-    feet: ([x, z]) => [[[0.28, 0.6, x * 0.85, z * 0.35, 0.07, 0.2], [1.72, 2.05, 0, 0, 0.05, 0.3]], []],
     face: [[0.95, "glad"], [1.6, "calm"]],
     deeds: [[0.6, (me) => { me.f.weapon.localToWorld(spot.set(0, -LANCE, 0)); const p = me.line.local(spot); me.fx.puff(p.x, p.z, 1, 9); me.fx.puff(p.x, p.z, -1, 9); me.cam.shake(0.45); }]],
   },
@@ -176,6 +210,7 @@ export class Thanks extends Rooted {
     Object.assign(this, { fx, cam, own, to });
     this.arms = own.arms && tracks(own.arms); this.bends = tracks(own.spine); this.nods = tracks(own.head);
     this.limbs = Object.entries(own.limbs ?? {}).map(([bone, keys]) => [bone, tracks(keys)]);
+    this.ms = own.long * 1000 / PACE;
     this.there = own.hand && tracks(own.hand[3]);
   }
 
@@ -192,21 +227,38 @@ export class Thanks extends Rooted {
     return pose;
   }
 
+  /* sets a foot down turned, k is 0 for the front one and 1 for the hind one, and has it come up over its own toes. push.tip does that about a line
+     straight across the body, and would roll a foot that points to the side over onto its edge */
+  sole(k, { turned, way, tip, y }) {
+    const { foot, toe, ankle } = this.soles[k], { print } = this.f.feet.legs[k ? this.hind : 1 - this.hind];
+    round.setFromAxisAngle(UP, -turned); across.set(Math.cos(way), 0, Math.sin(way));
+    print.toe.copy(toe).premultiply(round).premultiply(rolls.setFromAxisAngle(across, tip * Math.min(1, y / 0.05)));      // his toes stay flat for as long as they are on the ground
+    rolls.setFromAxisAngle(across, tip);
+    print.foot.copy(foot).premultiply(round).premultiply(rolls);
+    print.ankle.copy(ankle).applyQuaternion(round).applyQuaternion(rolls);
+  }
+
   play() {
     this.hold();
     const { own, f, hind, prints, back } = this, { long } = own, fore = 1 - hind, go = [], at = [{}, {}], faces = [...own.face], deeds = [...own.deeds ?? []];
     const apart = [prints[fore].x - prints[hind].x, prints[fore].z - prints[hind].z], [behind, front] = own.feet?.(apart) ?? [[], []];
-    const goes = tracks(typeof own.hips === "function" ? own.hips(Math.abs(apart[0])) : own.hips);
+    const legs = own.legs?.(this), goes = legs ? (t) => { const [ahead, right, up] = legs.hips(t); return [ahead, up, -right]; } : tracks(own.hips);
     go[hind] = course(behind); go[fore] = course(front);
-    return tween(long * 1000, (k) => {
+    if (legs) {
+      Object.assign(f.feet.push, { like: null, over: false });      // his steps are made to fit his legs, so nothing has to keep a knee from snapping straight
+      this.soles = [fore, hind].map((i) => { const { foot, toe, ankle } = f.feet.legs[i].print; return { foot: foot.clone(), toe: toe.clone(), ankle: ankle.clone() }; });
+      [fore, hind].forEach((i, k) => { go[i] = (t) => { const s = legs.foot(k, t); this.sole(k, s); return { x: -s.x * back, z: -s.z * back, y: s.y, tip: 0 }; }; });
+    }
+    return tween(this.ms, (k) => {
       const t = k * long, flex = {}, [near, up, left] = goes(t);
       while (faces.length && t >= faces[0][0]) f.mood(faces.shift()[1]);
       bend(flex, SPINE, ...this.bends(t)); bend(flex, HEAD, ...this.nods(t));
+      if (legs) { const by = legs.faces(t); f.feet.push.knee = legs.knees(t); add(flex, "pelvis", 0, by, 0); bend(flex, SPINE, 0, -by, 0); }      // his chest stays as it is
       for (const [bone, by] of this.limbs) add(flex, bone, ...by(t));
       const pose = this.arms ? this.pose(t) : null;
       own.each?.(t, this, pose);
       if (pose) f.pose = { ...pose, on: smoothstep(t, 0, own.up) * (1 - smoothstep(t, long - BACK, long)) };
-      this.place({ x: -near * back, y: up, z: left * back, flex }, go.map((g, i) => g(t, at[i])), smoothstep(t, 0, 0.16) * (1 - smoothstep(t, long - 0.2, long)));
+      this.place({ x: -near * back, y: up, z: left * back, flex }, go.map((g, i) => g(t, at[i])), (legs ? 1 : smoothstep(t, 0, 0.16)) * (1 - smoothstep(t, long - 0.2, long)));
       while (deeds.length && t >= deeds[0][0]) deeds.shift()[1](this);
       if (k < 1) return;
       this.release(); f.mood("calm");
