@@ -223,7 +223,9 @@ export const playAttackHit = () =>
   playSfx(ATTACK_HIT_NAMES[Math.floor(Math.random() * ATTACK_HIT_NAMES.length)]);
 export const playPlayerPhase = () => playSfx("playerPhase");
 export const playEnemyPhase = () => playSfx("enemyPhase");
-export const playVictory = () => playSfx("victory", 0.9); // 10% quieter than the shared sfx level
+// victory.wav is recorded about 10 dB hotter than the other stingers. This
+// brings it down to the loudness of the Player Phase one.
+export const playVictory = () => playSfx("victory", 0.3);
 export const playUnitSelect = () => playSfx("unitSelect");
 export const playActionSelect = () => playSfx("actionSelect");
 export const playBack = () => playSfx("back");
