@@ -222,6 +222,15 @@ export function createExchange({ fx, cast, isEnabled, onHit }) {
     return pair;
   };
 
+  /* it is over, and everyone is as he was before it. Those at the back have grown as well, so no fight may be dropped for another without this */
+  const part = () => {
+    const { src, tgt, via, foe, both: [A, D] } = pair;
+    build(0);
+    A.root.position.copy(via); D.root.position.copy(foe); src.anim.state = tgt.anim.state = "idle";
+    A.build.tilt = D.build.tilt = 0;
+    mix = 0; pair = null; land.spread(1);
+  };
+
   /* the moment before the first blow. If that is a critical, its buildup begins here */
   const breath = () => { if (coming[0]?.crit) playCritCharge(SETTLE_MS / 1000 + RISE); return tween(SETTLE_MS, () => {}); };
 
@@ -302,7 +311,7 @@ export function createExchange({ fx, cast, isEnabled, onHit }) {
       await breath();
     },
     async flyOut() {
-      const { src, tgt, via, foe, both: [A, D] } = pair, flung = [A, D].filter((v) => v.thrown).map((v) => [v, v.shift.clone()]);
+      const { both: [A, D] } = pair, flung = [A, D].filter((v) => v.thrown).map((v) => [v, v.shift.clone()]);
       await tween(RISE_MS, (k) => {
         mix = 1 - plunge(k);
         for (const [v, was] of flung) v.shift.copy(was).multiplyScalar(lerp(v.thrown / was.length(), 1, mix));      // whoever was thrown off his tile lies on it again
@@ -311,17 +320,15 @@ export function createExchange({ fx, cast, isEnabled, onHit }) {
         build(1 - smoothstep(k, 0.05, 0.82));
         stand();
       });
-      build(0);
-      A.root.position.copy(via); D.root.position.copy(foe); src.anim.state = tgt.anim.state = "idle";
-      A.build.tilt = D.build.tilt = 0;
-      mix = 0; pair = null; land.spread(1);
+      part();
     },
     /* a fight between the two of them as it is k of the way down to it, for
        look.js to draw before there has been one. Nothing is played. Without
        them there is none any more, and look.js puts them back */
     pose(src, tgt, k) {
-      if (!src) { build(0); for (const v of pair.both) v.build.tilt = 0; mix = 0; pair = null; land.spread(1); return; }
-      const { both: [A, D], way } = pair?.src === src ? pair : meet(src, tgt);
+      if (pair && pair.src !== src) part();
+      if (!src) return;
+      const { both: [A, D], way } = pair ?? meet(src, tgt);
       mix = k; land.spread(LIFE ** mix); build(k); stand();
       A.root.rotation.y = Math.atan2(way.x, way.z); D.root.rotation.y = A.root.rotation.y + Math.PI;
       cut(framed("wide", way));
