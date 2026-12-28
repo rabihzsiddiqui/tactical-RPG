@@ -9,7 +9,7 @@
 import * as THREE from "three";
 import { MW, MH, CX, CZ, cell, inB } from "../../core/map.js";
 
-const { lerp, clamp, smootherstep } = THREE.MathUtils;
+const { lerp, clamp, smoothstep, smootherstep } = THREE.MathUtils;
 export const BED = -0.35;        // the river's
 export const RIVER = 4;          // the row it runs along, in and out of the map
 const SLOPE = 0.4;               // how much of the way from one tile's middle to the next a slope takes, half of it on either tile
@@ -50,6 +50,22 @@ export const tread = (X, Z) => { const d = off(X, Z); return over(X, Z, d >= FEE
 export const rise = (X, Z) => over(X, Z, 1 - clamp(off(X, Z) / (FEET + TREAD / 2), 0, 1));
 /* and what lies on it all like a cloth: from edge to edge of the steps */
 const cloth = (X, Z) => over(X, Z, 1 - clamp((off(X, Z) - LEDGE) / (TREAD * STEPS), 0, 1));
+
+/* A hill between the camera and a fight would hide the two of them up to the
+   knee, and end in the picture at a line. So on that side of a fight the land
+   comes down to the height it has where they fight, from FROM tiles before
+   them and all the way at TO. clearing.at is a point on the line between them
+   and toward the way to the camera, or null if there is no fight. k: how far
+   down it has come, 0 to 1. The keep's floor is left alone when it is what
+   they fight on */
+const FROM = 0.14, TO = 0.36;
+export const clearing = { at: null, toward: null, k: 0 };
+const ahead = (X, Z) => (X - clearing.at.x) * clearing.toward.x + (Z - clearing.at.z) * clearing.toward.z;
+/* whether a point is on that side of the fight, 0 to 1, and the height it comes down to if it is higher */
+export const before = (X, Z) => smoothstep(ahead(X, Z), FROM, TO);
+export const level = (X, Z) => { const by = ahead(X, Z), { x, z } = clearing.toward; return Math.max(0, cloth(X - x * by, Z - z * by)); };
+/* how much lower the ground lies there at the moment than it should */
+export const lowered = (X, Z) => { const k = clearing.k && clearing.k * before(X, Z); return k && k * Math.max(0, cloth(X, Z) - level(X, Z)); };
 
 /* Where a way from one tile to the next changes height, how far from the
    middle of the higher one the middle of the climb is. Null if it is level,

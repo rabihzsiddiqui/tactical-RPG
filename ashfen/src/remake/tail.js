@@ -20,7 +20,7 @@ export class Tail {
   constructor({ bone, path, radius, flat = 0.6, back, aside = 0, material, wind = 1 }) {
     const N = (this.N = path.length - 1);
     Object.assign(this, { bone, radius, flat, aside, wind, time: 0, left: 0, floor: 0, flare: 0, short: 1, onHead: true });
-    this.blow = V(0, 0, -1);
+    this.blow = V(0, 0, -1); this.air = V(0, 0, 0); this.calmer = 1;      // as a Cloth has them
     this.bind = bone.matrixWorld.clone().invert(); this.now = new THREE.Matrix4();
     this.path = path;
     this.pos = new Float32Array((N + 1) * 3); this.old = new Float32Array((N + 1) * 3); this.to = new Float32Array((N + 1) * 3);
@@ -59,13 +59,13 @@ export class Tail {
   substep() {
     const { pos, old, to, N, path, back, size, floor } = this, drop = GRAVITY * 1.4 * STEP * STEP;
     this.time += STEP;
-    const gust = (0.5 + 0.5 * sin(this.time * 0.9) * sin(this.time * 0.37 + 1)) * this.wind * STEP * STEP;
+    const gust = (0.5 + 0.5 * sin(this.time * 0.9) * sin(this.time * 0.37 + 1)) * this.wind * STEP * STEP * this.calmer, push = 2 * this.wind * STEP * STEP;
     for (let i = 2; i <= N; i++) {
       const j = i * 3, wob = sin(this.time * 2.1 + i * 0.5);
       for (let c = 0; c < 3; c++) {
         const v = (pos[j + c] - old[j + c]) * KEEP;
         old[j + c] = pos[j + c];
-        pos[j + c] += v + (c === 1 ? drop : gust * (1.2 + wob) * (c ? this.blow.z : this.blow.x));
+        pos[j + c] += v + (c === 1 ? drop : gust * (1.2 + wob) * (c ? this.blow.z : this.blow.x) + push * (1.1 + 0.6 * wob) * (c ? this.air.z : this.air.x));
       }
       // sewn on at the root, so there it keeps the way it was made
       const hold = 0.35 * pow(max(0, 1 - i / (N * 0.45)), 2);

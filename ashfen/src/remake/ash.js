@@ -13,9 +13,9 @@
 
 import * as THREE from "three";
 import { SOFT } from "./fx.js";
+import { WIND } from "./wind.js";
 
 const EAT = 0.95, LAST = 2.6, DONE = 1.35;       // seconds until the front is over him, until the last flake is out, and until the game goes on
-const WIND = new THREE.Vector3(0.95, 0, 0.31);   // the way the ash in fx.js drifts, too
 const CHAR = 0.18;                               // how far ahead of the front he starts to char, as a part of the whole way
 const FLAKES = 900, POOL = 1800;
 

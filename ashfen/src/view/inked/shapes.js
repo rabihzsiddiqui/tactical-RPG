@@ -14,6 +14,23 @@ export function dye(geo, color) {
 export const place = (geo, { at = [0, 0, 0], turn = [0, 0, 0], size = 1 }) =>
   geo.applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(...at), new THREE.Quaternion().setFromEuler(new THREE.Euler(...turn)), Array.isArray(size) ? new THREE.Vector3(...size) : new THREE.Vector3(size, size, size)));
 
+/* marks a piece as one that is either in the picture or out of it, and never
+   cut in two: paint made with `whole` goes by this point of it, x and z, and
+   not by where each dot of it lies. See uGone in gouache.js */
+export function whole(geo, x, z) {
+  geo.setAttribute("whole", new THREE.BufferAttribute(new Float32Array(geo.attributes.position.count * 3).map((_, i) => [x, z, 1][i % 3]), 3));
+  return geo;
+}
+
+/* lets a piece stir in the wind: paint made with `sway` moves each point of it as swayed in remake/wind.js says. x, z: its
+   root. how: for a point of it how far it leans in a full gust, in its own units, and how much it flutters, 0 to 1 */
+export function rooted(geo, x, z, how) {
+  const P = geo.attributes.position, stir = new Float32Array(P.count * 4);
+  for (let i = 0; i < P.count; i++) stir.set([x, z, ...how(P.getX(i), P.getY(i), P.getZ(i))], i * 4);
+  geo.setAttribute("stir", new THREE.BufferAttribute(stir, 4));
+  return geo;
+}
+
 /* one geometry, flat faced, from many of them */
 export const join = (parts) => {
   const g = mergeGeometries(parts.map((p) => { const o = p.index ? p.toNonIndexed() : p; o.deleteAttribute("uv"); o.deleteAttribute("normal"); return o; }));
@@ -50,7 +67,7 @@ export function fuse(meshes, root, { apart = false } = {}) {
   for (const o of meshes) o.removeFromParent();
   return [...kinds.values()].map(({ like, parts }) => {
     const m = new THREE.Mesh(mergeGeometries(parts), like.material);
-    m.castShadow = like.castShadow; m.receiveShadow = like.receiveShadow; m.layers.mask = like.layers.mask; m.renderOrder = like.renderOrder; m.frustumCulled = like.frustumCulled; Object.assign(m.userData, like.userData);
+    m.customDepthMaterial = like.customDepthMaterial; m.castShadow = like.castShadow; m.receiveShadow = like.receiveShadow; m.layers.mask = like.layers.mask; m.renderOrder = like.renderOrder; m.frustumCulled = like.frustumCulled; Object.assign(m.userData, like.userData);
     root.add(m);
     return m;
   });

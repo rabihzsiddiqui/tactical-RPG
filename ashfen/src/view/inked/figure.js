@@ -9,11 +9,12 @@
 import * as THREE from "three";
 import { mend } from "../../remake/ash.js";
 import { Fighter } from "../../remake/fighter.js";
+import { gust } from "../../remake/wind.js";
 import { bundle } from "./bundle.js";
 import { lighten } from "./light.js";
 import { Proportions } from "./proportions.js";
 import { Ready } from "./ready.js";
-import { tread } from "./relief.js";
+import { lowered, tread } from "./relief.js";
 import { fuse } from "./shapes.js";
 
 const { clamp } = THREE.MathUtils;
@@ -42,7 +43,7 @@ const WIND = 3;                                   // the most wind walking may b
 const CLOSE = 0.3;                                // how far along from chibi to real he is when he takes on all his detail: halfway down, in the thick of the blur
 const go = new THREE.Vector3(), sole = new THREE.Vector3(), spot = new THREE.Vector3();
 /* how high the ground is under a point of a boot, in metres */
-const under = (x, z) => { land.find(sole.set(x, 0, z), sole); return tread(sole.x, sole.z) * TILE; };
+const under = (x, z) => { land.find(sole.set(x, 0, z), sole); return (tread(sole.x, sole.z) - lowered(sole.x, sole.z)) * TILE; };
 
 /* the corners of a box round everything that hangs from o, in its own space */
 const corners = (o) => {
@@ -133,7 +134,7 @@ export class Figure {
   reset() {
     const { fighter: f } = this;
     mend(f); this.group.visible = true;
-    f.feet.push = null; f.flex = f.planted = null; f.pose = { on: 0 }; f.pitch = 0; f.flash(0, 0, 0); f.archery?.gather();
+    f.feet.push = null; f.flex = f.planted = null; f.pose = { on: 0 }; f.pitch = 0; f.flash(0, 0, 0); f.archery?.gather(); f.breeze = null;
     f.mixer.stopAllAction(); f.now = null; f.restless = "Stance";
     this.gait = "idle"; this.busy = this.fallen = this.picked = false; this.led = this.thrown = 0; this.shift.set(0, 0, 0);
     this.ready.reset();
@@ -156,6 +157,7 @@ export class Figure {
   place() {
     const { root } = this.fighter;
     land.place(this.root.position, root.position).add(this.shift);
+    root.position.y -= lowered(this.root.position.x, this.root.position.z) * TILE;
     root.rotation.y = this.root.rotation.y;
   }
 
@@ -231,6 +233,7 @@ export class Figure {
     this.carry(dt); this.faced = this.root.rotation.y;
     if (this.fallen) this.build.lie(); else this.build.regard(this.root.rotation.y);
     this.ready.step(dt, this.picked && this.gait === "idle" && !this.busy, this.busy, this.root.rotation.y);
+    this.fighter.breeze = 0.25 + 0.75 * gust(this.root.position.x, this.root.position.z);
     this.fighter.step(dt);
   }
 

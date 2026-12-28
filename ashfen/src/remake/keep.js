@@ -7,6 +7,7 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { seeded, canvas, texture, crest, brocade } from "./ornament.js";
 import { horn } from "./armour.js";
+import { burnish } from "./matter.js";
 
 /* the size of one tile of the board, in metres. Figures are 1.9 tall. */
 export const TILE = 1.55;
@@ -68,9 +69,25 @@ function masonry() {
 }
 
 /* the paving: dark and light marble by turns, a worn gilt inlay, and a
-   crest set where the two of them meet */
+   crest set where the two of them meet. The dark stones have kept more of
+   their polish than the light ones, the middle of a stone is walked smoother
+   than its edge, and the joints are chalk: that is the third sheet, which
+   goes in the green of a roughness map and can be a quarter of the size */
 function paving(cols, rows) {
   const T = 170, w = cols * T, h = rows * T;
+  const polish = canvas(w >> 2, h >> 2, (x) => {
+    const rnd = seeded(77), q = T / 4, grey = (v) => `rgb(0,${v * 255 | 0},0)`;
+    x.fillStyle = grey(0.95); x.fillRect(0, 0, w, h);
+    for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+      const v = ((r + c) % 2 ? 0.26 : 0.56) + rnd() * 0.08, g = x.createRadialGradient((c + 0.5) * q, (r + 0.5) * q, q * 0.1, (c + 0.5) * q, (r + 0.5) * q, q * 0.72);
+      g.addColorStop(0, grey(v)); g.addColorStop(0.7, grey(v + 0.05)); g.addColorStop(1, grey(v + 0.2));
+      x.fillStyle = g; x.fillRect(c * q + 1, r * q + 1, q - 2, q - 2);
+    }
+    for (let i = 0; i < 260; i++) {      // scuffs and dust
+      const R = 3 + rnd() * rnd() * 26, px = rnd() * w / 4, py = rnd() * h / 4, a = 0.1 + rnd() * 0.3;
+      x.fillStyle = `rgba(0,${rnd() > 0.3 ? 210 : 70},0,${a})`; x.beginPath(); x.ellipse(px, py, R, R * (0.25 + rnd() * 0.5), rnd() * 3, 0, 7); x.fill();
+    }
+  });
   const layer = (height) => canvas(w, h, (x) => {
     const rnd = seeded(21);
     for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
@@ -100,7 +117,7 @@ function paving(cols, rows) {
     cracks(x, w, h, r2, 60, "rgba(0,0,0,0.7)");
   });
   const c = layer(false);
-  return { map: texture(c), normalMap: bump(layer(true), 2.2) };
+  return { map: texture(c), normalMap: bump(layer(true), 2.2), roughnessMap: texture(polish, { srgb: false }) };
 }
 
 /* half the outline of a pointed arch, from the springing to the point:
@@ -143,7 +160,7 @@ function boxUV(g, m, scale = 0.32) {
 
 export async function createKeep(scene) {
   const stone = masonry();
-  const wall = new THREE.MeshStandardMaterial({ ...stone, roughness: 0.92, normalScale: new THREE.Vector2(1.2, 1.2), color: 0xb9aca6 });
+  const wall = burnish(new THREE.MeshStandardMaterial({ ...stone, roughness: 0.92, normalScale: new THREE.Vector2(1.2, 1.2), color: 0xb9aca6 }), 0.5);
   const add = (g, mat = wall, cast = true) => { const m = new THREE.Mesh(g, mat); m.castShadow = cast; m.receiveShadow = true; scene.add(m); return m; };
   const M = (x, y, z, ry = 0) => new THREE.Matrix4().makeRotationY(ry).setPosition(x, y, z);
   const rnd = seeded(8);
@@ -151,7 +168,7 @@ export async function createKeep(scene) {
   /* floor */
   const cols = 14, rows = 8;
   const pave = paving(cols, rows);
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(cols * TILE, rows * TILE), new THREE.MeshStandardMaterial({ ...pave, roughness: 0.6, metalness: 0.0, normalScale: new THREE.Vector2(0.9, 0.9) }));
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(cols * TILE, rows * TILE), burnish(new THREE.MeshStandardMaterial({ ...pave, roughness: 1, normalScale: new THREE.Vector2(0.9, 0.9) }), 0.12));
   floor.rotation.x = -Math.PI / 2;
   floor.position.set(TILE / 2, 0, 0.6);
   floor.receiveShadow = true;
@@ -216,7 +233,7 @@ export async function createKeep(scene) {
     const q = new THREE.BufferGeometry();
     q.setAttribute("position", new THREE.Float32BufferAttribute(keep.flatMap((i) => [P.getX(i), P.getY(i), P.getZ(i)]), 3));
     q.setAttribute("uv", new THREE.Float32BufferAttribute(keep.flatMap((i) => [uv.getX(i), uv.getY(i)]), 2));
-    add(boxUV(q, M((xs[FALLEN - 1] + xs[FALLEN]) / 2, SPRING + 0.26, Z)), new THREE.MeshStandardMaterial().copy(wall)).material.side = THREE.DoubleSide;
+    add(boxUV(q, M((xs[FALLEN - 1] + xs[FALLEN]) / 2, SPRING + 0.26, Z)), burnish(new THREE.MeshStandardMaterial().copy(wall), 0.5)).material.side = THREE.DoubleSide;
   }
 
   /* rubble, thickest under the gap */
@@ -232,7 +249,7 @@ export async function createKeep(scene) {
   add(boxUV(new THREE.LatheGeometry(profile(0.27, 0.9).slice(6), 12), new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(1.9, 0.2, 0.7)).setPosition(4.6, 0.5, -3.5)));
 
   /* thorns, up the piers and over the stumps */
-  const thorn = new THREE.MeshStandardMaterial({ color: 0x1b1114, roughness: 0.7 });
+  const thorn = burnish(new THREE.MeshStandardMaterial({ color: 0x1b1114, roughness: 0.6 }));
   const spines = [];
   const vine = (x, z, h, turns, r, w) => {
     const pts = [], a0 = rnd() * 6;
@@ -258,12 +275,14 @@ export async function createKeep(scene) {
     sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nuniform float uWave;")
       .replace("#include <begin_vertex>", "#include <begin_vertex>\n float hang = 1.-uv.y; transformed.z += hang*(sin(uWave*1.3+uv.y*5.+position.x*2.+modelMatrix[3][0])*.13 + .10); transformed.x += hang*sin(uWave*.8+uv.y*3.)*.05;");
   };
+  burnish(bannerMat);
+  const rod = burnish(new THREE.MeshStandardMaterial({ color: 0x6b4a22, roughness: 0.4, metalness: 0.6 }));
   for (const [i, len] of [[0, 3.1], [1, 3.5], [3, 3.0]]) {
     const b = new THREE.Mesh(new THREE.PlaneGeometry(1.05, len, 10, 30), bannerMat);
     b.position.set(xs[i + 0] + 0.0, 5.95 - len / 2, Z + 0.62);
     b.castShadow = true;
     scene.add(b);
-    add(new THREE.CylinderGeometry(0.028, 0.028, 1.35, 8).rotateZ(Math.PI / 2).translate(xs[i], 5.97, Z + 0.62), new THREE.MeshStandardMaterial({ color: 0x6b4a22, roughness: 0.4, metalness: 0.6 }));
+    add(new THREE.CylinderGeometry(0.028, 0.028, 1.35, 8).rotateZ(Math.PI / 2).translate(xs[i], 5.97, Z + 0.62), rod);
   }
 
   /* candles: iron stands, and drifts of them along the step */
@@ -271,7 +290,7 @@ export async function createKeep(scene) {
   const loader = new GLTFLoader();
   loader.setMeshoptDecoder(MeshoptDecoder);
   const stand = (await loader.loadAsync("/remake/candlestick.glb")).scene;
-  stand.traverse((o) => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; } });
+  stand.traverse((o) => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; if (!o.material.userData.burnt) { burnish(o.material); o.material.userData.burnt = true; } } });
   const box = new THREE.Box3().setFromObject(stand), size = box.getSize(new THREE.Vector3());
   for (const [x, z, ry] of [[-3.55, -3.5, 0.3], [2.65, -3.75, 1.2], [-6.9, -3.2, 2]]) {
     const s = stand.clone();
@@ -282,7 +301,7 @@ export async function createKeep(scene) {
     s.updateMatrixWorld(true);
     flames.push(...standFlames(s));
   }
-  const wax = new THREE.MeshStandardMaterial({ color: 0xcdb891, roughness: 0.6, emissive: 0x6a2c08, emissiveIntensity: 0.5 });
+  const wax = burnish(new THREE.MeshStandardMaterial({ color: 0xcdb891, roughness: 0.45, emissive: 0x6a2c08, emissiveIntensity: 0.5 }));
   const sticks = [];
   const drift = (cx, cz, n, spread, y = 0) => { for (let i = 0; i < n; i++) { const a = rnd() * 6.3, r = Math.sqrt(rnd()) * spread, h = 0.07 + rnd() * 0.27; sticks.push([cx + Math.cos(a) * r, y, cz + Math.sin(a) * r * 0.45, h]); } };
   drift(-1.65, -4.32, 17, 0.62); drift(-5.4, -4.3, 15, 0.7); drift(1.9, -4.35, 13, 0.5); drift(-8.8, -4.25, 12, 0.7); drift(4.0, -4.25, 6, 0.35);

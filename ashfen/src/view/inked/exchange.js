@@ -26,7 +26,7 @@ import { tween, easeInOutQuad, AFTER_BLOW_MS, AFTER_CRIT_MS } from "../anim.js";
 import { playCritCharge } from "../audio.js";
 import { LIFE, TILE, land } from "./figure.js";
 import { mend, strike } from "./moves.js";
-import { climb, rise } from "./relief.js";
+import { climb, lowered, paved, rise } from "./relief.js";
 
 const FALL_MS = 1400, RISE_MS = 1300;
 const GAP = 2.95;                          // metres between them when they fight, as in the first duel
@@ -62,6 +62,7 @@ const FAR_SHOTS = {
   flung: { on: 1, pos: [-1.8, 0.85, 6], at: [0.6, 0.85, 0], fov: 30 },
 };
 const CLEAR = 2.6;                         // and how far anyone else keeps back from the line between them
+const PAST = 14, FAR_PAST = 34, GONE = 0.7;  // how many metres further than the land does whoever is on the camera's side goes on the way down, in either kind of fight, and how far along that is when he is out of the picture
 const OWN = 4.6;                           // metres from the middle of such a fight to either of them, at the least
 
 export const afar = (a, b) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y) > 1;
@@ -110,7 +111,7 @@ function approach(from, via, end, begin, stride, togo) {
 
 export function createExchange({ fx, cast, isEnabled, onHit }) {
   const shot = { pos: V(0, 5, 10), at: V(0, 0, 0), fov: 30, roll: 0 };
-  let mix = 0, up = 0, shake = 0, time = 0, cutId = 0, pair = null, struck = new Set(), coming = [], swift = false;
+  let mix = 0, up = 0, shake = 0, time = 0, cutId = 0, pair = null, struck = new Set(), coming = [], swift = false, back = 1;      // back: how many times further off the camera is than it would be in a wide window
   const target = V(0, 0, 0), jolt = V(0, 0, 0), beam = V(0, 0, 0), spot = V(0, 0, 0);
 
   const move = (s, ms, ease = easeInOutQuad) => {
@@ -154,15 +155,23 @@ export function createExchange({ fx, cast, isEnabled, onHit }) {
     for (const v of pair.both) v.grow(k);
     for (const v of pair.behind) v.build.to(k);
     for (const [v, z] of pair.between) v.shift.copy(pair.beside).multiplyScalar(z * k);
-    for (const v of pair.before) v.group.visible = k < 0.3;      // in the thick of the blur
+    for (const v of pair.before) { v.shift.copy(pair.beside).multiplyScalar((pair.half ? FAR_PAST : PAST) * k); v.group.visible = k < GONE; }
     for (const v of cast) v.adrift = k > 0 && k < 1 && !pair.both.includes(v);
   };
   /* the others stay on their tiles, and by the time the camera is down those
      are as far off as they really are: at the back of the picture, or out of
-     it. Whoever is at the back changes build along with the two who fight */
-  const inSight = ({ root: { position: p } }) => {
-    const go = p.clone().sub(pair.at).multiplyScalar(TILE * LIFE).add(pair.at.clone().multiplyScalar(TILE)).sub(pair.mid), far = -go.dot(pair.toward);
-    return far > 1 && Math.abs(go.dot(pair.x)) < 8 + far;
+     it. Whoever is at the back changes build along with the two who fight.
+     Whoever is on the camera's side of them is left out of it, for in a
+     narrow window the camera is further off than the next tile, and he would
+     stand right before it. The land carries him off under the camera as it
+     spreads, so that nobody is seen to vanish */
+  const around = () => {
+    const { both, at, mid, toward, x } = pair;
+    for (const v of cast) {
+      if (both.includes(v) || v.fallen) continue;
+      const go = v.root.position.clone().sub(at).multiplyScalar(TILE * LIFE).addScaledVector(at, TILE).sub(mid), off = -go.dot(toward);
+      if (off < -1) pair.before.push(v); else if (off > 1 && Math.abs(go.dot(x)) < 8 + off) pair.behind.push(v);
+    }
   };
 
   /* keeps the two of them in place while the land spreads or closes up under
@@ -189,9 +198,9 @@ export function createExchange({ fx, cast, isEnabled, onHit }) {
     for (const v of cast) {
       if (v === A || v === D || v.fallen) continue;
       const go = v.root.position.clone().sub(at).multiplyScalar(TILE * LIFE).addScaledVector(way, (near - far) / 2), off = -go.dot(beside), along = Math.abs(go.dot(way));
-      if (off < -1.5) { if (along < pair.half + 9) pair.before.push(v); continue; }
-      if (along > pair.half + 5 + off * 1.2) continue;
-      if (off < CLEAR && along < pair.half + 1) pair.between.push([v, off - CLEAR]);
+      if (off < -1.5) { pair.before.push(v); continue; }
+      if (off < CLEAR) { if (along < pair.half + 1) pair.between.push([v, off - CLEAR]); }
+      else if (along > pair.half + 5 + off * 1.2) continue;
       pair.behind.push(v);
     }
   };
@@ -204,8 +213,8 @@ export function createExchange({ fx, cast, isEnabled, onHit }) {
     const way = foe.clone().sub(via).setY(0).normalize(), slope = climb(src, tgt), above = foe.y > via.y;
     const at = slope ? (above ? foe : via).clone().addScaledVector(way, above ? -slope : slope) : foe;
     pair = { both: [A, D], src, tgt, foe, via, way, at, slope, near: slope ? -WIDER / 2 : -GAP, far: slope ? WIDER / 2 : 0, x: V(toward.z, 0, -toward.x), toward, mid: at.clone().multiplyScalar(TILE).addScaledVector(way, slope ? 0 : -GAP / 2).setY((foe.y + (slope ? via.y : foe.y)) / 2 * TILE) };
-    pair.behind = cast.filter((v) => v !== A && v !== D && !v.fallen && inSight(v));
-    pair.beside = toward; pair.between = []; pair.before = [];
+    Object.assign(pair, { beside: toward, between: [], before: [], behind: [] });
+    around();
     struck = new Set();
     land.spread(1, at);
     src.anim.state = tgt.anim.state = "led";       // from here on scene.js leaves them where they are
@@ -229,6 +238,14 @@ export function createExchange({ fx, cast, isEnabled, onHit }) {
       if (!pair) return out.set(0, 0, 1);
       const { beside, mid, half } = pair;
       return out.set(beside.x, beside.z, mid.x * beside.x + mid.z * beside.z + lerp(60, half ? -CLEAR * 0.7 : 0.9, smoothstep(mix, 0.1, 0.8)));
+    },
+    /* which land is between the camera and the two of them, for clearing.js to take down. Not on the floor of the keep, nor on the steps up to it */
+    get front() { return pair && !paved(pair.src.x, pair.src.y) && !paved(pair.tgt.x, pair.tgt.y) ? { at: pair.at, toward: pair.beside } : null; },
+    /* the ground they fight on, in tiles, for turf.js to sow. reach: how much of it there is between them and the foot of the picture, in metres */
+    get field() {
+      if (!pair) return null;
+      const { mid, at, half, way, toward, slope } = pair;
+      return { mid: spot.copy(mid).addScaledVector(at, -TILE).divideScalar(TILE * LIFE).add(at), half: half || (slope ? WIDER : GAP) / 2, way, toward, reach: 0.72 * back * (half ? (half + FAR_SHOTS.wide.fit) / 0.39 : SHOTS.meet.pos[2]) };
     },
     /* what the light and the backdrop go by: the middle of the fight, which
        way round it the camera looks, and whether the player's man is on the right */
@@ -316,9 +333,10 @@ export function createExchange({ fx, cast, isEnabled, onHit }) {
       shake = Math.max(0, shake - dt * 3.2);
       const A = polar(orbit.pos.clone().multiplyScalar(TILE), orbit.target.clone().multiplyScalar(TILE));
       let roll = 0;
+      back = Math.max(1, 1.62 / camera.aspect);
       if (mix > 0) {
         /* on a narrow screen, step back until both of them fit, but not from a face */
-        const back = Math.max(1, 1.62 / camera.aspect), B = polar(shot.pos.clone().sub(shot.at).multiplyScalar(lerp(1, back, smoothstep(shot.at.distanceTo(shot.pos), 1.5, 3))).add(shot.at), shot.at);
+        const B = polar(shot.pos.clone().sub(shot.at).multiplyScalar(lerp(1, back, smoothstep(shot.at.distanceTo(shot.pos), 1.5, 3))).add(shot.at), shot.at);
         const turn = THREE.MathUtils.euclideanModulo(B.yaw - A.yaw + Math.PI, Math.PI * 2) - Math.PI;
         A.at.lerp(B.at, mix); A.dist = Math.exp(lerp(Math.log(A.dist), Math.log(B.dist), mix));
         // nose down for most of the way, and level only at the last
@@ -331,7 +349,7 @@ export function createExchange({ fx, cast, isEnabled, onHit }) {
       camera.position.set(Math.sin(A.yaw) * Math.cos(A.pitch), Math.sin(A.pitch), Math.cos(A.yaw) * Math.cos(A.pitch)).multiplyScalar(A.dist).add(A.at);
       if (mix > 0) {
         land.find(camera.position, spot);
-        camera.position.y = Math.max(camera.position.y, Math.max(0, rise(spot.x, spot.z)) * TILE + NEAREST);
+        camera.position.y = Math.max(camera.position.y, Math.max(0, rise(spot.x, spot.z) - lowered(spot.x, spot.z)) * TILE + NEAREST);
         camera.position.x += Math.sin(time * 0.31) * 0.05 * mix; camera.position.y += Math.sin(time * 0.43 + 1) * 0.025 * mix;     // a hand holds it
       }
       if (shake > 0) camera.position.add(jolt.set(Math.sin(time * 91), Math.sin(time * 113 + 2), 0).multiplyScalar(shake * shake * 0.007 * A.dist));

@@ -5,12 +5,16 @@
    and asks here for each instead.
 
      board.js        the map
+     bridge.js       the two bridges on it
+     clearing.js     hills that come down when they are in front of a fight
      skyline.js      the city and the mountain north of it, in small
      shapes.js       what those two put their pieces together with
      relief.js       how high the ground is, slopes and steps
      night.js        the keep on it, the moon, the candles, the far towers
      horizon.js      what is painted to the west and the east of them
      gouache.js      the paint it is made of
+     dabs.js         the brush dabs on the ground, seen from close by
+     turf.js         grass, flowers and stones at the feet of two who fight
      figure.js       a unit, one of the bodies from src/remake
      ready.js        the stance a unit takes when it is selected
      proportions.js  chibi and real, and every build between
@@ -19,6 +23,7 @@
      exchange.js     the walk up, the camera's way down and back, the blows
      moves.js        the swordplay, and the bow, the fire and the healing
      magic.js        what the arms do for those last two
+     gale.js         the wind, as lines in the air. What stirs in it goes by remake/wind.js
      struck.js       what a blow does to whoever it is meant for
      rooted.js       hips and feet moved by hand, for that and for shots and spells
      idle.js         how each of them stands, on the map and in a fight, and walks
@@ -36,20 +41,23 @@ import { loadWardrobe } from "../../remake/fighter.js";
 import { createAsh } from "../../remake/ash.js";
 import { createFx } from "../../remake/fx.js";
 import { buildBoard } from "./board.js";
+import { createClearing } from "./clearing.js";
 import { afar, createExchange } from "./exchange.js";
 import { Figure, LIFE, TICK, TILE, land } from "./figure.js";
 import { keepPortrait } from "../portrait.js";
 import { preloadBow, preloadCritical } from "../audio.js";
 import { Finish } from "./finish.js";
+import { createGale } from "./gale.js";
 import { wash } from "./gouache.js";
 import { ready } from "./light.js";
 import { buildHall, createNight } from "./night.js";
 import { createPaper, BAR_LAYER } from "./paper.js";
 import { DRAPE, aside, climb, drape, flat, rise } from "./relief.js";
 import { createSight } from "./sight.js";
+import { createTurf } from "./turf.js";
 
 /* what takes long to make is made once, and used again after a restart */
-let kit = null, board = null, hall = null;
+let kit = null, board = null, hall = null, clear = null, turf = null;
 const figures = {};
 const { lerp, smoothstep } = THREE.MathUtils;
 /* whose body a unit has: the one made for his name. There are two Brigands, and the second has a body of his own */
@@ -71,7 +79,7 @@ async function load(units, onProgress = () => {}) {
   await breathe();
   hall ??= await buildHall();
   await breathe();
-  if (!board) { board = buildBoard(); board.add(hall.group); }
+  if (!board) { board = buildBoard(); board.add(hall.group); clear = createClearing(board, [...board.userData.ground, { mesh: hall.floor, block: 4 }]); turf = createTurf(board); }
   onProgress(1);
 }
 
@@ -109,7 +117,8 @@ export function createLook({ renderer, scene, isEnabled }) {
   const paper = createPaper(renderer), finish = new Finish();
   const fx = createFx(paper.depth, hall.flames, { gone: wash.uGone });
   const ash = createAsh(paper.depth);
-  fx.scene.add(ash.flakes);
+  const gale = createGale(paper.depth);
+  fx.scene.add(ash.flakes, gale.strokes);
   const cast = [];                                  // everyone on the board
   const sight = createSight(scene, night.lights, cast);
   const { director, attacks } = createExchange({ fx, cast, isEnabled, onHit: (v) => { paper.sheet.uHit.value = v; } });
@@ -117,10 +126,11 @@ export function createLook({ renderer, scene, isEnabled }) {
   let time = 0, row = null, dark = 0;                 // dark: how long ago the shadows on the map were drawn
 
   /* the land as it lies now, and all that stands on it */
-  const lay = () => {
+  const lay = (near = 0) => {
+    clear(director.front, near);
     const at = land.lay(wash.uLand.value);
     for (const g of [board, table]) { g.position.set(at.x, at.y, at.z); g.scale.setScalar(at.w); }
-    table.scale.y = TILE; board.userData.level(land.s);
+    table.scale.y = TILE; board.userData.level(land.s); turf.lay(director.field, near, land.s, row?.turf);
     board.updateMatrixWorld();
   };
   /* and the light on it. near: 0 over the map, 1 in a fight. wide: how many metres of it need shadows */
@@ -202,7 +212,7 @@ export function createLook({ renderer, scene, isEnabled }) {
       if (!paper.away && (finish.choose(graphics) || finish.count(dtMs, director.mix === 0 || director.mix === 1))) refine();
       time += dtMs / 1000;
       const { mix } = director, near = smoothstep(mix, 0.1, 0.95), dist = camera.position.distanceTo(director.target);
-      lay();
+      lay(near);
       table.visible = mix < 0.15;                // rings, bars and washes belong to the map, and would grow with it
       sight.on = true; sight.aim(camera);
       for (const u of units) {
@@ -218,7 +228,7 @@ export function createLook({ renderer, scene, isEnabled }) {
         if (by) v.step(by);
       }
       sight.sort();
-      if (dt > 0) { fx.step(dt, time); ash.step(dt); }
+      if (dt > 0) { fx.step(dt, time); ash.step(dt); gale.step(dt, camera, mix, director.scene(middle), director.target); }
       paper.sheet.uHit.value = Math.max(0, paper.sheet.uHit.value - Math.max(dtMs, 0) / 1000 * 2.6);
       director.between(wash.uGone.value);
       // while nobody does more than stand about, their shadows can do with half as many drawings as they have themselves
@@ -241,7 +251,7 @@ export function createLook({ renderer, scene, isEnabled }) {
       for (const u of units) {
         const v = u.view, f = v.fighter, side = u.team === "player" ? 1 : -1, P = PORTRAIT[keyOf(u)];
         for (const o of cast) o.group.visible = o === v;
-        v.grow(1); f.root.position.set(0, 0, 0); f.root.rotation.y = P.turn * side; f.lift = 1;
+        v.grow(1); f.breeze = null; f.root.position.set(0, 0, 0); f.root.rotation.y = P.turn * side; f.lift = 1;
         if (P.look) { f.look = P.look * side; f.chin = P.chin; if (f.hair) f.hair.posed = true; }
         f.settle(); for (let i = 0; i < 40; i++) f.step(1 / 60);      // until he has turned his head and his hair has come to rest
         f.point("Head", head); f.weapon.visible = !P.bare;

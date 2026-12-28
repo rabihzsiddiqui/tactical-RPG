@@ -54,6 +54,9 @@ export class Cloth {
     /* which way it blows. The figure sets this to come from in front of it,
        so a cape streams out behind whoever is wearing it. */
     this.blow = new THREE.Vector3(1, 0, 0);
+    /* out of doors there is the wind as well, see wind.js. air: which way that goes and how hard, 0 to 1. calmer: how much is left of the
+       breeze from in front of him, which stood for it before */
+    this.air = new THREE.Vector3(); this.calmer = 1;
     if (back) {
       this.back = back.map(([bone, gap]) => ({ bone, gap: gap * scale, fwd: new THREE.Vector3(0, 0, -1).applyQuaternion(bearing(bone, turn).invert()), n: new THREE.Vector3(), at: new THREE.Vector3() }));
       this.level = new THREE.Vector3(); this.go = new THREE.Vector3();   // straight back from him, and how he is moving, a step
@@ -165,7 +168,7 @@ export class Cloth {
     const { pos, old, cols, links: { from, to, long, stiff }, pins, back, low, floor, about, pace } = this, n = pos.length, first = cols * 3, h = STEP * pace, hh = h * h, drag = pow(DRAG, pace), top = TOP * h;
     this.time += h;
     const t = this.time, g = GRAVITY * (low ? 2.5 : back ? 1.7 : 1) * hh;   // a cape is lined, and falls like it
-    const gust = (0.55 + 0.45 * sin(t * 0.9) * sin(t * 0.37 + 1)) * this.wind * 1.5 * hh;
+    const gust = (0.55 + 0.45 * sin(t * 0.9) * sin(t * 0.37 + 1)) * this.wind * 1.5 * hh * this.calmer, ax = this.air.x * this.wind * 1.5 * hh, az = this.air.z * this.wind * 1.5 * hh;
     const rush = this.rush * 26 * hh, bx = this.blow.x, bz = this.blow.z;
     const lx = back ? this.level.x : 0, lz = back ? this.level.z : 0, gx = back ? this.go.x : 0, gz = back ? this.go.z : 0;
     for (let i = first; i < n; i += 3) {
@@ -178,10 +181,10 @@ export class Cloth {
         if (into > 0) { vx += lx * into * 0.3; vz += lz * into * 0.3; }
       }
       old[i] = pos[i]; old[i + 1] = pos[i + 1]; old[i + 2] = pos[i + 2];
-      const f = gust * (1.6 + wob * 1.3) + rush * (1 + wob * 0.25), s = gust * wob * 0.9 + rush * wob * 0.2;
-      pos[i] += vx + f * bx + s * bz;
+      const f = gust * (1.6 + wob * 1.3) + rush * (1 + wob * 0.25), w = 1.5 + wob * 0.8, s = gust * wob * 0.9 + rush * wob * 0.2;
+      pos[i] += vx + f * bx + s * bz + w * ax;
       pos[i + 1] += vy + g;
-      pos[i + 2] += vz + f * bz - s * bx;
+      pos[i + 2] += vz + f * bz - s * bx + w * az;
     }
     for (let it = this.ease ? ITER - FEW : 0; it < ITER; it++) {
       for (let c = 0; c < cols; c++) { const w = pins[c].world, i = c * 3; pos[i] = w.x; pos[i + 1] = w.y; pos[i + 2] = w.z; }

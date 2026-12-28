@@ -16,6 +16,7 @@ import { fullPlate, circlet, COLLAR } from "./fullplate.js";
 import { Hair, cap } from "./hair.js";
 import { Feet } from "./feet.js";
 import { bearing } from "./bearing.js";
+import { WAY } from "./wind.js";
 import { carve, neck } from "./face.js";
 import { cut, shamshir } from "./armour.js";
 import { garrick } from "./garrick.js";
@@ -137,7 +138,7 @@ export class Fighter {
     for (const [name, m] of Object.entries(parts)) {
       const was = m.material;
       if (!dyed.has(was.name)) dyed.set(was.name, /Regular/.test(was.name)
-        ? W.gloves ? ink({ kind: "cloth", color: W.gloves }) : ink({ kind: "skin", map: was.map, color: W.skin, shade: W.skinShade, normalMap: was.normalMap, normalScale: 0.8 })
+        ? W.gloves ? ink({ kind: "cloth", matter: "leather", color: W.gloves }) : ink({ kind: "skin", map: was.map, color: W.skin, shade: W.skinShade, normalMap: was.normalMap, normalScale: 0.8 })
         : ink({ kind: "cloth", map: was.map, normalMap: was.normalMap, normalScale: 1.25, orm: was.metalnessMap, dye: W.dye }));
       m.material = dyed.get(was.name);
       if (/Hood|Pauldron/.test(name)) m.visible = false;
@@ -179,6 +180,7 @@ export class Fighter {
     this.chin = W.chin ?? 0;
     this.look = null;                // a way to look other than where he is turned, radians
     this.bow = this.bowTo = 0;       // and how much lower than usual he then holds it
+    this.breeze = null;              // the wind, see windward()
     this.pitch = 0;                  // how far he bends forward out of the clip, for a blow at someone who stands lower. Back, if it is below 0
     this.pose = { on: 0 };           // where his arms go instead of where the clip has them; see hold()
     this.flex = null;                // how far some of his bones are bent out of wherever all of that has them; see sway()
@@ -429,7 +431,11 @@ export class Fighter {
     if (this.now.getClip() !== this.clips[this.restless]) this.swing(dt);
     for (const c of this.cloths) { this.windward(c); c.floor = this.root.position.y; c.step(dt); }
   }
-  windward(c) { c.blow.set(-Math.sin(this.root.rotation.y), 0, -Math.cos(this.root.rotation.y)).applyAxisAngle(UP, 0.35 * Math.sign(this.root.rotation.y)); }
+  /* breeze: how hard the wind blows where he stands, 0 to 1, or null for the still air of the hall and of a portrait */
+  windward(c) {
+    c.calmer = this.breeze === null ? 1 : 0.45; c.air.copy(WAY).multiplyScalar(this.breeze ?? 0);
+    c.blow.set(-Math.sin(this.root.rotation.y), 0, -Math.cos(this.root.rotation.y)).applyAxisAngle(UP, 0.35 * Math.sign(this.root.rotation.y));
+  }
 
   /* the rig is stretched taller and thinner than it was made. A head must
      not be: it would shear whenever it nods. So its place in the world is
@@ -568,7 +574,7 @@ export const WARDROBE = {
       for (const n of ["_Belt_1", "_Belt_2", "_Bracer", "_Boots"]) part(n).visible = false;
       cut(body, (v) => v.y < 1.535);   // the shirt's own collar stood up inside the armour's
       const steel = (o = {}) => ink({ kind: "metal", lit: true, color: 0x6c819f, gilt: 0xe0b04a, gloss: 1.1, ...o });
-      const gold = ink({ kind: "metal", lit: true, color: 0xc4933c });
+      const gold = ink({ kind: "metal", matter: "brass", lit: true, color: 0xc4933c });
       const plain = steel();
 
       /* where the gold is laid into the steel: a tulip among scrolls. A
@@ -586,14 +592,14 @@ export const WARDROBE = {
       };
       const m = {
         steel: plain, gold, edge: steel({ color: 0xa3b4cc }), dark: steel({ color: 0x3f4f70 }),
-        belt: ink({ kind: "metal", lit: true, color: 0xb98a35, gild: gilding((x, w, h) => { x.lineWidth = 6; for (let i = 0; i < 24; i++) x.strokeRect(i * w / 24, 60, w / 24 - 8, h - 120); }), gilt: 0x5a3d14 }),
+        belt: ink({ kind: "metal", matter: "brass", lit: true, color: 0xb98a35, gild: gilding((x, w, h) => { x.lineWidth = 6; for (let i = 0; i < 24; i++) x.strokeRect(i * w / 24, 60, w / 24 - 8, h - 120); }), gilt: 0x5a3d14 }),
         breast: steel({ gild: gilding((x, w, h) => spray(x, w / 2, h * 0.44, w * 0.11, 1.7), 1024) }),
         wing: steel({ color: 0x4c689a, gild: gilding((x, w, h) => { for (const u of [0.17, 0.83]) spray(x, w * u, h * 0.46, w * 0.07, 2.5, u < 0.5 ? Math.PI / 2 : -Math.PI / 2);
           // and large scrolls over the top of the shoulder
           x.save(); x.scale(1, 2.4); for (let i = 0; i < 6; i++) scroll(x, w * (0.27 + i * 0.085), h * (i % 2 ? 0.3 : 0.14), i % 2 ? -0.7 : 0.7, w * 0.05, i % 2 ? 1 : -1, 1); x.restore();
         }, 1024) }),
         elbow: steel({ gild: gilding((x, w, h) => spray(x, w * 0.5, h * 0.5, w * 0.06, 2.4)) }),
-        leather: ink({ kind: "cloth", color: 0x4a2c1c }),
+        leather: ink({ kind: "cloth", matter: "leather", color: 0x4a2c1c }),
         collar: steel({ color: 0x4c689a, gild: gilding((x, w, h) => { for (let i = 0; i < 9; i++) scroll(x, (i + 0.2) * w / 9, h * (i % 2 ? 0.35 : 0.65), i % 2 ? 0.6 : -0.6, 34, i % 2 ? 1 : -1, 1); }) }),
         knee: steel({ gild: gilding((x, w, h) => { x.fillRect(0, 0, w, h * 0.3); x.globalCompositeOperation = "destination-out"; x.lineWidth = 7; for (let i = 0; i < 7; i++) scroll(x, (i + 0.3) * w / 7, h * 0.15, 0, 26, i % 2 ? 1 : -1, 0); x.globalCompositeOperation = "destination-over"; x.fillStyle = "#000"; x.fillRect(0, 0, w, h); }) }),
         greave: steel({ gild: gilding((x, w, h) => {
@@ -611,7 +617,7 @@ export const WARDROBE = {
       const dark = ink({ kind: "hair", loose: true, color: 0x282226, shade: 0x352f48 });
       f.bolt("Head", cap(dark));
       f.cloths.push(f.hair = new Hair({ bone: bones.Head, neck: bones.neck_01, collar: COLLAR, face, material: dark }));
-      f.bolt("Head", circlet(face, { gold: ink({ kind: "metal", lit: true, color: 0xb59a4e, gild: gilding((x, w, h) => {
+      f.bolt("Head", circlet(face, { gold: ink({ kind: "metal", matter: "brass", lit: true, color: 0xb59a4e, gild: gilding((x, w, h) => {
         for (let i = -15; i <= 15; i++) for (const r of [1, 0.35]) { x.beginPath(); x.ellipse(w / 2 + i * w * 0.03, h * 0.5, w * 0.0155 * r, h * 0.36 * r, 0, 0, 7); x.stroke(); }
       }, 1024), gilt: 0x4a3a18 }) }));
 
@@ -620,15 +626,15 @@ export const WARDROBE = {
       f.cloths.push(new Cloth({
         rest: capeRest({ cols: shoulders, rows: 19, half: 0.205, top: 1.455, len: 1.3, flare: 0.95, z: -0.165 }),
         bones: shoulderLine(bones, shoulders), capsules: limbs(bones, 1.1), back: spine(bones, [0.18, 0.165, 0.17, 0.175, 0.16]), quick: true, wind: 1.5, scale: 1.03,
-        material: ink({ kind: "cloth", map: brocade({ ...blue, seed: 11, deep: 30 }), lining }),
+        material: ink({ kind: "cloth", matter: "velvet", thread: true, map: brocade({ ...blue, seed: 11, deep: 30 }), lining }),
       }));
       // the skirt under the hip plates, open in front, and the tabard that hangs in the gap
       f.cloths.push(new Cloth({
         rest: skirtRest({ cols: 25, rows: 8, y: 1.0, rx: 0.16, rz: 0.118, len: 0.33, flare: 0.36, gap: 1.05 }),
         bones: Array(25).fill(bones.pelvis), capsules: limbs(bones, 0.93), wind: 0.3, scale: 1.03,
-        material: ink({ kind: "cloth", map: brocade({ ...blue, h: 384, seed: 5 }), lining: 0x141d3d }),
+        material: ink({ kind: "cloth", matter: "velvet", thread: true, map: brocade({ ...blue, h: 384, seed: 5 }), lining: 0x141d3d }),
       }));
-      const panel = ink({ kind: "cloth", map: brocade({ ...blue, w: 256, h: 512, seed: 9, deep: 7 }), lining: 0x141d3d });
+      const panel = ink({ kind: "cloth", matter: "velvet", thread: true, map: brocade({ ...blue, w: 256, h: 512, seed: 9, deep: 7 }), lining: 0x141d3d });
       f.cloths.push(new Cloth({
         rest: Array.from({ length: 11 }, (_, r) => Array.from({ length: 7 }, (_, c) => V((c / 6 - 0.5) * 0.165, 1.035 - r * 0.036, 0.152 + r * 0.002 - Math.pow(c / 3 - 1, 2) * 0.018))),
         bones: Array(7).fill(bones.pelvis), capsules: limbs(bones, 1.25), low: true, wind: 0.05, scale: 1.03, material: panel,
@@ -638,8 +644,8 @@ export const WARDROBE = {
         rest: Array.from({ length: 11 }, (_, r) => Array.from({ length: 7 }, (_, c) => V((0.5 - c / 6) * 0.19, 1.04 - r * 0.036, -0.155 - r * 0.001 + Math.pow(c / 3 - 1, 2) * 0.018))),
         bones: Array(7).fill(bones.pelvis), capsules: limbs(bones, 1.02), wind: 0, scale: 1.03, material: panel,
       }));
-      const bright = ink({ kind: "metal", color: 0xdfe8f5, gloss: 1.4 });
-      f.arm(shamshir({ steel: bright, trim: gold, grip: ink({ kind: "cloth", color: 0x2a2024 }) }), {});
+      const bright = ink({ kind: "metal", matter: "blade", color: 0xdfe8f5, gloss: 1.4 });
+      f.arm(shamshir({ steel: bright, trim: gold, grip: ink({ kind: "cloth", matter: "leather", color: 0x2a2024 }) }), {});
       f.reach = [[0, 0.2, 0], [0, 0.98, -0.155]];
     },
   },

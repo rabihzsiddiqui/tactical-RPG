@@ -14,12 +14,20 @@
            wall    the same, with strata
            ground  painted per tile from a map of the level
            water   the river
+   Most of it is chalk. Water, paved stone and leaves are not, and take the
+   moon and the sky on them as matter.js says that they would, in flat
+   patches: see WASH_SHINE. Weathered planks were tried, and went blue.
+
    Positions are in tiles, however large the land lies at the moment: see
    land in figure.js. */
 
 import * as THREE from "three";
 import { MW, MH, CX, CZ, cell, inB } from "../../core/map.js";
+import { DABS, dabs } from "./dabs.js";
 import { TILE as METRES, land } from "./figure.js";
+import { inkShared } from "../../remake/ink.js";
+import { WINDY, air } from "../../remake/wind.js";
+import { MATTER, SHINE, about } from "../../remake/matter.js";
 
 /* muted jewel tones over chalk, as they should look on the screen */
 export const INKS = {
@@ -52,18 +60,20 @@ export const wash = {
   uClose: { value: 0 },    // 0 over the map, 1 in the 1 to 1 scene
   uGlow: { value: 1 },     // how much of the lamp the ground takes for candlelight, see glow in night.js
   uGone: { value: new THREE.Vector3(0, 0, 1) },    // what stands farther along the ground than z, going the way of (x, y), is left out: the camera's side of a fight. In metres
-  uTime: { value: 0 },
+  uDoused: { value: 0 },   // how much of the firelight is gone from there, where whatever burns has been left out as well: see clearing.js
+  uTime: air.uTime,
   uLand: { value: land.lay(new THREE.Vector4()) },
 };
 
-/* which paint each tile takes, one texel a tile */
+/* which paint a tile takes, the country round the map included */
+export function paintOf(x, y) {
+  const t = inB(x, y) ? cell(x, y) : { h: 0 };
+  return t.keep ? "flags" : t.h >= 0.6 ? "stone" : t.h > 0 ? "hill" : t.tree ? "wood" : t.name === "Path" ? "path" : y < 4 ? "burnt" : "grass";
+}
+/* the same for the shaders, one texel a tile */
 function tileMap() {
   const data = new Uint8Array(MW * MH);
-  for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) {
-    const t = cell(x, y);
-    const k = t.keep ? "flags" : t.h >= 0.6 ? "stone" : t.h > 0 ? "hill" : t.tree ? "wood" : t.name === "Path" ? "path" : y < 4 ? "burnt" : "grass";
-    data[y * MW + x] = TILES.indexOf(k) * 30;
-  }
+  for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) data[y * MW + x] = TILES.indexOf(paintOf(x, y)) * 30;
   const tex = new THREE.DataTexture(data, MW, MH, THREE.RedFormat);
   tex.minFilter = tex.magFilter = THREE.NearestFilter;
   tex.needsUpdate = true;
@@ -97,28 +107,59 @@ export const BRUSH = `
   // a cut with a paper edge: hard, but no harder than a pixel
   float gCut(float v, float at){ float w = max(fwidth(v), 1e-5); return smoothstep(-w, w, v-at); }`;
 
+/* the moon and the sky on what is not chalk: water, stone, leaves */
+const GLOSS = `
+  #ifdef WASH_SHINE
+    uniform vec3 uMoonDir; uniform vec2 uMatter;
+    ${SHINE}
+    // the moon and the sky on a surface that lies this way, in three flat patches
+    vec3 gShine(vec3 n, float rough, float rag){
+      vec3 v = inverseTransformDirection(normalize(vViewPosition), viewMatrix); float nv = saturate(dot(n, v)), a = rough*rough;
+      vec3 s = gMoon*mShine(uMoonDir, v, n, 1., nv, vec3(uMatter.y), a) + mAbout(reflect(-v, n), a)*mGlance(vec3(uMatter.y), rough, nv);
+      float most = max(s.r, max(s.g, s.b)), u = most*(1. + rag);
+      return s*((.045*smoothstep(.030, .036, u) + .07*smoothstep(.10, .115, u) + .40*smoothstep(.6, .66, u))/max(most, 1e-4)); }
+  #endif`;
+
+/* the shadow of what stirs in the wind stirs with it. Every mesh in paint made with `sway` wants this for its customDepthMaterial */
+export const swept = new THREE.MeshDepthMaterial({ side: THREE.DoubleSide });
+swept.onBeforeCompile = (sh) => {
+  sh.uniforms.uTime = air.uTime;
+  sh.vertexShader = sh.vertexShader.replace("#include <common>", `#include <common>
+    attribute vec4 stir; uniform float uTime; ${WINDY}`).replace("#include <begin_vertex>", "#include <begin_vertex>\n transformed = swayed(transformed, stir, uTime);");
+};
+
+/* stands: it steps aside when it is between the camera and a fight. whole: all of it at once, see whole in shapes.js.
+   sway: it stirs in the wind, as rooted in shapes.js has written on it. leaf: it is as smooth as a leaf */
 export function gouache(kind = "prop", o = {}) {
   const m = new THREE.MeshLambertMaterial({ vertexColors: kind === "prop" || kind === "wall", side: o.side ?? THREE.FrontSide, flatShading: o.flat ?? false });
-  m.defines = { ...m.defines, WASH_KIND: KIND[kind], ...(o.stands ? { WASH_STANDS: 1 } : {}), ...(o.sway ? { WASH_SWAY: 1 } : {}) };
+  m.defines = { ...m.defines, WASH_KIND: KIND[kind], ...(o.stands ? { WASH_STANDS: 1 } : {}), ...(o.whole ? { WASH_WHOLE: 1 } : {}), ...(o.open ? { WASH_OPEN: 1 } : {}), ...(o.sway ? { WASH_SWAY: 1 } : {}) };
   m.defines.HEIGHT = METRES.toFixed(2);
+  const of = MATTER[{ ground: "stone", water: "water", prop: o.leaf ? "leaf" : null }[kind]];
+  if (of) m.defines.WASH_SHINE = 1;
   if (o.stands) m.userData.gone = wash.uGone;
   const tones = (n) => ({ value: INKS[n].map(lin) });
   m.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, wash, {
+    Object.assign(sh.uniforms, wash, about, {
+      uMoonDir: inkShared.uMoonDir, uMatter: { value: new THREE.Vector2(of?.rough, of?.f0 ?? 0.04) },
       uTiles: { value: (tiles ??= tileMap()) },
       uTones: { value: TILES.flatMap((n) => INKS[n].map(lin)) },
       uWater: tones("water"), uFoam: { value: lin(INKS.foam) },
+      uDabs: { value: kind === "ground" ? dabs() : null },
       uShore: { value: kind === "water" ? shore() : null },
     });
     sh.vertexShader = sh.vertexShader
       .replace("#include <common>", `#include <common>
         varying vec3 vT; varying vec2 vGone; uniform float uTime; uniform vec4 uLand;
         #ifdef WASH_SWAY
-          attribute vec4 stir;       // the way a leaf goes and how far, and when: see the bushes in board.js
+          attribute vec4 stir;       // how it takes the wind: see swayed in remake/wind.js, and rooted in shapes.js
+          ${WINDY}
+        #endif
+        #ifdef WASH_WHOLE
+          attribute vec3 whole;      // the point of the board the whole of a piece goes by: see whole in shapes.js
         #endif`)
       .replace("#include <begin_vertex>", `#include <begin_vertex>
         #ifdef WASH_SWAY
-        transformed.xz += stir.xy*(sin(uTime*1.7 + stir.z) + .6*sin(uTime*.6 + stir.w));
+        transformed = swayed(transformed, stir, uTime);
         #endif`)
       .replace("#include <project_vertex>", `#include <project_vertex>
         // back to tiles, whatever the mesh's own place on the board
@@ -127,6 +168,9 @@ export function gouache(kind = "prop", o = {}) {
             at = instanceMatrix*at;
           #endif
           at = modelMatrix*at; vGone = at.xz;
+          #ifdef WASH_WHOLE
+            vGone = (modelMatrix*vec4(whole.x, 0., whole.y, 1.)).xz;
+          #endif
           vT = (at.xyz - uLand.xyz)/uLand.w;
           #if WASH_KIND != 0
             vT.y = at.y/HEIGHT;        // the ground itself only spreads, it does not grow taller
@@ -136,16 +180,19 @@ export function gouache(kind = "prop", o = {}) {
       .replace("#include <lights_lambert_pars_fragment>", THREE.ShaderChunk.lights_lambert_pars_fragment.replace("reflectedLight.directDiffuse +=", `
         if (directLight.color.b > directLight.color.r) gMoon += irradiance;
         else if (directLight.color.g < directLight.color.r*.6) gFire += irradiance;
-        reflectedLight.directDiffuse +=`))
+        reflectedLight.directDiffuse +=`) + GLOSS)
       .replace("#include <lights_fragment_begin>", THREE.ShaderChunk.lights_fragment_begin.replace(LAMP, `${LAMP}
         directLight.color = vec3(1., .4, .1)*max(directLight.color.r, max(directLight.color.g, directLight.color.b))*uGlow;`))
       .replace("#include <common>", `#include <common>
         varying vec3 vT; varying vec2 vGone;
         vec3 gMoon = vec3(0.), gFire = vec3(0.);
         uniform vec3 uShade, uMoonlit, uEmber, uHaze, uFoam, uTones[${TILES.length * 3}], uWater[3];
-        uniform float uClose, uTime, uGlow; uniform vec3 uGone;
-        uniform sampler2D uTiles, uShore;
+        uniform float uClose, uTime, uGlow, uDoused; uniform vec3 uGone;
+        uniform sampler2D uTiles, uShore, uDabs;
         ${BRUSH}
+        #if WASH_KIND == 2
+          ${WINDY}
+        #endif
         const vec2 gHalf = vec2(${(CX + 0.5).toFixed(1)}, ${(CZ + 0.5).toFixed(1)});
         int gTile(vec2 c){ if (c.x < 0. || c.y < 0. || c.x >= ${MW}. || c.y >= ${MH}.) return c.y < 4. ? 1 : 0;
           return int(texelFetch(uTiles, ivec2(c), 0).r*255./30. + .5); }
@@ -156,29 +203,47 @@ export function gouache(kind = "prop", o = {}) {
           gWash = vColor.rgb;
         #endif
         vec2 gP = vT.xz + gHalf;
+        float gPolish = 1., gRough = 1.; vec2 gTilt = vec2(0.);       // how much of it is bare enough to shine, how rough that is, and which way it is tipped
+        #ifdef WASH_SHINE
+          gRough = uMatter.x;
+        #endif
         #ifdef WASH_STANDS
         { // what stands between the lens and the fight is lifted out of the picture
           if (dot(vGone, uGone.xy) > uGone.z) discard; }
         #endif
         #if WASH_KIND == 2
         {
-          vec2 c0 = floor(gP), lost = vec2(gFbm(gP*2.1), gFbm(gP*2.1+31.7)) - .5;
-          int t = gTile(c0), near = gTile(floor(gP + lost*.62));
-          if (gFlat(t) && gFlat(near)) t = near;            // a path's edge wanders, and a hill's. Stone does not
+          vec2 lost = vec2(0.), off = vec2(.31, -.31);
+          int t = gTile(floor(gP));
+          // a path's edge wanders, and a hill's. Stone does not. It never gets further than off, so most of the land need not ask
+          if (!gFlat(t) || gTile(floor(gP + off.xx)) != t || gTile(floor(gP + off.xy)) != t || gTile(floor(gP + off.yx)) != t || gTile(floor(gP + off.yy)) != t) {
+            lost = vec2(gFbm(gP*2.1), gFbm(gP*2.1+31.7)) - .5;
+            int near = gTile(floor(gP + lost*.62));
+            if (gFlat(t) && gFlat(near)) t = near;
+          }
           vec3 a = uTones[t*3], b = uTones[t*3+1], c = uTones[t*3+2];
           float n = gFbm(gP*vec2(1.7,2.6) + 11.), n2 = gFbm(gP*vec2(3.4,5.6)+vec2(5.,29.));
           gWash = mix(a, mix(a,b,.62), gCut(.43, n));
           gWash = mix(gWash, mix(a,c,.62), gCut(n, .60));
           gWash = mix(gWash, mix(gWash,b,.55), gCut(.34, n2));
-          float fine = 1. - smoothstep(.004, .014, fwidth(gP.x));
+          float fine = max(uClose, .5 - .5*smoothstep(.004, .014, fwidth(gP.x)));
+          vec2 dab = gP*${DABS.toFixed(2)}, dabX = dFdx(dab), dabY = dFdy(dab);
           if (fine > 0.) {
-            // short strokes of a dry brush, seen only from close by
-            vec2 q = gP*vec2(9.,13.); q.x += q.y*.35; vec2 i = floor(q), f = fract(q) - .5;
-            float h = gHash(i), len = .16 + .30*gHash(i+3.1), up = t == 0 || t == 3 || t == 4 ? 1. : .25;
-            f += (vec2(gHash(i+7.), gHash(i+9.))-.5)*.4;
-            f.x += f.y*(gHash(i+5.)-.5)*1.4;
-            float s = step(.52, h)*gCut(len*up - abs(f.y), 0.)*gCut(.05*(1.-abs(f.y)/(len*up+1e-3)) - abs(f.x)*(up<1. ? .25 : 1.), 0.);
-            gWash = mix(gWash, h > .78 ? c : b*.86, s*fine*.8);
+            // the dabs of dabs.js, seen only from close by: earth where the turf is worn through, the dark under the grass, its blades, and small stones
+            vec4 d = textureGrad(uDabs, dab, dabX, dabY);
+            float turf = t == 2 ? .55 : t < 5 ? 1. : .2, bare = t == 2 || t >= 5 ? 0. : gCut(d.a + (n2 - .45)*1.3, .56)*uClose;
+            gWash = mix(gWash, mix(vec3(.21,.145,.075), b, t == 0 || t == 3 ? .3 : .6), bare*.62);
+            turf *= 1. - .7*bare;
+            gWash = mix(gWash, b*.72, gCut(d.g, .42)*fine*.62*turf);
+            gWash = mix(gWash, c*1.08, gCut(d.r, .36)*fine*.72*turf);
+            float grit = max(bare, t == 2 || t >= 5 ? 1. : gCut(n2, .52)*.8)*uClose;
+            gWash = mix(gWash, b*.58, gCut(.36, d.b)*grit*.8);
+            gWash = mix(gWash, mix(b, c, .85), gCut(d.b, .72)*grit*.8);
+          }
+          if (t == 0 || t == 1 || t == 3 || t == 4) {
+            // the wind in the grass: where a gust lays it over it shows its lighter side, in patches that run along with it
+            float gust = gustAt(vT.xz, uTime), r = gNoise(vec2(dot(vT.xz, WAY)*1.5 - uTime*1.05, dot(vT.zx, vec2(WAY.x, -WAY.y))*3.1))*.62 + gNoise(vec2(dot(vT.xz, WAY)*4.1 - uTime*2.5, dot(vT.zx, vec2(WAY.x, -WAY.y))*6.7 + 5.))*.38;
+            gWash = mix(gWash, c, gCut(r, .74 - .20*gust)*(t == 1 ? .28 : .42));
           }
           if (t >= 5) {
             // flagstones and cracks
@@ -186,7 +251,8 @@ export function gouache(kind = "prop", o = {}) {
             vec2 e = abs(fract(q)-.5); float crack = max(e.x, e.y);
             gWash = mix(gWash, b*.62, gCut(crack, .5-.018-.012*gNoise(gP*9.))*(t == 6 ? .8 : .8*step(.45,gHash(floor(q)))));
             gWash *= .95 + .1*gHash(floor(q));
-          }
+            gRough += .3*(n2 - .45) + .12*(gHash(floor(q) + 4.) - .5);        // each stone worn in its own way
+          } else gPolish = 0.;
           // where the ground slopes, bare rock comes through it in patches, laid along the slope
           vec3 up = normalize(cross(dFdx(vT), dFdy(vT))); float steep = smoothstep(.02, .3, 1. - abs(up.y));
           if (steep > 0.) {
@@ -199,7 +265,7 @@ export function gouache(kind = "prop", o = {}) {
           if (gP.x > -.02 && gP.y > -.02 && gP.x < ${MW}.02 && gP.y < ${MH}.02) {
             vec2 e = min(fract(gP), 1.-fract(gP)); float w = max(fwidth(gP.x)*.7, .006);
             float l = 1. - smoothstep(w*.6, w*1.5, min(e.x, e.y));
-            gWash = mix(gWash, gWash*vec3(.42,.38,.46), l*smoothstep(.25,.5,gNoise(gP*5.))*mix(.62,.16,uClose));
+            if (l > 0.) gWash = mix(gWash, gWash*vec3(.42,.38,.46), l*smoothstep(.25,.5,gNoise(gP*5.))*mix(.62,.16,uClose));
           }
         }
         #elif WASH_KIND == 3
@@ -212,6 +278,7 @@ export function gouache(kind = "prop", o = {}) {
           float line = gCut(.022 + .02*w, abs(n-.47))*gCut(w, .50);
           gWash = mix(gWash, uFoam, line*.85);
           gWash = mix(gWash, uFoam, gCut(.035 + .05*gNoise(vec2(gP.x*6. - uTime*.3, floor(gP.y*2.))), bank)*.9);
+          gTilt = (vec2(gNoise(q*vec2(2.6,.9) + 3.), gNoise(q*vec2(2.6,.9) + 41.)) - .5)*.42;
         }
         #elif WASH_KIND == 1
         {
@@ -225,10 +292,31 @@ export function gouache(kind = "prop", o = {}) {
         diffuseColor.rgb = vec3(1.);`)
       .replace("#include <opaque_fragment>", `
         {
-          float ragged = (gFbm(gP*3.1)-.5)*.5;
-          float fire = gFire.r*(1. + ragged) + ragged*.06;
-          vec3 c = gWash*mix(uShade, uMoonlit, gCut(gMoon.b, .30));
+          float ragged = 0.;                       // how torn the edge of a light is, which is only asked where there is one
+          #ifdef WASH_SHINE
+            if (gFire.r > .03 || gPolish > 0.)
+          #else
+            if (gFire.r > .03)
+          #endif
+          ragged = (gFbm(gP*3.1)-.5)*.5;
+          float fire = (gFire.r*(1. + ragged) + ragged*.06)*(1. - uDoused*smoothstep(-2., 1., dot(vGone, uGone.xy) - uGone.z));
+          vec3 dark = uShade;
+          #if WASH_KIND == 3
+            dark *= 2.8;         // water has the sky in it, even in the shade of a bridge
+          #endif
+          #ifdef WASH_OPEN
+          { // what is seen from its dark side and has to be made out there: some light off the water, and each way it faces a tone of its own
+            vec3 face = abs(normalize(cross(dFdx(vT), dFdy(vT))));
+            dark *= vec3(1.12, 1., .88)*(1. + 1.1*face.x + .7*face.z); }
+          #endif
+          vec3 c = gWash*mix(dark, uMoonlit, gCut(gMoon.b, .30));
           c += gWash*uEmber*(gCut(fire, .10)*.10 + gCut(fire, .42)*.20 + gCut(fire, 1.2)*.34 + gCut(fire, 3.2)*.42);
+          #ifdef WASH_SHINE
+            if (gPolish > 0.) {
+              vec3 n = inverseTransformDirection(normal, viewMatrix); n = normalize(n + vec3(gTilt.x, 0., gTilt.y));
+              c += gShine(n, clamp(gRough, .1, 1.), ragged);
+            }
+          #endif
           // far country, laid in flat washes one behind the other
           vec2 over = max(abs(vT.xz) - gHalf, 0.);
           float far = length(over);

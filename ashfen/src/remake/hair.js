@@ -277,6 +277,7 @@ export class Hair {
     this.mid = skull.c; this.fat = skull.r.clone().addScalar(FAT);
     this.bone = bone;
     this.blow = new THREE.Vector3(0, 0, -1);
+    this.air = new THREE.Vector3(); this.calmer = 1;      // the wind out of doors, as a Cloth has it
     this.gust = 0; this.gustTo = 0;   // 0 the air of the ruin, 1 a gale from below, as a critical blow gathers
     this.time = 0; this.left = 0;
     this.calm = false; this.pace = 1;      // whether he stands about far off
@@ -418,7 +419,7 @@ export class Hair {
   settle() { this.gust = this.gustTo; this.readBones(); this.pos.set(this.to); this.old.set(this.to); this.was = null; for (let i = 0; i < 40; i++) this.substep(); this.draw(); }
 
   substep() {
-    const { pos, old, to, locks, bend, late, long, posed, size, pace } = this, bx = this.blow.x, bz = this.blow.z;
+    const { pos, old, to, locks, bend, late, long, posed, size, pace } = this, bx = this.blow.x, bz = this.blow.z, { air: { x: ax, z: az }, calmer } = this;
     const pull = pace > 1 ? this.fast : this.pull, keep = pow(KEEP, pace), even = 1 - pow(0.4, pace);
     this.time += STEP * pace;
     const t = this.time, breath = 0.5 + 0.5 * sin(t * 0.9) * sin(t * 0.37 + 1), wild = this.gust, tame = 1 - wild;
@@ -433,12 +434,12 @@ export class Hair {
         const g = first + i, j = g * 3, h = j - 3, by = pull[g];
         if (by < 0) { for (let c = j; c < j + 3; c++) pos[c] = old[c] = to[c]; continue; }
         const far = posed ? 0 : bend[g] * size, wave = sin(beat - late[g] + phase);
-        const lean = ((0.01 + 0.04 * breath + 0.016 * wave) * tame + (0.26 + 0.04 * wave) * wild) * lee, up = ((0.008 * breath + 0.006 * wave) * tame + (0.13 + 0.04 * wave) * wild) * lee;
+        const lean = ((0.01 + 0.04 * breath + 0.016 * wave) * calmer * tame + (0.26 + 0.04 * wave) * wild) * lee, side = (0.048 + 0.018 * wave) * tame * lee, up = ((0.008 * breath + 0.006 * wave) * tame + (0.13 + 0.04 * wave) * wild) * lee;
         let x = pos[j] + (pos[j] - old[j]) * keep, y = pos[j + 1] + (pos[j + 1] - old[j + 1]) * keep, z = pos[j + 2] + (pos[j + 2] - old[j + 2]) * keep;
         old[j] = pos[j]; old[j + 1] = pos[j + 1]; old[j + 2] = pos[j + 2];
-        x += (to[j] + (bx * lean + bz * aside) * far - x) * by;
+        x += (to[j] + (bx * lean + bz * aside + ax * side) * far - x) * by;
         y += (to[j + 1] + up * far - y) * by;
-        z += (to[j + 2] + (bz * lean - bx * aside) * far - z) * by;
+        z += (to[j + 2] + (bz * lean - bx * aside + az * side) * far - z) * by;
         // as long as it was grown, measured from the joint above
         const dx = x - pos[h], dy = y - pos[h + 1], dz = z - pos[h + 2], f = long[g] / (sqrt(dx * dx + dy * dy + dz * dz) || 1e-6);
         at[0] = pos[h] + dx * f; at[1] = pos[h + 1] + dy * f; at[2] = pos[h + 2] + dz * f;
