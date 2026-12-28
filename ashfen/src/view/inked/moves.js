@@ -910,7 +910,7 @@ export async function mend(stage, A, D, { onImpact }) {
   line.tipped(fx.frame);
   A.busy = D.busy = true;
   if (A.gait === "walk") { A.gait = "idle"; a.idle(0.3); }
-  cam.shot("mend", line.x, false, 760);
+  cam.shot("mend", line.x, false, 660);
   const stand = new Planted(line, A).sets().begin({ ...sw.body, end: sw.down }), looks = [[0.14, "lowered"], [0.6, "calm"]], feet = d.root.position.clone();
   let spark = 0, before = [0, 0], pour = null;
   const far = (t) => t < sw.there ? clamp((t - sw.send) / (sw.there - sw.send), 0, 1) ** 1.15 : 2 - (1 - clamp((t - sw.there) / (sw.lands - sw.there), 0, 1)) ** 1.2;      // how far the light has come by then, see pours()
