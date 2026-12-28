@@ -52,6 +52,7 @@ export async function loadWardrobe(onProgress = () => {}) {
 
 const UP = new THREE.Vector3(0, 1, 0), AHEAD = new THREE.Vector3(1, 0, 0), face = new THREE.Vector3(), aim = new THREE.Vector3(), still = new THREE.Quaternion();
 const qp = new THREE.Quaternion(), qh = new THREE.Quaternion(), turn = new THREE.Quaternion();
+const ELBOW = new THREE.Vector3(0.6, -0.9, -0.6);   // which way the elbow of a second hand hangs, as his chest has it, see clasp()
 const line = new THREE.Vector3(), shape = new THREE.Matrix4(), ONE = new THREE.Vector3(1, 1, 1), spot = new THREE.Vector3(), size = new THREE.Vector3();
 
 /* the clips that carry an axe at an enemy; see whet() */
@@ -61,6 +62,7 @@ const BLOWS = ["Sword_Regular_A", "Sword_Regular_C", "Sword_Attack", "Sword_Bloc
    its share of the turn. The turn is a quick part and a slow one: how far, in
    radians, and in how many seconds most of it is spent */
 const BONES = [["spine_01", 0.32], ["spine_03", 0.34], ["neck_01", -0.4], ["upperarm_r", 0.36]], WRIST = [["lowerarm_r", 0.5], ["hand_r", 0.45]], TURNS = [[0.6, 0.09], [0.42, 0.45]];
+const basis = (x, y) => new THREE.Quaternion().setFromRotationMatrix(shape.makeBasis(x, y, x.clone().cross(y))), squared = (v, from) => v.clone().addScaledVector(from, -v.dot(from)).normalize();   // a turn from two of its axes, and one direction squared up with another
 const TRUNK = ["spine_01", "spine_02", "spine_03", "neck_01", "Head"], LIMBS = ["l", "r"].flatMap((s) => ["clavicle", "upperarm", "lowerarm", "hand", "thigh", "calf"].map((n) => `${n}_${s}`));
 const FAST = 18;   // how fast the point of a weapon goes, in metres a second, for as long as it is still the clip that swings it
 
@@ -167,6 +169,7 @@ export class Fighter {
     this.clips = { ...kit.clips, Dash_Cut: dash, Stance: posed(kit.clips, { ...W.stance, bow: W.bow }) };
     for (const [n, arm] of Object.entries(W.carry ?? {})) this.clips[n] = posed(kit.clips, { from: n, arm, bow: W.bow }, n);
     this.clips.Brace = brace(this.clips.Stance, W.brace);
+    this.braced = W.brace.haft;      // and where his other hand is on the haft then, see clasp()
     if (this.grip) for (const t of this.clips.Stance.tracks) {      // and the hand with the staff stays closed on it, as it is while they stand, in clips made for empty hands
       const bone = t.name.replace(".quaternion", "");
       if (bone !== t.name && part({ name: bone }) === "hand" && !bone.startsWith("hand")) this.grip[bone] ??= t.values.slice(0, 4);
@@ -183,8 +186,9 @@ export class Fighter {
     this.breeze = null;              // the wind, see windward()
     this.pitch = 0;                  // how far he bends forward out of the clip, for a blow at someone who stands lower. Back, if it is below 0
     this.pose = { on: 0 };           // where his arms go instead of where the clip has them; see hold()
+    this.second = null;              // where on the haft his other hand is while he stands, for a weapon that takes two; see clasp()
     this.flex = null;                // how far some of his bones are bent out of wherever all of that has them; see sway()
-    this.held = []; this.went = new Map();
+    this.held = []; this.went = new Map(); this.clung = new Map();
     this.run = null;                 // the blow that is running on; see follow()
     this.fast = 0; this.tip = new THREE.Vector3(); this.way = new THREE.Vector3(0, 0, 1); this.round = new THREE.Vector3(1, 0, 0);   // where the point of his weapon is, from his own place, which way it goes, and what it swings about
     this.aside = W.brace.turn ?? 0;  // or, before a critical blow, how far toward us
@@ -425,6 +429,7 @@ export class Fighter {
     this.sway(TRUNK);
     this.hold();
     this.sway(LIMBS);
+    if (this.second || this.braced || this.pose.l?.haft) this.clasp();
     this.poise();
     if (this.now.getClip() !== this.clips[this.restless]) this.swing(dt);
     for (const c of this.cloths) { this.windward(c); c.floor = this.root.position.y; c.step(dt); }
@@ -477,12 +482,11 @@ export class Fighter {
     const { on } = this.pose;
     if (!on || on > 0.999) this.went.clear();
     if (!on) return;
-    const { rig } = this, basis = (x, y) => new THREE.Quaternion().setFromRotationMatrix(shape.makeBasis(x, y, x.clone().cross(y)));
+    const { rig } = this, off = squared;
     for (const [n, by] of [["spine_02", this.pose.twist], ["neck_01", -this.pose.twist]]) this.bend(this.bones[n], UP, by * on);   // his face stays on the enemy
     for (const s of ["l", "r"]) {
       const p = this.pose[s];
       const way = ([out, up, ahead]) => new THREE.Vector3(s === "l" ? out : -out, up, ahead).divide(rig.scale).normalize();   // as the rig has it before it is stretched
-      const off = (v, from) => v.clone().addScaledVector(from, -v.dot(from)).normalize();   // squared up with from
       const upper = way(p.upper), fore = way(p.fore);
       if (p.hook) { const to = this.archery.reach({ upper, thumb: way(p.thumb), draw: p.draw }); upper.lerp(to[0], p.hook).normalize(); fore.lerp(to[1], p.hook).normalize(); }
       if (this.archery && s === "r") this.archery.clear(upper, fore);
@@ -494,22 +498,63 @@ export class Fighter {
         hand = basis(y.clone().cross(z), y);
       } else hand = basis(fore.clone().cross(off(way(p.thumb), fore)), fore);
       if (p.fist && p.grip) { this.grasp(p, hand, way(p.elbow), upper, fore); hinge = upper.clone().cross(fore).normalize(); }
-      // the forearm goes half the way round with the hand
-      const round = off(new THREE.Vector3(1, 0, 0).applyQuaternion(hand), fore), by = Math.atan2(hinge.clone().cross(round).dot(fore), hinge.dot(round)) / 2;
-      const to = [basis(hinge, upper), basis(hinge.clone().applyAxisAngle(fore, by), fore), hand];
-      ["upperarm", "lowerarm", "hand"].forEach((n, i) => {
-        const b = this.bones[`${n}_${s}`];
-        this.held.push([b, b.quaternion.clone()]);
-        b.parent.updateWorldMatrix(true, false);
-        qp.setFromRotationMatrix(shape.copy(rig.matrixWorld).invert().multiply(b.parent.matrixWorld));
-        // the turn from where the clip has it. Which way round is shorter can change on the way there, and then the arm would jump, so it goes on the way it set out
-        const go = b.quaternion.clone().invert().multiply(qp.invert()).multiply(to[i]), was = this.went.get(b);
-        if (was ? was.dot(go) < 0 : go.w < 0) go.set(-go.x, -go.y, -go.z, -go.w);
-        this.went.set(b, go);
-        const l = Math.hypot(go.x, go.y, go.z);
-        if (l > 1e-6) b.quaternion.multiply(turn.setFromAxisAngle(face.set(go.x, go.y, go.z).divideScalar(l), 2 * Math.atan2(l, go.w) * on));
-      });
+      this.lay(s, hinge, upper, fore, hand, on, this.went);
     }
+  }
+
+  /* turns one arm the way hold() or clasp() has worked it out, in the rig's own space, as far as on says. went: which way round each of its bones has set out */
+  lay(s, hinge, upper, fore, hand, on, went) {
+    // the forearm goes half the way round with the hand
+    const round = squared(new THREE.Vector3(1, 0, 0).applyQuaternion(hand), fore), by = Math.atan2(hinge.clone().cross(round).dot(fore), hinge.dot(round)) / 2;
+    const to = [basis(hinge, upper), basis(hinge.clone().applyAxisAngle(fore, by), fore), hand];
+    ["upperarm", "lowerarm", "hand"].forEach((n, i) => {
+      const b = this.bones[`${n}_${s}`];
+      this.held.push([b, b.quaternion.clone()]);
+      b.parent.updateWorldMatrix(true, false);
+      qp.setFromRotationMatrix(shape.copy(this.rig.matrixWorld).invert().multiply(b.parent.matrixWorld));
+      // the turn from where the clip has it. Which way round is shorter can change on the way there, and then the arm would jump, so it goes on the way it set out
+      const go = b.quaternion.clone().invert().multiply(qp.invert()).multiply(to[i]), was = went.get(b);
+      if (was ? was.dot(go) < 0 : go.w < 0) go.set(-go.x, -go.y, -go.z, -go.w);
+      went.set(b, go);
+      const l = Math.hypot(go.x, go.y, go.z);
+      if (l > 1e-6) b.quaternion.multiply(turn.setFromAxisAngle(face.set(go.x, go.y, go.z).divideScalar(l), 2 * Math.atan2(l, go.w) * on));
+    });
+  }
+
+  /* his left hand on the haft as well, for a weapon that takes two. It is
+     fitted to it as it is drawn, so it stays on it in any build. Where on
+     the haft, in metres from his other hand, is what second(time) says while
+     he stands, time being how far he is into his stance, and pose.l.haft while
+     he is in a pose. Its thumb points to the head, as his other one does, and
+     the forearm comes in the way it can */
+  clasp() {
+    const { pose, second, rig, clung, bones: { upperarm_l, upperarm_r, lowerarm_l, hand_l, spine_01, neck_01 }, weapon: { position: { x, y, z } } } = this;
+    // what he is in, how much of it, and where that has his hand
+    const much = (clip) => { const a = clip && this.mixer.existingAction(clip); return a?.isRunning() ? a.getEffectiveWeight() * (1 - pose.on) : 0; };
+    const holds = [[pose.l?.haft ? pose.on : 0, () => pose.l.haft], [second ? much(this.clips.Stance) : 0, () => second(this.mixer.existingAction(this.clips.Stance).time)], [this.braced ? much(this.clips.Brace) : 0, () => this.braced]];
+    const on = Math.min(1, holds.reduce((sum, [w]) => sum + w, 0));
+    if (on > 0.999 || on < 0.001) clung.clear();
+    if (on < 0.001) return;
+    let far = 0, all = 0;
+    for (const [w, at] of holds) if (w) { far = (far * all + at() * w) / (all + w); all += w; }
+    this.blade.updateWorldMatrix(true, false); hand_l.updateWorldMatrix(true, false);
+    const into = new THREE.Matrix4().copy(rig.matrixWorld).invert(), at = (bone) => new THREE.Vector3().setFromMatrixPosition(bone.matrixWorld).applyMatrix4(into);
+    const mark = this.blade.localToWorld(new THREE.Vector3(0, far, 0)).applyMatrix4(into), along = this.blade.localToWorld(new THREE.Vector3(0, far + 0.1, 0)).applyMatrix4(into).sub(mark).normalize();
+    const s = at(upperarm_l), e = at(lowerarm_l), up = s.distanceTo(e), low = e.distanceTo(at(hand_l)), lean = Math.atan2(this.along.y, this.along.z), fist = new THREE.Vector3(-x, y, z);
+    const fore = mark.clone().sub(s).normalize(), upper = new THREE.Vector3(), hinge = new THREE.Vector3(), to = new THREE.Vector3();
+    const left = s.clone().sub(at(upperarm_r)).normalize(), ahead = left.clone().cross(at(neck_01).sub(at(spine_01))).normalize(), pole = left.clone().multiplyScalar(ELBOW.x).addScaledVector(ahead.clone().cross(left), ELBOW.y).addScaledVector(ahead, ELBOW.z);
+    let hand;
+    for (let i = 0; i < 4; i++) {      // which way his hand is turned goes by his forearm, and that by where the wrist has to be
+      const over = squared(fore, along), knuckles = along.clone().multiplyScalar(Math.sin(lean)).addScaledVector(over, Math.cos(lean));
+      hand = basis(over.clone().cross(along), knuckles);
+      to.copy(mark).sub(fist.clone().applyQuaternion(hand)).sub(s);
+      const l = to.length(), d = Math.min(l, (up + low) * 0.995), elbow = (up * up + d * d - low * low) / (2 * d);
+      this.apart = l - d;                // how much too far off the haft is for his arm, for the checks
+      to.divideScalar(l);
+      upper.copy(to).multiplyScalar(elbow).addScaledVector(squared(pole, to), Math.sqrt(Math.max(0, up * up - elbow * elbow)));
+      fore.copy(to).multiplyScalar(d).sub(upper).normalize(); upper.normalize();
+    }
+    this.lay("l", hinge.crossVectors(upper, fore).normalize(), upper, fore, hand, on, clung);
   }
 
   /* how his right arm has to lie for his fist to be at p.fist, once his feet have put his hips where push has them. hand: how that is

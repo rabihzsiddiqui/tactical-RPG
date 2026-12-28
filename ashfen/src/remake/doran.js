@@ -131,17 +131,17 @@ export const doran = {
   dye: { cloth: RUSSET, leather: LEATHER, metal: BRONZE },
   build: [1.17, 1.01, 1.17], head: 1.12,
   thick: { hand: 1.1, thigh: 1.06, calf: 1.05 },
-  // the axe upright before him and his other fist up
+  // both hands on the axe, its head up before him. The left one is put on the haft by Fighter.clasp()
   stance: { from: "Idle_Shield_Loop", turn: -0.35, arm: {
-    upperarm_r: [-0.2194, 0.6112, -0.7137, -0.2625], lowerarm_r: [0.6189, 0.0681, 0.054, 0.7807], hand_r: [-0.0052, 0.0855, 0.0829, 0.9929],
-    upperarm_l: [0.3837, -0.4006, 0.397, -0.7312], lowerarm_l: [0.7525, -0.0308, -0.0352, 0.657], hand_l: [0, -0.0468, 0, 0.9989],
+    upperarm_r: [-0.3349, 0.6078, -0.6281, -0.3519], lowerarm_r: [0.6946, 0.0205, 0.0199, 0.7188], hand_r: [-0.0302, 0.0232, 0.1468, 0.9884],
+    upperarm_l: [0.3822, -0.5777, 0.4757, -0.5421], lowerarm_l: [0.8798, -0.118, -0.2913, 0.3565], hand_l: [0.1189, -0.3127, 0.0323, 0.9418],
   } },
   carry: { Walk_Loop: { upperarm_r: [0.1062, 0.6121, -0.6443, -0.446], lowerarm_r: [0.273, 0.1157, 0.0331, 0.9545], hand_r: [-0.1127, 0.1106, 0.0841, 0.9839] } },
-  // the axe level across his chest, his jaw over it
+  // the axe slanted before him in both hands, his jaw beside its head
   brace: { arm: {
-    upperarm_r: [-0.4983, 0.4498, -0.7149, -0.1955], lowerarm_r: [0.675, 0.0558, 0.0514, 0.734], hand_r: [0.0752, 0.0711, -0.0603, 0.9928],
-    upperarm_l: [0.3442, -0.3666, 0.3588, -0.7864], lowerarm_l: [0.753, -0.0683, -0.0792, 0.6496], hand_l: [0, -0.1046, 0, 0.9945],
-  }, lean: 0.08, twist: 0.15 },
+    upperarm_r: [-0.4053, 0.446, -0.7354, -0.3098], lowerarm_r: [0.6525, 0.0114, 0.0098, 0.7576], hand_r: [-0.1133, 0.0008, 0.1225, 0.986],
+    upperarm_l: [0.2468, -0.5605, 0.3246, -0.7208], lowerarm_l: [0.8348, -0.1651, -0.3783, 0.3643], hand_l: [0.2577, -0.3983, 0.1086, 0.8736],
+  }, haft: 0.32, lean: 0.08, twist: 0.15 },
   chin: -0.08,
   dress(f, { ink, legs, parts, bones }) {
     for (const [n, o] of Object.entries(parts)) if (!/_Legs$|_Arms_[12]$/.test(n)) o.visible = false;
