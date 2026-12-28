@@ -1,12 +1,12 @@
 /* a line drawn through a few set moments, for moves that are posed by hand.
    keys are [time, value] in order of time. It runs smoothly through all of
    them and never past one: it only turns round where a key says so, so a foot
-   that is put down on the floor stays on it. */
-export function track(keys) {
+   that is put down on the floor stays on it. going: how fast it changes already as it begins */
+export function track(keys, going = 0) {
   const n = keys.length, T = keys.map((k) => k[0]), Y = keys.map((k) => k[1]);
   const slope = (i) => (Y[i + 1] - Y[i]) / (T[i + 1] - T[i]);
   const M = Y.map((_, i) => {
-    if (i === 0 || i === n - 1) return 0;
+    if (i === 0 || i === n - 1) return i ? 0 : going;
     const a = slope(i - 1), b = slope(i), g = T[i] - T[i - 1], h = T[i + 1] - T[i];
     return a * b <= 0 ? 0 : 3 * (g + h) / ((2 * h + g) / a + (h + 2 * g) / b);
   });

@@ -24,8 +24,8 @@ const NOISE = `
 /* flames: where the candles are. weather: ash, embers and mist, which are
    laid out for the hall and not for anywhere else. gone: the ground a fight
    is looked at across, as uGone in view/inked/gouache.js, where no flame is
-   drawn either */
-export function createFx(depth, flames, { weather = true, gone = { value: new THREE.Vector3(0, 0, 1) } } = {}) {
+   drawn either. glow: how much candlelight there is, for the dust */
+export function createFx(depth, flames, { weather = true, gone = { value: new THREE.Vector3(0, 0, 1) }, glow = { value: 1 } } = {}) {
   const scene = new THREE.Scene();
   const time = { value: 0 };
   const mat = (o) => new THREE.ShaderMaterial({ transparent: true, depthTest: false, depthWrite: false, blending: THREE.AdditiveBlending, ...o, uniforms: { ...depth, uTime: time, ...o.uniforms } });
@@ -100,7 +100,7 @@ export function createFx(depth, flames, { weather = true, gone = { value: new TH
      between frames, so what lies between two of them is filled in the way the
      blade got there: round the axis it turned about, not straight across. It stays on the blade to the end, so as the blow slows
      down its tail catches up, and what is left of it goes out. */
-  const PAST = 0.12, LEN = 72, past = [], curves = [new THREE.CatmullRomCurve3(), new THREE.CatmullRomCurve3()], ribbon = new THREE.BufferGeometry(), rp = new Float32Array(LEN * 6), ru = [], ri = [];
+  const PAST = 0.15, LEN = 72, past = [], curves = [new THREE.CatmullRomCurve3(), new THREE.CatmullRomCurve3()], ribbon = new THREE.BufferGeometry(), rp = new Float32Array(LEN * 6), ru = [], ri = [];
   for (let i = 0; i < LEN; i++) { ru.push(i / (LEN - 1), 0, i / (LEN - 1), 1); if (i) ri.push(i * 2 - 2, i * 2 - 1, i * 2, i * 2, i * 2 - 1, i * 2 + 1); }
   ribbon.setAttribute("position", new THREE.BufferAttribute(rp, 3));
   ribbon.setAttribute("uv", new THREE.Float32BufferAttribute(ru, 2));
@@ -110,12 +110,14 @@ export function createFx(depth, flames, { weather = true, gone = { value: new TH
     side: THREE.DoubleSide, uniforms: trailU,
     vertexShader: `varying vec2 vUv; varying float vZ; void main(){ vUv = uv; vec4 mv = viewMatrix*vec4(position,1.); vZ = -mv.z; gl_Position = projectionMatrix*mv; }`,
     fragmentShader: `precision highp float; varying vec2 vUv; uniform vec3 uCol; uniform float uGain; ${SOFT} ${NOISE}
-      // a crescent: full at the blade, thinning to the line of the tip, and breaking up into dry bristle marks as it goes
-      void main(){ float age = vUv.x, body = smoothstep(mix(.25,1.,sqrt(age)), 1.02, vUv.y);
-        float bristle = smoothstep(age*.75, age*.75+.3, .5*noise(vec2(age*5., vUv.y*34.))+.5*noise(vec2(age*9.+7., vUv.y*90.)));
-        float a = (1.-age)*(body*bristle*.9 + smoothstep(.93,1.,vUv.y)*(1.-age)*1.6)*smoothstep(0.,.07,age)      // soft where the blade was last, too
+      // a crescent, laid down in three flat tones as with a broad brush: nearly white along the way of the tip, then the colour, then a thin
+      // wash of it. Full at the blade, thinning to the line of the tip, and breaking up into dry bristle marks as it goes
+      void main(){ float age = vUv.x, from = mix(.12,1.,pow(age,.75)), in_ = (vUv.y-from)/max(1.-from,.02), soft = max(fwidth(in_)*1.2,.03);
+        float bristle = .5*noise(vec2(age*4., vUv.y*30.))+.5*noise(vec2(age*8.+7., vUv.y*84.)), left = smoothstep(-.05,.05,bristle-(age*1.05-.22));
+        float body = smoothstep(0.,soft*2.,in_), mid = smoothstep(.34-soft,.34+soft,in_), tip = smoothstep(.74-soft,.74+soft,in_)*(1.-age);
+        float a = left*smoothstep(0.,.05,age)*(1.-smoothstep(.8,1.,age))      // soft where the blade was last, too
           *(1.-smoothstep(.5,1.4,fwidth(vUv.y)));      // and gone where it is seen so nearly edge on that only dots of it would be left
-        gl_FragColor = vec4(uCol*a*uGain*clear(.1),1.); }`,
+        gl_FragColor = vec4((uCol*(.16*body+.50*mid) + mix(uCol,vec3(1.),.6)*tip*1.7)*a*uGain*clear(.1),1.); }`,
   }));
   trail.visible = false;
   let owner = null, letGo = false;
@@ -155,13 +157,29 @@ export function createFx(depth, flames, { weather = true, gone = { value: new TH
   wake.visible = false;
   let waning = false;
 
-  /* the flare on contact: a slash of light across the wound */
-  const flareU = { uK: { value: 1 }, uCol: { value: new THREE.Color() }, uRot: { value: 0 }, uSize: { value: 1 }, uAt: { value: new THREE.Vector3() } };
+  /* the flare on contact, cut out with a sharp knife and not blurred: a long
+     thin slash of light across the wound, a star with uneven points round
+     where it was hit, and splinters that fly off it. It does not grow paler as it goes but
+     thinner. The first of it stands still for as long as the hit does, so it
+     begins with most of it there. uGlint is 1 for light that catches a blade, which is only
+     a line and a few soft rays */
+  const BEGIN = 0.14, flareU = { uK: { value: 1 }, uGlint: { value: 0 }, uSeed: { value: 0 }, uCol: { value: new THREE.Color() }, uRot: { value: 0 }, uSize: { value: 1 }, uAt: { value: new THREE.Vector3() } };
   const flare = put(new THREE.PlaneGeometry(1, 1), mat({
     uniforms: flareU,
     vertexShader: `uniform vec3 uAt; uniform float uSize, uRot; varying vec2 vUv; varying float vZ; void main(){ vUv = uv; vec4 m = viewMatrix*vec4(uAt,1.); vZ = 0.; float c=cos(uRot), s=sin(uRot);
       m.xy += mat2(c,s,-s,c)*position.xy*uSize; gl_Position = projectionMatrix*m; }`,
-    fragmentShader: `precision highp float; varying vec2 vUv; uniform float uK; uniform vec3 uCol; ${NOISE} void main(){ vec2 p = (vUv-.5)*2.; float k = 1.-uK;
+    fragmentShader: `precision highp float; varying vec2 vUv; uniform float uK, uGlint, uSeed; uniform vec3 uCol; ${NOISE}
+      float under(float d){ float w = fwidth(d)*.8; return smoothstep(w, -w, d); }
+      void main(){ vec2 p = (vUv-.5)*2.; float k = 1.-uK;
+      if (uGlint < .5) {
+        float r = length(p), an = atan(p.y,p.x)/6.2832+.5, grown = 1.-pow(1.-min(1.,uK*1.5),3.);
+        float lens = .046*k*sqrt(k)*(1.-pow(min(1.,abs(p.x)/mix(.7,1.,grown)),1.5)), cut = under(abs(p.y)-lens)*step(.0005,lens), heart = under(abs(p.y)-lens*.5)*step(.0005,lens);
+        float u = an*13. + .5*sin(an*18.85+uSeed) + .3*sin(an*31.4+uSeed*2.), i = floor(u), f = abs(fract(u)-.5)*2., h = hash(vec2(mod(i,13.),uSeed));
+        float point = (.05+(.06+.36*h*h)*pow(1.-f,2.4))*mix(.55,1.,grown)*smoothstep(0.,.5,k), star = under(r-point), core = under(r-point*.62);
+        float v = an*11.+.4, j = floor(v), g = abs(fract(v)-.5)*2., q = hash(vec2(j+31.,uSeed)), at = (.20+.70*q)*grown;
+        float chip = under(abs(r-at)/(.05+.10*q)+g/(.10+.14*(1.-q))-k)*step(.35,hash(vec2(j,uSeed+5.)));
+        gl_FragColor = vec4(uCol*(max(cut,star)*1.15+chip*1.3) + mix(uCol,vec3(1.),.75)*max(heart,core)*1.9,1.); return;
+      }
       float line = smoothstep(.055*k,0.,abs(p.y)*(1.+abs(p.x)*2.))*smoothstep(1.,.2,abs(p.x)); float r = length(p);
       float an = atan(p.y,p.x); float rays = pow(noise(vec2(an*5.,1.)),3.)*smoothstep(.9*(.4+uK),.0,r)*1.6;
       gl_FragColor = vec4(uCol*(line*3.4+rays*k*.55+exp(-r*r*26.)*k*.7)*k,1.); }`,
@@ -196,7 +214,10 @@ export function createFx(depth, flames, { weather = true, gone = { value: new TH
         #include <project_vertex>
         vZ = -mvPosition.z + .6; vRim = 1.-abs(normalize(transformedNormal).z); }`,
     fragmentShader: `precision highp float; varying float vRim; uniform vec3 uCol; uniform float uK; ${SOFT}
-      void main(){ gl_FragColor = vec4(uCol*(.65+.8*vRim*vRim)*uK*clear(.05),1.); }`,
+      ${NOISE}
+      // brightest along the edges, and gone in streaks, the way he went
+      void main(){ vec2 p = gl_FragCoord.xy/uRes.y; float n = noise(vec2(p.x*7., p.y*120.))*.7+noise(vec2(p.x*16.+9., p.y*260.))*.3;
+        gl_FragColor = vec4(uCol*(.20+1.15*vRim*sqrt(vRim))*sqrt(uK)*smoothstep(-.10,.10,n-(1.-uK)*.8)*clear(.05),1.); }`,
   });
   const haunt = (fighter) => {
     const from = [];
@@ -242,16 +263,19 @@ export function createFx(depth, flames, { weather = true, gone = { value: new TH
   }));
   lines.visible = false;
 
-  /* dust kicked up by a foot: soft lumps that swell, slow and thin out */
+  /* dust kicked up by a foot: lumps that swell and slow, each in two flat tones with an edge to it, lit from above. They
+     do not thin out but are eaten away */
   const DU = 44, dust = Array.from({ length: DU }, () => ({ p: new THREE.Vector3(), v: new THREE.Vector3(), life: 0, max: 1, size: 1 }));
   const da = new Float32Array(DU * 4), db = new Float32Array(DU * 2), dg = quad(DU, {});
   dg.setAttribute("aP", new THREE.InstancedBufferAttribute(da, 4)); dg.setAttribute("aK", new THREE.InstancedBufferAttribute(db, 2));
   put(dg, mat({
-    blending: THREE.NormalBlending,
+    blending: THREE.NormalBlending, uniforms: { uGlow: glow },
     vertexShader: `attribute vec4 aP; attribute vec2 aK; varying vec2 vUv; varying float vZ, vK, vS; void main(){ vUv = uv; vK = aK.x; vS = aK.y; vec4 mv = viewMatrix*vec4(aP.xyz,1.); vZ = -mv.z - .1; mv.xy += position.xy*aP.w; gl_Position = projectionMatrix*mv; }`,
-    fragmentShader: `precision highp float; varying vec2 vUv; varying float vK, vS; ${SOFT} ${NOISE}
-      void main(){ vec2 p = vUv-.5; float r = length(p)*2., n = noise(p*5.+vS*40.)*.6+noise(p*11.+vS*70.)*.4;
-        float a = smoothstep(1.,.35,r+(n-.5)*.9)*vK*.5; gl_FragColor = vec4(mix(vec3(.16,.12,.11),vec3(.42,.32,.25),n*smoothstep(-.5,.5,p.y+.2)), a*clear(.15)); }`,
+    fragmentShader: `precision highp float; varying vec2 vUv; varying float vK, vS; uniform float uGlow; ${SOFT} ${NOISE}
+      void main(){ vec2 p = vUv-.5; float r = length(p)*2., n = noise(p*3.2+vS*40.)*.75+noise(p*8.+vS*70.)*.25;
+        float d = 1.-r-(n-.5)*.62-(1.-vK)*.7, a = smoothstep(.0,.10,d)*mix(.25,.66,vK), top = smoothstep(-.05,.05,p.y*.9+(n-.5)*.42-.04);
+        vec3 c = mix(mix(vec3(.052,.060,.090),vec3(.125,.142,.195),top), mix(vec3(.17,.12,.10),vec3(.46,.35,.26),top), uGlow);
+        gl_FragColor = vec4(c, a*clear(.15)); }`,
   }));
 
   /* lightning, for the moment before a critical blow. It covers the picture
@@ -294,6 +318,8 @@ export function createFx(depth, flames, { weather = true, gone = { value: new TH
 
   return {
     scene, frame: frame.value, hall, air, wick, spells,
+    /* the light of a hit, for whoever paints the two it falls on: where it is, how much of it is left, from 1 to 0, how far it goes in metres, and its colour */
+    get spark() { return flare.visible && !flareU.uGlint.value ? { at: flareU.uAt.value, left: 1 - flareU.uK.value, far: flareU.uSize.value * 0.62, color: flareU.uCol.value } : null; },
     /* leaves an image of the figure where it now stands */
     ghost(fighter, color, life = 0.3, bright = 1) {
       const set = (ghosts[fighter.key] ??= haunt(fighter)), g = set.reduce((a, b) => (b.life < a.life ? b : a));
@@ -340,11 +366,11 @@ export function createFx(depth, flames, { weather = true, gone = { value: new TH
         s.life = s.max = 0.25 + Math.random() * 0.5;
       }
       if (!slash) return;
-      flareU.uAt.value.copy(at); flareU.uCol.value.set(crit ? 0xffa060 : 0xffe2b8); flareU.uSize.value = crit ? 3.2 : 1.9; flareU.uRot.value = rot; flareU.uK.value = 0; edge = null;
+      flareU.uAt.value.copy(at); flareU.uCol.value.set(crit ? 0xffa060 : 0xffe2b8); flareU.uSize.value = crit ? 3.4 : 2.2; flareU.uRot.value = rot; flareU.uK.value = BEGIN; flareU.uGlint.value = 0; flareU.uSeed.value = Math.floor(Math.random() * 97); edge = null;
       flare.visible = true;
     },
     /* light catching a blade, a part k of the way from one point on it to another */
-    glint(from, to, k, color, size) { edge = [from.clone(), to.clone()]; flareU.uAt.value.lerpVectors(from, to, k); flareU.uCol.value.set(color); flareU.uSize.value = size; flareU.uK.value = 0; flare.visible = true; },
+    glint(from, to, k, color, size) { edge = [from.clone(), to.clone()]; flareU.uAt.value.lerpVectors(from, to, k); flareU.uCol.value.set(color); flareU.uSize.value = size; flareU.uK.value = 0; flareU.uGlint.value = 1; flare.visible = true; },
     step(dt, now) {
       time.value = now;
       if (trail.visible && !owner) trail.visible = false;      // it was only shown by ready()

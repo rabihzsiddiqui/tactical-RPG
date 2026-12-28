@@ -26,6 +26,7 @@ import { TILE, land } from "./figure.js";
 import { rise } from "./relief.js";
 import { LUNGE, Lunge } from "./lunge.js";
 import { add, bend, HEAD, Planted, SPINE } from "./rooted.js";
+import { Stride } from "./stride.js";
 import { Struck } from "./struck.js";
 import { WHIRL, Whirl } from "./whirl.js";
 
@@ -151,6 +152,27 @@ class Line {
   /* a figure's own left, up and ahead, along the line */
   own(f, v) { const w = v.clone().applyQuaternion(f.root.quaternion); return V(w.dot(this.x), w.y, w.dot(this.z)); }
   put(fig, x, y, z = 0) { fig.shift.copy(this.world(x, y, z)).sub(land.place(fig.root.position)); }
+}
+
+/* whether he goes at the enemy for it, and does not stand still to shoot, to throw or to heal */
+export const charges = (key) => { const { shot, cast, mend } = SWING[key]; return !shot && !cast && !mend; };
+const EAGER = 1.5;        // how much quicker he gets out of a swing's first moment, his body gathered for it, if he is walking already
+/* where he is to be in his walk as he goes into his first blow, see `turned` in figure.js. It is the foot he pushes himself off from that has just come down,
+   for the other one takes the next step, see stride.js. Kaelen goes down so low that his legs are the clip's all the way */
+const COMES = { Sword_Attack: 0.57, Sword_Regular_A: 0.07, Dash_Cut: 0.72 }, LUNGES = 0.57;
+export const comes = (key) => { const { first } = SWING[key]; return first.lunge ? LUNGES : COMES[first.clip]; };
+
+/* Someone who has walked right into his blow started from wherever he was by then, but he goes home to his place in front of the enemy.
+   Gives back the line from there. For the moment nothing moves by it */
+function homeward({ fx }, line, A, D) {
+  if (!A.home) return line;
+  const at = line.world(0, 0).add(A.shift), low = line.low + line.up;
+  A.root.position.copy(A.home); A.home = null;
+  const back = new Line(A, D);
+  back.up = low - back.low;
+  back.tipped(fx.frame);
+  A.shift.copy(at).sub(land.place(A.root.position));
+  return back;
 }
 
 /* leaves afterimages behind while something moves */
@@ -352,14 +374,19 @@ export async function strike(stage, A, D, how) {
   const pitch = (to, ms) => tip(a, to, ms);
   line.tipped(fx.frame);
   A.busy = D.busy = true;
+  const pace = near ? 0 : A.led;      // he is still walking, at so many metres a second
+  A.led = 0; A.gait = "idle";
   const foe = new Struck(stage, line, D);
   if (near) await closeUp(stage, line, A);
-  const spear = sw.lunge && new Lunge(line, A, sw.lunge, { to: d.point("spine_03", V(0, 0, 0)).addScaledVector(line.x, (ends === "block" ? -0.22 : -0.14) - barred), stop: ends === "block", near: cam.toward.dot(line.z) > 0 });
+  const spear = sw.lunge && new Lunge(line, A, sw.lunge, { pace, to: d.point("spine_03", V(0, 0, 0)).addScaledVector(line.x, (ends === "block" ? -0.22 : -0.14) - barred), stop: ends === "block", near: cam.toward.dot(line.z) > 0 });
   const spot = spear ? spear.spot : line.len - sw.close - barred, hold = spear ? sw.lunge.hold : sw.hold, over = spear ? 0 : SLIP;
   line.up = line.rise(Math.max(0, spot + over));      // how high he is when he strikes, against where he came from
   const bow = spear ? 0 : Math.atan2(line.up - step, sw.close) * AIM;
 
-  const due = (spear ? spear.at : sw.leap ? sw.leap.crouch + sw.leap.air : sw.go ? sw.go / sw.coil + sw.at - sw.go : sw.at) * 1000;      // until it lands
+  let stride = pace && sw.go && sw.clip !== "Dash_Cut" && new Stride(line, A, sw.clip, sw.go, pace);
+  if (stride && !stride.fits) { stride.release(); stride = null; }
+  const gathers = stride ? stride.time : sw.go / (sw.coil * (pace ? EAGER : 1)), run = stride ? stride.run : pace * gathers * 2;      // how long he gathers himself for a swing, seconds, and how far that takes him if he is walking
+  const due = (spear ? spear.at : sw.leap ? sw.leap.crouch + sw.leap.air : sw.go ? gathers + sw.at - sw.go : sw.at) * 1000;      // until it lands
   if (near) { const jumps = sw.leap || spear; cam.shot(jumps ? "leap" : "low", line.x, true); if (jumps) cam.shot("low", line.x, false, due); } else cam.shot(again ? "low" : "close", line.x);
   ready(stage, line, foe, ends, due);
   if (S.loud && !near) a.mood("fierce");
@@ -377,16 +404,24 @@ export async function strike(stage, A, D, how) {
     haunt(fx, a, 200, 4, S.ghost, 0.6);
     await wait(lead * 1000);
   } else {
-    a.play(sw.clip, { fade: sw.fade ?? 0.14, speed: sw.coil });
-    await wait((sw.go / sw.coil) * 1000);
-    a.now.timeScale = 1;
-    const ms = (sw.at - sw.go) * 1000;
-    pitch(bow, ms);
-    fx.puff(0, 0, -1, 12);
-    fx.streak(-0.3, spot + 0.5, S.trail);
-    fx.trail(a, S.trail, 0.6);
-    haunt(fx, a, ms, 3, S.ghost, 1);
-    await tween(ms, (k) => { const e = easeOutQuad(k); line.put(A, spot * e, line.rise(spot * e)); });
+    a.play(sw.clip, { fade: pace ? 0.1 : sw.fade ?? 0.14, speed: sw.go / gathers });
+    if (stride) tween(stride.all * 1000, (k) => stride.step(k * stride.all));
+    /* he gathers himself, quicker and quicker if he walks, and dashes. All in one piece, or he would stand still for a frame between the two */
+    const till = gathers * 1000, ms = (sw.at - sw.go) * 1000;
+    let off = false;
+    await tween(till + ms, (k) => {
+      const t = k * (till + ms) - till, u = clamp(t / till + 1, 0, 1), way = !pace ? 0 : stride ? stride.x(u) : run * lerp(u, u * u, 0.5), x = t < 0 ? way : lerp(run, spot, easeOutQuad(t / ms));
+      if (t >= 0 && !off) {
+        off = true;
+        a.now.timeScale = 1;
+        pitch(bow, ms);
+        fx.puff(run, 0, -1, 12);
+        fx.streak(run - 0.3, spot + 0.5, S.trail);
+        fx.trail(a, S.trail, 0.6);
+        haunt(fx, a, ms, 3, S.ghost, 1);
+      }
+      if (off || pace) line.put(A, x, line.rise(x));
+    });
   }
   await lands(stage, line, A, foe, sw, how, { ends, spot, hold, over, barred, spear });
 }
@@ -409,7 +444,7 @@ async function lands(stage, line, A, foe, sw, { dmg, crit, dead, next, then, onI
   await wait(hold * 1000 - 80);
   if (dead) await wait(220); else foe.recover();
   if (!spear) tip(a, 0, 260);
-  await (S.back.light ? dashBack : springBack)(stage, line, A, sw, spear);
+  await (S.back.light ? dashBack : springBack)(stage, homeward(stage, line, A, foe.D), A, sw, spear);
   A.shift.set(0, 0, 0);
   await foe.over;
   if (next != null && cam.live) playCritCharge(0.15 + next + RISE);
@@ -431,7 +466,7 @@ async function flow(stage, line, A, foe, { crit, then, next, spot }) {
     fx.endTrail();
     await wait(READS);
     playCritCharge(next + RISE);
-    A.flow = (how) => { foe.forget(); A.shift.set(0, 0, 0); a.pitch = 0; a.flex = null; A.place(); D.place(); return strike(stage, A, D, how); };
+    A.flow = (how) => { foe.forget(); homeward(stage, line, A, D); A.shift.set(0, 0, 0); a.pitch = 0; a.flex = null; A.place(); D.place(); return strike(stage, A, D, how); };
     return;
   }
   let tell;
@@ -534,12 +569,13 @@ function take({ fx, cam }, line, foe, { ends, dmg, crit, dead, at, spray, rot, w
   const { D } = foe, d = D.fighter;
   if (ends === "hurt") {
     fx.burst(at, spray, { n: crit ? 70 : 34, crit, rot: rot * cam.right(line.x), slash });
-    cam.shake(crit ? 1.5 : 0.95);
-    cam.hit(D.team === "player" ? 0.5 : 0.14);
-    d.flash(0.13, 0.065, 0.035);
+    cam.shake(crit ? 1.5 : 0.95); cam.punch(crit ? 1.2 : 0.8);
+    if (D.team === "player") cam.hit(0.45);
+    cam.strike(crit ? 1 : dead ? 0.8 : 0.4, crit);
+    d.flash(0.028, 0.017, 0.010);
     const stop = () => hitStop(crit ? 150 : 85);
     if (foe.stops) wait(foe.stops).then(stop); else stop();      // by then it has got to him, and what the picture stops on is that
-    tween(190, (k) => d.flash(0.13 * (1 - k), 0.065 * (1 - k), 0.035 * (1 - k)));
+    tween(190, (k) => d.flash(0.028 * (1 - k), 0.017 * (1 - k), 0.010 * (1 - k)));
     if (dead) {
       D.fallen = true;
       const flung = crit && cam.live && !line.step && foe.free > 1.3, rest = line.step ? -0.1 : -0.5;      // so that he lies on his own tile in the end, and not down the steps
@@ -549,7 +585,7 @@ function take({ fx, cam }, line, foe, { ends, dmg, crit, dead, at, spray, rot, w
   } else if (ends === "block") {
     // turned aside on the flat of the blade, or taken on the shield
     fx.burst(at, spray, { n: crit ? 44 : 26, rot: 1.1, slash });
-    cam.shake(crit ? 1.1 : 0.6);
+    cam.shake(crit ? 1.1 : 0.6); cam.punch(crit ? 0.8 : 0.5);
     hitStop(crit ? 110 : 60);
     foe.parry({ way, force: crit ? force * 1.4 : force });
   }

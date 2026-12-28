@@ -137,6 +137,22 @@ export function Numbers({ l, r, heal, style }) {
   );
 }
 
+/* one side's numbers in a single line, each after its label, for the battle
+   HUD where it lies flat along the foot of a wide view */
+export function Line({ s, heal, right }) {
+  const all = heal ? [["Heal", "+" + heal]] : LABELS.map((k, i) => [k, s ? vals(s)[i] : null]);
+  return (
+    <div className="flex items-baseline" style={{ gap: 11, justifyContent: right ? "flex-end" : "flex-start", whiteSpace: "nowrap" }}>
+      {all.map(([k, v]) => (
+        <span key={k} className="flex items-baseline" style={{ gap: 4 }}>
+          <span style={{ ...SMALL, letterSpacing: "0.1em", lineHeight: "15px" }}>{k}</span>
+          <span style={{ fontFamily: SERIF, fontSize: 13, lineHeight: "15px", color: v == null ? C.rule : C.parch }}>{v ?? "--"}</span>
+        </span>
+      ))}
+    </div>
+  );
+}
+
 /* one side's health, the bar in a bordered track draining toward the middle
    of the panel, so how much is left reads against the whole. Shared with
    the battle HUD, where `drain` lets the fill slide as each strike lands.

@@ -99,15 +99,15 @@ function Line({ k, v }) {
    `looks` is "right" or "left" where he has someone across from him, and
    otherwise he looks the way his side does. `children` lie over it, for the
    battle HUD's health gauge. */
-export function Face({ u, looks, children }) {
+export function Face({ u, looks, size = FACE, children }) {
   const src = portraitOf(u, looks ? looks === "right" : undefined);
   return (
     <div style={{
-      position: "relative", width: FACE, height: FACE, flex: "0 0 auto",
+      position: "relative", width: size, height: size, flex: "0 0 auto",
       background: u.team === "player" ? C.blue : C.red,
       border: "1px solid rgba(0,0,0,0.7)", boxSizing: "content-box", overflow: "hidden",
     }}>
-      {src && <img src={src} alt="" width={FACE} height={FACE} style={{ display: "block" }} draggable={false} />}
+      {src && <img src={src} alt="" width={size} height={size} style={{ display: "block" }} draggable={false} />}
       {children}
     </div>
   );
