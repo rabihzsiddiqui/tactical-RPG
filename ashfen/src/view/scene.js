@@ -1268,6 +1268,7 @@ export function mountScene({ mount, menuRef, forecastRef, hudRef, g, camRef, set
   async function goUpTo(id, from, targetId) {
     const u = g.units.find((z) => z.id === id);
     if (u.x === from.x && u.y === from.y) return;
+    g.sel.mode = "going";
     if (director.enabled) leave = look.leave(from, g.units.find((z) => z.id === targetId));
     await moveUnitTo(u, from.x, from.y);
     busy = true;
