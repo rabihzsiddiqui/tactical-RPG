@@ -16,7 +16,7 @@ import * as THREE from "three";
 import { track, tracks } from "../../remake/track.js";
 import { tween } from "../anim.js";
 import { SHIELD } from "./ready.js";
-import { touch } from "./magic.js";
+import { AHEAD, staff, touch } from "./magic.js";
 import { HEAD, Rooted, SPINE, add, bend, course } from "./rooted.js";
 
 const { lerp, smoothstep } = THREE.MathUtils;
@@ -258,9 +258,15 @@ export const THANKS = {
     head: [[0, [0, 0, 0]], [0.45, [0.2, 0, 0]], [0.7, [0.2, 0, 0]], [1.1, [0, 0, 0]]],
     face: [],
   },
-  /* and what she answers: it was nothing */
+  /* and what she answers: it was nothing. Her staff goes out before her, clear of her face, and her open hand goes with the nod */
   mira: {
-    long: 0.92,
+    long: 0.92, up: 0.2,
+    arms: [
+      [0, staff(AHEAD, [[0.4, -1, 0.1], [0.05, -0.3, 1], [0.5, 0.9, 0]])],
+      [0.3, staff(AHEAD, [[0.45, -0.75, 0.55], [0.2, 0.12, 1], [1, 0.5, 0]])],
+      [0.56, staff(AHEAD, [[0.55, -0.85, 0.35], [0.6, -0.05, 0.9], [1, 0.4, 0.2]])],
+      [0.92, staff(AHEAD, [[0.4, -1, 0.1], [0.05, -0.3, 1], [0.5, 0.9, 0]])],
+    ],
     hips: [[0, [0, 0, 0]], [0.34, [0, -0.012, 0.012]], [0.88, [0, 0, 0]]],
     spine: [[0, [0, 0, 0]], [0.34, [0.05, 0, -0.03]], [0.56, [0.05, 0, -0.03]], [0.88, [0, 0, 0]]],
     head: [[0, [0, 0, 0]], [0.32, [0.32, 0, 0.16]], [0.56, [0.28, 0, 0.16]], [0.88, [0, 0, 0]]],

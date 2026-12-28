@@ -44,13 +44,14 @@ export const CAST = {
    she looks down into her palm; it goes up over her shoulder, and as she steps toward them it comes over and forward, with the light leaving it at the
    end of that, and the open hand goes out with it. Then she lets both sink while she watches it go. The staff is out to the side of her or ahead of
    her all the way, for a lens that is on that side of her has to see her face */
-const staff = ([ru, rf, blade], [lu, lf, thumb]) => ({ twist: 0, l: { upper: lu, fore: lf, thumb }, r: { upper: ru, fore: rf, blade, edge: [0, -blade[2], blade[1]] } });
+export const staff = ([ru, rf, blade], [lu, lf, thumb]) => ({ twist: 0, l: { upper: lu, fore: lf, thumb }, r: { upper: ru, fore: rf, blade, edge: [0, -blade[2], blade[1]] } });
 const STAND = staff([[0.45, -1, 0.2], [0.3, 0.1, 1], [0.06, 1, 0.04]], [[0.35, -1, 0], [-0.3, -0.35, 0.9], [-0.3, 1, 0]]);
 const DRAWN = staff([[0.8, -0.6, 0], [0.55, 0.4, 0.6], [0.2, 1, -0.25]], [[0.35, -1, 0.35], [-0.5, 0.2, 0.9], [0.6, 0.9, 0.2]]);
 const OVER = staff([[0.75, 0.3, 0.15], [0.15, 1, 0.3], [0.12, 1, -0.12]], [[0.4, -0.85, 0.55], [-0.35, 0.3, 1], [0.9, 0.6, 0]]);
 const SENT = staff([[0.3, -0.2, 1], [0.1, 0.22, 1], [0, 0.9, 0.42]], [[0.3, -0.45, 1], [0.1, 0.22, 1], [1, 0.25, 0]]);
 const SUNK = staff([[0.35, -0.42, 1], [0.12, -0.18, 1], [-0.02, 0.74, 0.68]], [[0.5, -0.5, 0.9], [0.35, 0.05, 1], [1, 0.4, 0]]);
-const WATCH = staff([[0.55, -0.8, 0.55], [0.3, 0.15, 1], [0.08, 1, 0.1]], [[0.45, -0.8, 0.6], [0.1, -0.12, 1], [0.8, 0.7, 0]]);
+export const AHEAD = [[0.55, -0.8, 0.55], [0.3, 0.15, 1], [0.08, 1, 0.1]];      // it stands before her, clear of her face for whoever sees her from that side
+const WATCH = staff(AHEAD, [[0.45, -0.8, 0.6], [0.1, -0.12, 1], [0.8, 0.7, 0]]);
 /* send: when the light leaves the stone. there: when it is with whoever it is meant for. lands: when it is on the ground at their feet. trails: how long it is, in seconds. body: what goes on under that, see Planted.begin() */
 export const MEND = {
   send: 0.88, there: 1.36, lands: 1.84, trails: 0.34, down: 2.85,
