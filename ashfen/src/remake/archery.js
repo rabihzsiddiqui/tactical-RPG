@@ -58,7 +58,7 @@ export class Archery {
     Object.assign(this, { f: fighter, stave, nock, root, rest: V(...rest), thick, bone, round });
     this.down = down.clone().normalize().applyQuaternion(bearing(bone, q).invert());
     fighter.rig.updateMatrixWorld(true);
-    this.back = Object.fromEntries(["spine_02", "spine_03", "neck_01", "Head", "upperarm_r"].map((n) => [n, fighter.bones[n].matrixWorld.clone().invert()]));
+    this.measure();
     this.pos = this.old = new Float32Array(0);      // nothing for a gust to move
     this.blow = V(0, 0, 0); this.air = V(0, 0, 0); this.floor = 0;
     this.middle = V(0, 0, nock.z); this.held = 0; this.since = 9; this.empty = false; this.far = 0; this.bent = [0, 0];
@@ -74,6 +74,10 @@ export class Archery {
     this.mesh = new THREE.Group();
     this.mesh.add(this.string, ...this.arrows);
   }
+
+  /* where her joints are in the bind pose. They may be moved once more before she is done, see anatomy.js */
+  measure() { this.back = Object.fromEntries(["spine_02", "spine_03", "neck_01", "Head", "upperarm_r"].map((n) => [n, this.f.bones[n].matrixWorld.clone().invert()])); }
+  refit() { return () => this.measure(); }
 
   /* the middle of her right fist, in that hand's space. It holds as the left one does */
   fist(out) { const { x, y, z } = this.f.weapon.position; return out.set(-x, y, z); }

@@ -37,6 +37,9 @@ export class Tail {
     this.curve = new THREE.CatmullRomCurve3(path.map((p) => p.clone()));
   }
 
+  /* its wearer's back has been drawn over, see anatomy.js. It hangs from his head, which has not */
+  refit(A) { for (const k of this.back) k.gap *= A.stout(k.bone, true); }
+
   /* on a chibi the head is three times its size, and this would trail on the ground */
   tailor(wide, tall) { this.short = min(1, tall / max(wide, 1e-3) * 1.05); }
 

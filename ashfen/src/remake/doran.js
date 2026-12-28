@@ -32,8 +32,8 @@ const { calm: merry, lowered: closed, fierce: roused } = eyes({
 });
 const shape = {
   size: [1.1, 0.92, 1.04, 1], skull: [128, 0, 77, 70, 88], back: NAPE,
-  wide: breadth({ chin: 1.32, jaw: 1.17, cheek: 1.05, temple: 0.99 }), fore: profile({ chin: 1, brow: 1 }), jawline: jawline({ ear: 4, chin: 2 }), cheek: [36, 80, 52, 24, 27, 31],
-  nose: ridge({ tip: 1, hump: -3.4, root: -2 }), bulb: 9.5, wall: through([[42, 1], [56, 1.25], [80, 1.6], [100, 1.3]]), wings: 17.5, flank: 1.28, bridge: 0.7,
+  wide: breadth({ chin: 1.32, jaw: 1.17, cheek: 1.05, temple: 0.99 }), fore: profile({ chin: 3.5, mouth: 2, brow: 1 }), jawline: jawline({ ear: 4, chin: 2 }), cheek: [36, 80, 52, 24, 27, 31],
+  nose: ridge({ tip: -2.5, hump: -4.9, root: -6 }), bulb: 9.5, wall: through([[42, 1], [56, 1.25], [80, 1.6], [100, 1.3]]), wings: 17.5, flank: 1.28, bridge: 0.7,
   hues: ["#1f1409", "#4d3517", "#8a6a30"], ear: { big: 1.08 },
 };
 /* cut through his left eyebrow */
@@ -199,7 +199,7 @@ export const doran = {
     /* his head */
     const spot = at("Head");
     const fit = fitted(moods.calm, spot, SKULL), { head, face } = carve({ at: spot, skin: SKIN, ink: "#24100a", moods, make: (map, crease) => pale({ map, crease }) });
-    f.rig.add(rooted(neck({ bones: [bones.neck_01, bones.Head], foot: at("neck_01"), at: spot, make: (map) => pale({ map }), skin: "#ad7857", nape: 0.02, girth: 1.12 }), at("neck_01")));
+    f.rig.add(rooted(neck({ bones: [bones.neck_01, bones.Head], foot: at("neck_01"), at: spot, make: (map) => pale({ map }), skin: "#ad7857", nape: 0.02, girth: 1.12, of: head }), at("neck_01")));
     f.bolt("Head", head);
     const red = ink({ kind: "hair", loose: true, color: HAIR, shade: 0x3a2434 }), under = ink({ kind: "hair", loose: true, color: 0x35180f, shade: 0x3a2434 });
     f.bolt("Head", cap(under, fit)).userData.grown = true;

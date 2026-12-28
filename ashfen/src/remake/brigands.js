@@ -92,7 +92,7 @@ const { calm: dull, lowered: closed, fierce: raging } = eyes({
 });
 const broad = {
   size: [1.12, 0.98, 0.92, 1.06], skull: [122, -1, 74, 72, 90], back: [92, -38, 65, 60, 54],
-  wide: breadth({ chin: 1.72, jaw: 1.22, cheek: 1.06, temple: 0.96 }), fore: profile({ chin: 4, mouth: 2, brow: 5, top: -9 }), jawline: jawline({ ear: 6, chin: 4 }), cheek: [38, 72, 50, 26, 28, 32],
+  wide: breadth({ chin: 1.72, jaw: 1.22, cheek: 1.06, temple: 0.96 }), fore: profile({ chin: 6.5, mouth: 4, brow: 5, top: -9 }), jawline: jawline({ ear: 6, chin: 4 }), cheek: [38, 72, 50, 26, 28, 32],
   nose: through([[40, 123], [50, 122.6], [53.5, 121.4], [58, 118.8], [64, 114.8], [70, 110], [77, 107], [84, 106.4], [92, 104], [111, 96.4], [118, 92]]), bulb: 10,
   wall: through([[42, 0.8], [56, 0.95], [80, 1.4], [100, 1.3]]), wings: 20, flank: 1.5, bridge: 0.9, socket: [34, 97.5, 103, 22, 10, 17], deepset: -1.5,
   hues: ["#120d0c", "#2a1c14", "#4a3324"], white: "#a98e72", mouth: 25, ear: { big: 1.16, low: 2 },
@@ -171,7 +171,7 @@ export const brigand = {
 
     /* his head */
     const spot = at("Head"), { head, face } = carve({ at: spot, skin: SKIN, ink: "#120d10", moods: glower, make: (map, crease) => pale({ map, crease }) });
-    f.rig.add(rooted(neck({ bones: [bones.neck_01, bones.Head], foot: at("neck_01"), at: spot, make: (map) => pale({ map }), skin: "#a16c53", nape: 0.026, girth: 1.18 }), at("neck_01")));
+    f.rig.add(rooted(neck({ bones: [bones.neck_01, bones.Head], foot: at("neck_01"), at: spot, make: (map) => pale({ map }), skin: "#a16c53", nape: 0.026, girth: 1.18, of: head }), at("neck_01")));
     head.add(stubble(spot, glower.calm, pale({ map: shaved("#7a5748") })));
     for (const o of head.children) if (o.userData.mood || o.userData.grown) o.userData.as = face.id;      // no line between the two
     f.bolt("Head", head);
@@ -212,7 +212,7 @@ const { calm: staring, lowered: closing, fierce: wild } = eyes({
 });
 const gaunt = {
   size: [0.94, 1.09, 1.11, 1], skull: [132, -3, 74, 70, 91], back: NAPE,
-  wide: breadth({ chin: 0.86, jaw: 0.86, cheek: 0.99, temple: 0.97 }), fore: profile({ chin: 4, mouth: -1, brow: 2 }), jawline: jawline({ ear: -2, chin: 2 }), cheek: [38, 86, 50, 20, 20, 29],
+  wide: breadth({ chin: 0.86, jaw: 0.86, cheek: 0.99, temple: 0.97 }), fore: profile({ chin: 6.5, mouth: 1, brow: 2 }), jawline: jawline({ ear: -2, chin: 2 }), cheek: [38, 86, 50, 20, 20, 29],
   nose: through([[40, 125], [46, 128.4], [50, 129.4], [54, 129.2], [59, 127], [65, 123.6], [73, 119.8], [81, 114.6], [92, 105], [111, 93.4], [118, 89]]), drop: 3,
   wings: 13, flank: 0.92, socket: [36, 98, 101, 21, 12, 14],
   hues: ["#161711", "#4d5638", "#98a270"], white: "#c9b795",
@@ -325,7 +325,7 @@ export const brigand2 = {
 
     /* his head, with the one ear */
     const spot = at("Head"), fit = fitted(leer.calm, spot, SKULL), { head, face } = carve({ at: spot, skin: SALLOW, ink: "#120f12", moods: leer, make: (map, crease) => pale({ map, crease }) });
-    f.rig.add(rooted(neck({ bones: [bones.neck_01, bones.Head], foot: at("neck_01"), at: spot, make: (map) => pale({ map }), skin: "#a37d5a", nape: 0.02 }), at("neck_01")));
+    f.rig.add(rooted(neck({ bones: [bones.neck_01, bones.Head], foot: at("neck_01"), at: spot, make: (map) => pale({ map }), skin: "#a37d5a", nape: 0.02, of: head }), at("neck_01")));
     const [ear] = head.children.filter((o) => o.userData.light); ear.removeFromParent();
     const scar = new THREE.Mesh(sheet((u, v) => { const th = u * 2 * PI, r = 1 - v, rim = 0.8 + 0.2 * sin(th * 3 + 1); return fit(V(spot.x + 0.0745 + 0.0042 * sin(v * PI) - 0.002 * (1 - v), spot.y + 0.077 + sin(th) * r * 0.019 * rim, spot.z - 0.015 + cos(th) * r * 0.0105 * rim)); }, 24, 8, 0.0002), pale({ color: 0x9a6048 }));
     scar.userData.light = true; head.add(scar);

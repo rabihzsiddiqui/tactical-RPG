@@ -63,16 +63,26 @@ class Skirt extends Sewn {
     this.pelvis = pelvis; bearing(pelvis, turn).invert(); this.up = V(0, 1, 0).applyQuaternion(turn); this.front = V(0, 0, 1).applyQuaternion(turn);
     // the line half way between her legs, and how high each joint on it and each row was when it was cut
     this.trail = trail.map(([A, B]) => ({ A, B, l: V(0, 0, 0), r: V(0, 0, 0), at: V(0, 0, 0), y: A.getWorldPosition(a).y }));
-    this.high = this.rest.map((row) => row.reduce((s, p) => s + p.y, 0) / row.length); this.thick = 1; this.over = 0;
+    this.thick = this.stout = 1; this.over = 0;
     this.lap = new Float32Array(this.pos.length);
     this.sides = this.trail.slice(0, 2).map(({ A, B }) => ({
       way: this.rest[0].map(() => V(0, 0, 0)),
       from: [A, B].map((bone) => { bearing(bone, turn).invert(); return { bone, dirs: this.rest[0].map((_, c) => { const th = about(c / (this.cols - 1)); return V(sin(th), 0, cos(th)).applyQuaternion(turn); }) }; }),
     }));
-    // for each row, which of them it is beside, and how far down
-    this.beside = this.high.map((y) => { const [H, K, F] = this.trail.map((k) => k.y); return y > H ? null : y > K ? [0, (H - y) / (H - K)] : [1, min(1, (K - y) / (K - F))]; });
+    this.place();
   }
-  tailor(wide, tall, thick) { super.tailor(wide, tall, thick); this.thick = thick; }
+  /* for each row how high it was cut, which of those it is beside, and how far down that */
+  place() {
+    const [H, K, F] = this.trail.map((k) => k.y);
+    this.high = this.rest.map((row) => row.reduce((s, p) => s + p.y, 0) / row.length);
+    this.beside = this.high.map((y) => (y > H ? null : y > K ? [0, (H - y) / (H - K)] : [1, min(1, (K - y) / (K - F))]));
+  }
+  refit(A) {
+    const then = super.refit(A);
+    this.stout = A.stout(this.trail[0].A); for (const k of this.trail) k.y = A.high(k.y);
+    return () => { then(); this.place(); };
+  }
+  tailor(wide, tall, thick) { super.tailor(wide, tall, thick); this.thick = thick * this.stout; }
   readBones() {
     super.readBones();
     bearing(this.pelvis, turn);
@@ -155,6 +165,10 @@ class Bell extends Sewn {
     const at = A.getWorldPosition(V(0, 0, 0));
     this.sides = sides.map((v) => A.worldToLocal(v.clone().add(at)).normalize());
     this.way = sides.map(() => V(0, 0, 0)); this.from = V(0, 0, 0); this.along = V(0, 0, 0);
+  }
+  refit(A) {
+    const then = super.refit(A);
+    return () => { this.cut = then().flat().map((p) => this.A.worldToLocal(p.clone())); };
   }
   readBones() {
     super.readBones();

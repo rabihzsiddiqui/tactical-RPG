@@ -260,14 +260,14 @@ const FIGHT = {
   },
   // sat back on his hind leg with the head of the axe between him and the other, easy in the knees, as if there were a tree before him. His front hand is never long in one place
   doran: {
-    feet: { l: [0.03, -0.1, 0.1], r: [-0.05, 0.14, -0.25] },
+    feet: { l: [0.06, -0.1, 0.1], r: [-0.08, 0.14, -0.25] },
     hips: (s) => [-0.02 + 0.018 * wave(s, 2), 0.05 - 0.02 * slide(s), -0.12 - 0.014 * dip(s, 3)],
     add: (s) => ({
       pelvis: [0.06, 0, -0.03 + 0.02 * wave(s, 2)], spine_01: [0.15 + 0.02 * dip(s, 3), 0, 0.03 - 0.04 * wave(s, 2)], spine_02: [0.08, 0, 0],
       spine_03: [0.04 - 0.035 * wave(s, 3, 0.2), 0.04 * wave(s, 2, 0.1) + 0.05 * slide(s), 0.02 * wave(s, 2)],
       upperarm_r: [0.03 * wave(s, 3, 0.3), 0, 0], hand_r: [0.04 * wave(s, 2, 0.3) + 0.09 * slide(s), 0, 0], neck_01: [-0.13 + 0.02 * wave(s, 3, 0.35), 0, 0.03 + 0.02 * wave(s, 2)],
     }),
-    haft: (s) => 0.36 - 0.13 * slide(s),
+    haft: (s) => 0.34 - 0.12 * slide(s),
   },
   // from leg to leg, and his belly goes with him
   brigand: {
@@ -352,7 +352,7 @@ const reader = (clip) => {
    keeps to the grip it has in the fight */
 const ARM = new Set(["upperarm_r", "lowerarm_r", "hand_r"]), FINGER = /^(thumb|index|middle|ring|pinky)_/;
 function draw(fighter, M, long, times) {
-  const under = fighter.kit.clips[M.from], stock = reader(under), real = reader(fighter.clips.Stance), aside = Q().setFromAxisAngle(new THREE.Vector3(0, 0, 1), M.turn), q = Q(), other = Q();
+  const under = fighter.stock[M.from], stock = reader(under), real = reader(fighter.clips.Stance), aside = Q().setFromAxisAngle(new THREE.Vector3(0, 0, 1), M.turn), q = Q(), other = Q();
   const moves = times.map((t) => { const s = ((t - AT) / long + 1) % 1; return { hips: M.hips(s), add: Object.fromEntries(Object.entries(M.add(s)).map(([b, v]) => [b, turnBy(...v)])) }; });
   return ({ name }) => {
     const [bone, what] = name.split("."), out = [];

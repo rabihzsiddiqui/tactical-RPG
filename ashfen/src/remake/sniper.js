@@ -43,8 +43,8 @@ const { calm: watching, lowered: closed, fierce: struck } = eyes({
   fierce: { top: 5, low: 4.2, iris: 6.8, veil: 0.4 },
 });
 const shape = {
-  size: [0.94, 1.06, 1.01, 0.99], back: NAPE, wide: breadth({ chin: 0.78, jaw: 0.86, cheek: 0.99, temple: 0.97 }), fore: profile({ chin: 2, brow: 1.4 }), jawline: jawline({ ear: -2, chin: 3 }), cheek: [38, 86, 50, 20, 21, 28],
-  nose: ridge({ tip: 1, hump: 4, root: 1 }), drop: 3, wall: through([[42, 1.7], [56, 2.1], [80, 2.1], [100, 1.4]]), wings: 12, flank: 0.92, socket: [35, 98, 101, 21, 10, 14], hues: ["#262d33", "#8596a0", "#cdd8da"], white: "#c3b4a0",
+  size: [0.94, 1.06, 1.01, 0.99], back: NAPE, wide: breadth({ chin: 0.78, jaw: 0.86, cheek: 0.99, temple: 0.97 }), fore: profile({ chin: 4.5, mouth: 2, brow: 1.4 }), jawline: jawline({ ear: -2, chin: 3 }), cheek: [38, 86, 50, 20, 21, 28],
+  nose: ridge({ tip: -2.5, hump: 2.5, root: -3 }), drop: 3, wall: through([[42, 1.7], [56, 2.1], [80, 2.1], [100, 1.4]]), wings: 12, flank: 0.92, socket: [35, 98, 101, 21, 10, 14], hues: ["#262d33", "#8596a0", "#cdd8da"], white: "#c3b4a0",
 };
 const age = [[[22, 88.6, 0.1], [33, 85.2, 0.5], [47, 85.4, 0.5], [57, 88.4, 0.1]], [[60, 70, 0.1], [51, 58, 0.7], [44, 44, 0.8], [40, 30, 0.1]], [[19, 47, 0.1], [23, 40, 0.4], [25, 33, 0.1]]];
 const thin = [[[0, 31.8, 99.4], [19, 26.2, 83], 2.3, 0.5], [[0, 26.4, 98.6], [17, 25, 83], 2.5, 0.5]], parting = through([[0, 29], [5, 28.9], [15, 27.4], [26, 24.6]]);
@@ -236,7 +236,7 @@ export const sniper = {
     /* his head, the cloth over his mouth and the hood */
     const head = at("Head"), pale = (o) => ink({ kind: "skin", drawn: true, facing: f.facing, ...o });
     const fit = fitted(moods.calm, head, SKULL), { head: skull } = carve({ at: head, skin: SKIN, ink: "#130d10", moods, make: (map, crease) => pale({ map, crease }) });
-    f.rig.add(neck({ bones: [bones.neck_01, bones.Head], foot: at("neck_01"), at: head, make: (map) => pale({ map }), skin: "#ad8a72", nape: 0.02 }));
+    f.rig.add(neck({ bones: [bones.neck_01, bones.Head], foot: at("neck_01"), at: head, make: (map) => pale({ map }), skin: "#ad8a72", nape: 0.02, of: skull }));
     // his jaw is so narrow that the ears would hang in the air beside it, so they are shorter and lie closer
     for (const [i, ear] of skull.children.filter((o) => o.userData.light).entries()) { ear.scale.y = 0.72; ear.position.set(i ? 0.006 : -0.006, (head.y + 0.088) * 0.28, 0); }
     f.bolt("Head", skull);
