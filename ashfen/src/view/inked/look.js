@@ -264,8 +264,8 @@ export function createLook({ renderer, scene, isEnabled }) {
       if (dt > 0) { fx.step(dt, time); ash.step(dt); gale.step(dt, camera, mix, director.scene(middle), director.target); }
       paper.sheet.uHit.value = Math.max(0, paper.sheet.uHit.value - Math.max(dtMs, 0) / 1000 * 2.6);
       director.between(wash.uGone.value);
-      // while nobody does more than stand about, their shadows can do with half as many drawings as they have themselves
-      const hold = mix === 0 && dt > 0 && cast.every((v) => v.calm || v.dozing || !v.group.visible) && (dark += dt) < TICK;
+      // while nobody does more than stand about, their shadows can do with half as many drawings as they have themselves, and on a phone a quarter
+      const hold = mix === 0 && dt > 0 && cast.every((v) => v.calm || v.dozing || !v.group.visible) && (dark += dt) < (LEAN ? 2 : 1) * TICK;
       if (!hold) dark = 0;
       light(near, director.scene(middle), Math.exp(lerp(Math.log(26), Math.log(11), near)), hold);
       for (const f of cast) if (f.group.visible && f.seen && f.moved) { f.moved = false; f.fighter.hair?.draw(2 * camera.position.distanceTo(f.fighter.point("Head", head)) * Math.tan(camera.fov * Math.PI / 360) / view.dh); }

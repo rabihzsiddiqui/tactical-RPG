@@ -20,6 +20,7 @@
 
 import * as THREE from "three";
 import { INK_LAYER } from "../../remake/fighter.js";
+import { grain, grains } from "../../remake/grain.js";
 import { inkShared } from "../../remake/ink.js";
 import { BLUR, BRIGHT, BRUSHED, pieces } from "../../remake/paint.js";
 import { NO_OUTLINE_LAYER } from "../meshes.js";
@@ -28,10 +29,7 @@ import { TILE, land } from "./figure.js";
 export const BAR_LAYER = 3;
 
 const VERT = `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }`;
-const NOISE = `
-  float hash(vec2 p){ p = fract(p*vec2(123.34, 456.21)); p += dot(p, p+45.32); return fract(p.x*p.y); }
-  float noise(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f);
-    return mix(mix(hash(i),hash(i+vec2(1,0)),f.x), mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x), f.y); }`;
+const NOISE = grain("chalk");
 
 /* the pen. The rules for where a line goes are the ones remake/paint.js
    sets out: a figure's outline, a seam between two pieces, a fold, a crease.
@@ -192,7 +190,7 @@ export function createPaper(renderer) {
   const quadScene = new THREE.Scene();
   quadScene.add(quad);
   const U = (v) => ({ value: v });
-  const pass = (frag, uniforms, defines = {}) => new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: frag, uniforms, defines, depthTest: false, depthWrite: false });
+  const pass = (frag, uniforms, defines = {}) => new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: frag, uniforms: frag.includes("uGrains") ? { ...grains("chalk"), ...uniforms } : uniforms, defines, depthTest: false, depthWrite: false });
   const texel = U(new THREE.Vector2()), close = U(0);
   const ink = pass(INK, { tScene: U(rtScene.texture), tFig: U(rtFig.texture), uTexel: texel, uPx: inkShared.uPx, uSpan: U(0.003), uClose: close, tBrushed: U(rtBrushed.texture) });
   /* the brush reaches as far however many hairs it has */

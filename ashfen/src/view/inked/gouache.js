@@ -26,6 +26,7 @@ import { MW, MH, CX, CZ, cell, inB } from "../../core/map.js";
 import { DABS, dabs } from "./dabs.js";
 import { TILE as METRES, land } from "./figure.js";
 import { inkShared } from "../../remake/ink.js";
+import { grain, grains } from "../../remake/grain.js";
 import { WINDY, air } from "../../remake/wind.js";
 import { MATTER, SHINE, about } from "../../remake/matter.js";
 
@@ -100,9 +101,7 @@ function shore() {
 }
 
 export const BRUSH = `
-  float gHash(vec2 p){ p = fract(p*vec2(123.34, 456.21)); p += dot(p, p+45.32); return fract(p.x*p.y); }
-  float gNoise(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f);
-    return mix(mix(gHash(i),gHash(i+vec2(1,0)),f.x), mix(gHash(i+vec2(0,1)),gHash(i+vec2(1,1)),f.x), f.y); }
+  ${grain("chalk", "gHash", "gNoise")}
   float gFbm(vec2 p){ return gNoise(p)*.58 + gNoise(p*2.13+7.1)*.28 + gNoise(p*4.41+3.7)*.14; }
   // a cut with a paper edge: hard, but no harder than a pixel
   float gCut(float v, float at){ float w = max(fwidth(v), 1e-5); return smoothstep(-w, w, v-at); }`;
@@ -139,7 +138,7 @@ export function gouache(kind = "prop", o = {}) {
   if (o.stands) m.userData.gone = wash.uGone;
   const tones = (n) => ({ value: INKS[n].map(lin) });
   m.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, wash, about, {
+    Object.assign(sh.uniforms, wash, about, grains("chalk"), {
       uMoonDir: inkShared.uMoonDir, uMatter: { value: new THREE.Vector2(of?.rough, of?.f0 ?? 0.04) },
       uTiles: { value: (tiles ??= tileMap()) },
       uTones: { value: TILES.flatMap((n) => INKS[n].map(lin)) },

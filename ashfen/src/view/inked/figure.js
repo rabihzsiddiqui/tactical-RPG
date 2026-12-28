@@ -149,7 +149,7 @@ export class Figure {
 
   /* everything he is made of, or as much as shows from over the map */
   detail(all) {
-    this.one.on = !all;
+    this.one.on = !all; this.whole = all; this.rough = false;
     for (const [mesh, light, whole] of this.wear) mesh.geometry = all ? whole : light;
     for (const c of this.fighter.cloths) if (c.thin) c.thin(!all); else c.ease = !all;
   }
@@ -193,8 +193,14 @@ export class Figure {
   }
 
   /* whether he is drawn, and whether what is drawn now is his shadow */
-  shown(on) { this.screen.visible = on; this.one.dark = false; }
-  shaded(on) { this.screen.visible = this.one.dark = on; }
+  shown(on) { this.screen.visible = on; this.one.dark = false; this.plainly(false); }
+  shaded(on) { this.screen.visible = this.one.dark = on; if (on) this.plainly(true); }
+  /* close to he has all of his detail, but his shadow does not show it: it is drawn from the lists for the map, a few millimetres off at most */
+  plainly(is) {
+    if (is === this.rough || (is && !this.whole)) return;
+    this.rough = is;
+    for (const [mesh, light, whole] of this.wear) mesh.geometry = is || !this.whole ? light : whole;
+  }
 
   /* out of the picture he stops where he is, hair and cape and all. When he is wanted again they come along from there to wherever
      he has got to by then, and he goes on as if he had never been away */

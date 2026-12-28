@@ -24,6 +24,7 @@
    from the normals and depth of the figures alone. */
 
 import * as THREE from "three";
+import { grain, grains } from "./grain.js";
 import { MATTER, SHINE, about } from "./matter.js";
 
 export const inkShared = {
@@ -110,7 +111,7 @@ export function inkMaterial(o) {
   };
   known.set(m, { o, own });
   m.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, inkShared, about, own);
+    Object.assign(sh.uniforms, inkShared, about, grains("ink"), own);
     sh.vertexShader = sh.vertexShader
       .replace("#include <common>", `#include <common>
         varying vec2 vInkUv;
@@ -141,11 +142,7 @@ export function inkMaterial(o) {
           const bool inkLit = INK_LIT == 1, inkShiny = INK_SHINY == 1;
           uniform vec3 uGilt, uShade; uniform float uGloss, uSheen, uWash, uWear; uniform vec4 uMatter; uniform vec2 uGold;
         #endif
-        float inkHash(vec2 p){ return fract(sin(dot(p, vec2(41.3, 289.1)))*43758.5453); }
-        float inkNoise(vec2 p){
-          vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f);
-          return mix(mix(inkHash(i),inkHash(i+vec2(1,0)),f.x), mix(inkHash(i+vec2(0,1)),inkHash(i+vec2(1,1)),f.x), f.y);
-        }
+        ${grain("ink", "inkHash", "inkNoise")}
         /* a painted reflection: ground, a hot line at the horizon, a dark
            band over it, then open sky */
         vec3 inkChrome(float h){
