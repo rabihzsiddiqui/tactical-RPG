@@ -24,6 +24,7 @@ import * as THREE from "three";
 import { RISE } from "../../remake/fighter.js";
 import { tween, easeInOutQuad, AFTER_BLOW_MS, AFTER_CRIT_MS } from "../anim.js";
 import { fade } from "../../remake/ash.js";
+import { LEAN } from "../../remake/lean.js";
 import { playCritCharge } from "../audio.js";
 import { LIFE, TILE, land } from "./figure.js";
 import { mend, strike } from "./moves.js";
@@ -112,7 +113,7 @@ function approach(from, via, end, begin, stride, togo) {
 
 export function createExchange({ fx, cast, isEnabled, onHit }) {
   const shot = { pos: V(0, 5, 10), at: V(0, 0, 0), fov: 30, roll: 0 };
-  let mix = 0, up = 0, shake = 0, time = 0, cutId = 0, pair = null, struck = new Set(), coming = [], swift = false, back = 1;      // back: how many times further off the camera is than it would be in a wide window
+  let mix = 0, up = 0, shake = 0, time = 0, cutId = 0, pair = null, struck = new Set(), coming = [], swift = false, odd = false, back = 1;      // back: how many times further off the camera is than it would be in a wide window
   const target = V(0, 0, 0), jolt = V(0, 0, 0), beam = V(0, 0, 0), spot = V(0, 0, 0);
 
   const move = (s, ms, ease = easeInOutQuad) => {
@@ -155,7 +156,8 @@ export function createExchange({ fx, cast, isEnabled, onHit }) {
      Whoever has fallen turns back into a chibi with the rest of them, and is one by the time he falls to ash */
   const build = (k, way = k) => {
     for (const v of pair.both) v.grow(k);
-    for (const v of pair.behind) v.build.to(k);
+    odd = !odd;      // on a phone half of those at the back in one frame and half in the next, for as long as it is all a blur
+    pair.behind.forEach((v, i) => { if (!LEAN || k <= 0 || k >= 1 || i % 2 === +odd) v.build.to(k); });
     for (const [v, z] of pair.between) v.shift.copy(pair.beside).multiplyScalar(z * k);
     fade(pair.before.map((v) => v.fighter), 1 - smoothstep(way, ...FADE));
     for (const v of cast) v.adrift = k > 0 && k < 1 && !pair.both.includes(v);
