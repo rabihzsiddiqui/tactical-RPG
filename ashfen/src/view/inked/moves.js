@@ -23,7 +23,7 @@ import { tween, hitStop, easeOutCubic, easeOutQuart, easeInOutQuad } from "../an
 import { playBowDraw, playBowLoose, playCritCharge, playCritLightning } from "../audio.js";
 import { CAST, MEND, touch } from "./magic.js";
 import { TILE, land } from "./figure.js";
-import { rise } from "./relief.js";
+import { rise, tread } from "./relief.js";
 import { LUNGE, Lunge } from "./lunge.js";
 import { add, bend, HEAD, Planted, SPINE } from "./rooted.js";
 import { Stride } from "./stride.js";
@@ -144,8 +144,9 @@ class Line {
   world(x, y, z = 0) { return V(x, y, z).applyMatrix4(this.out); }
   way(x, y, z = 0) { return V(0, y, 0).addScaledVector(this.x, x).addScaledVector(this.z, z); }
   local(v) { return v.clone().applyMatrix4(this.in); }
-  /* the height of the ground, so far along it */
-  rise(x) { land.find(on.copy(this.x).multiplyScalar(x).add(on2.setFromMatrixPosition(this.out)), on); return rise(on.x, on.z) * TILE - this.low; }
+  /* the height of the ground, so far along it, and so far aside. how: rise for the slope of a stair, tread for its steps */
+  rise(x, z = 0, how = rise) { land.find(on.copy(this.x).multiplyScalar(x).addScaledVector(this.z, z).add(on2.setFromMatrixPosition(this.out)), on); return how(on.x, on.z) * TILE - this.low; }
+  tread(x, z = 0) { return this.rise(x, z, tread); }
   /* how far someone who stands at x may be driven on along it before there is no more ground to stand on, as on the bank of the river. No further than upto */
   room(x, upto = 1.8) { let d = 0; for (let y = this.rise(x), y2; d < upto && Math.abs((y2 = this.rise(x + d + 0.1)) - y) < 0.2; d += 0.1) y = y2; return d; }
   /* its frame, tipped the way the ground goes, for dust and wind */
@@ -603,16 +604,16 @@ const EDGE = 0.24;                                  // how far before the middle
 
 /* how an archer stands for it: the hind foot goes back, the weight goes down onto it as the string is drawn, and comes forward again with a
    jerk when it is let go. sw: one of shots(). wide: how far back, sink: how far down, metres. kick: how much of that jerk goes into the back.
-   set: whether the feet are there already */
-function braced({ draw, loose, second, down }, { wide, sink, kick }, set) {
+   set: whether the feet are there already. stays: whether they are to be there for another one */
+function braced({ draw, loose, second, down }, { wide, sink, kick }, set, stays) {
   const d = Math.max(draw, 0.3), goes = second ? [loose, second] : [loose], last = goes.at(-1);
-  const rest = [...goes.flatMap((t) => [[t - 0.03, -0.075, -sink], [t + 0.06, -0.01, -sink * 0.72]]), [last + 0.32, -0.045, -sink * 0.95], [second ? last + 0.4 : down - 0.75, -0.045, -sink * 0.9], [down - 0.05, 0, 0]];
+  const rest = [...goes.flatMap((t) => [[t - 0.03, -0.075, -sink], [t + 0.06, -0.01, -sink * 0.72]]), [last + 0.32, -0.045, -sink * 0.95], [second ? last + 0.4 : down - 0.75, -0.045, -sink * 0.9], ...(stays ? [] : [[down - 0.05, 0, 0]])], home = (move) => (stays ? [] : [move]);
   return {
     end: down,
     hips: [...(set ? [[0, -0.045, -sink * 0.9]] : [[0, 0, 0], [d - 0.12, -0.05, -sink * 0.4]]), [d + 0.08, -0.03, -sink * 0.7], ...rest],
     back: [[0, 0], [d, 0.03], ...goes.flatMap((t) => [[t - 0.03, -0.04], [t + 0.05, -0.04 - kick]]), [last + 0.3, 0.02], [down - 0.1, 0]],
     nod: [...goes.flatMap((t) => [[t, 0], [t + 0.07, kick * 0.8]]), [last + 0.3, -0.02], [down - 0.1, 0]],
-    feet: [[set ? [-1, 0, -wide, 0, 0, 0] : [0.05, d - 0.08, -wide, 0, 0.08, 0.35], [down - 0.62, down - 0.24, 0, 0, 0.06, 0.3]], [set ? [-1, 0, 0.05, 0, 0, 0] : [d - 0.14, d + 0.1, 0.05, 0, 0.03, 0], [down - 0.36, down - 0.08, 0, 0, 0.03, 0.2]]],
+    feet: [[set ? [-1, 0, -wide, 0, 0, 0] : [0.05, d - 0.08, -wide, 0, 0.08, 0.35], ...home([down - 0.62, down - 0.24, 0, 0, 0.06, 0.3])], [set ? [-1, 0, 0.05, 0, 0, 0] : [d - 0.14, d + 0.1, 0.05, 0, 0.03, 0], ...home([down - 0.36, down - 0.08, 0, 0, 0.03, 0.2])]],
   };
 }
 /* One shot, from the hand to the quiver until her arms are down again. She
@@ -634,7 +635,8 @@ async function shoot(stage, A, D, how) {
   const foe = new Struck(stage, line, D);
   const end = stays ? sw.loose + 0.55 : sw.down;      // with another to come the bow stays up
   let over = false;
-  const stand = (a.planted ?? new Planted(line, A)).begin(braced(sw, S.stand, a.planted || near));
+  if (A.gait === "walk") { A.gait = "idle"; a.idle(0.5); }      // straight out of her last step
+  const stand = (a.planted ?? new Planted(line, A).sets(near)).begin(braced(sw, S.stand, a.planted || near, stays));
   a.planted = stays ? stand : null;
   const arms = tween(end * 1000, (k) => {
     if (over) return;
@@ -775,8 +777,9 @@ async function cast(stage, A, D, how) {
   A.busy = D.busy = true;
   const foe = new Struck(stage, line, D);
   let thrown = 0, spark = 0, over = false;      // thrown: how many have left her hand
+  A.gait = "idle";
   if (!near) a.play("Spell_Simple_Enter", { fade: 0.25, speed: 0.53 / sw.take });
-  const end = stays ? sw.loose + 0.8 : sw.down, stand = new Planted(line, A).begin(hurled(sw, end));
+  const end = stays ? sw.loose + 0.8 : sw.down, stand = new Planted(line, A).sets(near).begin(hurled(sw, end));
   const arms = tween(end * 1000, (k) => {
     if (over) return;
     const t = k * end, pose = sw.at(t), n = thrown, { crit: hot } = (n && then) || how, big = hot ? 1.5 : 1;
@@ -914,9 +917,10 @@ export async function mend(stage, A, D, { onImpact }) {
   line.tipped(fx.frame);
   A.busy = D.busy = true;
   let spark = 0;
+  A.gait = "idle";
   a.play("Spell_Simple_Enter", { fade: 0.3, speed: 0.7 });
   cam.shot("mend", line.x, false, 760);
-  const stand = new Planted(line, A).begin(reaching(sw));
+  const stand = new Planted(line, A).sets().begin(reaching(sw));
   const arms = tween(sw.down * 1000, (k) => {
     stand.step(k * sw.down);
     const t = k * sw.down, pose = sw.at(t), lit = smoothstep(t, 0.25, sw.send) * (1 - smoothstep(t, sw.there + 0.5, sw.down - 0.2));

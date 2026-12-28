@@ -40,7 +40,6 @@ const LEFT = 0.5;                          // metres he has still to go when the
 const RUN = 1.25, SHORT = [0.8, 0.25];     // and if he walks right into the blow. That comes with a step of his, somewhere between so many metres before his place, and for a critical in the middle of that
 const QUICK = 1.3;                         // and how much quicker he is by then
 const SETTLE_MS = 380;                     // from the end of the camera's fall to the first blow, if he stood there already
-const HALT_MS = 120;                       // and from his last step, for whoever comes up and has to stand for it
 const HUD_ROOM = 0.075;                    // the battle panel lies over the foot of the picture, so the picture moves up by this much of its height
 const PANEL = { tall: 118, flat: 68, wide: 700, off: 8, w: 900, h: 560 };      // how high that panel is, how high from which width on, how far from the edge, and the size of the window it is drawn for, in px: see ui/BattleHud.jsx and ui/HudLayer.jsx
 const MORE = { garrick: 0.22 };              // how much further up than other heads his horns go, in metres
@@ -151,6 +150,16 @@ function setsOut(walk, v, crit) {
     if (off < best.off) best = { at: t, more, off };
   }
   return best;
+}
+
+/* and for whoever has to stand for his: where in his steps he is as he arrives. His last one is to bring that foot past the other which is ahead in his
+   stance, or he would have to trade places with both of them. See sets() in rooted.js */
+const PASSES = 0.8;
+function arrives(walk, v) {
+  const { fighter: { clips: { Walk: { duration } }, feet: { legs: [l, r] } } } = v, foot = l.own.ball.z > r.own.ball.z ? PASSES : PASSES - 0.5;
+  let turned = v.turned;
+  for (let t = 5; t <= walk.ms; t += 5) turned += (v.quick(walk.pace(t)) * 0.005) / duration;
+  return { at: walk.ms, more: THREE.MathUtils.euclideanModulo(foot - turned + 0.5, 1) - 0.5 };
 }
 
 export function createExchange({ fx, cast, isEnabled, onHit, onStrike }) {
@@ -386,7 +395,7 @@ export function createExchange({ fx, cast, isEnabled, onHit, onStrike }) {
       const on = src.team !== tgt.team && charges(A.key), crit = !!coming[0]?.crit;
       const goal = at.clone().addScaledVector(way, pair.near / (TILE * LIFE));
       const walk = approach(from, via, goal, A.led, A.stride, on ? RUN : LEFT, on);
-      const leaves = on && setsOut(walk, A, crit);
+      const leaves = on ? setsOut(walk, A, crit) : arrives(walk, A);
       let landed = false, charged = false, go;
       const off = new Promise((ok) => { go = ok; });
       pair.walks = true;
@@ -397,7 +406,7 @@ export function createExchange({ fx, cast, isEnabled, onHit, onStrike }) {
         mix = plunge(f);
         land.spread(LIFE ** mix);
         build(smoothstep(f, 0.18, 0.95), f);
-        const p = A.root.position.copy(walk.at(t)); p.y = rise(p.x, p.z); A.led = walk.pace(t); A.haste = on ? leaves.more * (1 - Math.cos(2 * Math.PI * f)) / (FALL_MS / 1000) : 0;
+        const p = A.root.position.copy(walk.at(t)); p.y = rise(p.x, p.z); A.led = walk.pace(t); A.haste = leaves.more * (1 - Math.cos(2 * Math.PI * f)) / (FALL_MS / 1000);
         stand(2);
         src.anim.targetYaw = walk.yaw(t);
         if (f < 1) return;
@@ -410,7 +419,7 @@ export function createExchange({ fx, cast, isEnabled, onHit, onStrike }) {
       await (on ? off : walked);
       if (on) return;
       A.led = 0;
-      await breath(crit ? SETTLE_MS : HALT_MS);
+      if (crit) await breath();      // the rest begin with their last step, see sets() in rooted.js
     },
     async flyOut() {
       pair.walks = false;
