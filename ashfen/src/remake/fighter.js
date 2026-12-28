@@ -193,6 +193,7 @@ export class Fighter {
     if (this.grip) for (const n in this.clips) this.clips[n] = posed(this.clips, { from: n, arm: this.grip }, n);      // fingers that are never a fist, see fingers() in robes.js
     this.now = null;
     this.restless = "Stance";
+    this.turned = W.stance.turn ?? 0;      // how far to his left he stands turned in that, radians
     this.twists = this.turns ? Object.fromEntries(BLOWS.map((n) => [n, this.whet(n)])) : {};
     this.twist = this.twistWas = 0;
     this.lift = 1;                   // how far the head is raised out of the clip's pose

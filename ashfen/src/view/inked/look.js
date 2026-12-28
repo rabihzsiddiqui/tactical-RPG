@@ -90,7 +90,10 @@ const TINT = { move: [0x2f5cae, 0.5], attack: [0xa02430, 0.5], heal: [0x3f8456, 
    chin is how high. from: where the lens is from his head, across, up and
    toward us. at: what it is pointed at, across and up. bare: without what they
    carry, for a staff beside a face throws its shadow over it. Kaelen has his back
-   half to us and looks along the picture, his eyes very slightly down */
+   half to us and looks along the picture, his eyes very slightly down.
+   All of that is for the way his side looks. The one that looks the other way is
+   worked out from it, always with bare hands, for what is clear of his face from
+   the one side is right before it from the other. other: what is different there */
 const PORTRAIT = {
   kaelen: { turn: 2.38, look: 0.99, chin: -0.15, from: [0, 0.025, 1.56], at: [0, 0.044] },
   garrick: { turn: 0.62, from: [0.1, 0.102, 1.81], at: [0.02, 0.113] },
@@ -98,8 +101,8 @@ const PORTRAIT = {
   nessa: { turn: 1.35, look: 0.95, chin: -0.1, from: [0, 0.046, 1.77], at: [0, 0.069] },
   ilya: { turn: 1.35, look: 0.95, chin: 0, from: [0, 0.046, 1.85], at: [0, 0.051], bare: true },
   mira: { turn: 1.35, look: 0.95, chin: -0.06, from: [0, 0.042, 1.66], at: [0, 0.042], bare: true },
-  soldier: { turn: 1.35, look: 0.95, chin: -0.1, from: [0, 0.09, 1.47], at: [0, 0.085] },
-  sniper: { turn: 1.35, look: 0.95, chin: -0.1, from: [0, 0.094, 1.52], at: [0, 0.088] },
+  soldier: { turn: 1.35, look: 0.95, chin: -0.1, from: [0, 0.09, 1.47], at: [0, 0.085], other: { turn: 1.35 } },
+  sniper: { turn: 1.35, look: 0.95, chin: -0.1, from: [0, 0.094, 1.52], at: [0, 0.088], other: { turn: 1.35 } },
   mercenary: { turn: 1.05, look: 0.8, chin: 0.02, from: [0, 0.048, 1.86], at: [0, 0.06] },
   doran: { turn: 1.2, look: 0.85, chin: -0.05, from: [0, 0.047, 1.75], at: [0, 0.053] },
   brigand: { turn: 0.9, look: 0.7, chin: -0.05, from: [0, 0.035, 1.69], at: [0, 0.023] },
@@ -241,29 +244,33 @@ export function createLook({ renderer, scene, isEnabled }) {
     },
 
     /* the faces on the panels: the same figures at their real proportions,
-       alone on plain colour, through the same passes. The player's looks
-       right and the enemy's left, as portrait.js has it */
+       alone on plain colour, through the same passes. Everyone is drawn twice,
+       looking right and looking left, since the two on the panel of a fight look at
+       each other whichever side they stand on. He turns round for it: turned over,
+       the picture would have his parting, his scars and his plate on the wrong side */
     portraits(units) {
       sight.on = false;
       const px = 224, lens = new THREE.PerspectiveCamera(16, 1, 0.1, 60), wall = new THREE.Mesh(new THREE.SphereGeometry(30), new THREE.MeshBasicMaterial({ side: THREE.BackSide }));
       board.visible = table.visible = false;
       scene.add(wall);
       paper.finish({ ...row, samples: 4 }); renderer.setSize(px, px, false); paper.size(px, px);
-      for (const u of units) {
-        const v = u.view, f = v.fighter, side = u.team === "player" ? 1 : -1, P = PORTRAIT[keyOf(u)];
+      for (const u of units) for (const own of [true, false]) {
+        const v = u.view, f = v.fighter, carried = [f.weapon, f.shield, f.archery?.string].filter(Boolean), side = (u.team === "player") === own ? 1 : -1, P = { ...PORTRAIT[keyOf(u)] };
+        if (!own) Object.assign(P, { turn: P.turn - 2 * side * f.turned, bare: true }, P.other);      // he stands with one side forward, and has to turn less, or more, to be seen the same from the other
         for (const o of cast) o.group.visible = o === v;
         v.grow(1); f.breeze = null; f.root.position.set(0, 0, 0); f.root.rotation.y = P.turn * side; f.lift = 1;
-        if (P.look) { f.look = P.look * side; f.chin = P.chin; if (f.hair) f.hair.posed = true; }
+        if (P.look) { f.look = P.look * side; f.chin = P.chin; if (f.hair) f.hair.posed = side; }
         f.settle(); for (let i = 0; i < 40; i++) f.step(1 / 60);      // until he has turned his head and his hair has come to rest
-        f.point("Head", head); f.weapon.visible = !P.bare;
+        f.point("Head", head);
+        for (const o of carried) o.visible = !P.bare;
         lens.position.set(head.x + P.from[0] * side, head.y + P.from[1], head.z + P.from[2]); lens.lookAt(head.x + P.at[0] * side, head.y + P.at[1], head.z); lens.updateMatrixWorld();
         wall.material.color.set(u.team === "player" ? 0x1c2436 : 0x361a20); wall.position.copy(head);
         light(1, { mid: head.clone().setY(head.y - 1.5), yaw: 0, glow: 1 }, 3);
         f.hair?.draw(2 * lens.position.distanceTo(head) * Math.tan(lens.fov * Math.PI / 360) / px);
         paper.render(scene, null, lens, { dist: lens.position.distanceTo(head), near: 1, plain: true });
-        keepPortrait(u, renderer.domElement.toDataURL("image/jpeg", 0.92));
-        f.look = null; f.weapon.visible = true; if (f.hair) f.hair.posed = false;
-        v.reset();
+        keepPortrait(u, side > 0, renderer.domElement.toDataURL("image/jpeg", 0.92));
+        f.look = null; for (const o of carried) o.visible = true; if (f.hair) f.hair.posed = 0;
+        if (!own) v.reset();
       }
       wall.removeFromParent(); wall.geometry.dispose(); wall.material.dispose();
       for (const o of cast) o.group.visible = true;
