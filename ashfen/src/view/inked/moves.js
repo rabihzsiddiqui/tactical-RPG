@@ -332,6 +332,8 @@ const fate = (D, { hit, dmg }) => (!hit ? "slip" : dmg === 0 && !SWING[D.key].ba
 
 /* a shield he fails to get past keeps him that much further off */
 const bars = (ends, d) => (ends === "block" && d.shield ? 0.32 : 0);
+/* and one that is slipped falls a little short, so that the longest blades pass before him and not through his coat, metres */
+const SHY = 0.2;
 /* bends him forward or back, for someone who stands lower or higher */
 const tip = (f, to, ms) => { const was = f.pitch; return tween(ms, (k) => { f.pitch = lerp(was, to, easeInOutQuad(k)); }); };
 
@@ -354,7 +356,7 @@ export async function strike(stage, A, D, how) {
   const foe = new Struck(stage, line, D);
   if (near) await closeUp(stage, line, A);
   const spear = sw.lunge && new Lunge(line, A, sw.lunge, { to: d.point("spine_03", V(0, 0, 0)).addScaledVector(line.x, (ends === "block" ? -0.22 : -0.14) - barred), stop: ends === "block", near: cam.toward.dot(line.z) > 0 });
-  const spot = spear ? spear.spot : line.len - sw.close - barred, hold = spear ? sw.lunge.hold : sw.hold, over = spear ? 0 : SLIP;
+  const spot = spear ? spear.spot : line.len - sw.close - barred - (ends === "slip" ? SHY : 0), hold = spear ? sw.lunge.hold : sw.hold, over = spear ? 0 : SLIP;
   line.up = line.rise(Math.max(0, spot + over));      // how high he is when he strikes, against where he came from
   const bow = spear ? 0 : Math.atan2(line.up - step, sw.close) * AIM;
 
@@ -519,13 +521,13 @@ function crash({ fx, cam }, line, A, { hold, leap: { sink } }, spot) {
 
 /* what a blow does to whoever it was meant for, from the frame of contact on: the light and the noise of it, struck.js has the
    rest. at: where it lands, spray: which way the sparks go, way: which way the weapon does, force: how hard, against a sword */
-const SLIPS = 190, GUARDS = 170;      // how long before the blow lands someone who slips it is on the way out of it, and someone who stops it has his shield on the way up, ms
+const SLIPS = 250, GUARDS = 170;      // how long before the blow lands someone who slips it is on the way out of it, and someone who stops it has his shield on the way up, ms
 /* what he does about it before it is there. due: how long that is, ms. shot: whether it is something that flies */
 function ready({ fx, cam }, line, foe, ends, due, shot = false) {
   if (!foe.feet) foe.wary(due);      // not while he still has to do with the one before
   if (ends === "slip") {
     const lead = Math.min(SLIPS, due);
-    wait(due - lead).then(() => { foe.slip({ lead, aside: -cam.right(line.x), shot }); haunt(fx, foe.f, lead + 130, 5, SWING[foe.D.key].ghost, 0.9); });      // away from the lens, so that he is seen past whoever comes by
+    wait(due - lead).then(() => { const ghosts = (ms, n) => haunt(fx, foe.f, ms, n, SWING[foe.D.key].ghost, 0.9); foe.slip({ lead, aside: -cam.right(line.x), shot, ghosts }); ghosts(lead + 130, 5); });      // away from the lens, so that he is seen past whoever comes by
   }
   if (ends === "block") { const lead = Math.min(GUARDS, due); wait(due - lead).then(() => foe.guard(lead)); }
 }
