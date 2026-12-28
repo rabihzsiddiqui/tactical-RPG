@@ -9,7 +9,10 @@
    go together. The flakes ask as well, each for the spot on him it comes
    from, and that is when it flies.
 
-   It works on any figure in ink, and only one falls at a time. */
+   It works on any figure in ink, and only one falls at a time.
+
+   The same second way of drawing him is also what someone fades with who
+   stands between the camera and a fight: see fade(). */
 
 import * as THREE from "three";
 import { SOFT } from "./fx.js";
@@ -23,6 +26,14 @@ const FLAKES = 900, POOL = 1800;
    goes along, over the ground: which way, where he begins and one over how
    long he is */
 export const ashU = { uAsh: { value: -CHAR }, uAshWay: { value: new THREE.Vector4(1, 0, 0, 1) } };
+
+/* uFaint: how much is left of whoever is fading, 1 when nobody is. They all go together. Rather than being mixed with what is behind him, which would
+   mean painting that first and him in layers, he is painted with holes in him, one dot after another out of each four by four, and paper.js spreads
+   those sixteen out again. So he costs no more than he did. veiled(): whether a dot is a hole. Needs uFaint */
+export const faintU = { uFaint: { value: 1 } };
+export const VEILED = `
+  float veil2(vec2 a){ a = floor(a); return fract(a.x*.5 + a.y*a.y*.75); }
+  bool veiled(vec2 p){ return veil2(p*.5)*.25 + veil2(p) + .03 > uFaint; }`;
 
 export const ASH = `
   uniform float uAsh; uniform vec4 uAshWay;
@@ -45,36 +56,54 @@ function kindle(m) {
   m.onBeforeCompile = (sh, r) => {
     was.call(m, sh, r);
     if (!m.defines?.ASH) return;
-    Object.assign(sh.uniforms, ashU);
+    Object.assign(sh.uniforms, ashU, m.userData.faint ?? faintU);
     sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\n varying vec3 vAsh;")
       .replace("#include <project_vertex>", "#include <project_vertex>\n vAsh = (modelMatrix*vec4(transformed, 1.)).xyz;");
-    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", `#include <common>\n varying vec3 vAsh; ${ASH}`)
-      .replace("#include <clipping_planes_fragment>", "#include <clipping_planes_fragment>\n float ashNow = ashLeft(vAsh); if (ashNow < 0.) discard;")
+    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", `#include <common>\n varying vec3 vAsh; uniform float uFaint; ${ASH} ${VEILED}`)
+      .replace("#include <clipping_planes_fragment>", "#include <clipping_planes_fragment>\n float ashNow = 1.; if (uFaint < 1.) { if (veiled(gl_FragCoord.xy)) discard; } else { ashNow = ashLeft(vAsh); if (ashNow < 0.) discard; }")
       .replace("#include <opaque_fragment>", `
         outgoingLight = mix(outgoingLight, outgoingLight*.14 + vec3(.012,.009,.010), smoothstep(${CHAR.toFixed(2)}, .05, ashNow));
         outgoingLight = mix(outgoingLight, vec3(1.,.20,.03), smoothstep(.026, .010, ashNow));
         #include <opaque_fragment>`);
   };
 }
-const shade = new THREE.MeshDepthMaterial();      // and his shadow
-shade.defines = { ASH: 1 };
-kindle(shade);
+/* and his shadow. three.js makes a shader for each sort of mesh, and one material that served them all would need another one whenever the first of
+   them is of another sort. So each sort has its own, and all of them are made while the game loads */
+const shades = {}, shadeOf = (mesh, faint) => {
+  const { side, shadowSide, alphaTest, map } = mesh.material, sort = [!!mesh.isSkinnedMesh, shadowSide ?? side, alphaTest > 0, !!map, faint === faintU];
+  if (!shades[sort]) { const m = (shades[sort] = new THREE.MeshDepthMaterial()); m.defines = { ASH: 1 }; m.userData.faint = faint; kindle(m); }
+  return shades[sort];
+};
+/* that of someone who fades has holes in it as well. The land is painted in the shade or in the light, and turns from one to the other
+   when about a third of the moon comes through, so all that can be seen of it happens in a small part of the way: SHADE */
+const SHADE = [0.44, 0.85], wane = { uFaint: { value: 1 } };
 
 const meshes = (fighter) => { const out = []; fighter.group.traverseVisible((o) => { if (o.isMesh && !o.userData.bundle) out.push(o); }); return out; };
 
-/* sets him alight, or puts him back as he was. Only what there is to be seen of him: every paint that burns is one more program to be made */
-function alight(fighter, on) {
-  const seen = new Set();
-  if (on) fighter.group.traverseVisible((o) => { if (o.isMesh && o.layers.mask) seen.add(o.material); });
-  for (const m of fighter.mats) {
-    if (on === !!m.defines.ASH || (on && !seen.has(m))) continue;
+/* sets him alight, or puts him back as he was. Only what there is to be seen of him, the dark behind Garrick's visor too, on which no light falls:
+   every paint that burns is one more program to be made. faint: how much is left of his shadow meanwhile */
+const alit = new WeakSet();
+function alight(fighter, on, faint = faintU) {
+  const paints = new Set(on ? [] : fighter.mats);
+  if (on) fighter.group.traverseVisible((o) => { if (o.isMesh && o.layers.mask) paints.add(o.material); });
+  fighter.group.traverse((o) => { if (o.isMesh) { if (!on) paints.add(o.material); o.customDepthMaterial = on ? shadeOf(o, faint) : undefined; } });
+  if (on) alit.add(fighter); else alit.delete(fighter);
+  for (const m of paints) {
+    if (on === !!m.defines?.ASH) continue;
     kindle(m);
-    if (on) m.defines.ASH = 1; else delete m.defines.ASH;
+    if (on) (m.defines ??= {}).ASH = 1; else delete m.defines.ASH;
     m.needsUpdate = true;
   }
-  fighter.group.traverse((o) => { if (o.isMesh) o.customDepthMaterial = on ? shade : undefined; });
 }
 export const mend = (fighter) => alight(fighter, false);
+
+/* these fighters fade, and so much is left of them: from 1, all, to 0, nothing */
+export function fade(fighters, left) {
+  const on = left < 1;
+  faintU.uFaint.value = left > 0 && fighters.length ? left : 1;      // once they are gone nothing in the picture fades
+  wane.uFaint.value = on ? THREE.MathUtils.lerp(...SHADE, left) : 1;
+  for (const f of fighters) { if (on !== alit.has(f)) alight(f, on, wane); f.group.visible = left > 0; }      // in this order: whoever is hidden has nothing to be seen
+}
 
 /* depth: what fx.js reads to go behind things */
 export function createAsh(depth) {
