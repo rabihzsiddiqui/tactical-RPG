@@ -26,19 +26,21 @@ const FRONT = { upper: [0.5, -1, 0.5], fore: [-0.3, -0.02, 1], thumb: [0, 1, -0.
 const GUARD = { upper: [0.4, -1, -0.45], fore: [0.12, -0.1, 1], blade: [0.02, 0.16, 1] };
 
 /* draw: until he has it all the way back. drive: from there until it lands. out: how long after that he begins to pull, and hold: until he has it
-   back and kicks himself off home. from: where his fist is when it is drawn back, from the middle of his hips as he stands: [ahead, up, off to his right].
+   back and kicks himself off home. from: where his fist is when it is drawn back: [ahead, up, off to his right], up from his shoulder and the others from the middle of his hips as he stands.
    elbow: which way that points, [out, up, ahead], drawn back and then stretched. deep: how far it goes in. turn: how far his shoulders are turned away,
    and how far round behind it they are in the end. bow: how far he leans, drawn back and then stretched. sink: how far down into his knees.
-   reach: how far his fist is ahead of his hips when it lands. start: how far behind his place he begins, and high: how high he jumps, for one that he leaps into */
+   reach: how much further ahead of his hips than his arm is long his fist is when it lands. start: how far behind his place he begins, and high: how high he jumps, for one that he leaps into */
 export const LUNGE = {
   // from beside his ribs, level
-  under: { draw: 0.36, drive: 0.17, out: 0.15, hold: 0.31, from: [-0.56, 0.19, 0.38], elbow: [[0.5, 0.1, -1], [0.35, -1, 0]], deep: 0.3, turn: [-0.85, 0.66], bow: [0.14, 0.36], sink: 0.22, reach: 0.63 },
+  under: { draw: 0.36, drive: 0.17, out: 0.15, hold: 0.31, from: [-0.47, -0.33, 0.38], elbow: [[0.5, 0.1, -1], [0.35, -1, 0]], deep: 0.3, turn: [-0.85, 0.66], bow: [0.14, 0.36], sink: 0.22, reach: 0.075 },
   // from beside his ear, over the rim of a shield
-  over: { draw: 0.38, drive: 0.16, out: 0.15, hold: 0.31, from: [-0.42, 0.6, 0.43], elbow: [[1, 0.05, -0.5], [0.9, -0.5, 0]], deep: 0.28, turn: [-0.8, 0.62], bow: [-0.06, 0.36], sink: 0.19, reach: 0.63 },
+  over: { draw: 0.38, drive: 0.16, out: 0.15, hold: 0.31, from: [-0.36, 0.08, 0.43], elbow: [[1, 0.05, -0.5], [0.9, -0.5, 0]], deep: 0.28, turn: [-0.8, 0.62], bow: [-0.06, 0.36], sink: 0.19, reach: 0.075 },
   // the same with a leap in front of it, and all of him behind it
-  leap: { draw: 0.16, drive: 0.36, out: 0.2, hold: 0.42, from: [-0.46, 0.62, 0.47], elbow: [[1, 0.05, -0.5], [0.9, -0.4, 0]], deep: 0.42, turn: [-0.7, 0.66], bow: [-0.22, 0.4], sink: 0.24, reach: 0.61, start: -1.15, high: 0.2 },
+  leap: { draw: 0.16, drive: 0.36, out: 0.2, hold: 0.42, from: [-0.37, 0.1, 0.47], elbow: [[1, 0.05, -0.5], [0.9, -0.4, 0]], deep: 0.42, turn: [-0.7, 0.66], bow: [-0.22, 0.4], sink: 0.24, reach: 0.06, start: -1.15, high: 0.2 },
 };
 
+/* how long the arm is that these places are meant for, metres. A shorter one does not go back as far */
+const USUAL = 0.53;
 /* how far behind him his hind foot is before he pushes himself off it, metres */
 const BRACE = -0.44;
 
@@ -49,14 +51,17 @@ export class Lunge extends Rooted {
     Object.assign(this, { A, kind, steep: Infinity });
     this.hold();
     const { f, hips, prints, hind } = this, fore = 1 - hind, { draw, drive, out, hold, from, elbow, deep, turn, bow, sink, reach, start = 0, high = 0 } = kind;
+    /* long arms and high shoulders go further than short ones */
+    const [top, joint, wrist, hip] = ["upperarm_r", "lowerarm_r", "hand_r", "pelvis"].map((n) => f.point(n, new THREE.Vector3())), arm = top.distanceTo(joint) + joint.distanceTo(wrist);
+    this.up = top.y - hip.y + from[1]; this.back = (from[0] * arm) / USUAL;
     const at = draw + drive, all = at + hold, [heel, home] = [draw + drive * 0.12, at - 0.012];
     this.at = at; this.all = all;
     /* the line it runs on */
-    const a = new THREE.Vector3(hips.x + from[0] + start, hips.y + from[1], hips.z + from[2]), b = line.local(to);
+    const a = new THREE.Vector3(hips.x + this.back + start, hips.y + this.up, hips.z + from[2]), b = line.local(to);
     this.long = f.blade.localToWorld(new THREE.Vector3(...f.reach[1])).distanceTo(f.weapon.getWorldPosition(new THREE.Vector3()));
     const way = b.clone().sub(a), far = way.length() - this.long;
     way.normalize(); this.end = b; this.far = far; this.way = new THREE.Vector3();
-    const lands = a.x + way.x * far, body = lands - reach, went = body - hips.x, more = stop ? 0.02 : deep;
+    const lands = a.x + way.x * far, body = lands - arm - reach - (line.local(top).x - hips.x) * 0.56, went = body - hips.x, more = stop ? 0.02 : deep;
     this.spot = went;
     /* how far along it his fist is: hardly on at first, for his arm stays back until his body has got going */
     this.s = track([[0, 0.4], [draw * 0.6, 0.12], [draw * 0.97, 0], [draw + drive * 0.5, far * (high ? 0.41 : 0.3)], [at, far], [at + 0.05, far + more * 0.85], [at + out, far + more], [at + out + 0.13, far - 0.62], [all, far - 0.7]]);
@@ -82,8 +87,8 @@ export class Lunge extends Rooted {
   tip(t, out) { return out.copy(this.end).addScaledVector(this.aim(t), this.s(t) - this.far).applyMatrix4(this.line.out); }
   /* and which way it looks: from that side of him, wherever he has got to, at the enemy. A line that stayed behind would go through his neck once he is past it */
   aim(t) {
-    const { hips, end, way, kind: { from: [ahead, up, off] } } = this;
-    return way.set(end.x - hips.x - this.x(t) - ahead, end.y - hips.y - this.y(t) * 0.5 - this.jump(t) - up, end.z - hips.z - off).normalize();
+    const { hips, end, way, up, back, kind: { from: [, , off] } } = this;
+    return way.set(end.x - hips.x - this.x(t) - back, end.y - hips.y - this.y(t) * 0.5 - this.jump(t) - up, end.z - hips.z - off).normalize();
   }
 
   step(t) {
