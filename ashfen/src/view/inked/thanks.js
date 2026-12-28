@@ -67,7 +67,7 @@ const APART = 0.24, TOES = [-0.13, 0.2];       // how far his feet are apart whe
 const STRAIGHT = 0.985;                      // and how straight his legs are, 1 is all the way
 function attention(me) {
   const { wide, feet, hips, face } = stands(me), [front, rear] = feet, goal = { ahead: front.ahead + 0.01, right: front.right + APART * wide };
-  const go = goal.ahead - rear.ahead, over = goal.right - rear.right, ahead = front.ahead - hips.ahead - 0.4 * front.long, right = front.right + APART * wide / 2 - hips.right;
+  const ahead = front.ahead - hips.ahead - 0.4 * front.long, right = front.right + APART * wide / 2 - hips.right;
   const up = front.y + front.high + STRAIGHT * Math.min(front.leg, rear.leg) - hips.y - climb(me, goal.ahead);
   const steps = [
     tracks([[0, [0, 0, 0, 0, 0]], [0.3, [0, 0, 0, 0, 0]], [0.44, [0, 0, 0, 0.16, 0.55]], [0.6, [0, 0, 0, 0, 1]], [1.7, [0, 0, 0, 0, 1]], [1.88, [0, 0, 0, 0.14, 0.45]], [2.06, [0, 0, 0, 0, 0]]]),
@@ -79,7 +79,7 @@ function attention(me) {
       [1.54, [ahead, right, up]], [1.72, [ahead * 0.86, right, up * 0.45]], [1.92, [ahead * 0.42, right * 0.7, -0.01]], [2.12, [ahead * 0.05, right * 0.1, -0.02]], [2.28, [0, 0, 0]]]),
     pelvis: tracks([[0, [0, 0, 0]], [0.16, [0, face * 0.05, 0]], [0.6, [0, face, 0]], [1.62, [0, face, 0]], [2.1, [0, 0, 0]]]),
     knees: tracks([[0, 0], [0.34, 0.5], [1.9, 0.5], [2.3, 0.1]]),
-    foot: walks(steps, feet, TOES, go, over),
+    foot: walks(me, steps, feet, TOES, goal),
   };
 }
 /* Doran gets up out of his crouch and steps up to where he can stand at his ease: his hips go over onto the front leg, and the hind foot comes up beside
@@ -91,7 +91,7 @@ function easy(me) {
   const ankle = ({ ahead, right, long }, k) => ({ ahead: ahead - long * Math.cos(EASY.toes[k]), right: right - long * Math.sin(EASY.toes[k]) }), stood = [ankle(front, 0), ankle({ ...rear, ...goal }, 1)];
   const to = { ahead: (stood[0].ahead + stood[1].ahead) / 2 + 0.03 * wide, right: (stood[0].right + stood[1].right) / 2 + EASY.lean * wide };
   const high = feet.map(({ y, high, leg }, k) => { const off = Math.hypot(stood[k].ahead - to.ahead, stood[k].right - to.right - (k - 0.5) * apart) / wide * tall; return front.y + high + Math.sqrt((leg * EASY.straight) ** 2 - off ** 2); });
-  const go = goal.ahead - rear.ahead, over = goal.right - rear.right, ahead = to.ahead - hips.ahead, right = to.right - hips.right, up = Math.min(...high) - hips.y - climb(me, goal.ahead);
+  const ahead = to.ahead - hips.ahead, right = to.right - hips.right, up = Math.min(...high) - hips.y - climb(me, goal.ahead);
   const steps = [
     tracks([[0, [0, 0, 0, 0, 0]], [0.26, [0, 0, 0, 0, 0]], [0.42, [0, 0, 0, 0.14, 0.55]], [0.56, [0, 0, 0, 0, 1]], [2.02, [0, 0, 0, 0, 1]], [2.18, [0, 0, 0, 0.12, 0.45]], [2.34, [0, 0, 0, 0, 0]]]),
     tracks([[0, [0, 0, 0, 0, 0]], [0.08, [0, 0, 0, 0, 0]], [0.24, [0.03, 0, 0.012, 0.6, 0.04]], [0.4, [0.55, 0.4, 0.1, 0.45, 0.6]], [0.52, [0.95, 0.94, 0.05, -0.08, 0.96]], [0.57, [1, 1, 0, 0, 1]],
@@ -103,11 +103,27 @@ function easy(me) {
       [2.04, [ahead * 0.93, right * 0.96, up * 0.8]], [2.24, [ahead * 0.45, right * 0.6, up * 0.2]], [2.42, [ahead * 0.05, right * 0.1, -0.035]], [2.58, [0, 0, 0]]]),
     pelvis: tracks([[0, [0, 0, 0]], [0.12, [0, 0.04 * face, 0]], [0.56, [-0.07, face, -0.05]], [0.72, [-0.05, face, -0.09]], [1.32, [-0.12, face, -0.06]], [1.96, [-0.08, face, -0.07]], [2.4, [0, 0, 0]]]),
     knees: tracks([[0, 0], [0.34, 0.5], [2.1, 0.5], [2.5, 0]]),
-    foot: walks(steps, feet, EASY.toes, go, over),
+    foot: walks(me, steps, feet, EASY.toes, goal),
   };
 }
-/* what steps, as [how much of the way it has gone, how much to the side, how high it is, how far up on its toes, how much of the way it is turned], come to for each foot */
-const walks = (steps, feet, toes, go, over) => (k, t) => { const [part, side, high, tip, turned] = steps[k](t), { now } = feet[k], by = turned * (toes[k] - now); return { x: k * part * go, z: k * side * over, y: high, tip, turned: by, way: now + by }; };
+/* what steps, as [how much of the way it has gone, how much to the side, how high it is, how far up on its toes, how much of the way it is turned], come
+   to for each foot: the front one, which only turns, and the hind one, which goes to goal */
+function walks(me, steps, feet, toes, goal) {
+  const [front, rear] = feet, by = toes.map((to, k) => to - feet[k].now), { hind } = me;
+  const [slips, lower] = treads(me, 1 - hind, front, [0, 0.25, 0.5, 0.75, 1].map((k) => k * by[0])), [further, higher] = treads(me, hind, goal, [by[1]]), go = goal.ahead + further - rear.ahead, over = goal.right - rear.right;
+  return (k, t) => { const [part, side, high, tip, turned] = steps[k](t), round = turned * by[k]; return { x: k ? part * go : turned * slips, z: k * side * over, y: high + (k ? part * higher : turned * lower), tip, turned: round, way: feet[k].now + round }; };
+}
+/* On a stair a foot has to stand with its toes on the same step as its ball, or bend() in feet.js would lift it over the next one all at once. So it goes a little
+   less far, or further. ways: how far it is turned while it is there. Gives how much further, and how much higher that step is, against the one it comes
+   from, than the slope they all lie on, which is what place() goes by */
+function treads({ f, line, back, prints }, i, { ahead, right }, ways) {
+  if (!line.step) return [0, 0];
+  const { rig, legs } = f.feet, { toes, print: { toe } } = legs[i], x = -ahead * back, z = -right * back, faces = rig.getWorldQuaternion(new THREE.Quaternion());
+  const boot = ways.flatMap((by) => toes.map((p) => line.local(p.clone().applyQuaternion(toe).applyAxisAngle(UP, -by).multiply(rig.scale).applyQuaternion(faces).add(line.world(0, 0)))));      // the points of his toecap, from the ball of the foot
+  const free = (off) => boot.every((p) => Math.abs(line.tread(x + off + p.x, z + p.z) - line.tread(x + off, z)) < 0.03), step = (x, z) => line.tread(x, z) - line.rise(x);
+  const off = [...Array(13).keys()].flatMap((n) => [n, -n]).map((n) => n / 100 * back).find(free) ?? 0;
+  return [-off * back, step(x + off, z) - step(prints[i].x, prints[i].z)];
+}
 
 /* long: how long it takes in all. shot: which one of those in exchange.js they are seen in, if it is not the usual.
    arms: poses for hold() in fighter.js on the way. up: how soon they are in the first of them.
@@ -216,12 +232,14 @@ export const THANKS = {
       [2.32, axe([0.6, -1, 0.1], [0.12, -0.35, 1], [-0.5, 0.8, 0.2], AXE.low)],
       [2.6, axe([0.6, -1, 0.1], [0.12, -0.35, 1], [-0.5, 0.8, 0.2], AXE.low)],
     ],
-    /* the haft is laid on his shoulder, wherever he has that. On the map, where he is drawn wider than he is tall, all of it is as well */
-    each(t, me, { r }) {
-      const { f, f: { rig: { scale } } } = me, [out, up, ahead] = AXE.rests;
+    /* The haft is laid on his shoulder, wherever he has that. On the map, where he is drawn wider than he is tall, all of it is as well, and his fist
+       goes up in front of that big head and not beside it, where it would hide his face */
+    each(t, me, { l, r }) {
+      const { f, f: { rig: { scale } } } = me, [out, up, ahead] = AXE.rests, broad = smoothstep(scale.x / scale.y, 1.2, 1.6);
       me.holds ??= tracks([[0, 0], [0.36, 0], [0.57, 1], [1.94, 1], [2.1, 0]]);
       r.fist = me.beside(f.point("upperarm_r", fist), out * scale.x, up * scale.y, ahead * scale.z); r.elbow = [0.6, -1, 0.1]; r.grip = me.holds(t);
-      const by = r.grip; r.blade = r.blade.map((v, i) => v * lerp(1, scale.getComponent(i) / scale.y, by));
+      r.blade = r.blade.map((v, i) => v * lerp(1, scale.getComponent(i) / scale.y, r.grip));
+      const raised = broad * smoothstep(l.fore[1], 0.3, 0.9); l.upper = l.upper.map((v, i) => lerp(v, [0.45, 0.1, 1][i], raised)); l.fore = l.fore.map((v, i) => lerp(v, [0.1, 1, 0.55][i], raised));
     },
     legs: easy,
     chest: [[0, [-0.3, 0.3, 0]], [0.55, [-0.1, 0.12, 0.02]], [0.7, [0, 0.16, 0.06]], [0.87, [0.32, 0.02, 0]], [1.02, [0.12, 0.1, 0]], [1.16, [0.1, 0.26, 0]], [1.32, [-0.1, -0.1, 0.03]],
