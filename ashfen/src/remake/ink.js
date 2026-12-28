@@ -15,10 +15,16 @@
    sky and ground instead, a dark band between two bright ones, which is
    how hand-drawn armour has always been shaded.
 
+   What shines, shines as matter.js says it does: each surface is some
+   MATTER, and the lamps and the night around it are reflected in it as they
+   would be in that. That too is cut, into four flat washes. A smooth surface
+   gives them hard edges and a rough one soft.
+
    The outlines are not here. They are drawn in screen space by paint.js,
    from the normals and depth of the figures alone. */
 
 import * as THREE from "three";
+import { MATTER, SHINE, about } from "./matter.js";
 
 export const inkShared = {
   uMoonDir: { value: new THREE.Vector3(-0.5, 0.45, -0.8).normalize() },
@@ -27,8 +33,13 @@ export const inkShared = {
 };
 
 const KIND = { cloth: 0, skin: 1, metal: 2, hair: 3 };
+const MADE_OF = { cloth: "cloth", skin: "skin", metal: "steel", hair: "cloth" };      // what each is unless it is told
 
 /* o.kind       cloth | skin | metal | hair
+   o.matter     what it is made of, a row of MATTER by name
+   o.leaf       with gild, on what is no metal: the gilt is gold and shines, and
+                is not only a colour, as in tooled leather
+   o.thread     the yellow in the map is gold thread
    o.map        base colour
    o.normalMap
    o.orm        occlusion/roughness/metal map; its blue channel marks metal
@@ -50,12 +61,14 @@ const KIND = { cloth: 0, skin: 1, metal: 2, hair: 3 };
    o.sheen      with lit: how bright it is where the light sits. 1 is polished,
                 less is blackened */
 export function inkMaterial(o) {
+  const { rough, metal = 0, f0 = 0.04, nap = 0, wear = 0 } = MATTER[o.matter ?? MADE_OF[o.kind || "cloth"]], mixed = o.orm || o.leaf || o.thread;
+  /* a face is a finished drawing, hair has a light of its own, and wool throws nothing back that would show. They are spared the working out.
+     What else there is to say is said in numbers, for every set of defines is a program more to be made while the game loads */
+  const shiny = !o.drawn && o.kind !== "hair" && (rough < 0.75 || metal > 0 || nap > 0 || !!mixed);
   const m = new THREE.MeshStandardMaterial({
     color: o.color ?? 0xffffff,
     map: o.map || null,
     normalMap: o.normalMap || null,
-    roughness: o.roughness ?? 0.5,
-    metalness: 0,
     side: o.side ?? THREE.DoubleSide,
     alphaTest: o.alphaTest ?? 0,
     emissive: o.emissive ?? 0x000000,
@@ -76,9 +89,11 @@ export function inkMaterial(o) {
     ...(o.lining !== undefined ? { INK_LINING: 1 } : {}),
     ...(o.lit ? { INK_LIT: 1 } : {}),
     ...(o.drawn ? { INK_DRAWN: 1 } : {}),
+    ...(shiny ? { INK_SHINE: 1 } : {}),
   };
   m.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, inkShared, {
+    Object.assign(sh.uniforms, inkShared, about, {
+      uMatter: { value: new THREE.Vector4(rough, metal, f0, nap) }, uWear: { value: wear }, uGold: { value: new THREE.Vector2(o.leaf ? 1 : 0, o.thread ? 1 : 0) },
       uFlash: flash,
       uOrm: { value: o.orm || null },
       uGild: { value: o.gild || null },
@@ -86,7 +101,7 @@ export function inkMaterial(o) {
       uLining: col(o.lining ?? 0),
       uDyeCloth: col(o.dye?.cloth), uDyeLeather: col(o.dye?.leather), uDyeMetal: col(o.dye?.metal),
       uShade: col(o.shade ?? 0x2a1c34),
-      uGloss: { value: o.gloss ?? 0.5 }, uSheen: { value: o.sheen ?? 1 },
+      uGloss: { value: o.gloss ?? 1 }, uSheen: { value: o.sheen ?? 1 },
       uWash: { value: o.wash ?? 0.06 },
       uFacing: { value: o.facing || null },
     });
@@ -98,7 +113,7 @@ export function inkMaterial(o) {
         varying vec2 vInkUv;
         uniform sampler2D uOrm, uGild;
         uniform vec3 uFlash, uGilt, uLining, uDyeCloth, uDyeLeather, uDyeMetal, uShade, uMoonDir, uMoonCol, uFacing;
-        uniform float uGloss, uSheen, uPx, uWash;
+        uniform float uGloss, uSheen, uPx, uWash, uWear; uniform vec4 uMatter; uniform vec2 uGold;
         float inkHash(vec2 p){ return fract(sin(dot(p, vec2(41.3, 289.1)))*43758.5453); }
         float inkNoise(vec2 p){
           vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f);
@@ -121,16 +136,48 @@ export function inkMaterial(o) {
           c = mix(c, alb*.95, smoothstep(.36,.56,h));
           c = mix(c, mix(alb, pale, .42), smoothstep(.80,.86,h));
           return mix(c, pale*.98, smoothstep(.94,.965,h));
-        }`)
+        }
+        /* what shines, laid down in four flat washes, each half as wide again as the next */
+        vec3 inkShine(vec3 s, float brush, float rough){
+          float v = max(s.r, max(s.g, s.b)), u = v*(1. + brush*2.), soft = .10 + .55*rough;
+          float w = .07*smoothstep(.11*(1.-soft), .11*(1.+soft), u) + .15*smoothstep(.36*(1.-soft), .36*(1.+soft), u)
+                  + .34*smoothstep(1.*(1.-soft), 1.*(1.+soft), u) + .60*smoothstep(3.4*(1.-soft), 3.4*(1.+soft), u);
+          return s*(w/max(v, 1e-4)); }`)
+      /* three.js still says which lamp gives how much and what is in shadow. What the surface does with it is up to here */
+      .replace("#include <lights_physical_pars_fragment>", `
+        ${SHINE}
+        struct Matter { vec3 f0; float a, nv; };
+        void inkDirect(const in IncidentLight lamp, const in vec3 p, const in vec3 n, const in vec3 v, const in vec3 cc, const in Matter m, inout ReflectedLight sum){
+          float nl = saturate(dot(n, lamp.direction)); vec3 e = nl*lamp.color;
+          if (e.r <= 0.) return;
+          sum.directDiffuse += e;
+          #ifdef INK_SHINE
+            sum.directSpecular += e*mShine(lamp.direction, v, n, nl, m.nv, m.f0, m.a);
+          #endif
+        }
+        #define RE_Direct inkDirect`)
+      .replace("#include <lights_physical_fragment>", `
+        Matter material; float rough = 1.;
+        #ifdef INK_SHINE
+        {
+          // worn smooth here and scuffed there, and rough where it is finer than a dot of the screen, or it would glitter
+          vec3 bend = max(abs(dFdx(nonPerturbedNormal)), abs(dFdy(nonPerturbedNormal)));
+          rough = inkRough*(1. + uWear*(inkNoise(vInkUv*vec2(19.,23.)) - .5)*1.3);
+          rough = clamp(rough + min(max(bend.x, max(bend.y, bend.z)), .4), .1, 1.);
+          material.f0 = mix(vec3(uMatter.z), diffuseColor.rgb, inkPure);
+        }
+        #endif
+        material.a = rough*rough; material.nv = saturate(dot(normal, normalize(vViewPosition)));`)
       .replace("#include <map_fragment>", `#include <map_fragment>
-        float inkMetal = INK_KIND == 2 ? 1.0 : 0.0;
+        float inkMetal = INK_KIND == 2 ? 1.0 : 0.0, inkPure = uMatter.y, inkRough = uMatter.x;       // drawn as a metal, is one, and how rough
         #ifdef INK_DYE
         {
           vec3 t = diffuseColor.rgb;
           float lum = dot(t, vec3(.3,.59,.11));
           float met = 0.0;
           #ifdef INK_ORM
-            met = smoothstep(.35,.65, texture2D(uOrm, vInkUv).b);
+            vec3 orm = texture2D(uOrm, vInkUv).rgb;
+            met = smoothstep(.35,.65, orm.b); inkPure = met; inkRough = orm.g;
           #endif
           float gr = smoothstep(0.0, .03, t.g - max(t.r, t.b)) * (1.-met);
           float le = (1.-gr)*(1.-met);
@@ -142,6 +189,13 @@ export function inkMaterial(o) {
         {
           float g = texture2D(uGild, vInkUv).r;
           diffuseColor.rgb = mix(diffuseColor.rgb, uGilt, g);
+          g *= uGold.x; inkPure = max(inkPure, g); inkRough = mix(inkRough, .36, g);
+        }
+        #endif
+        #if defined(INK_SHINE) && defined(USE_MAP)
+        {
+          float g = uGold.y*smoothstep(.05,.13, diffuseColor.g - diffuseColor.b);
+          inkPure = max(inkPure, g); inkRough = mix(inkRough, .42, g);
         }
         #endif
         #ifdef INK_LINING
@@ -150,7 +204,7 @@ export function inkMaterial(o) {
       .replace("#include <opaque_fragment>", `
         {
           vec3 alb = max(diffuseColor.rgb, vec3(.004));
-          vec3 light = reflectedLight.directDiffuse * PI / alb;
+          vec3 light = reflectedLight.directDiffuse * (diffuseColor.rgb / alb);
           float l = max(light.r, max(light.g, light.b));
           vec3 hue = light / max(l, 1e-4);
           vec3 N = inverseTransformDirection(normal, viewMatrix);
@@ -216,7 +270,6 @@ export function inkMaterial(o) {
           #endif
           c = mix(c, chrome, inkMetal);
 
-          float sp = dot(reflectedLight.directSpecular, vec3(.33));
           #if INK_KIND == 3
             // drawn strand by strand, as many strands as there are pixels for
             float fine = 90. / exp2(max(0., ceil(log2(max(fwidth(vInkUv.x), 1e-5)*90./.28))));
@@ -225,12 +278,19 @@ export function inkMaterial(o) {
             // and a hard ring of light round it, broken up by them
             float ring = pow(max(0., 1.-abs(dot(N, normalize(Vw+vec3(0.,.55,0.)))-.86)*7.), 2.);
             c += (alb*2.2+.03) * ring * smoothstep(.4,.7,strand) * (.15+min(l,1.2)) * mix(vec3(1.), hue, .5);
-          #else
-            c += hue * smoothstep(.10,.16, sp*uGloss) * (inkMetal*.5 + .06) * mix(vec3(1.), alb*3., .5);
+          #endif
+          float nv = 1. - max(dot(N, Vw), 0.);
+          #ifdef INK_SHINE
+          {
+            vec3 seen = mAbout(R, material.a)*mGlance(material.f0, rough, material.nv);
+            c += inkShine((seen*1.8 + reflectedLight.directSpecular)*uGloss, brush, rough);
+            // the pile of a cloth stands up along its edges, and takes the light there
+            float pile = nv*nv*nv*uMatter.w*(1. - inkPure)*(.3 + min(l, 1.));
+            c += (alb*1.5 + .01)*mix(vec3(1.), hue, .6)*smoothstep(.26,.34, pile + brush*.12)*.6;
+          }
           #endif
 
           // the moon behind them, as a thin cold edge
-          float nv = 1. - max(dot(N, Vw), 0.);
           float rim = smoothstep(.52,.72, nv + brush*.4) * smoothstep(-.15,.45, dot(N, uMoonDir));
           c += uMoonCol * rim * (.16 + alb*.85) * (INK_KIND == 3 ? .15 : INK_KIND == 0 ? .3 : 1.)
           #ifdef INK_DRAWN

@@ -334,8 +334,8 @@ export const nessa = {
     f.rig.updateMatrixWorld(true);
     const { at, wear, cord, hem } = tailor(f, bones), cloth = (o) => ink({ kind: "cloth", ...o }), steel = (o) => ink({ kind: "metal", lit: true, color: STEEL, gilt: 0xc2a25a, gloss: 1.1, wash: 0.022, ...o });
     const m = {
-      coat: cloth({ color: COAT }), under: cloth({ color: 0x2a2226 }), leather: cloth({ color: LEATHER }), hide: cloth({ color: HIDE }), dark: cloth({ color: 0x1c1412 }), wine: cloth({ color: WINE }),
-      gold: ink({ kind: "metal", lit: true, color: GOLD }), steel: steel(), thread: cloth({ color: THREAD }), lace: cloth({ color: 0xa8905c }), stone: ink({ kind: "metal", lit: true, color: STONE, gloss: 1.5 }),
+      coat: cloth({ color: COAT }), under: cloth({ color: 0x2a2226 }), leather: cloth({ matter: "leather", color: LEATHER }), hide: cloth({ matter: "leather", color: HIDE }), dark: cloth({ matter: "leather", color: 0x1c1412 }), wine: cloth({ color: WINE }),
+      gold: ink({ kind: "metal", matter: "brass", lit: true, color: GOLD }), steel: steel(), thread: cloth({ matter: "silk", color: THREAD }), lace: cloth({ color: 0xa8905c }), stone: ink({ kind: "metal", matter: "glass", lit: true, color: STONE, gloss: 1.5 }),
     };
     // of that body only the hands are left, in gloves
     const wrist = abs(at("hand_l").x) - 0.02;
@@ -364,7 +364,7 @@ export const nessa = {
     const round = (u) => (u - 0.5) * 2 * PI - PI;      // its seam is behind
     const collar = (u, v) => { const th = round(u), c = cos(th), r = mix(0.079, 0.074, ease(0, 0.6, v)) + 0.005 * v; return V(sin(th) * r, mix(1.578 - 0.012 * c, 1.5 - 0.012 * c, 1 - v), -0.034 - 0.006 * v + c * r * 0.98); };
     const stands = (u, v) => collar(u, 1 - v), neckline = (u, v) => [["neck_01", mix(0.75, 0.3, v)], ["spine_03", mix(0.25, 0.7, v)]];
-    wear(stands, neckline, cloth({ color: COAT, gilt: 0xb99a58, gild: gilding((x, w, h) => { for (let i = 0; i < 12; i++) scroll(x, (i + 0.4) * w / 12, h * 0.2, i % 2 ? 0.5 : -0.5, 17, i % 2 ? 1 : -1, 1); }) }), { nu: 60, nv: 10, thick: 0.0035, round: true });
+    wear(stands, neckline, cloth({ matter: "cloth", leaf: true, color: COAT, gilt: 0xb99a58, gild: gilding((x, w, h) => { for (let i = 0; i < 12; i++) scroll(x, (i + 0.4) * w / 12, h * 0.2, i % 2 ? 0.5 : -0.5, 17, i % 2 ? 1 : -1, 1); }) }), { nu: 60, nv: 10, thick: 0.0035, round: true });
     hem(stands, neckline, 0, 0.0034, m.gold, { n: 56, round: true });
     { const o = new THREE.Mesh(new THREE.SphereGeometry(0.0115, 14, 10), m.stone), r = new THREE.Mesh(new THREE.TorusGeometry(0.0125, 0.0032, 7, 20), m.gold), g = new THREE.Group(), p = trunk(0, 1.468, 0.024); o.scale.z = 0.5; g.add(o, r); g.rotation.x = -0.35; f.bolt("spine_03", g, p.x, p.y, p.z); }
 
@@ -390,12 +390,12 @@ export const nessa = {
     }
     // they are sewn all round, short enough in front for a long step and longer behind
     f.cloths.push(skirt({ bones, trunk, top: 1.0, foot: (th) => 0.36 - 0.1 * pow(0.5 - 0.5 * cos(th), 1.5), wide: 0.262, deep: 0.25, back: 0.3, rows: 13, scale: 1.02, pleats: [11, 0.024], wind: 0.45,
-      material: cloth({ map: stitched({ field: COAT, dark: DUSK, w: 2048, h: 896, deep: 150, front: 60, n: 12, seed: 5, folds: (x, w, h) => hanging(x, w, h, { n: 14, seed: 10 }) }), lining: WINE }) }));
+      material: cloth({ matter: "cloth", thread: true, map: stitched({ field: COAT, dark: DUSK, w: 2048, h: 896, deep: 150, front: 60, n: 12, seed: 5, folds: (x, w, h) => hanging(x, w, h, { n: 14, seed: 10 }) }), lining: WINE }) }));
 
     /* over it a waist of leather, laced in front, and a breastplate that comes down to a point on it */
     const waist = (u, v) => { const th0 = (u - 0.5) * 2, y = mix(1.255 - 0.07 * bump(1 - abs(th0), 0.16), 0.968 + 0.014 * cos(th0 * PI), v), open = 0.085 + 0.2 * ease(1.05, 0.97, y); return trunk(mix(open, 2 * PI - open, u), y, 0.0065); }, bodice = (u, v) => upright(waist(u, v).y);
     wear((u, v) => trunk((u - 0.5) * 0.7, mix(1.25, 1.0, v), 0.0025), (u, v) => upright(mix(1.25, 1.0, v)), m.wine, { nu: 8, nv: 18, thick: 0 });
-    wear(waist, bodice, cloth({ color: LEATHER, gilt: 0x8a7040, gild: gilding((x, w, h) => {
+    wear(waist, bodice, cloth({ matter: "leather", leaf: true, color: LEATHER, gilt: 0x8a7040, gild: gilding((x, w, h) => {
       x.lineWidth = 3; for (const k of [0.13, 0.27, 0.42, 0.58, 0.73, 0.87]) { x.beginPath(); x.moveTo(w * k, 0); x.bezierCurveTo(w * (k + (k < 0.5 ? 0.012 : -0.012)), h * 0.4, w * (k + (k < 0.5 ? 0.012 : -0.012)), h * 0.6, w * k, h); x.stroke(); }
       for (const s of [0.07, 0.93]) tooled(x, w * s, h * 0.72, w * 0.026, 1.7);
     }, 1024) }), { nu: 90, nv: 36, thick: 0.005 });
@@ -465,7 +465,7 @@ export const nessa = {
       }, share = (on) => (u, v) => by(on(u, v).y);
       const hose = tube(0, 0.92, 0.5); wear(hose, share(hose), m.under, { nu: 30, nv: 26, thick: 0, round: true });
       const peak = (th) => 0.612 + 0.05 * pow(max(0, cos(th)), 3) - 0.012 * max(0, -cos(th)), shaft = tube(0.0055, peak, low, 1);
-      wear(shaft, share(shaft), cloth({ map: plain(HIDE, 512, 512, (x, w, h) => rucked(x, w, h, { at: 0.8, n: 8, seed: 6 + s, deep: 0.8 })) }), { nu: 40, nv: 60, thick: 0.002, round: true });
+      wear(shaft, share(shaft), cloth({ matter: "leather", map: plain(HIDE, 512, 512, (x, w, h) => rucked(x, w, h, { at: 0.8, n: 8, seed: 6 + s, deep: 0.8 })) }), { nu: 40, nv: 60, thick: 0.002, round: true });
       hem(shaft, share(shaft), 0, 0.0036, m.gold, { n: 44, round: true });
       // a plate on the shin, from the knee to the instep
       const shin = (u, v) => { const th = (u - 0.5) * 1.9 * s, e = abs(u - 0.5) * 2, y = mix(0.55 - 0.035 * e * e, 0.125 + 0.05 * e * e, v), p = tube(0.0125 + 0.003 * bump(e, 0.12), y, y)(0, 0), c = axis(y), r = p.z - c.z; return V(c.x + sin(th) * r * 0.98, y, c.z + cos(th) * r); };
@@ -479,7 +479,7 @@ export const nessa = {
         return V(K.x - x + sin(th) * wide, max(0.008, 0.008 + 0.02 * ease(0.62, 0.2, v) + cos(th) * high), zed);
       };
       const step = (zed) => { const k = ease(0.03, 0.085, zed); return [[`foot_${S}`, 1 - k], [`ball_${S}`, k]]; };
-      wear(sole, (u, v) => step(sole(u, v).z), cloth({ color: HIDE }), { nu: 26, nv: 44, thick: 0.002 });
+      wear(sole, (u, v) => step(sole(u, v).z), cloth({ matter: "leather", color: HIDE }), { nu: 26, nv: 44, thick: 0.002 });
       const slab = (u, v) => { const a = u * 2 * PI, t = (1 - cos(a)) / 2, edge = a < PI ? 1 : -1, tt = min(0.997, max(0.003, t)), p = sole(edge > 0 ? 1 : 0, tt); return V(p.x + edge * 0.001, mix(0.01 + 0.02 * ease(0.62, 0.2, tt), 0.018 * ease(0.62, 0.3, tt) * ease(0.17, 0.24, tt), v), mix(-0.129, 0.164, t)); };
       wear(slab, (u, v) => step(slab(u, v).z), m.dark, { nu: 60, nv: 2, thick: 0 });
       const spur = (u, v) => { const a = u * 2 * PI; return V(K.x + sin(a) * 0.0245, mix(0.03, 0, v), -0.095 + cos(a) * 0.029); }; wear(spur, () => [[`foot_${S}`, 1]], m.dark, { nu: 20, nv: 2, thick: 0, round: true });
@@ -494,10 +494,10 @@ export const nessa = {
         x.lineWidth = 9; x.beginPath(); for (let y = 130; y < h - 230; y += 8) x.lineTo(way(y), y); x.stroke();
         for (let i = 0; i < 15; i++) { const y = 170 + i * 108, d = i % 2 ? 1 : -1; scroll(x, way(y), y, d > 0 ? 1.0 : PI - 1.0, 62 - i * 1.6, -d, 0); }
       }
-    }), { srgb: false }), wood = (o) => cloth({ color: WOOD, ...o });
-    const gear = { gold: m.gold, hide: m.hide, dark: m.dark, carved: wood({ gild: vines, gilt: 0xc9ac6c }), grip: m.leather, string: cloth({ color: 0xe6dcc0 }), shaft: cloth({ color: 0x8a7450 }), steel: ink({ kind: "metal", lit: true, color: 0xa8b0b8 }), feather: cloth({ color: 0x1f4a3c }), feather2: cloth({ color: WINE }),
-      tooled: cloth({ color: WINE, gilt: 0xc9a860, gild: gilding((x, w, h) => { for (const u of [0.5, 0, 1]) { tooled(x, w * u, h * 0.36, w * 0.125, 0.62); } }, 1024) }),
-      guard: cloth({ color: LEATHER, gilt: 0xc9a860, gild: gilding((x, w, h) => tooled(x, w * 0.5, h * 0.55, w * 0.095, 1.9), 1024) }) };
+    }), { srgb: false }), wood = (o) => cloth({ matter: "wood", color: WOOD, ...o });
+    const gear = { gold: m.gold, hide: m.hide, dark: m.dark, carved: wood({ leaf: true, gild: vines, gilt: 0xc9ac6c }), grip: m.leather, string: cloth({ color: 0xe6dcc0 }), shaft: cloth({ matter: "wood", color: 0x8a7450 }), steel: ink({ kind: "metal", matter: "blade", lit: true, color: 0xa8b0b8 }), feather: cloth({ matter: "feather", color: 0x1f4a3c }), feather2: cloth({ matter: "feather", color: WINE }),
+      tooled: cloth({ matter: "leather", leaf: true, color: WINE, gilt: 0xc9a860, gild: gilding((x, w, h) => { for (const u of [0.5, 0, 1]) { tooled(x, w * u, h * 0.36, w * 0.125, 0.62); } }, 1024) }),
+      guard: cloth({ matter: "leather", leaf: true, color: LEATHER, gilt: 0xc9a860, gild: gilding((x, w, h) => tooled(x, w * 0.5, h * 0.55, w * 0.095, 1.9), 1024) }) };
     const guard = () => {
       const g = new THREE.Group(), on = guardOf();
       g.add(plate(on, { mat: gear.guard, trim: m.gold, nu: 44, nv: 20, thick: 0.004, bead: 0.0032 }));

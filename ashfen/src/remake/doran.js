@@ -145,9 +145,9 @@ export const doran = {
   chin: -0.08,
   dress(f, { ink, legs, parts, bones }) {
     for (const [n, o] of Object.entries(parts)) if (!/_Legs$|_Arms_[12]$/.test(n)) o.visible = false;
-    const kit = tailor(f, bones), { at, wear, hem } = kit, cloth = (color, o = {}) => ink({ kind: "cloth", color, ...o }), metal = (color, o = {}) => ink({ kind: "metal", lit: true, color, gloss: 1.1, ...o });
+    const kit = tailor(f, bones), { at, wear, hem } = kit, cloth = (color, o = {}) => ink({ kind: "cloth", color, ...o }), metal = (color, o = {}) => ink({ kind: "metal", matter: "iron", lit: true, color, gloss: 1.1, ...o });
     const pale = (o) => ink({ kind: "skin", drawn: true, facing: f.facing, ...o });
-    const m = { russet: cloth(RUSSET), edge: cloth(0x43200f), leather: cloth(LEATHER), strap: cloth(STRAP), bronze: metal(BRONZE), boot: cloth(BOOT), sole: cloth(0x1f1511), lace: cloth(0x9a7a4e), hide: cloth(HIDE) };
+    const m = { russet: cloth(RUSSET), edge: cloth(0x43200f), leather: cloth(LEATHER, { matter: "leather" }), strap: cloth(STRAP, { matter: "leather" }), bronze: metal(BRONZE, { matter: "brass" }), boot: cloth(BOOT, { matter: "leather" }), sole: cloth(0x1f1511, { matter: "leather" }), lace: cloth(0x9a7a4e, { matter: "leather" }), hide: cloth(HIDE, { matter: "suede" }) };
     hands(parts, pale({ color: BARE }));
     const build = { size: 1.06, muscle: 1.15 }, bare = flesh(build, { skin: SKIN }), arm = arms(kit, build, (s) => pale({ map: bare(s < 0) }));
 
@@ -176,22 +176,22 @@ export const doran = {
     for (const e of [0, 1]) pelt(kit, fur, { on: (u, v) => wrapped(mix(e, abs(e - 0.028), u), v), by: (u, v) => hangs(e, v), rows: 34, n: 5, long: 0.045, wide: 0.005, seed: 5 + e, lie: () => V(e ? 0.2 : -0.35, -1, e ? -0.8 : 0.3) });
 
     /* on his right side, that the hide leaves free, a pouch and a knife */
-    { const p = TRUNK(-0.85, 1.0, 0.026), bag = pouch(m.leather, m.strap, m.bronze); bag.rotation.set(-0.1, -0.85, 0, "YXZ"); f.bolt("pelvis", bag, p.x, p.y, p.z); const q = TRUNK(-1.62, 1.03, 0.034), k = knife(m.strap, cloth(0x6b4a2c), m.bronze, 0.21); k.rotation.set(0.1, -1.62 + PI / 2, 0.16, "YXZ"); f.bolt("pelvis", k, q.x, q.y, q.z); }
+    { const p = TRUNK(-0.85, 1.0, 0.026), bag = pouch(m.leather, m.strap, m.bronze); bag.rotation.set(-0.1, -0.85, 0, "YXZ"); f.bolt("pelvis", bag, p.x, p.y, p.z); const q = TRUNK(-1.62, 1.03, 0.034), k = knife(m.strap, cloth(0x6b4a2c, { matter: "wood" }), m.bronze, 0.21); k.rotation.set(0.1, -1.62 + PI / 2, 0.16, "YXZ"); f.bolt("pelvis", k, q.x, q.y, q.z); }
 
     /* shoulder guards */
     const art = (deep) => gilding((x, w, h) => { for (let i = 0; i < 5; i++) tooled(x, w * (0.5 + (i - 2) * 0.2), h * 0.56, h * deep, 1); }, 2048);
-    const tooling = cloth(LEATHER, { gild: art(0.12), gilt: 0x7d5532 });
+    const tooling = cloth(LEATHER, { matter: "leather", gild: art(0.12), gilt: 0x7d5532 });
     const pieces = (s) => GUARD.map(([size, from, to], i) => plate(guard(s, size, from, to), { mat: i ? tooling : m.leather, trim: m.bronze, edge: "foot", nu: 60, nv: 18, bead: i ? 0.0072 : 0.006, thick: 0.009 }));
     for (const s of [1, -1]) for (const p of pieces(s)) f.bolt(`clavicle_${s > 0 ? "l" : "r"}`, p);
 
     /* bracers to go with them */
-    const cuffs = cloth(LEATHER, { gild: gilding((x, w, h) => { for (let i = 0; i < 4; i++) tooled(x, w * (i + 0.5) / 4, h * 0.62, h * 0.125, 1.75); for (const y of [0.12, 0.88]) x.fillRect(0, h * y - 3, w, 6); }, 1024), gilt: 0x7d5532 });
+    const cuffs = cloth(LEATHER, { matter: "leather", gild: gilding((x, w, h) => { for (let i = 0; i < 4; i++) tooled(x, w * (i + 0.5) / 4, h * 0.62, h * 0.125, 1.75); for (const y of [0.12, 0.88]) x.fillRect(0, h * y - 3, w, 6); }, 1024), gilt: 0x7d5532 });
     const cuff = (s) => arm.wrap(s, 0.325, 0.475, (u, v) => 0.006 + 0.004 * ease(0.15, 0, v), cuffs, { nu: 40, nv: 16, thick: 0.005 });
     const worn = [1, -1].map(cuff);
     for (const [on, by] of worn) for (const v of [0, 1]) hem(on, by, v, 0.0048, m.bronze, { n: 40, round: true });
 
     /* boots, laced up the front */
-    const shod = boots(kit, f, { mat: m.boot, shaft: cloth(0xffffff, { map: coarse({ field: BOOT, foot: 0.85, w: 512, h: 512, seed: 3, folds: (x, w, h) => rucked(x, w, h, { at: 0.75, n: 8, seed: 2 }) }) }), sole: m.sole, top: 0.47, cuff: m.strap, round: () => 0.003 });
+    const shod = boots(kit, f, { mat: m.boot, shaft: cloth(0xffffff, { matter: "leather", map: coarse({ field: BOOT, foot: 0.85, w: 512, h: 512, seed: 3, folds: (x, w, h) => rucked(x, w, h, { at: 0.75, n: 8, seed: 2 }) }) }), sole: m.sole, top: 0.47, cuff: m.strap, round: () => 0.003 });
     for (const s of [1, -1]) laced(kit, shod[s], 0.15, 0.4, 0.47, m.lace, m.strap);
     // and turned down at the top, fur outward
     for (const s of [1, -1]) { const { leg, share } = shod[s]; pelt(kit, fur, { on: (u, v) => leg(u, v * 0.13), by: share, rows: 4, n: 44, long: 0.05, wide: 0.0062, seed: 12 + s, lie: () => down, lift: 0.42 }); }
@@ -215,7 +215,7 @@ export const doran = {
 
     /* his axe */
     const etched = (flip) => gilding((x, w, h) => { if (flip) { x.translate(w, 0); x.scale(-1, 1); } x.fillRect(w * 0.79, 0, 4, h); x.save(); x.translate(w * 0.69, h); x.rotate(-PI / 2); vine(x, h * 0.03, 0, h * 0.94, w * 0.125); x.restore(); x.fillRect(w * 0.585, 0, 4, h); }, 1024);
-    const gear = { wood: cloth(WOOD), grip: m.strap, iron: metal(0x55575e), blade: metal(IRON, { gild: etched(true), gilt: 0x2d2a30 }), blade2: metal(IRON, { gild: etched(false), gilt: 0x2d2a30 }) };
+    const gear = { wood: cloth(WOOD, { matter: "wood" }), grip: m.strap, iron: metal(0x55575e), blade: metal(IRON, { matter: "blade", gild: etched(true), gilt: 0x2d2a30 }), blade2: metal(IRON, { matter: "blade", gild: etched(false), gilt: 0x2d2a30 }) };
     const make = () => axe(gear, { haft: [-0.2, 0.6, 0.0155], head: 0.5, out: 0.165, top: [[0, 0.034], [0.4, 0.04], [1, 0.082]], foot: [[0, -0.034], [0.28, -0.036], [0.55, -0.075], [1, -0.165]], bow: 0.026, poll: 0.026, bend: 0.012 });
     f.arm(make(), { edge: 1, turns: true });
     f.reach = [[0, 0.32, 0.03], [0, 0.56, 0.16]];

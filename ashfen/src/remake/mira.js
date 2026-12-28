@@ -180,8 +180,8 @@ export const mira = {
 
     const { at, wear, cord, hem } = tailor(f, bones), cloth = (o) => ink({ kind: "cloth", ...o });
     const m = {
-      ivory: cloth({ color: IVORY }), linen: cloth({ color: LINEN }), wine: cloth({ color: WINE }), saffron: cloth({ color: SAFFRON }), umber: cloth({ color: UMBER }), thread: cloth({ color: THREAD }), boot: cloth({ color: BOOT }),
-      silver: ink({ kind: "metal", lit: true, color: SILVER }), hide: cloth({ color: HIDE }), cork: cloth({ color: 0x8a6a45 }),
+      ivory: cloth({ color: IVORY }), linen: cloth({ color: LINEN }), wine: cloth({ color: WINE }), saffron: cloth({ color: SAFFRON }), umber: cloth({ color: UMBER }), thread: cloth({ color: THREAD }), boot: cloth({ matter: "leather", color: BOOT }),
+      silver: ink({ kind: "metal", lit: true, color: SILVER }), hide: cloth({ matter: "leather", color: HIDE }), cork: cloth({ matter: "suede", color: 0x8a6a45 }),
     };
     const bare = ink({ kind: "skin", color: 0xb58863, shade: 0x6b3f48 }), wrist = abs(at("hand_l").x) - 0.02;
     for (const [n, o] of Object.entries(parts)) { o.visible = /_Arms_[12]$|_Boots$|_Legs$/.test(n); if (/_Arms/.test(n)) { if (/_Arms_1$/.test(n)) cut(o, (p) => abs(p.x) > wrist); o.material = bare; } else if (/_Boots$/.test(n)) o.material = m.boot; }
@@ -201,7 +201,7 @@ export const mira = {
     f.bolt("Head", new THREE.Mesh(sheet((u, v) => over(head, toward((u - 0.5) * 2 * PI + PI, mix(1.5707, 0.75, 1 - v)), 6), 48, 14, 0.0002), m.linen));
     for (const t of TURNS) f.bolt("Head", new THREE.Mesh(sheet(((g) => (u, v) => g(u, 1 - v))(turnOf(head, t)), 96, 18, 0.0002), m.linen));
     // what holds it: a silver tulip with a blue stone over her left temple, lavender behind that, and a string of small leaves across her brow
-    const herbs = { stem: cloth({ color: 0x4a5a38 }), bloom: ink({ kind: "hair", loose: true, color: 0x6f6296, shade: 0x37305c }) }, stone = ink({ kind: "metal", lit: true, color: 0x4a93bd, emissive: 0x0a2438 });
+    const herbs = { stem: cloth({ color: 0x4a5a38 }), bloom: ink({ kind: "hair", loose: true, color: 0x6f6296, shade: 0x37305c }) }, stone = ink({ kind: "metal", matter: "glass", lit: true, color: 0x4a93bd, emissive: 0x0a2438 });
     const PIN = [0.9, 0.7];
     {
       const pin = new THREE.Group(), p = over(head, toward(...PIN), 15), petal = (long, wide) => new THREE.Mesh(sheet((u, v) => { const s = u * 2 - 1, half = wide * pow(sin(PI * min(0.999, pow(v, 0.75) * 0.96 + 0.03)), 0.9) + 0.0004; return V(s * half, v * long, 0.003 + long * 0.16 * v * v); }, 6, 12, 0.002), m.silver);
@@ -277,8 +277,8 @@ export const mira = {
     { const p = trunk(0.12, 1.06, 0.034), o = new THREE.Mesh(new THREE.TorusGeometry(0.021, 0.0042, 8, 24), m.silver); o.rotation.y = 0.12; f.bolt("pelvis", o, p.x, p.y, p.z); }
 
     /* medicines: vials on a strap across her chest, and a satchel at her hip */
-    const leather = { leather: cloth({ color: LEATHER }), hide: m.hide, silver: m.silver, linen: m.linen, herb: cloth({ color: 0x3f5a34 }), herb2: cloth({ color: 0x5b6d44 }),
-      tooled: cloth({ color: LEATHER, gilt: 0x2e1e12, gild: gilding((x, w, h) => { x.save(); x.scale(1, 1.1); crest(x, w / 2, h * 0.36, w * 0.085); for (const d of [1, -1]) scroll(x, w / 2 + d * w * 0.1, h * 0.4, d > 0 ? -0.4 : PI + 0.4, w * 0.12, -d, 1); x.restore(); x.lineWidth = 3; x.setLineDash([9, 7]); x.strokeRect(w * 0.05, h * 0.05, w * 0.9, h * 0.66); }, 1024) }) };
+    const leather = { leather: cloth({ matter: "leather", color: LEATHER }), hide: m.hide, silver: m.silver, linen: m.linen, herb: cloth({ color: 0x3f5a34 }), herb2: cloth({ color: 0x5b6d44 }),
+      tooled: cloth({ matter: "leather", color: LEATHER, gilt: 0x2e1e12, gild: gilding((x, w, h) => { x.save(); x.scale(1, 1.1); crest(x, w / 2, h * 0.36, w * 0.085); for (const d of [1, -1]) scroll(x, w / 2 + d * w * 0.1, h * 0.4, d > 0 ? -0.4 : PI + 0.4, w * 0.12, -d, 1); x.restore(); x.lineWidth = 3; x.setLineDash([9, 7]); x.strokeRect(w * 0.05, h * 0.05, w * 0.9, h * 0.66); }, 1024) }) };
     const HIP = 1.12, bag = satchel(leather), p = trunk(HIP, 0.9, 0.085);
     bag.scale.setScalar(1.08); bag.rotation.set(-0.14, HIP, 0, "YXZ"); f.bolt("pelvis", bag, p.x, p.y, p.z);
     const strap = (u, v) => {      // round her in a loop that slopes, from the bag up over the far shoulder
@@ -286,7 +286,7 @@ export const mira = {
       return trunk(t, y, 0.0175 + 0.016 * ease(1.16, 1.06, y) + 0.022 * ease(1.05, 0.97, y));
     };
     wear(strap, (u, v) => upright(strap(u, v).y), m.hide, { nu: 90, nv: 3, thick: 0.004 });
-    const glass = [0x2f7f8f, 0x7d8f2c, 0xa0521c, 0x2f7f8f, 0x8a3040].map((c) => ink({ kind: "metal", lit: true, color: c }));
+    const glass = [0x2f7f8f, 0x7d8f2c, 0xa0521c, 0x2f7f8f, 0x8a3040].map((c) => ink({ kind: "metal", matter: "glass", lit: true, color: c }));
     for (const [i, u] of [0.775, 0.812, 0.849, 0.886, 0.923].entries()) {
       const q = strap(u, 0.62), th = Math.atan2(q.x, q.z), b = vial(m, glass[i], 0.056 + 0.006 * (i % 2)); b.rotation.set(-0.06, th, 0, "YXZ"); b.position.set(0, 0, 0);
       const out = V(sin(th), 0, cos(th)).multiplyScalar(0.013); f.bolt(q.y > 1.26 ? "spine_03" : q.y > 1.16 ? "spine_02" : "spine_01", b, q.x + out.x, q.y, q.z + out.z);
@@ -297,7 +297,7 @@ export const mira = {
       const q = trunk(-1.15, 1.02, 0.05); f.bolt("pelvis", bunch, q.x, q.y, q.z); }
 
     /* her staff */
-    const gear = { wood: cloth({ color: WOOD }), silver: m.silver, stone: ink({ kind: "metal", lit: true, color: 0x5f9cc4, emissive: 0x0c2c44 }) };
+    const gear = { wood: cloth({ matter: "wood", color: WOOD }), silver: m.silver, stone: ink({ kind: "metal", matter: "glass", lit: true, color: 0x5f9cc4, emissive: 0x0c2c44 }) };
     f.arm(staff(gear), { lean: 0.12 });
     f.stone = V(0, STONE, 0);      // where its light comes from
     f.reach = [[0, 0.5, 0], [0, STONE, 0]];

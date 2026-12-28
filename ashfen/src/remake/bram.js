@@ -255,7 +255,7 @@ export const bram = {
     const rimmed = steel({ gild: gilding(lined) }), cut3 = (n, tall, at) => steel({ gild: gilding(banded(n, tall, at), 1024) });
     const m = {
       steel: rimmed, gold: silver, edge: steel({ color: 0x85878b }), dark: steel({ color: DARK }), plain,
-      belt: ink({ kind: "cloth", color: OLIVE }), leather: ink({ kind: "cloth", color: OLIVE }),
+      belt: ink({ kind: "cloth", matter: "leather", color: OLIVE }), leather: ink({ kind: "cloth", matter: "leather", color: OLIVE }),
       breast: steel(), wing: steel(), collar: steel(),      // none of these are left on him, see drop
       gorget: steel({ color: GORGET }), lip: steel({ color: 0x9f9b90 }),
       chest: steel({ gild: gilding((x, w, h) => engrave(x, w * 0.655, h * 0.4, w * 0.105, 1.45), 1024) }),
@@ -301,7 +301,7 @@ export const bram = {
     f.bolt("Head", Object.assign(shell, { userData: { light: true, grown: true } }));
     f.bolt("Head", crop({ bone: bones.Head, neck: bones.neck_01, material: hair, locks: grown }));
 
-    const gear = { plain: m.steel, gold: silver, bright: steel({ color: 0x9a9ca0 }), wood: ink({ kind: "cloth", color: 0x3a2c28 }), feather: ink({ kind: "cloth", color: BLUE }), feather2: ink({ kind: "cloth", color: 0x26406f }), quill: ink({ kind: "cloth", color: 0x8fa6cc }),
+    const gear = { plain: m.steel, gold: silver, bright: steel({ matter: "blade", color: 0x9a9ca0 }), wood: ink({ kind: "cloth", matter: "wood", color: 0x3a2c28 }), feather: ink({ kind: "cloth", matter: "feather", color: BLUE }), feather2: ink({ kind: "cloth", matter: "feather", color: 0x26406f }), quill: ink({ kind: "cloth", matter: "feather", color: 0x8fa6cc }),
       shield: steel({ gild: gilding((x, w, h) => {
         const edge = (k) => { x.beginPath(); x.moveTo(w * k, h * (1 - k)); x.lineTo(w * (1 - k), h * (1 - k)); x.lineTo(w * (1 - k), h * k); x.lineTo(w * k, h * k); x.closePath(); x.lineWidth = 7; x.stroke(); };
         edge(0.16); for (let i = 0; i < 12; i++) for (const s of [0.08, 0.92]) scroll(x, w * s, h * (0.05 + i * 0.077), i % 2 ? 1.9 : 1.2, w * 0.062, i % 2 ? 1 : -1, 1);

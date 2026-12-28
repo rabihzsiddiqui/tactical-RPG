@@ -14,12 +14,18 @@
            wall    the same, with strata
            ground  painted per tile from a map of the level
            water   the river
+   Most of it is chalk. Water, paved stone and leaves are not, and take the
+   moon and the sky on them as matter.js says that they would, in flat
+   patches: see WASH_SHINE. Weathered planks were tried, and went blue.
+
    Positions are in tiles, however large the land lies at the moment: see
    land in figure.js. */
 
 import * as THREE from "three";
 import { MW, MH, CX, CZ, cell, inB } from "../../core/map.js";
 import { TILE as METRES, land } from "./figure.js";
+import { inkShared } from "../../remake/ink.js";
+import { MATTER, SHINE, about } from "../../remake/matter.js";
 
 /* muted jewel tones over chalk, as they should look on the screen */
 export const INKS = {
@@ -98,14 +104,30 @@ export const BRUSH = `
   // a cut with a paper edge: hard, but no harder than a pixel
   float gCut(float v, float at){ float w = max(fwidth(v), 1e-5); return smoothstep(-w, w, v-at); }`;
 
+/* the moon and the sky on what is not chalk: water, stone, leaves */
+const GLOSS = `
+  #ifdef WASH_SHINE
+    uniform vec3 uMoonDir; uniform vec2 uMatter;
+    ${SHINE}
+    // the moon and the sky on a surface that lies this way, in three flat patches
+    vec3 gShine(vec3 n, float rough, float rag){
+      vec3 v = inverseTransformDirection(normalize(vViewPosition), viewMatrix); float nv = saturate(dot(n, v)), a = rough*rough;
+      vec3 s = gMoon*mShine(uMoonDir, v, n, 1., nv, vec3(uMatter.y), a) + mAbout(reflect(-v, n), a)*mGlance(vec3(uMatter.y), rough, nv);
+      float most = max(s.r, max(s.g, s.b)), u = most*(1. + rag);
+      return s*((.045*smoothstep(.030, .036, u) + .07*smoothstep(.10, .115, u) + .40*smoothstep(.6, .66, u))/max(most, 1e-4)); }
+  #endif`;
+
 export function gouache(kind = "prop", o = {}) {
   const m = new THREE.MeshLambertMaterial({ vertexColors: kind === "prop" || kind === "wall", side: o.side ?? THREE.FrontSide, flatShading: o.flat ?? false });
   m.defines = { ...m.defines, WASH_KIND: KIND[kind], ...(o.stands ? { WASH_STANDS: 1 } : {}), ...(o.whole ? { WASH_WHOLE: 1 } : {}), ...(o.sway ? { WASH_SWAY: 1 } : {}) };
   m.defines.HEIGHT = METRES.toFixed(2);
+  const of = MATTER[{ ground: "stone", water: "water", prop: o.sway ? "leaf" : null }[kind]];
+  if (of) m.defines.WASH_SHINE = 1;
   if (o.stands) m.userData.gone = wash.uGone;
   const tones = (n) => ({ value: INKS[n].map(lin) });
   m.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, wash, {
+    Object.assign(sh.uniforms, wash, about, {
+      uMoonDir: inkShared.uMoonDir, uMatter: { value: new THREE.Vector2(of?.rough, of?.f0 ?? 0.04) },
       uTiles: { value: (tiles ??= tileMap()) },
       uTones: { value: TILES.flatMap((n) => INKS[n].map(lin)) },
       uWater: tones("water"), uFoam: { value: lin(INKS.foam) },
@@ -143,7 +165,7 @@ export function gouache(kind = "prop", o = {}) {
       .replace("#include <lights_lambert_pars_fragment>", THREE.ShaderChunk.lights_lambert_pars_fragment.replace("reflectedLight.directDiffuse +=", `
         if (directLight.color.b > directLight.color.r) gMoon += irradiance;
         else if (directLight.color.g < directLight.color.r*.6) gFire += irradiance;
-        reflectedLight.directDiffuse +=`))
+        reflectedLight.directDiffuse +=`) + GLOSS)
       .replace("#include <lights_fragment_begin>", THREE.ShaderChunk.lights_fragment_begin.replace(LAMP, `${LAMP}
         directLight.color = vec3(1., .4, .1)*max(directLight.color.r, max(directLight.color.g, directLight.color.b))*uGlow;`))
       .replace("#include <common>", `#include <common>
@@ -163,6 +185,10 @@ export function gouache(kind = "prop", o = {}) {
           gWash = vColor.rgb;
         #endif
         vec2 gP = vT.xz + gHalf;
+        float gPolish = 1., gRough = 1.; vec2 gTilt = vec2(0.);       // how much of it is bare enough to shine, how rough that is, and which way it is tipped
+        #ifdef WASH_SHINE
+          gRough = uMatter.x;
+        #endif
         #ifdef WASH_STANDS
         { // what stands between the lens and the fight is lifted out of the picture
           if (dot(vGone, uGone.xy) > uGone.z) discard; }
@@ -193,7 +219,8 @@ export function gouache(kind = "prop", o = {}) {
             vec2 e = abs(fract(q)-.5); float crack = max(e.x, e.y);
             gWash = mix(gWash, b*.62, gCut(crack, .5-.018-.012*gNoise(gP*9.))*(t == 6 ? .8 : .8*step(.45,gHash(floor(q)))));
             gWash *= .95 + .1*gHash(floor(q));
-          }
+            gRough += .3*(n2 - .45) + .12*(gHash(floor(q) + 4.) - .5);        // each stone worn in its own way
+          } else gPolish = 0.;
           // where the ground slopes, bare rock comes through it in patches, laid along the slope
           vec3 up = normalize(cross(dFdx(vT), dFdy(vT))); float steep = smoothstep(.02, .3, 1. - abs(up.y));
           if (steep > 0.) {
@@ -219,6 +246,7 @@ export function gouache(kind = "prop", o = {}) {
           float line = gCut(.022 + .02*w, abs(n-.47))*gCut(w, .50);
           gWash = mix(gWash, uFoam, line*.85);
           gWash = mix(gWash, uFoam, gCut(.035 + .05*gNoise(vec2(gP.x*6. - uTime*.3, floor(gP.y*2.))), bank)*.9);
+          gTilt = (vec2(gNoise(q*vec2(2.6,.9) + 3.), gNoise(q*vec2(2.6,.9) + 41.)) - .5)*.42;
         }
         #elif WASH_KIND == 1
         {
@@ -240,6 +268,12 @@ export function gouache(kind = "prop", o = {}) {
           #endif
           vec3 c = gWash*mix(dark, uMoonlit, gCut(gMoon.b, .30));
           c += gWash*uEmber*(gCut(fire, .10)*.10 + gCut(fire, .42)*.20 + gCut(fire, 1.2)*.34 + gCut(fire, 3.2)*.42);
+          #ifdef WASH_SHINE
+            if (gPolish > 0.) {
+              vec3 n = inverseTransformDirection(normal, viewMatrix); n = normalize(n + vec3(gTilt.x, 0., gTilt.y));
+              c += gShine(n, clamp(gRough, .1, 1.), ragged);
+            }
+          #endif
           // far country, laid in flat washes one behind the other
           vec2 over = max(abs(vT.xz) - gHalf, 0.);
           float far = length(over);

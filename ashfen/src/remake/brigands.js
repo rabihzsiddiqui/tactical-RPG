@@ -133,8 +133,8 @@ export const brigand = {
   chin: -0.12,
   dress(f, { ink, legs, parts, bones }) {
     for (const [n, o] of Object.entries(parts)) if (!/_Legs$|_Arms_[12]$/.test(n)) o.visible = false;
-    const kit = tailor(f, bones), { at, hem } = kit, cloth = (color, o = {}) => ink({ kind: "cloth", color, ...o }), metal = (color, o = {}) => ink({ kind: "metal", lit: true, color, gloss: 0.7, ...o }), pale = (o) => ink({ kind: "skin", drawn: true, facing: f.facing, ...o });
-    const m = { crimson: cloth(CRIMSON), edge: cloth(HEM), leather: cloth(LEATHER), strap: cloth(STRAP), sole: cloth(SOLE), rag: cloth(RAG), iron: metal(0xffffff, { map: rusted(4) }) };
+    const kit = tailor(f, bones), { at, hem } = kit, cloth = (color, o = {}) => ink({ kind: "cloth", color, ...o }), metal = (color, o = {}) => ink({ kind: "metal", matter: "rust", lit: true, color, gloss: 0.7, ...o }), pale = (o) => ink({ kind: "skin", drawn: true, facing: f.facing, ...o });
+    const m = { crimson: cloth(CRIMSON), edge: cloth(HEM), leather: cloth(LEATHER, { matter: "leather" }), strap: cloth(STRAP, { matter: "leather" }), sole: cloth(SOLE, { matter: "leather" }), rag: cloth(RAG), iron: metal(0xffffff, { map: rusted(4) }) };
     hands(parts, pale({ color: BARE }));
     const build = { size: 1.2, muscle: 0.8 }, bare = flesh(build, { skin: SKIN }), arm = arms(kit, build, (s) => pale({ map: bare(s < 0) }));
 
@@ -160,7 +160,7 @@ export const brigand = {
     // two knives at his belt, for when the axe is stuck in something
     for (const [th, tip] of [[1.0, 0.18], [1.3, 0.06]]) { const p = TRUNK(th, 0.955, 0.034), k = knife(m.strap, cloth(WOOD), m.iron, 0.17); k.rotation.set(0.12, th - PI / 2, tip, "YXZ"); f.bolt("pelvis", k, p.x, p.y, p.z); }
 
-    const scored = cloth(LEATHER, { gild: thorned(2, 0.2), gilt: 0x6e563c }), cuffs = [1, -1].map((s) => arm.wrap(s, 0.33, 0.476, (u, v) => 0.006 + 0.003 * ease(0.15, 0, v), scored, { nu: 40, nv: 16, thick: 0.005 }));
+    const scored = cloth(LEATHER, { matter: "leather", gild: thorned(2, 0.2), gilt: 0x6e563c }), cuffs = [1, -1].map((s) => arm.wrap(s, 0.33, 0.476, (u, v) => 0.006 + 0.003 * ease(0.15, 0, v), scored, { nu: 40, nv: 16, thick: 0.005 }));
     for (const [on, by] of cuffs) for (const v of [0, 1]) hem(on, by, v, 0.0045, m.strap, { n: 40, round: true });
 
     boots(kit, f, { mat: m.leather, sole: m.sole, shaft: m.rag, top: 0.43, wide: 1.1, calf: 1.08, round: bound(8, 0.0085) });
@@ -180,7 +180,7 @@ export const brigand = {
     f.bolt("Head", crop({ bone: bones.Head, neck: bones.neck_01, material: black, locks: grown.locks }));
 
     /* an axe that some smith knocked out in an afternoon */
-    const gear = { wood: cloth(WOOD), grip: m.strap, iron: metal(0xffffff, { map: rusted(9, 1.4) }), blade: metal(0xffffff, { map: rusted(21) }), blade2: metal(0xffffff, { map: rusted(22) }) };
+    const gear = { wood: cloth(WOOD, { matter: "wood" }), grip: m.strap, iron: metal(0xffffff, { map: rusted(9, 1.4) }), blade: metal(0xffffff, { matter: "iron", map: rusted(21) }), blade2: metal(0xffffff, { matter: "iron", map: rusted(22) }) };
     const make = () => axe(gear, { haft: [-0.2, 0.55, 0.0175], head: 0.46, out: 0.15, top: [[0, 0.045], [0.4, 0.052], [1, 0.1]], foot: [[0, -0.045], [0.4, -0.055], [1, -0.115]], bow: 0.02, poll: 0.034, bend: 0.018, chips: [[0.2, 0.035, 0.013], [0.37, 0.022, 0.008], [0.66, 0.04, 0.016], [0.86, 0.02, 0.007]], turns: 7 });
     f.arm(make(), { edge: 1, turns: true });
     f.reach = [[0, 0.3, 0.03], [0, 0.52, 0.14]];
@@ -283,8 +283,8 @@ export const brigand2 = {
   chin: -0.2,
   dress(f, { ink, legs, parts, bones }) {
     for (const [n, o] of Object.entries(parts)) if (!/_Legs$|_Arms_[12]$/.test(n)) o.visible = false;
-    const kit = tailor(f, bones), { at, wear, cord } = kit, cloth = (color, o = {}) => ink({ kind: "cloth", color, ...o }), metal = (color, o = {}) => ink({ kind: "metal", lit: true, color, gloss: 0.7, ...o }), pale = (o) => ink({ kind: "skin", drawn: true, facing: f.facing, ...o });
-    const m = { crimson: cloth(CRIMSON), edge: cloth(HEM), leather: cloth(LEATHER), strap: cloth(STRAP), sole: cloth(SOLE), rag: cloth(0x4d4238), hemp: cloth(HEMP), hide: cloth(0x3a383d) };
+    const kit = tailor(f, bones), { at, wear, cord } = kit, cloth = (color, o = {}) => ink({ kind: "cloth", color, ...o }), metal = (color, o = {}) => ink({ kind: "metal", matter: "rust", lit: true, color, gloss: 0.7, ...o }), pale = (o) => ink({ kind: "skin", drawn: true, facing: f.facing, ...o });
+    const m = { crimson: cloth(CRIMSON), edge: cloth(HEM), leather: cloth(LEATHER, { matter: "leather" }), strap: cloth(STRAP, { matter: "leather" }), sole: cloth(SOLE, { matter: "leather" }), rag: cloth(0x4d4238), hemp: cloth(HEMP), hide: cloth(0x3a383d, { matter: "suede" }) };
     hands(parts, pale({ color: THIN }));
     const build = { size: 0.86, muscle: 1.05 }, bare = flesh(build, { skin: SALLOW }), arm = arms(kit, build, (s) => pale({ map: bare(s < 0) }));
 
@@ -327,7 +327,7 @@ export const brigand2 = {
     f.bolt("Head", crop({ bone: bones.Head, neck: bones.neck_01, material: black, locks: beard({ at: spot, face, mood: leer.calm, seed: 3, up: 0, upper: [[0, 0], [2, 0]], lower: [[0, 0], [2, 0]], long: () => 0, moustache: 0.45, ends: [11, 0], strands: 11, bristle: [0.0014, 0.0026] }).locks }));
 
     /* a hatchet on a long handle */
-    const gear = { wood: cloth(0x4e3a28), grip: m.hemp, iron: metal(0xffffff, { map: rusted(31, 1.5) }), blade: metal(0xffffff, { map: rusted(41, 1.2) }), blade2: metal(0xffffff, { map: rusted(42, 1.2) }) };
+    const gear = { wood: cloth(0x4e3a28, { matter: "wood" }), grip: m.hemp, iron: metal(0xffffff, { map: rusted(31, 1.5) }), blade: metal(0xffffff, { matter: "iron", map: rusted(41, 1.2) }), blade2: metal(0xffffff, { matter: "iron", map: rusted(42, 1.2) }) };
     const make = () => axe(gear, { haft: [-0.21, 0.66, 0.0135], head: 0.575, out: 0.112, top: [[0, 0.03], [0.5, 0.031], [1, 0.046]], foot: [[0, -0.03], [0.45, -0.036], [1, -0.082]], bow: 0.016, poll: 0.03, bend: -0.014, chips: [[0.3, 0.05, 0.007], [0.72, 0.06, 0.009]], grip: [-0.13, 0.13], wrap: 0.0036, turns: 17 });
     f.arm(make(), { edge: 1, turns: true });
     f.reach = [[0, 0.36, 0.03], [0, 0.6, 0.11]];
