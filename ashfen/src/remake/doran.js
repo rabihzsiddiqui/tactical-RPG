@@ -133,8 +133,8 @@ export const doran = {
   thick: { hand: 1.1, thigh: 1.06, calf: 1.05 },
   // both hands on the axe, its head up before him. The left one is put on the haft by Fighter.clasp()
   stance: { from: "Idle_Shield_Loop", turn: -0.35, arm: {
-    upperarm_r: [-0.3349, 0.6078, -0.6281, -0.3519], lowerarm_r: [0.6946, 0.0205, 0.0199, 0.7188], hand_r: [-0.0302, 0.0232, 0.1468, 0.9884],
-    upperarm_l: [0.3822, -0.5777, 0.4757, -0.5421], lowerarm_l: [0.8798, -0.118, -0.2913, 0.3565], hand_l: [0.1189, -0.3127, 0.0323, 0.9418],
+    upperarm_r: [-0.3811, 0.5404, -0.6594, -0.3576], lowerarm_r: [0.6491, 0.0673, 0.0578, 0.7555], hand_r: [-0.166, 0.0725, 0.0973, 0.9786],
+    upperarm_l: [-0.016, -0.4924, 0.6445, -0.5847], lowerarm_l: [0.7365, -0.2267, -0.2958, 0.5645], hand_l: [0.2074, -0.366, 0.0709, 0.9044],
   } },
   carry: { Walk_Loop: { upperarm_r: [0.1062, 0.6121, -0.6443, -0.446], lowerarm_r: [0.273, 0.1157, 0.0331, 0.9545], hand_r: [-0.1127, 0.1106, 0.0841, 0.9839] } },
   // the axe slanted before him in both hands, his jaw beside its head

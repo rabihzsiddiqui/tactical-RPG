@@ -543,13 +543,13 @@ export class Fighter {
      fitted to it as it is drawn, so it stays on it in any build. Where on
      the haft, in metres from his other hand, is what second(time) says while
      he stands, time being how far he is into his stance, and pose.l.haft while
-     he is in a pose. Its thumb points to the head, as his other one does, and
+     he is in a pose, with pose.l.clasp for how much he has hold of it there. Its thumb points to the head, as his other one does, and
      the forearm comes in the way it can */
   clasp() {
     const { pose, second, rig, clung, bones: { upperarm_l, upperarm_r, lowerarm_l, hand_l, spine_01, neck_01 }, weapon: { position: { x, y, z } } } = this;
     // what he is in, how much of it, and where that has his hand
     const much = (clip) => { const a = clip && this.mixer.existingAction(clip); return a?.isRunning() ? a.getEffectiveWeight() * (1 - pose.on) : 0; };
-    const holds = [[pose.l?.haft ? pose.on : 0, () => pose.l.haft], [second ? much(this.clips.Stance) : 0, () => second(this.mixer.existingAction(this.clips.Stance).time)], [this.braced ? much(this.clips.Brace) : 0, () => this.braced]];
+    const holds = [[pose.l?.haft ? pose.on * (pose.l.clasp ?? 1) : 0, () => pose.l.haft], [second ? much(this.clips.Stance) : 0, () => second(this.mixer.existingAction(this.clips.Stance).time)], [this.braced ? much(this.clips.Brace) : 0, () => this.braced]];
     const on = Math.min(1, holds.reduce((sum, [w]) => sum + w, 0));
     if (on > 0.999 || on < 0.001) clung.clear();
     if (on < 0.001) return;

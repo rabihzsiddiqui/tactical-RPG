@@ -151,10 +151,12 @@ READY.mira = {
   ],
   ring: 0.09, round: 3.4,
 };
-/* the axe goes up over his right shoulder in both hands, the front one running down the haft to the other as it does when there is
-   wood to split, and comes down again before him with the hands apart. haft: where on it the left hand is, see Fighter.clasp() */
-const both = (twist, haft, upper, fore, blade, edge) => ({ twist, l: { upper: [0.5, -0.9, 0.4], fore: [-0.45, 0, 1], thumb: [-0.2, 1, 0.2], haft }, r: { upper, fore, blade, edge } });
-const level = both(0, 0.36, [0.68, -1, 0.24], [-0.05, -0.42, 1], [-1, 0.2, 0.2], [0.2, -0.6, 1]);
+/* his left hand lets go of the axe, and the right one swings it up over his shoulder and down again before him, where the left one
+   has hold of it once more. It stays low all the while: up there with the axe its arm would go through his neck.
+   haft: where on it that hand is, and clasp: how much it has hold of it, see Fighter.clasp() */
+const OPEN = { upper: [0.6, -1, 0.1], fore: [0.12, -0.35, 1], thumb: [-0.5, 0.8, 0.2] }, OUT = { upper: [0.75, -0.9, -0.05], fore: [0.4, -0.45, 0.85], thumb: [-0.5, 0.8, 0.2] };
+const swung = (twist, l, clasp, upper, fore, blade, edge) => ({ twist, l: { ...l, haft: 0.34, clasp }, r: { upper, fore, blade, edge } });
+const level = swung(0, OPEN, 1, [0.68, -1, 0.24], [-0.05, -0.42, 1], [-1, 0.2, 0.2], [0.2, -0.6, 1]);
 READY.doran = {
   body: {
     from: "Idle_Loop", turn: -0.35, rounds: 1, fists: true,
@@ -166,17 +168,21 @@ READY.doran = {
   },
   toward: [
     [0, level],
-    [0.4, both(-0.1, 0.26, [0.8, -0.35, 0.3], [-0.05, 0.6, 0.9], [0.15, 1, 0.3], [0.1, -0.3, 1])],
-    [0.8, both(-0.42, 0.1, [0.85, -0.35, 0.45], [-0.2, 1, 0.3], [0.75, 0.85, -0.5], [0.5, 0.3, 1])],
-    [1.4, both(-0.2, 0.24, [0.75, -0.95, 0.05], [-0.15, 0.2, 1], [0.5, 1, -0.02], [0.4, -0.15, 1])],
+    [0.16, swung(0, OPEN, 0, [0.75, -0.9, 0.3], [0.15, -0.1, 1], [-0.45, 0.6, 0.7], [0.1, -0.7, 1])],
+    [0.42, swung(-0.05, OUT, 0, [1, -0.25, 0.3], [0.45, 0.8, 0.6], [0.45, 1, 0.3], [0.3, -0.3, 1])],
+    [0.78, swung(-0.18, OUT, 0, [1, -0.1, 0], [0.4, 1, 0.1], [0.8, 0.8, -0.6], [0.5, 0.4, 1])],
+    [1.1, swung(0, OPEN, 0, [0.9, -0.6, 0.3], [0.3, 0.4, 1], [0.35, 0.9, 0.7], [0.2, -0.6, 1])],
+    [1.42, swung(0.02, OPEN, 1, [0.72, -1, 0.15], [0, -0.3, 1], [-0.7, 0.55, 0.55], [0.15, -0.7, 1])],
   ],
   across: [
     [0, level],
-    [0.4, both(-0.1, 0.26, [0.8, -0.35, 0.4], [-0.1, 0.6, 0.9], [0.05, 1, 0.5], [0.1, -0.5, 1])],
-    [0.8, both(-0.4, 0.1, [0.9, -0.25, 0.4], [-0.1, 1, 0.35], [0.45, 1, -0.6], [0.3, 0.5, 1])],
-    [1.4, both(-0.15, 0.3, [0.75, -0.95, 0], [-0.15, 0, 1], [-0.05, 0.85, 0.75], [0.1, -0.75, 0.9])],
+    [0.16, swung(0, OPEN, 0, [0.75, -0.9, 0.3], [0.15, -0.1, 1], [-0.45, 0.6, 0.7], [0.1, -0.7, 1])],
+    [0.42, swung(-0.05, OUT, 0, [1, -0.2, 0.4], [0.4, 0.85, 0.6], [0.3, 1, 0.45], [0.2, -0.45, 1])],
+    [0.78, swung(-0.18, OUT, 0, [1, -0.1, 0.1], [0.35, 1, 0.15], [0.5, 1, -0.6], [0.3, 0.5, 1])],
+    [1.1, swung(0, OPEN, 0, [0.9, -0.6, 0.3], [0.25, 0.35, 1], [0.2, 0.85, 0.9], [0.1, -0.8, 0.9])],
+    [1.42, swung(0.02, OPEN, 1, [0.75, -1, 0], [0, -0.3, 1], [-0.4, 0.55, 0.9], [0.05, -0.8, 0.7])],
   ],
-  ring: 0.14, round: 2.6,
+  ring: 0.12, round: 2.6,
 };
 
 READY.brigand = READY.brigand2 = READY.kaelen;

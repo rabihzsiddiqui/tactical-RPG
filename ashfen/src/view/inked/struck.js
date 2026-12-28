@@ -33,7 +33,7 @@ const V = (x, y, z) => new THREE.Vector3(x, y, z);
    bar: how he holds the haft against a blow he stops, for a weapon he has in both hands, as a pose for hold() in fighter.js.
    stock: a blow that hurts him is left to the stock clip, and he does not show that he sees one coming.
    after: something of his own once he has his feet under him again: [bone, which of its three ways, how far, how often, from, to], the times as parts of ms */
-const BAR = { twist: 0, l: { upper: [0.6, -0.5, 0.6], fore: [-0.2, 0.4, 1], thumb: [-0.2, 1, 0.2], haft: 0.36 }, r: { upper: [0.55, -0.7, 0.95], fore: [-0.1, 0.3, 1], blade: [-1, 0.45, 0.15], edge: [0.1, -0.2, 1] } };
+const BAR = { twist: 0, l: { upper: [0.6, -0.5, 0.6], fore: [-0.2, 0.4, 1], thumb: [-0.2, 1, 0.2], haft: 0.36 }, r: { upper: [0.5, -0.45, 1.1], fore: [-0.05, 0.12, 1], blade: [-1, 0.45, 0.25], edge: [0.1, -0.2, 1] } };
 const WAYS = {
   // the one who does take it as the stock clip has it, hardly troubled. See jolt()
   kaelen: { stock: true, give: 0.36, sink: 0.12, duck: 1 },
