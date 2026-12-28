@@ -146,11 +146,12 @@ export class Archery {
     upper.subVectors(elbow, from).normalize(); fore.subVectors(fist, elbow).normalize();
   }
 
-  /* lets go: gives back the arrow that was on the string, to be flown by whoever asked for it */
-  loose() {
+  /* lets go: gives back the arrow that was on the string, to be flown by whoever asked for it. another: she has the next one between her
+     fingers already, and need not go to the quiver for it */
+  loose(another = false) {
     const one = this.arrows[this.next];
     this.next = (this.next + 1) % this.arrows.length;
-    this.far = this.nock.z - this.middle.z; this.since = 0; this.empty = true;      // until her hand has been back to the quiver
+    this.far = this.nock.z - this.middle.z; this.since = 0; this.empty = !another;      // until her hand has been back to the quiver
     return one;
   }
   /* the two ends of the one she has now, in the scene */
@@ -165,13 +166,13 @@ export class Archery {
     a.copy(this.fist(a)).applyMatrix4(bones.hand_r.matrixWorld);
     const fist = b.copy(a).applyMatrix4(m.copy(stave.matrixWorld).invert());
     if (laid < 0.01) this.empty = false;
-    this.held = !this.empty && hook > 0.98;
+    this.held = !this.empty && hook > 0.98 && this.since > RING;
     if (this.held) middle.copy(fist);
     else middle.set(0, 0, nock.z - this.far * 0.16 * Math.exp(-this.since / RING) * Math.cos(this.since * HUM * Math.PI * 2));
     this.bend();
     this.draw();
     a.copy(this.fist(a)).applyMatrix4(bones.hand_r.matrixWorld);      // again, for those two have used it
-    one.visible = !this.empty && laid > 0.015;
+    one.visible = !this.empty && laid > 0.015 && this.since > RING / 2;
     if (!one.visible) return;
     // out of the quiver, round on the outside of her, onto the bow
     const nockAt = c.copy(a).lerp(d.copy(middle).setY(middle.y + ABOVE).applyMatrix4(stave.matrixWorld), smoothstep(hook, 0.9, 1));

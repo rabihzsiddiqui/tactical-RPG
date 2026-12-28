@@ -14,9 +14,9 @@ export const add = (flex, bone, x, y, z) => { const v = (flex[bone] ??= [0, 0, 0
 export const bend = (flex, part, x, y, z) => { for (const [bone, share] of part) add(flex, bone, x * share, y * share, z * share); };
 
 /* where a foot goes: from where it stands through some moves, each [from, until, how far back, how far to his left, how high, how far up on its toes].
-   One that is not lifted slides, and slows down as it does */
-export const course = (moves) => (t, out) => {
-  out.x = out.z = out.y = out.tip = 0;
+   One that is not lifted slides, and slows down as it does. was: where it is by then, if that is not on its print */
+export const course = (moves, was = null) => (t, out) => {
+  out.x = was ? was.x : 0; out.z = was ? was.z : 0; out.y = out.tip = 0;
   for (const [t0, t1, x, z, high, tip] of moves) {
     if (t <= t0) break;
     const k = Math.min(1, (t - t0) / (t1 - t0)), e = high ? k * k * (3 - 2 * k) : 1 - (1 - k) * (1 - k);
@@ -24,13 +24,14 @@ export const course = (moves) => (t, out) => {
     const up = Math.sin(Math.PI * k);
     out.y = high * up; out.tip = tip * up;
   }
+  if (was?.y && t < 90) { out.y += was.y * (1 - t / 90); out.tip += was.tip * (1 - t / 90); }
   return out;
 };
 
 /* someone on his feet, whose hips and feet are moved by hand along the line of the fight and not by his clip.
    back: which way along it is behind him, 1 for whoever is struck and -1 for whoever strikes */
 export class Rooted {
-  constructor(line, { fighter }, back = 1) { this.f = fighter; this.line = line; this.back = back; this.steep = 0.4; }   // steep: the highest step he takes, metres
+  constructor(line, { fighter }, back = 1) { this.f = fighter; this.line = line; this.back = back; this.steep = 0.4; this.feet = null; }   // steep: the highest step he takes, metres. feet: where each of them is from its print, once they have moved
 
   /* his hips and his feet are his own from here on, and not the clip's */
   hold() {
@@ -42,14 +43,15 @@ export class Rooted {
     this.hind = (this.prints[0].x - this.prints[1].x) * this.back > 0 ? 0 : 1;
   }
   /* and are given back */
-  release() { this.f.feet.push = null; this.f.flex = null; }
+  release() { this.f.feet.push = null; this.f.flex = null; this.feet = null; }
 
-  /* puts him where he is by now. feet: where each of them is from its print, left then right.
+  /* puts him where he is by now. feet: where each of them is from its print, left then right, or null for where they were.
      on: 0 is as the clip has him */
   place({ x, y, z = 0, lean = 0, flex = null }, feet, on = 1) {
     const { f, line, world, prints, hips } = this, { push } = f.feet;
     let sunk = 0;
-    if (feet) feet.forEach((at, i) => {
+    if (feet) this.feet = feet;
+    this.feet?.forEach((at, i) => {
       const p = prints[i], by = line.step && at.x ? line.rise(p.x + at.x) - line.rise(p.x) : 0, up = Math.abs(by) < this.steep ? by : 0;      // on a slope a step goes up or down as well, but nobody steps into the river
       world[i].copy(line.world(p.x + at.x, p.y + at.y + up, p.z + at.z)); push.tip[i] = at.tip; sunk += up / 2;
     });

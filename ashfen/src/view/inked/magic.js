@@ -21,12 +21,22 @@ const THROW = fire(0.42, 0.16, [[0.6, -0.8, 0.2], [0.35, 0, 1], [0.35, 1, 0.1]],
 const AFTER = fire(0.6, 0.2, [[0.8, -0.85, -0.25], [0.55, -0.05, 0.8], [0.45, 1, 0]], [[-0.12, -0.12, 1], [-0.25, -0.3, 1], [-0.9, 0.1, 0]]);
 const CUP = fire(-0.1, 0.02, [[0.6, -1, -0.35], [0.4, -0.5, 0.5], [0.45, 1, -0.55]], [[0.3, -1, 0.3], [-0.35, 0.12, 1], [-0.7, 0.3, -0.5]]);      // before her, where she looks down into it
 
-/* take: when the flame comes over into her hand. loose: when it leaves that. down: when her arms are at rest again */
+/* and for a second one straight after the first: from where that has left it, her arm folds in front of her, low enough for the fire to stay out of her face, and flings it out backhanded */
+const FOLD = fire(0.82, 0.08, [[0.85, -0.75, -0.4], [0.6, -0.1, 0.6], [0.45, 1, 0]], [[-0.12, -0.9, 0.75], [-0.75, -0.02, 0.65], [0.1, 1, 0.1]]);
+const FLING = fire(-0.08, 0.17, [[0.6, -0.8, 0.2], [0.35, 0, 1], [0.35, 1, 0.1]], [[0.3, 0, 1], [0.08, 0.12, 1], [0.1, 1, -0.1]]);
+const WIDE = fire(-0.42, 0.12, [[0.45, -0.8, 0.5], [0.1, 0, 1], [0.25, 1, 0.2]], [[0.9, -0.02, 0.5], [0.8, 0.05, 0.6], [0, 1, 0]]);
+
+/* take: when the flame comes over into her hand. loose: when it leaves that. down: when her arms are at rest again. second: when another one
+   leaves it, in a cast that is two */
 const spell = (take, loose, down, at) => ({ take, loose, down, at: tracks(at) });
+const NEXT = 0.62;      // how soon after the first that is, seconds
+const both = (take, loose, at) => ({ ...spell(take, loose, loose + NEXT + 1.14, [...at, [loose, THROW], [loose + 0.17, AFTER], [loose + 0.38, FOLD], [loose + 0.48, FOLD], [loose + NEXT, FLING], [loose + NEXT + 0.2, WIDE], [loose + NEXT + 0.54, WIDE], [loose + NEXT + 1.14, REST]]), second: loose + NEXT });
 export const CAST = {
   first: spell(0.52, 1.14, 2.3, [[0, REST], [0.34, REACH], [0.52, TAKE], [0.7, DRAW], [1.0, WIND], [1.14, THROW], [1.36, AFTER], [1.7, AFTER], [2.3, REST]]),
   again: spell(0.42, 0.96, 2.1, [[0, REST], [0.26, REACH], [0.42, TAKE], [0.58, DRAW], [0.83, WIND], [0.96, THROW], [1.18, AFTER], [1.5, AFTER], [2.1, REST]]),
   crit: spell(0.12, RISE + GLARE + 0.36, RISE + GLARE + 1.6, [[0, CUP], [RISE + GLARE, CUP], [RISE + GLARE + 0.22, WIND], [RISE + GLARE + 0.36, THROW], [RISE + GLARE + 0.58, AFTER], [RISE + GLARE + 0.95, AFTER], [RISE + GLARE + 1.6, REST]]),
+  twin: both(0.52, 1.14, [[0, REST], [0.34, REACH], [0.52, TAKE], [0.7, DRAW], [1.0, WIND]]),
+  critTwin: both(0.12, RISE + GLARE + 0.36, [[0, CUP], [RISE + GLARE, CUP], [RISE + GLARE + 0.22, WIND]]),
 };
 
 /* her staff is in the right hand, and the left one goes out to whoever she heals */

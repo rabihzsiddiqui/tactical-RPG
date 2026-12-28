@@ -19,9 +19,9 @@ export function createSpells({ mat, quad, put, SOFT, NOISE }) {
   const plane = () => new THREE.PlaneGeometry(1, 1);
 
   /* a flame: a ball of it at uAt, its tongues trailing off along uTail, which is as long as they are */
-  const flameU = { uAt: { value: V() }, uTail: { value: V(0, 0.2, 0) }, uSize: { value: 0.1 }, uGain: { value: 0 } };
-  const flame = put(plane(), mat({
-    uniforms: flameU,
+  const flameU = () => ({ uAt: { value: V() }, uTail: { value: V(0, 0.2, 0) }, uSize: { value: 0.1 }, uGain: { value: 0 } });
+  const flames = [flameU(), flameU()].map((uniforms) => put(plane(), mat({      // two of them, for one may still be on its way when the next is lit
+    uniforms,
     vertexShader: `uniform vec3 uAt, uTail; uniform float uSize; varying vec2 vP; varying float vZ, vL; void main(){
       vec4 a = viewMatrix*vec4(uAt,1.), t = viewMatrix*vec4(uTail,0.); vec2 d = length(t.xy)>1e-4 ? normalize(t.xy) : vec2(0.,1.); vL = length(t.xy)/uSize;
       vP = vec2(position.x*5., mix(-2.5, 2.5+vL, position.y+.5)); vZ = -a.z - .25; a.xy += (d*vP.y + vec2(d.y,-d.x)*vP.x)*uSize; gl_Position = projectionMatrix*a; }`,
@@ -33,7 +33,7 @@ export function createSpells({ mat, quad, put, SOFT, NOISE }) {
         float h = 1.-r + (n-.5)*mix(.35, 1.5, smoothstep(0., 1.4, up)); float g = length(vec2(vP.x, vP.y-min(max(vP.y,0.),vL*.5)));
         vec3 c = (w > 0. ? fire(h)*step(0.,h) : vec3(0.)) + vec3(1.,.34,.07)*.55*exp(-g*g*.85);
         gl_FragColor = vec4(c*uGain*clear(.12),1.); }`,
-  }));
+  })));
 
   /* where it strikes: tongues that shoot out all round, and are gone from the middle outward */
   const blastU = { uAt: { value: V() }, uSize: { value: 1 }, uK: { value: 1 }, uSeed: { value: 0 } };
@@ -106,14 +106,14 @@ export function createSpells({ mat, quad, put, SOFT, NOISE }) {
     }
   };
   let blastFor = 0.5, graceFor = 1, seed = 0;
-  const all = [flame, blast, halo, shafts, rings], out = () => { for (const o of all) o.visible = false; };
+  const all = [...flames, blast, halo, shafts, rings], out = () => { for (const o of all) o.visible = false; };
   out();
 
   return {
     scatter,
-    /* the flame, wherever it is now: how large, how bright, and tail, the way its tongues go */
-    flame(p, size, tail, gain = 1) { flameU.uAt.value.copy(p); flameU.uSize.value = Math.max(1e-3, size); flameU.uTail.value.copy(tail); flameU.uGain.value = gain; flame.visible = size > 0.001 && gain > 0; },
-    douse() { flame.visible = false; },
+    /* the flame, wherever it is now: how large, how bright, and tail, the way its tongues go. n: which of the two */
+    flame(p, size, tail, gain = 1, n = 0) { const o = flames[n], { uAt, uSize, uTail, uGain } = o.material.uniforms; uAt.value.copy(p); uSize.value = Math.max(1e-3, size); uTail.value.copy(tail); uGain.value = gain; o.visible = size > 0.001 && gain > 0; },
+    douse(n = 0) { flames[n].visible = false; },
     blast(p, size, seconds = 0.5) { blastU.uAt.value.copy(p); blastU.uSize.value = size; blastU.uK.value = 0; blastU.uSeed.value = (seed += 3.7); blastFor = seconds; blast.visible = true; },
     halo(p, size, color, gain) { haloU.uAt.value.copy(p); haloU.uSize.value = size; haloU.uCol.value.set(color); haloU.uGain.value = gain; halo.visible = gain > 0.004; },
     grace(p, color, seconds) { graceU.uAt.value.copy(p); graceU.uCol.value.set(color); graceU.uK.value = 0; graceFor = seconds; shafts.visible = rings.visible = true; },
