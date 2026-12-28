@@ -31,6 +31,7 @@ const V = (x, y, z) => new THREE.Vector3(x, y, z);
    arms: how far they are flung, the one with the weapon and the other.
    clear: how far out he holds his weapon while he is down in his knees, so that it stays out of them.
    wary: how much he shows that he sees it coming.
+   rests: how he bends his arm to have a long weapon upright behind his shield while he stops a blow. Level, it would go through whoever stands that close.
    bar: how he holds the haft against a blow he stops, for a weapon he has in both hands, as a pose for hold() in fighter.js.
    stock: a blow that hurts him is left to the stock clip, and he does not show that he sees one coming.
    after: something of his own once he has his feet under him again: [bone, which of its three ways, how far, how often, from, to], the times as parts of ms */
@@ -40,13 +41,13 @@ const WAYS = {
   kaelen: { stock: true, give: 0.36, sink: 0.12 },
   // it stops against him. Only his shoulders give, and then he rolls his neck
   garrick: { feet: "slide", give: 0.2, sink: 0.16, ms: 1000, back: 0.75, turn: 0.9, head: 0.95, fold: 0.85, arms: [0.4, 0.8], wary: 0.7, after: ["neck_01", 2, 0.2, 1, 0.5, 1] },
-  bram: { feet: "slide", give: 0.27, sink: 0.16, ms: 960, back: 0.65, turn: 0.75, head: 0.85, fold: 0.9, arms: [0.35, 0.3], clear: 0.2, wary: 1 },
+  bram: { feet: "slide", give: 0.27, sink: 0.16, ms: 960, back: 0.65, turn: 0.75, head: 0.85, fold: 0.9, arms: [0.35, 0.3], clear: 0.2, wary: 1, rests: { upperarm_r: [0.1, 0, -0.4], lowerarm_r: [-0.8, -0.2, 0.1], hand_r: [-0.4, 0, 0.2] } },
   nessa: { feet: "skip", give: 0.46, sink: 0.12, ms: 940, back: 0.95, turn: 1.1, head: 1, fold: 0.85, arms: [0.8, 0.5], wary: 1 },
   // she is thrown round by it, and it takes her a while
   ilya: { feet: "step", give: 0.44, sink: 0.13, ms: 1080, back: 1, turn: 1.4, head: 1.15, fold: 1, arms: [0.95, 0.4], wary: 0.9 },
   mira: { feet: "step", give: 0.42, sink: 0.15, ms: 1100, back: 0.95, turn: 1.1, head: 1.1, fold: 1.25, arms: [0.35, 0.9], wary: 1.2 },
   // he stumbles, and shakes his helmet straight
-  soldier: { feet: "step", give: 0.4, sink: 0.17, ms: 1040, back: 0.9, turn: 0.95, head: 1.2, fold: 1.1, arms: [0.5, 0.6], wary: 1.15, after: ["neck_01", 1, 0.2, 2, 0.52, 0.9] },
+  soldier: { feet: "step", give: 0.4, sink: 0.17, ms: 1040, back: 0.9, turn: 0.95, head: 1.2, fold: 1.1, arms: [0.5, 0.6], wary: 1.15, rests: { upperarm_r: [0, 0, -0.45], lowerarm_r: [-0.6, -0.3, 0.2], hand_r: [-0.5, 0, 0.4] }, after: ["neck_01", 1, 0.2, 2, 0.52, 0.9] },
   sniper: { feet: "skip", give: 0.4, sink: 0.15, ms: 940, back: 0.8, turn: 1.1, head: 0.7, fold: 0.9, arms: [0.7, 0.4], wary: 0.45 },
   // his head flies round, and comes back slowly, tilted, as if it had been a joke
   mercenary: { feet: "step", give: 0.38, sink: 0.1, ms: 1040, back: 1.15, turn: 1.3, head: 1.4, fold: 0.45, arms: [0.55, 0.9], wary: 0.4, after: ["neck_01", 2, 0.16, 0.5, 0.45, 1] },
@@ -192,6 +193,7 @@ export class Struck extends Rooted {
       bend(flex, SPINE, 0.2 * e, 0, 0); bend(flex, HEAD, 0.08 * e, 0, 0);
       if (f.shield) add(flex, "upperarm_l", -SHIELD * e, 0, 0);
       if (own.bar) f.pose = { ...own.bar, on: e };
+      for (const bone in own.rests) add(flex, bone, ...own.rests[bone].map((v) => v * e));
       for (const bone in from.flex) add(flex, bone, ...from.flex[bone].map((v) => v * (1 - e)));
       this.now = { x: lerp(from.x, o - 0.05, e), y: lerp(from.y, -down, e), z: from.z, lean: lerp(from.lean, 0.06, e), flex };
       stands?.forEach((p, i) => { p.y = was[i].y * (1 - e); p.tip = was[i].tip * (1 - e); });      // down on the floor with both
@@ -217,6 +219,8 @@ export class Struck extends Rooted {
       bend(flex, HEAD, 0.2 * a, -0.2 * jx * a, 0);
       add(flex, `upperarm_${arm}`, 0.3 * a, 0, 0); add(flex, `lowerarm_${arm}`, -0.45 * Math.max(0, a), 0, 0);
       if (w > 0) for (const bone in from.flex) add(flex, bone, ...from.flex[bone].map((v) => v * w));
+      const up = 1 - smoothstep(t, 420, 800) - w;      // he keeps it there until the other is on his way back
+      if (up > 0) for (const bone in own.rests) add(flex, bone, ...own.rests[bone].map((v) => v * up));
       Object.assign(now, { x: x(t), y: y(t), z: z(t), lean: lean(t), flex });
       this.place(now, feet.map((go, i) => go(t, at[i])), 1 - smoothstep(k, 0.82, 1));
       while (dust.length && t > dust[0][0]) { const [, i, n] = dust.shift(), p = this.prints[i]; fx.puff(p.x + at[i].x, p.z + at[i].z, 1, n); }
