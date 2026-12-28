@@ -708,12 +708,15 @@ export function mountScene({ mount, menuRef, forecastRef, hudRef, g, camRef, set
     const isHealer = wep(u).staff;
     if (s.mode === "move") {
       const range = isHealer ? "heal" : "attack";
+      /* as in Fire Emblem, a tile one of your own stands on is blue in the
+         inked look if the way can lead through it, and red only beyond that */
+      const walk = look ? s.dist : s.stand;
       for (const k of s.atk) {
-        if (s.stand.has(k)) continue;
+        if (walk.has(k)) continue;
         const [x, y] = k.split(",").map(Number);
         claim(x, y, range, 0.032);
       }
-      for (const k of s.stand) {
+      for (const k of walk.keys()) {
         const [x, y] = k.split(",").map(Number);
         claim(x, y, "move", 0.035);
       }
