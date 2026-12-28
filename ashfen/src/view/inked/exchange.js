@@ -159,7 +159,8 @@ export function createExchange({ fx, cast, isEnabled, onHit, onStrike }) {
     const side = s.on ? pair.beside : pair.toward, out = ([x, y, z]) => mid.clone().addScaledVector(dir, x).addScaledVector(side, z).add(V(0, y, 0));
     const pos = out(s.pos), at = out(s.at), front = Math.atan2(side.x, side.z);
     const far = s.turn * (pair.half || dir.dot(pair.x) > 0 ? 1 : s.right ?? 0.6);      // between blows it is behind the one on the left. It need not go all the way round for the other
-    return { pos, at, fov: s.fov, roll: 0, both: s.both ? 1 : s.tall ? narrow : 0, room: lerp(s.both ?? s.tall, s.slim ?? s.both ?? s.tall, narrow), trail: s.trail ?? 0, whom: s.on * dir.dot(pair.way) < 0 ? 0 : 1, wide: s.wide ?? 0, legs: s.legs ?? 0,
+    const room = s.both ?? s.tall;      // a shot of only one of them has none, and leaves it as it was
+    return { pos, at, fov: s.fov, roll: 0, both: s.both ? 1 : s.tall ? narrow : 0, room: room && lerp(room, s.slim ?? room, narrow), trail: s.trail ?? 0, whom: s.on * dir.dot(pair.way) < 0 ? 0 : 1, wide: s.wide ?? 0, legs: s.legs ?? 0,
       turn: s.turn ? round(front + clamp(round(Math.atan2(-dir.x, -dir.z) - front), -far, far) - polar(pos, at).yaw) : 0 };
   };
   /* where the two of them are, for framing.js: on their places while the camera is on its way, or, if one of them is still walking, where he is by then, and from then on wherever they have got to.
