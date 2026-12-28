@@ -28,6 +28,7 @@ if it cannot keep up.
 | `paint.js` | the passes that make it look painted: ink outlines on everything but loose hair, brush filter, bloom, colour |
 | `ink.js` | the material every figure wears |
 | `ash.js` | how a beaten unit goes: he falls to ash and the wind takes it. Any figure in ink can |
+| `wind.js` | the one wind that all of it goes by: which way, its gusts, and how plants bend in them |
 | `fighter.js` | a character: body, face, hair, armour, cloth, animation. `WARDROBE` is where a new one goes |
 | `armour.js` | plate, sword and axe, built from code and moulded to the body |
 | `garrick.js` | Garrick: his horned helm, black plate, spiked shoulders, the pelt round his neck and his torn cape |

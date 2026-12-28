@@ -212,7 +212,7 @@ export function bell({ bones, s, E, W, from = 0.03, r = 0.062, long = 0.29, drop
    goes and never through it. It works like a Cloth and has nothing to move */
 export class Laid {
   constructor({ on, u: [u0, u1], v: [v0, v1], off = 0.007, cols = 4, rows = 16, narrow = 0, material }) {
-    Object.assign(this, { on, u0, u1, v0, v1, off, cols, rows, narrow, blow: V(0, 0, 0), floor: 0, pos: [], old: [] });
+    Object.assign(this, { on, u0, u1, v0, v1, off, cols, rows, narrow, blow: V(0, 0, 0), air: V(0, 0, 0), floor: 0, pos: [], old: [] });
     const g = new THREE.PlaneGeometry(1, 1, cols, rows);
     this.mesh = new THREE.Mesh(g, material);
     this.mesh.frustumCulled = false;
