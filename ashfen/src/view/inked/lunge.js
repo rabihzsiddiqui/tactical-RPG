@@ -16,7 +16,7 @@ import * as THREE from "three";
 import { track, tracks } from "../../remake/track.js";
 import { HEAD, Rooted, SPINE, bend } from "./rooted.js";
 
-const { lerp, smoothstep } = THREE.MathUtils;
+const { clamp, lerp, smoothstep } = THREE.MathUtils;
 
 /* what his shield does: before him while he draws back, and out of the way as the spear goes in, for the balance. Seen from the side of the
    spear he has it at his other flank, and seen from the shield's own side it is flung out behind him, or there would be nothing to see of the
@@ -41,19 +41,23 @@ export const LUNGE = {
 
 /* how long the arm is that these places are meant for, metres. A shorter one does not go back as far */
 const USUAL = 0.53;
-/* how much of the time he needs to draw back is left if he comes walking into it */
-const STRIDE = 0.62;
 /* how far behind him his hind foot is before he pushes himself off it, metres */
 const BRACE = -0.44;
+/* and if he comes walking: how far his hips are past the foot he stands on when the other one comes down, and how far ahead of them that is */
+const PAST = 0.2, AHEAD = 0.34;
 
 export class Lunge extends Rooted {
   /* to: the place it is meant for, in the world. stop: whether it is stopped there, by a shield or a blade. near: whether we are on the side of his spear. pace: how fast he comes walking into it, metres a second. long: from his fist to the point, metres */
   constructor(line, A, kind, { to, stop, near, pace = 0 }) {
     super(line, A, -1);
-    if (pace) kind = { ...kind, draw: kind.draw * STRIDE };
-    Object.assign(this, { A, kind, steep: Infinity });
     this.hold();
-    const { f, hips, prints, hind } = this, fore = 1 - hind, { draw, drive, out, hold, from, elbow, deep, turn, bow, sink, reach, start = 0, high = 0 } = kind;
+    const { f, hips, prints, hind } = this, fore = 1 - hind;
+    /* whoever comes walking takes one more step as he draws back: past the foot he has just put down, which stays where it is, and on. Then he goes over the
+       new one, and it is the first that reaches out for the lunge. past: how far his hips get by then */
+    const past = pace && prints[fore].x + PAST - hips.x;
+    if (pace) kind = { ...kind, draw: clamp(past / (pace * 1.6), 0.2, 0.3) };
+    Object.assign(this, { A, kind, steep: Infinity });
+    const { draw, drive, out, hold, from, elbow, deep, turn, bow, sink, reach, start = 0, high = 0 } = kind;
     /* long arms and high shoulders go further than short ones */
     const [top, joint, wrist, hip] = ["upperarm_r", "lowerarm_r", "hand_r", "pelvis"].map((n) => f.point(n, new THREE.Vector3())), arm = top.distanceTo(joint) + joint.distanceTo(wrist);
     this.up = top.y - hip.y + from[1]; this.back = (from[0] * arm) / USUAL;
@@ -68,10 +72,7 @@ export class Lunge extends Rooted {
     this.spot = went;
     /* how far along it his fist is: hardly on at first, for his arm stays back until his body has got going */
     this.s = track([[0, 0.4], [draw * 0.6, 0.12], [draw * 0.97, 0], [draw + drive * 0.5, far * (high ? 0.41 : 0.3)], [at, far], [at + 0.05, far + more * 0.85], [at + out, far + more], [at + out + 0.13, far - 0.62], [all, far - 0.7]]);
-    /* whoever comes walking goes on at that pace while his arm draws back, and by the end of the drive it is all one */
-    const on = (t) => (t < draw ? pace * t : pace * draw * (1 - smoothstep(t, draw, at))), sway = pace ? 0 : 1;
-    const x = track([[0, start], [draw * 0.6, start - 0.11 * sway], [draw * 0.95, start - 0.18 * sway], [draw + drive * 0.5, lerp(start, went, 0.52)], [at, went], [at + 0.06, went + more * 0.85], [at + out, went + more], [all, went - 0.06]]);
-    this.x = (t) => x(t) + on(t);
+    this.x = track([[0, start], ...(pace ? [[draw, past]] : [[draw * 0.6, start - 0.11], [draw * 0.95, start - 0.18]]), [draw + drive * 0.5, lerp(pace ? past : start, went, 0.52)], [at, went], [at + 0.06, went + more * 0.85], [at + out, went + more], [all, went - 0.06]], pace);
     this.y = track([[0, 0], [draw * 0.6, -sink * 0.5], [draw * 0.97, -sink * 0.72], [draw + drive * 0.5, high ? 0 : -sink * 0.5], [at, -sink * 0.85], [at + 0.08, -sink], [at + out, -sink], [all, -sink * 0.7]]);
     this.jump = (t) => { const u = (t - draw) / (at - draw); return high && u > 0 && u < 1 ? high * 4 * u * (1 - u) : 0; };
     this.turns = track([[0, 0], [draw * 0.6, turn[0] * 0.7], [draw, turn[0]], [draw + drive * 0.25, turn[0] * 0.95], [at, turn[1] * 0.75], [at + 0.06, turn[1]], [at + out, turn[1]], [all, -0.12]]);
@@ -86,6 +87,12 @@ export class Lunge extends Rooted {
     this.go = [];
     this.go[fore] = foot([[0, s], [heel, s], [home, lead], [all, lead]], [[heel, 0], [lerp(heel, home, 0.45), up + high * 0.8], [home, 0]], [[draw * 0.5, 0], [heel, -0.12], [lerp(heel, home, 0.7), -0.34], [home, -0.2], [at + 0.05, 0]]);
     this.go[hind] = foot([[0, s], [draw * 0.1, s], [draw * 0.62, wide], [heel + drive * 0.3, wide], [at + 0.05, s < 0 ? trail : trail * 0.85], [at + 0.13, trail]], [[0, 0], [draw * 0.1, 0], [draw * 0.36, (s - wide) * 0.18], [draw * 0.62, 0], [heel + drive * 0.3, 0], [lerp(heel, at, 0.75), 0.03 + high * 1.1], [at + 0.02, 0]], [[draw * 0.8, 0], [heel + drive * 0.3, 0.75], [at, 0.62], [at + out, 0.6], [all, 0.35]]);
+    if (pace) {
+      const flat = [0, 1].map((i) => line.own(f, f.feet.legs[i].own.ball).y - prints[i].y), lands = draw * 0.92, there = hips.x + past + AHEAD - prints[hind].x, drags = Math.max(there, trail);      // flat: how far each is above the floor where it is now
+      this.go[fore] = foot([[0, 0], [draw, 0], [home, lead], [all, lead]], [[0, 0], [draw, flat[fore]], [lerp(draw, home, 0.45), 0.13], [home, flat[fore]]], [[draw * 0.35, 0], [draw, 0.6], [lerp(draw, home, 0.6), -0.1], [home, -0.2], [at + 0.05, 0]]);
+      this.go[hind] = foot([[0, 0], [lands, there], [at - drive * 0.2, there], [at + 0.13, drags], [all, drags]], [[0, 0], [lands * 0.5, flat[hind] * 0.5 + 0.1], [lands, flat[hind]], [all, flat[hind]]], [[0, 0], [lands * 0.6, -0.2], [lands, 0], [draw + drive * 0.2, 0], [at, 0.62], [at + out, 0.6], [all, 0.35]]);
+      this.turned = (t) => { f.feet.push.like[hind] = smoothstep(t, 0, lands); };
+    }
     this.feet = [{}, {}];
   }
 
@@ -102,6 +109,7 @@ export class Lunge extends Rooted {
     const ground = line.rise(Math.max(0, x));
     line.put(this.A, x, ground);
     bend(flex, SPINE, lean - slope * 0.5 * this.bent(t), twist * 0.35, 0); bend(flex, HEAD, -lean * 0.75, -twist * 0.35, 0);
+    this.turned?.(t);
     this.place({ x, y: this.y(t) + this.jump(t), flex }, this.go.map((go, i) => go(t, this.feet[i])));
     const w = this.grip(t), g = GUARD, blade = [way.z, way.y, way.x].map((v, i) => lerp(g.blade[i], v, w));
     this.point = this.end.clone().addScaledVector(way, this.s(t) - this.far - this.long).applyMatrix4(line.out);

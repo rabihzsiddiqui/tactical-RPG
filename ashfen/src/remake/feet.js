@@ -132,10 +132,11 @@ export class Feet {
      knee, from 0 up, how much his knees point ahead of him whatever the clip
      does with them, as they have to once a leg swings high. over is for
      someone who is moved by hand altogether: his knees go out over his toes as
-     they bend, whatever way the clip has them. on goes down to 0
+     they bend, whatever way the clip has them. free is for someone whose legs
+     alone are, and hip and lean are the clip's then. on goes down to 0
      to hand him back to the clip little by little. */
   mark() {
-    this.push = { hip: V(0, 0, 0).setFromMatrixPosition(this.pelvis.matrixWorld), lean: 0, aloft: true, hold: [1, 1], lift: [0, 0], tip: [0, 0], like: null, knee: 0, over: false, on: 1 };
+    this.push = { hip: V(0, 0, 0).setFromMatrixPosition(this.pelvis.matrixWorld), lean: 0, aloft: true, hold: [1, 1], lift: [0, 0], tip: [0, 0], like: null, knee: 0, over: false, free: false, on: 1 };
     return this.legs.map((l) => this.note(l, l.print));
   }
 
@@ -250,8 +251,8 @@ export class Feet {
     this.upright.copy(this.pelvis.quaternion); this.leant = true;
     hips.setFromRotationMatrix(m.multiplyMatrices(toRig.copy(rig.matrixWorld).invert(), this.pelvis.parent.matrixWorld));
     this.pelvis.quaternion.premultiply(hips).premultiply(turn.setFromAxisAngle(X, push.lean)).premultiply(hips.invert());
-    root.worldToLocal(to.copy(push.hip)); root.worldToLocal(t.copy(this.rest));
-    rig.position.add(to.sub(t));
+    if (push.free) this.settle(this.lowest());
+    else { root.worldToLocal(to.copy(push.hip)); root.worldToLocal(t.copy(this.rest)); rig.position.add(to.sub(t)); }
     root.updateMatrixWorld(true);
     root.localToWorld(drift.copy(this.stood)).sub(push.hip).multiplyScalar(push.aloft ? -1 : 0).setY(0);
     this.legs.forEach((l, i) => {
@@ -275,7 +276,7 @@ export class Feet {
       this.fold(l, push.knee, push.over ? tread : null);
       if (push.on < 1) l.joints.forEach((b, i) => b.quaternion.slerp(l.was[i], 1 - push.on));
     });
-    if (push.on < 1) { rig.position.lerp(here.set(0, this.stand, 0), 1 - push.on); this.pelvis.quaternion.slerp(this.upright, 1 - push.on); }
+    if (push.on < 1 && !push.free) { rig.position.lerp(here.set(0, this.stand, 0), 1 - push.on); this.pelvis.quaternion.slerp(this.upright, 1 - push.on); }
     root.updateMatrixWorld(true);
   }
 

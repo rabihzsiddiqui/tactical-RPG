@@ -139,6 +139,7 @@ export class Figure {
     this.thrown = 0;               // how far from where he stood he is to lie on the map, if a blow has thrown him further than that. See struck.js
     this.home = null;              // his place before the enemy, in tiles, if he walks right into a blow and has not got there. See homeward() in moves.js
     this.led = 0;                  // his pace in metres a second while exchange.js walks him, instead of scene.js
+    this.haste = 0;                // how many more steps he takes then than belong to that pace, in turns of his walk a second
     /* scene.js also swings the limbs of a voxel body from here. A figure has
        clips for that, so these are only something for it to turn */
     this.parts = Object.fromEntries(["legL", "legR", "armL", "armR", "weapon", "body"].map((n) => [n, new THREE.Object3D()]));
@@ -160,7 +161,7 @@ export class Figure {
     mend(f); this.group.visible = true;
     f.feet.push = null; f.flex = f.planted = null; f.pose = { on: 0 }; f.pitch = 0; f.flash(0, 0, 0); f.archery?.gather(); f.breeze = null;
     f.mixer.stopAllAction(); f.now = null; f.restless = "Stance";
-    this.gait = "idle"; this.busy = this.fallen = this.picked = false; this.led = this.thrown = this.whirl = 0; this.flow = this.home = null; this.shift.set(0, 0, 0);
+    this.gait = "idle"; this.busy = this.fallen = this.picked = false; this.led = this.haste = this.thrown = this.whirl = 0; this.flow = this.home = null; this.shift.set(0, 0, 0);
     this.ready.reset();
     this.grow(0);
     f.idle(0); f.mixer.update(0.4);
@@ -190,18 +191,23 @@ export class Figure {
     this.fighter.feet.under = this.even && !this.busy && !clearing.k && !this.shift.x && !this.shift.z ? null : under;
   }
 
+  /* how much quicker or slower than it was made his walk goes at that pace */
+  quick(speed) { return clamp(speed / this.stride, 0.55, BRISK); }
+  /* and how far he is in it, from 0, as his left foot comes down, over 0.5, where his right one does, to 1 */
+  get turned() { const { fighter: f } = this; return this.gait === "walk" ? f.now.time / f.clips.Walk.duration : 0; }
+
   /* walking, at so many metres a second over the ground, or standing. On the
      map that is more than any walk covers, so there his steps only quicken
      as far as still looks like walking */
   walk(speed) {
-    const gait = speed > 0 ? "walk" : "idle", quick = clamp(speed / this.stride, 0.55, BRISK), { fighter: f } = this;
+    const gait = speed > 0 ? "walk" : "idle", quick = this.quick(speed), { fighter: f } = this;
     const stand = this.picked && gait === "idle" && !this.busy ? "Ready" : "Stance", settled = f.restless === stand;
     f.restless = stand;
     if (this.busy || this.fallen) return;
     if (gait !== this.gait || (gait === "idle" && !settled)) {
       this.gait = gait;
       if (speed > 0) f.play("Walk", { loop: true, speed: quick, fade: 0.2 }); else f.idle(this.picked ? 0.22 : 0.4);
-    } else if (speed > 0) f.now.timeScale = quick;
+    } else if (speed > 0) f.now.timeScale = Math.max(0.1, quick + this.haste * f.clips.Walk.duration);
   }
 
   /* a box and a ball round him as he is now */
