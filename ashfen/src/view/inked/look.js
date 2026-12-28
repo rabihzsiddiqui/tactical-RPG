@@ -22,6 +22,7 @@
      marks.js        the marks round those who can still act
      sight.js        who is in the picture at all
      exchange.js     the walk up, the camera's way down and back, the blows
+     framing.js      how near the camera can be with both of them in the picture
      moves.js        the swordplay, and the bow, the fire and the healing
      magic.js        what the arms do for those last two
      gale.js         the wind, as lines in the air. What stirs in it goes by remake/wind.js
@@ -131,6 +132,8 @@ const MOST = 16;              // marks on the map at once: one for each of the c
 const PACE = 2.9;             // tiles a second over the map. His steps do not keep up with that, see walk() in figure.js
 const LEAST_MS = 9.5;         // on a phone, the least there is from one picture to the next. Its screen may show 120 a second, and to draw as many only makes it hot, and then slow
 const SHUTTER_MS = 80;        // how long the shutter is open while the camera falls
+const still = matchMedia("(prefers-reduced-motion: reduce)");     // for whoever has asked their machine for less of that, neither of these two
+const SHOCK_MS = 60, LINES_MS = 330;      // how long the picture is flat ink when a critical lands, and how long lines run in on a blow
 
 export function createLook({ renderer, scene, isEnabled }) {
   const table = new THREE.Group();                 // what scene.js puts on the board, in tiles
@@ -143,7 +146,7 @@ export function createLook({ renderer, scene, isEnabled }) {
   scene.traverse((o) => { if (o.isLight) o.layers.enableAll(); });
 
   const paper = createPaper(renderer), finish = new Finish();
-  const fx = createFx(paper.depth, hall.flames, { gone: wash.uGone });
+  const fx = createFx(paper.depth, hall.flames, { gone: wash.uGone, glow: wash.uGlow });
   const ash = createAsh(paper.depth);
   const marks = createMarks(MOST);
   marks.mesh.layers.set(NO_OUTLINE_LAYER); table.add(marks.mesh);
@@ -151,9 +154,9 @@ export function createLook({ renderer, scene, isEnabled }) {
   fx.scene.add(ash.flakes, gale.strokes);
   const cast = [];                                  // everyone on the board
   const sight = createSight(scene, night.lights, cast);
-  const { director, attacks } = createExchange({ fx, cast, isEnabled, onHit: (v) => { paper.sheet.uHit.value = v; } });
+  const { director, attacks } = createExchange({ fx, cast, isEnabled, onHit: (v) => { paper.sheet.uHit.value = v; }, onStrike: (k, great) => { if (!still.matches) blow = { k, great, t: 0 }; } });
   const view = { w: 640, h: 420, dw: 640, dh: 420 }, middle = new THREE.Vector3(), head = new THREE.Vector3();
-  let time = 0, row = null, dark = 0;                 // dark: how long ago the shadows on the map were drawn
+  let time = 0, row = null, dark = 0, blow = null;    // dark: how long ago the shadows on the map were drawn. blow: the last one that landed, how strong it was and how long ago
 
   /* the land as it lies now, and all that stands on it */
   const lay = (near = 0) => {
@@ -278,13 +281,15 @@ export function createLook({ renderer, scene, isEnabled }) {
       sight.sort();
       if (dt > 0) { fx.step(dt, time); ash.step(dt); gale.step(dt, camera, mix, director.scene(middle), director.target); }
       paper.sheet.uHit.value = Math.max(0, paper.sheet.uHit.value - Math.max(dtMs, 0) / 1000 * 2.6);
+      // by the clock, for the animation stands still just then
+      if (blow) { blow.t += Math.max(dtMs, 0); const { uShock, uLines } = paper.sheet; uShock.value = blow.great && blow.t < SHOCK_MS ? 1 : 0; uLines.value = blow.k * Math.max(0, 1 - blow.t / LINES_MS) * 0.8; if (blow.t > LINES_MS) blow = null; }
       director.between(wash.uGone.value);
       // while nobody does more than stand about, their shadows can do with half as many drawings as they have themselves, and on a phone a quarter
       const hold = mix === 0 && dt > 0 && cast.every((v) => v.calm || v.dozing || !v.group.visible) && (dark += dt) < TICK;
       if (!hold) dark = 0;
       light(near, director.scene(middle), Math.exp(lerp(Math.log(26), Math.log(11), near)), hold);
       for (const f of cast) if (f.group.visible && f.seen && f.moved) { f.moved = false; f.fighter.hair?.draw(2 * camera.position.distanceTo(f.fighter.point("Head", head)) * Math.tan(camera.fov * Math.PI / 360) / view.dh); }
-      paper.render(scene, fx.scene, camera, { dist, near, lines: lines !== false, time, bars: table.visible, shut: (mix > 0 && mix < 1) || director.swift ? SHUTTER_MS / Math.max(dtMs, 1) : 0 });
+      paper.render(scene, fx.scene, camera, { dist, near, lines: lines !== false, time, bars: table.visible, spark: fx.spark, shut: (mix > 0 && mix < 1) || director.swift ? SHUTTER_MS / Math.max(dtMs, 1) : 0 });
     },
 
     /* the faces on the panels: the same figures at their real proportions,

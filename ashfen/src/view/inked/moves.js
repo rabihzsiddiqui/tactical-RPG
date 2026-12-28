@@ -533,12 +533,13 @@ function take({ fx, cam }, line, foe, { ends, dmg, crit, dead, at, spray, rot, w
   const { D } = foe, d = D.fighter;
   if (ends === "hurt") {
     fx.burst(at, spray, { n: crit ? 70 : 34, crit, rot: rot * cam.right(line.x), slash });
-    cam.shake(crit ? 1.5 : 0.95);
-    cam.hit(D.team === "player" ? 0.5 : 0.14);
-    d.flash(0.13, 0.065, 0.035);
+    cam.shake(crit ? 1.5 : 0.95); cam.punch(crit ? 1.2 : 0.8);
+    if (D.team === "player") cam.hit(0.45);
+    cam.strike(crit ? 1 : dead ? 0.8 : 0.4, crit);
+    d.flash(0.028, 0.017, 0.010);
     const stop = () => hitStop(crit ? 150 : 85);
     if (foe.stops) wait(foe.stops).then(stop); else stop();      // by then it has got to him, and what the picture stops on is that
-    tween(190, (k) => d.flash(0.13 * (1 - k), 0.065 * (1 - k), 0.035 * (1 - k)));
+    tween(190, (k) => d.flash(0.028 * (1 - k), 0.017 * (1 - k), 0.010 * (1 - k)));
     if (dead) {
       D.fallen = true;
       const flung = crit && cam.live && !line.step && foe.free > 1.3, rest = line.step ? -0.1 : -0.5;      // so that he lies on his own tile in the end, and not down the steps
@@ -548,7 +549,7 @@ function take({ fx, cam }, line, foe, { ends, dmg, crit, dead, at, spray, rot, w
   } else if (ends === "block") {
     // turned aside on the flat of the blade, or taken on the shield
     fx.burst(at, spray, { n: crit ? 44 : 26, rot: 1.1, slash });
-    cam.shake(crit ? 1.1 : 0.6);
+    cam.shake(crit ? 1.1 : 0.6); cam.punch(crit ? 0.8 : 0.5);
     hitStop(crit ? 110 : 60);
     foe.parry({ way, force: crit ? force * 1.4 : force });
   }
