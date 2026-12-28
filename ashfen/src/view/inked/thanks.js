@@ -34,7 +34,7 @@ const AXE = {
   low: { upper: [0.6, -0.79, -0.11], fore: [0.02, -0.32, 0.95], blade: [-0.31, 0.44, 0.84], edge: [0.09, -0.87, 0.48] },
   up: { upper: [0.7, -0.85, 0.25], fore: [0.75, 0.35, 0.6], blade: [0.3, 1, 0.05], edge: [0.9, -0.28, 0.4] },
   over: { upper: [0.5, -1, 0.35], fore: [-0.2, 0.8, 0.6], blade: [0.02, 0.345, -0.93], edge: [0.35, 0.88, 0.35] },
-  rests: [0, 0.055, 0.21],
+  rests: [0, 0.055, 0.21], steep: { rests: [0.03, -0.17, 0.2], blade: [0.12, 0.76, -0.68], edge: [0.5, -0.1, -0.9] },
 };
 const axe = (upper, fore, thumb, r = AXE.over) => ({ twist: 0, l: { upper, fore, thumb, haft: 0.34, clasp: 0 }, r });
 /* from one pose to another and back so many times, each of them that long: somebody who laughs shakes like that */
@@ -228,14 +228,15 @@ export const THANKS = {
       [2.32, axe([0.6, -1, 0.1], [0.12, -0.35, 1], [-0.5, 0.8, 0.2], AXE.low)],
       [2.6, axe([0.6, -1, 0.1], [0.12, -0.35, 1], [-0.5, 0.8, 0.2], AXE.low)],
     ],
-    /* The haft is laid on his shoulder, wherever he has that. On the map, where he is drawn wider than he is tall, all of it is as well, and his fist
-       goes up in front of that big head and not beside it, where it would hide his face */
+    /* The haft is laid on his shoulder, wherever he has that. On the map, where he is drawn wider than he is tall, all of it is as well. There it lies
+       steeper, for its end to stay below that big head, and his fist goes out to her and not up beside his face, which it would hide */
     each(t, me, { l, r }) {
-      const { f, f: { rig: { scale } } } = me, [out, up, ahead] = AXE.rests, broad = smoothstep(scale.x / scale.y, 1.2, 1.6);
+      const { f, f: { rig: { scale } } } = me, broad = smoothstep(scale.x / scale.y, 1.2, 1.6), [out, up, ahead] = AXE.rests.map((v, i) => lerp(v, AXE.steep.rests[i], broad));
       me.holds ??= tracks([[0, 0], [0.36, 0], [0.57, 1], [1.94, 1], [2.1, 0]]);
       r.fist = me.beside(f.point("upperarm_r", fist), out * scale.x, up * scale.y, ahead * scale.z); r.elbow = [0.6, -1, 0.1]; r.grip = me.holds(t);
+      for (const n of ["blade", "edge"]) r[n] = r[n].map((v, i) => lerp(v, AXE.steep[n][i], broad * r.grip));
       r.blade = r.blade.map((v, i) => v * lerp(1, scale.getComponent(i) / scale.y, r.grip));
-      const raised = broad * smoothstep(l.fore[1], 0.3, 0.9); l.upper = l.upper.map((v, i) => lerp(v, [0.45, 0.1, 1][i], raised)); l.fore = l.fore.map((v, i) => lerp(v, [0.1, 1, 0.55][i], raised));
+      const raised = broad * smoothstep(l.fore[1], 0.3, 0.9); l.upper = l.upper.map((v, i) => lerp(v, [0.4, -0.15, 1][i], raised)); l.fore = l.fore.map((v, i) => lerp(v, [0.05, 0.5, 1][i], raised));
     },
     legs: easy,
     chest: [[0, [-0.3, 0.3, 0]], [0.55, [-0.1, 0.12, 0.02]], [0.7, [0, 0.16, 0.06]], [0.87, [0.32, 0.02, 0]], [1.02, [0.12, 0.1, 0]], [1.16, [0.1, 0.26, 0]], [1.32, [-0.1, -0.1, 0.03]],

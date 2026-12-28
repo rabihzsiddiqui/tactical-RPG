@@ -7,6 +7,7 @@ import * as THREE from "three";
 import { RISE } from "../../remake/fighter.js";
 import { tracks } from "../../remake/track.js";
 
+const V = () => new THREE.Vector3(), { clamp, lerp, smoothstep } = THREE.MathUtils;
 const GLARE = 0.66;      // seconds a critical close-up lasts once she has looked up, as in moves.js
 
 /* her branch is in the left hand and the right one is open. lean: how far she
@@ -50,9 +51,9 @@ const OVER = staff([[0.75, 0.3, 0.15], [0.15, 1, 0.3], [0.12, 1, -0.12]], [[0.4,
 const SENT = staff([[0.3, -0.2, 1], [0.1, 0.22, 1], [0, 0.9, 0.42]], [[0.3, -0.45, 1], [0.1, 0.22, 1], [1, 0.25, 0]]);
 const SUNK = staff([[0.35, -0.42, 1], [0.12, -0.18, 1], [-0.02, 0.74, 0.68]], [[0.5, -0.5, 0.9], [0.35, 0.05, 1], [1, 0.4, 0]]);
 const WATCH = staff([[0.55, -0.8, 0.55], [0.3, 0.15, 1], [0.08, 1, 0.1]], [[0.45, -0.8, 0.6], [0.1, -0.12, 1], [0.8, 0.7, 0]]);
-/* send: when the light leaves the stone. there: when it is with whoever it is meant for. body: what goes on under that, see Planted.begin() */
+/* send: when the light leaves the stone. there: when it is with whoever it is meant for. lands: when it is on the ground at their feet. trails: how long it is, in seconds. body: what goes on under that, see Planted.begin() */
 export const MEND = {
-  send: 0.88, there: 1.36, down: 2.85,
+  send: 0.88, there: 1.36, lands: 1.84, trails: 0.34, down: 2.85,
   at: tracks([[0, STAND], [0.34, DRAWN], [0.6, OVER], [0.88, SENT], [1.12, SUNK], [1.75, WATCH], [2.2, WATCH], [2.85, STAND]]),
   body: {
     chest: [[0, [-0.78, 0.2, 0]], [0.34, [-1.05, -0.04, 0.04]], [0.6, [-0.85, -0.12, 0.02]], [0.88, [-0.3, 0.12, 0]], [1.12, [-0.22, 0.18, 0]], [1.75, [-0.42, 0.06, 0]], [2.3, [-0.6, 0.1, 0]], [2.8, [-0.78, 0.2, 0]]],
@@ -64,8 +65,28 @@ export const MEND = {
   },
 };
 
+/* The way that light takes: from the stone, 0, over in an arc to whoever is hurt, 1, past the far side of their head, and down round them to the ground, 2. It is in three
+   strands that keep loosely together, and place(q, n, t, out) says where so much of the way is for one of them. way: from her to them, near: to the lens.
+   wide: how much room they need all round, against a man in a fight */
+const TURNS = 1.5, FULL = Math.PI * 2;
+export function pours({ stone, way, near, feet, tall, wide = 1 }) {
+  const over = V(), down = V(), out = V(), round = (s) => lerp(0.31, 0.5, s) * wide, falls = tall / (TURNS * FULL * round(0));
+  return (q, n, t, at) => {
+    const s = clamp(q - 1, 0, 1), turn = s * TURNS * FULL - Math.PI / 2;
+    out.copy(way).multiplyScalar(Math.cos(turn)).addScaledVector(near, Math.sin(turn));
+    at.copy(feet).addScaledVector(out, round(s)).y += 0.02 + tall * (1 - s);
+    if (q < 1) {      // it comes in the way it will go on
+      const r = 1 - q;
+      over.copy(stone).addScaledVector(way, 0.45).y += 0.5; down.copy(at).addScaledVector(way, -0.95).y += 0.95 * falls;
+      at.multiplyScalar(q * q * q).addScaledVector(stone, r * r * r).addScaledVector(over, 3 * r * r * q).addScaledVector(down, 3 * r * q * q);
+    }
+    if (n) { const open = 0.085 * smoothstep(q, 0, 0.5) * (1 - 0.8 * smoothstep(q, 1.6, 2)), a = n * 2.4 + q * 7 - t * 5; at.addScaledVector(out, open * Math.sin(a)).y += open * Math.cos(a); }
+    return at;
+  };
+}
+
 /* the ways an upper arm and a forearm have to point for a hand to be at a place in the world. The elbow stays down and out, or goes where it is told, as [out to that side, up, ahead] */
-const V = () => new THREE.Vector3(), S = V(), E = V(), H = V(), dir = V(), pole = V(), q = new THREE.Quaternion();
+const S = V(), E = V(), H = V(), dir = V(), pole = V(), q = new THREE.Quaternion();
 export function touch(f, to, side = "r", elbow = [0.7, -1, 0]) {
   const out = side === "l" ? 1 : -1;
   f.point(`upperarm_${side}`, S); f.point(`lowerarm_${side}`, E); f.point(`hand_${side}`, H);
