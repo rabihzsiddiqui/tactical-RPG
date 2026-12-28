@@ -26,6 +26,7 @@ import { TILE, land } from "./figure.js";
 import { rise } from "./relief.js";
 import { LUNGE, Lunge } from "./lunge.js";
 import { add, bend, HEAD, Planted, SPINE } from "./rooted.js";
+import { Stride } from "./stride.js";
 import { Struck } from "./struck.js";
 import { WHIRL, Whirl } from "./whirl.js";
 
@@ -155,7 +156,11 @@ class Line {
 
 /* whether he goes at the enemy for it, and does not stand still to shoot, to throw or to heal */
 export const charges = (key) => { const { shot, cast, mend } = SWING[key]; return !shot && !cast && !mend; };
-const STRIDE = 1.5;       // how much quicker he gets out of a swing's first moment, his body gathered for it, if he is walking already
+const EAGER = 1.5;        // how much quicker he gets out of a swing's first moment, his body gathered for it, if he is walking already
+/* where he is to be in his walk as he goes into his first blow, see `turned` in figure.js. It is the foot he pushes himself off from that has just come down,
+   for the other one takes the next step, see stride.js. Kaelen goes down so low that his legs are the clip's all the way */
+const COMES = { Sword_Attack: 0.57, Sword_Regular_A: 0.07, Dash_Cut: 0.72 }, LUNGES = 0.57;
+export const comes = (key) => { const { first } = SWING[key]; return first.lunge ? LUNGES : COMES[first.clip]; };
 
 /* Someone who has walked right into his blow started from wherever he was by then, but he goes home to his place in front of the enemy.
    Gives back the line from there. For the moment nothing moves by it */
@@ -377,7 +382,9 @@ export async function strike(stage, A, D, how) {
   line.up = line.rise(Math.max(0, spot + over));      // how high he is when he strikes, against where he came from
   const bow = spear ? 0 : Math.atan2(line.up - step, sw.close) * AIM;
 
-  const coil = sw.coil * (pace ? STRIDE : 1), gathers = sw.go / coil, run = pace * gathers * 2;      // how long he gathers himself for a swing, seconds, and how far that takes him if he is walking
+  let stride = pace && sw.go && sw.clip !== "Dash_Cut" && new Stride(line, A, sw.clip, sw.go, pace);
+  if (stride && !stride.fits) { stride.release(); stride = null; }
+  const gathers = stride ? stride.time : sw.go / (sw.coil * (pace ? EAGER : 1)), run = stride ? stride.run : pace * gathers * 2;      // how long he gathers himself for a swing, seconds, and how far that takes him if he is walking
   const due = (spear ? spear.at : sw.leap ? sw.leap.crouch + sw.leap.air : sw.go ? gathers + sw.at - sw.go : sw.at) * 1000;      // until it lands
   if (near) { const jumps = sw.leap || spear; cam.shot(jumps ? "leap" : "low", line.x, true); if (jumps) cam.shot("low", line.x, false, due); } else cam.shot(again ? "low" : "close", line.x);
   ready(stage, line, foe, ends, due);
@@ -396,16 +403,24 @@ export async function strike(stage, A, D, how) {
     haunt(fx, a, 200, 4, S.ghost, 0.6);
     await wait(lead * 1000);
   } else {
-    a.play(sw.clip, { fade: pace ? 0.1 : sw.fade ?? 0.14, speed: coil });
-    await tween(gathers * 1000, (k) => { if (!pace) return; const x = run * lerp(k, k * k, 0.5); line.put(A, x, line.rise(x)); });      // quicker and quicker
-    a.now.timeScale = 1;
-    const ms = (sw.at - sw.go) * 1000;
-    pitch(bow, ms);
-    fx.puff(run, 0, -1, 12);
-    fx.streak(run - 0.3, spot + 0.5, S.trail);
-    fx.trail(a, S.trail, 0.6);
-    haunt(fx, a, ms, 3, S.ghost, 1);
-    await tween(ms, (k) => { const x = lerp(run, spot, easeOutQuad(k)); line.put(A, x, line.rise(x)); });
+    a.play(sw.clip, { fade: pace ? 0.1 : sw.fade ?? 0.14, speed: sw.go / gathers });
+    if (stride) tween(stride.all * 1000, (k) => stride.step(k * stride.all));
+    /* he gathers himself, quicker and quicker if he walks, and dashes. All in one piece, or he would stand still for a frame between the two */
+    const till = gathers * 1000, ms = (sw.at - sw.go) * 1000;
+    let off = false;
+    await tween(till + ms, (k) => {
+      const t = k * (till + ms) - till, u = clamp(t / till + 1, 0, 1), way = !pace ? 0 : stride ? stride.x(u) : run * lerp(u, u * u, 0.5), x = t < 0 ? way : lerp(run, spot, easeOutQuad(t / ms));
+      if (t >= 0 && !off) {
+        off = true;
+        a.now.timeScale = 1;
+        pitch(bow, ms);
+        fx.puff(run, 0, -1, 12);
+        fx.streak(run - 0.3, spot + 0.5, S.trail);
+        fx.trail(a, S.trail, 0.6);
+        haunt(fx, a, ms, 3, S.ghost, 1);
+      }
+      if (off || pace) line.put(A, x, line.rise(x));
+    });
   }
   await lands(stage, line, A, foe, sw, how, { ends, spot, hold, over, barred, spear });
 }

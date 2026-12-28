@@ -28,7 +28,7 @@ import { LEAN } from "../../remake/lean.js";
 import { playCritCharge } from "../audio.js";
 import { CX, CZ } from "../../core/map.js";
 import { LIFE, TILE, land } from "./figure.js";
-import { charges, mend, strike } from "./moves.js";
+import { charges, comes, mend, strike } from "./moves.js";
 import { Framing } from "./framing.js";
 import { climb, foothold, lowered, paved, rise } from "./relief.js";
 
@@ -128,14 +128,32 @@ function approach(from, via, end, begin, stride, togo, on = false) {
     at: (t) => path.getPointAt(Math.min(1, read(gone, t) / len), at),
     yaw: (t) => { const d = path.getTangentAt(Math.min(1, read(gone, t) / len)); return Math.atan2(d.x, d.z); },
     pace: (t) => (t > gone.length * DT ? 0 : read(pace, t)),
-    left: (t) => (len - read(gone, t)) * TILE * land.s,      // how far he has still to go, in metres
+    left: (t) => (len - read(gone, t)) * TILE * LIFE ** plunge(Math.min(1, t / FALL_MS)),      // how far he has still to go, in metres
   };
+}
+
+/* when on that walk he goes into his blow, for the right foot has to come down just then, see comes() in moves.js. more: how much further on in his
+   steps he would have to be for that, in turns of his walk. He makes up for it on the way down, where nobody sees it. Before a critical
+   comes a cut to his face, and it does not matter */
+function setsOut(walk, v, crit) {
+  const { duration } = v.fighter.clips.Walk, foot = comes(v.key), late = (SHORT[0] + SHORT[1]) / 2;
+  let turned = v.turned, best = { at: walk.ms, more: 0, off: Infinity };
+  for (let t = 5; t <= walk.ms; t += 5) {
+    turned += (v.quick(walk.pace(t)) * 0.005) / duration;
+    const left = walk.left(t);
+    if (t < FALL_MS || left > (crit ? late : SHORT[0])) continue;
+    if (crit) return { at: t, more: 0 };
+    if (left < SHORT[1]) break;
+    const more = THREE.MathUtils.euclideanModulo(foot - turned + 0.5, 1) - 0.5, off = Math.abs(more);
+    if (off < best.off) best = { at: t, more, off };
+  }
+  return best;
 }
 
 export function createExchange({ fx, cast, isEnabled, onHit, onStrike }) {
   const shot = { pos: V(0, 5, 10), at: V(0, 0, 0), fov: 30, roll: 0, both: 0, room: 0.7, wide: 0, legs: 0, turn: 0, trail: 0, whom: 1 }, framing = new Framing(), gone = V(0, 0, 0);      // both: 1 if framing.js says how far off it is, 0 if it is as it was written down
   let mix = 0, up = 0, shake = 0, time = 0, cutId = 0, pair = null, struck = new Set(), coming = [], straight = new Set(), swift = false, odd = false, narrow = 0, live = 0;      // narrow: 0 in a wide window and 1 in a tall one. live: how far the camera goes by where the two of them are, and not by where they are to stand. gone: how far the one who is looked at has been thrown from his place, a little late
-  const target = V(0, 0, 0), jolt = V(0, 0, 0), beam = V(0, 0, 0), spot = V(0, 0, 0), home = V(0, 0, 0), from = V(0, 0, 0), toe = V(0, 0, 0), who = [0, 1].map(() => ({ hips: V(0, 0, 0), floor: 0 }));
+  const target = V(0, 0, 0), jolt = V(0, 0, 0), beam = V(0, 0, 0), spot = V(0, 0, 0), home = V(0, 0, 0), from = V(0, 0, 0), who = [0, 1].map(() => ({ hips: V(0, 0, 0), floor: 0 }));
 
   const move = (s, ms, ease = easeInOutQuad) => {
     const id = ++cutId, a = polar(shot.pos, shot.at), b = polar(s.pos, s.at), was = { ...shot }, turn = round(b.yaw - a.yaw);
@@ -365,7 +383,8 @@ export function createExchange({ fx, cast, isEnabled, onHit, onStrike }) {
       const on = src.team !== tgt.team && charges(A.key), crit = !!coming[0]?.crit;
       const goal = at.clone().addScaledVector(way, pair.near / (TILE * LIFE));
       const walk = approach(from, via, goal, A.led, A.stride, on ? RUN : LEFT, on);
-      let landed = false, charged = false, reach = 0, go;
+      const leaves = on && setsOut(walk, A, crit);
+      let landed = false, charged = false, go;
       const off = new Promise((ok) => { go = ok; });
       pair.walks = true;
       cut(pair.half ? { ...framed("aim", way), trail: 1, whom: 0 } : framed("meet", way));
@@ -375,18 +394,14 @@ export function createExchange({ fx, cast, isEnabled, onHit, onStrike }) {
         mix = plunge(f);
         land.spread(LIFE ** mix);
         build(smoothstep(f, 0.18, 0.95), f);
-        const p = A.root.position.copy(walk.at(t)); p.y = rise(p.x, p.z); A.led = walk.pace(t);
+        const p = A.root.position.copy(walk.at(t)); p.y = rise(p.x, p.z); A.led = walk.pace(t); A.haste = on ? leaves.more * (1 - Math.cos(2 * Math.PI * f)) / (FALL_MS / 1000) : 0;
         stand(2);
         src.anim.targetYaw = walk.yaw(t);
         if (f < 1) return;
         if (!landed) { landed = true; shake = Math.max(shake, 0.45); if (!on) move(framed(pair.half ? "aim" : "wide", way), Math.max(300, walk.ms - FALL_MS) + SETTLE_MS * 0.6); }
         if (!on) return;
-        const left = walk.left(t), late = (SHORT[0] + SHORT[1]) / 2;
-        if (crit && !charged && walk.left(t + SETTLE_MS) < late) { charged = true; playCritCharge(SETTLE_MS / 1000 + RISE); }
-        // his feet are furthest apart as one of them comes down, and from there he goes
-        const apart = Math.abs(A.fighter.point("ball_l", spot).sub(A.fighter.point("ball_r", toe)).dot(way));
-        if (left < (crit ? late : SHORT[1]) || (!crit && left < SHORT[0] && apart < reach)) { A.home = goal; go(); go = null; }
-        reach = apart;
+        if (crit && !charged && t > leaves.at - SETTLE_MS) { charged = true; playCritCharge(SETTLE_MS / 1000 + RISE); }
+        if (t >= leaves.at || k === 1) { A.home = goal; go(); go = null; }
       };
       const walked = tween(walk.ms, step);
       await (on ? off : walked);
