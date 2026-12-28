@@ -258,7 +258,8 @@ export class Thanks extends Rooted {
       const pose = this.arms ? this.pose(t) : null;
       own.each?.(t, this, pose);
       if (pose) f.pose = { ...pose, on: smoothstep(t, 0, own.up) * (1 - smoothstep(t, long - BACK, long)) };
-      this.place({ x: -near * back, y: up, z: left * back, flex }, go.map((g, i) => g(t, at[i])), (legs ? 1 : smoothstep(t, 0, 0.16)) * (1 - smoothstep(t, long - 0.2, long)));
+      this.place({ x: -near * back, y: up, z: left * back, flex }, go.map((g, i) => g(t, at[i])), legs ? 1 : smoothstep(t, 0, 0.16) * (1 - smoothstep(t, long - 0.2, long)));
+      if (legs) f.feet.push.hip.lerp(spot.copy(f.feet.rest).setY(f.feet.rest.y + f.feet.raised), smoothstep(t, long - 0.25, long));      // his feet are where his stance has them by then, on stairs as well, so only his hips have to go back to it
       while (deeds.length && t >= deeds[0][0]) deeds.shift()[1](this);
       if (k < 1) return;
       this.release(); f.mood("calm");
