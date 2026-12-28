@@ -132,13 +132,14 @@ function Basics({ full }) {
           Acting with a unit means walking somewhere, which is optional, and then choosing one
           action: <b>Attack</b>, <b>Heal</b>, <b>Vulnerary</b> or <b>Wait</b>. That ends the
           unit&rsquo;s turn. It dims and cannot be picked again until next turn. Units you have
-          not used yet carry a glowing ring at their feet.
+          not used yet {full ? "have the corners of their tile marked in blue" : "carry a glowing ring at their feet"}.
         </P>
       </Section>
 
       <Section title="Your first turn, step by step">
         <Steps items={[
-          "Tap one of your blue units. Kaelen, the one with the pulsing ring, is a good start.",
+          full ? "Tap one of your units, the ones with blue corners round them. Kaelen, whose corners are the brightest, is a good start."
+            : "Tap one of your blue units. Kaelen, the one with the pulsing ring, is a good start.",
           "The blue tiles are everywhere he can walk this turn. The red tiles are everywhere he could strike from those positions.",
           "Tap a blue tile to walk there. Tapping the unit's own tile keeps him where he is.",
           "A small menu opens. Pick Attack, then tap a red enemy in reach.",
@@ -229,7 +230,7 @@ function Controls({ full }) {
         </Term>
         <Term k="End turn">
           Lives in the Menu. Ends the Player Phase, including for any unit you have not used, so
-          check for a leftover glowing ring first.
+          check for {full ? "leftover blue corners" : "a leftover glowing ring"} first.
         </Term>
       </Section>
 
@@ -415,7 +416,7 @@ function Glossary({ full }) {
           Enemy Phase, and you cannot interrupt it.
         </Term>
         <Term k="Acted">
-          A unit that has already taken its action this turn. It dims and loses its ring.
+          A unit that has already taken its action this turn. {full ? "Its blue corners are gone until your next turn." : "It dims and loses its ring."}
         </Term>
         <Term k="Movement range">
           The blue tiles, meaning everywhere the selected unit can walk this turn once terrain
