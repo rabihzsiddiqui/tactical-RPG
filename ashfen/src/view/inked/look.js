@@ -325,7 +325,10 @@ export function createLook({ renderer, scene, isEnabled }) {
       await painted();
       ash.show(all, true); take(scene, paper.sheets.scene); ash.show(all, false);
       await painted();
+      // the images a dash leaves behind are made here, and are as detailed as he is at that moment
+      for (const f of cast) f.detail(true);
       bare(true); take(fx.scene, paper.sheets.ink); bare(false);
+      for (const f of cast) f.detail(false);
       for (const m of paper.make()) made.add(m);
       if (gone()) return;
       await forged(renderer, made, part(0, 0.35));
@@ -341,8 +344,9 @@ export function createLook({ renderer, scene, isEnabled }) {
       const draw = (near, shut = 0) => { lay(0); light(near, { mid: middle.set(0, 0, 0), yaw: 0, glow: near }, 26); paper.render(scene, fx.scene, eye, { dist: 30, near, shut, bars: true }); };
       const steps = cast.map((f) => () => {
         const back = alone(f);
+        f.detail(true);
         fx.ready([f.fighter]); for (const o of f.fighter.faces) o.visible = true;
-        f.detail(true); draw(1);
+        draw(1);
         fx.calm(); f.fighter.mood("calm");
         f.detail(false); draw(0);
         ash.show([f.fighter], true); draw(0); ash.show([f.fighter], false);
