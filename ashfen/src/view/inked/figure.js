@@ -130,6 +130,7 @@ export class Figure {
     const { root } = this.fighter, through = root.updateMatrixWorld, all = this.screen.updateMatrixWorld;
     root.updateMatrixWorld = (force) => { if (force || this.stale) through.call(root, force); };
     this.screen.updateMatrixWorld = (force) => { if (!this.dozing) all.call(this.screen, force); };
+    this.screen.matrixAutoUpdate = this.group.matrixAutoUpdate = false;      // or three.js would take both for moved in every picture, and all of him with them
     this.off = false; this.odd = made % 2 > 0;   // whether he has only been taken along, and whether he was moved last, see drift()
     this.adrift = false;           // whether the land is spreading under him while two others go to fight
     this.away = false;             // and whether he fades meanwhile, for he is not to be seen in that
@@ -262,8 +263,8 @@ export class Figure {
     this.owed += dt;
     if ((this.odd = !this.odd) && !this.away) { const all = this.owed; this.owed = 0; return all; }
     const { root } = this.fighter;
-    this.aside(spot.subVectors(root.position, this.last)); root.position.copy(this.last);
-    this.off = this.stale = true;
+    this.aside(spot.subVectors(root.position, this.last)); this.group.updateMatrix(); root.position.copy(this.last);
+    this.off = true;
     return 0;
   }
   /* puts all of him so far from where he was last worked out. His head has a place of its own in the world, see poise() in fighter.js */

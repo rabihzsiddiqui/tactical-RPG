@@ -16,6 +16,7 @@ import { bearing } from "./bearing.js";
 const STEP = 1 / 90, ITER = 5, FEW = 3, DRAG = 0.962, GRAVITY = -9.8;
 const TOP = 3.2;          // the fastest a thread may travel, metres a second: heavy cloth, not silk
 const LONG = 1.5;         // how many of those steps are taken in one for someone who stands about far off
+const BETWEEN = 0.02;     // and how much further off a leg a skirt of few threads is held, or the leg would come through between them
 const MOST = 3;           // and the most there ever are in one
 
 /* how many short steps go in one, when dt has gone by since the last picture. A picture that comes late used to need more steps to catch up, which
@@ -253,8 +254,8 @@ export class Cloth {
         const over = pos[i + 1] - pins[(i / 3) % cols].world.y;
         if (over > 0) this.shove(i, 0, -over, 0);
       }
-      for (const { a: A, b: B, r } of this.capsules) {
-        const ax = A.x, ay = A.y, az = A.z, dx = B.x - ax, dy = B.y - ay, dz = B.z - az, ll = dx * dx + dy * dy + dz * dz || 1e-6;
+      for (const { a: A, b: B, r: real } of this.capsules) {
+        const r = this.few && !back ? real + BETWEEN : real, ax = A.x, ay = A.y, az = A.z, dx = B.x - ax, dy = B.y - ay, dz = B.z - az, ll = dx * dx + dy * dy + dz * dz || 1e-6;
         for (let i = first; i < n; i += 3) {
           const px = pos[i] - ax, py = pos[i + 1] - ay, pz = pos[i + 2] - az, u = min(1, max(0, (px * dx + py * dy + pz * dz) / ll));
           const x = px - dx * u, y = py - dy * u, z = pz - dz * u, m = x * x + y * y + z * z;

@@ -131,6 +131,7 @@ const SHUTTER_MS = 80;        // how long the shutter is open while the camera f
 export function createLook({ renderer, scene, isEnabled }) {
   const table = new THREE.Group();                 // what scene.js puts on the board, in tiles
   scene.add(board, table);
+  scene.matrixAutoUpdate = false;                  // it never moves, and three.js would think it did, in every picture, and go through everything in it
   scene.remove(...scene.children.filter((o) => o.isLight));
   const night = createNight(scene, hall);
   /* the lines and the bars are drawn as layers of their own. A light that is not in those as well is gone for three.js in the meantime, and coming back

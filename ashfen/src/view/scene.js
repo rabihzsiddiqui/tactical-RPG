@@ -31,7 +31,8 @@ import { createEffects } from "./effects.js";
 import { createTileFog, updateTileFog, tileFog, tileFogProp } from "./tilefog.js";
 import { createWind } from "./wind.js";
 import { createSky, SKY_HORIZON } from "./sky.js";
-import { createSpeed } from "./speed.js";
+import { createPace } from "./pace.js";
+import { cardOf, createSpeed } from "./speed.js";
 import { renderPortraits } from "./portrait.js";
 import {
   playUnitSelect, playActionSelect, playBack, playCritHit, playMiss, playNoDamage, playDeath,
@@ -215,6 +216,8 @@ export function mountScene({ mount, menuRef, forecastRef, hudRef, g, camRef, set
   /* the inked look, and what the board's own things hang from: the scene
      itself, or the look's table, which is scaled up from tiles to metres */
   const look = createLook?.({ renderer, scene, isEnabled: () => camRef.current.cinematics !== false });
+  const pace = look && createPace(look.least);
+  let card = null;
   const world = look ? look.table : scene;
 
   /* ---- world ---- */
@@ -1761,7 +1764,7 @@ export function mountScene({ mount, menuRef, forecastRef, hudRef, g, camRef, set
 
   function frame(now) {
     raf = requestAnimationFrame(frame);
-    if (away || (look && now - prevT < look.least)) return;
+    if (away || (pace && !pace.due(now))) return;
     const begun = performance.now();
     const dt = Math.min(0.05, (now - prevT) / 1000);
     prevT = now;
@@ -1865,7 +1868,7 @@ export function mountScene({ mount, menuRef, forecastRef, hudRef, g, camRef, set
 
     if (look) {
       if (g.banner.n >= 0 || idle++ < 3) look.frame(camera, g.units, animDt, dt * 1000, o);      // behind the title card there is nothing to see
-      speed.show(o.speed && g.banner.n >= 0, begun, begun - last, look.how); last = begun;
+      speed.show(o.speed && g.banner.n >= 0, begun, begun - last, () => `${pace.rate} Hz, ${look.how()}, ${card ??= cardOf(renderer)}`); last = begun;
       return;
     }
 
