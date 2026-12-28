@@ -58,7 +58,7 @@ const SETTLED = LEAN ? 0.3 : 0.8;        // seconds he has to have stood still b
 export const TICK = LEAN ? 0.062 : 0.031;      // and then this many go by between one move and the next, or as many as a frame takes. He sways by less than a dot in that time, or two on a phone
 const TURNS = LEAN ? 4 : 2;                    // in how many groups they take turns, so that they do not all move in the same frame
 const FLESH = 0.42;         // metres that he may be thick about one of his joints. That is his head on the map, which is far larger than it should be
-const hem = new THREE.Box3();
+const hem = new THREE.Box3(), NOWHERE = new THREE.Vector3();
 
 /* What is bound to his bones lies in the rig just as the rig itself does. So one matrix will do for all of it, and one for the way back, where
    three.js would work out both again for each piece, every time his pose is put right */
@@ -95,6 +95,7 @@ export class Figure {
     fuse(still(blade), blade, { apart: true }); fuse(still(blade.parent, blade), blade.parent, { apart: true });
     if (this.fighter.shield) fuse(still(this.fighter.shield), this.fighter.shield, { apart: true });
     this.wear = lighten(this.fighter);
+    if (this.fighter.hair) this.carve();
     this.fighter.group.traverse((o) => { if (o.isMesh) o.renderOrder -= 5; });     // painted before what is behind him, which then need not be painted there
     this.one = bundle(this.fighter, this.wear, this.build.features);
     share(this.fighter.rig);
@@ -131,6 +132,7 @@ export class Figure {
     this.screen.updateMatrixWorld = (force) => { if (!this.dozing) all.call(this.screen, force); };
     this.off = false; this.odd = made % 2 > 0;   // whether he has only been taken along, and whether he was moved last, see drift()
     this.adrift = false;           // whether the land is spreading under him while two others go to fight
+    this.away = false;             // and whether he fades meanwhile, for he is not to be seen in that
     this.whirl = 0;                // how far round he is turned from the way he faces, in radians, in the middle of a blow. See whirl.js
     this.flow = null;              // what is to be done when his next blow is asked for, if he is on the way into it already. See flow() in moves.js
     this.thrown = 0;               // how far from where he stood he is to lie on the map, if a blow has thrown him further than that. See struck.js
@@ -138,6 +140,16 @@ export class Figure {
     /* scene.js also swings the limbs of a voxel body from here. A figure has
        clips for that, so these are only something for it to turn */
     this.parts = Object.fromEntries(["legL", "legR", "armL", "armR", "weapon", "body"].map((n) => [n, new THREE.Object3D()]));
+  }
+
+  /* his hair as it is on the map: a still piece, as it lies while he stands there in his stance. Nobody is shown it but as a part of him as one */
+  carve() {
+    const { fighter: f } = this, { cloths, lift } = f;
+    f.cloths = []; f.idle(0); for (let i = 0; i < 20; i++) f.step(0.05);
+    f.windward(f.hair);
+    const still = f.hair.carved();
+    still.layers.mask = 0; f.rig.add(still); f.group.add(...still.skeleton.bones.slice(1));
+    f.cloths = cloths; f.mixer.stopAllAction(); f.now = null; f.lift = lift;
   }
 
   /* back to a living unit on its tile, for a new battle. settle: whether his hair and all he wears has to come to rest there */
@@ -161,12 +173,12 @@ export class Figure {
   detail(all) {
     this.one.on = !all; this.whole = all; this.rough = false;
     for (const [mesh, light, whole] of this.wear) mesh.geometry = all ? whole : light;
-    for (const c of this.fighter.cloths) { if (c.thin) c.thin(!all); else c.ease = !all; c.once = LEAN && !all; }
+    for (const c of this.fighter.cloths) { c.thin?.(!all); c.once = LEAN && !all; }
   }
 
   place() {
     const { root } = this.fighter;
-    if (this.off) { this.off = false; this.group.position.set(0, 0, 0); this.group.updateMatrix(); this.group.matrixWorld.copy(this.group.matrix); }
+    if (this.off) { this.off = false; this.aside(NOWHERE); this.group.updateMatrix(); this.group.matrixWorld.copy(this.group.matrix); }
     land.place(this.root.position, root.position).add(this.shift);
     root.position.y -= lowered(this.root.position.x, this.root.position.z) * TILE;
     root.rotation.y = this.root.rotation.y + this.whirl;
@@ -219,11 +231,12 @@ export class Figure {
   }
 
   /* out of the picture he stops where he is, hair and cape and all. When he is wanted again they come along from there to wherever
-     he has got to by then, and he goes on as if he had never been away */
+     he has got to by then, and he goes on as if he had never been away. Whoever fades does not go on, see drift() */
   doze() { if (!this.dozing) { this.dozing = true; this.slept = this.build.k; } }
   rouse() {
     if (!this.dozing) return;
-    this.dozing = false; this.quiet = 0;
+    this.dozing = this.odd = false; this.quiet = 0;
+    if (this.away) return;
     if (Math.abs(this.build.k - this.slept) > 0.2) { this.fighter.root.updateMatrixWorld(true); this.fighter.settle(); this.last.copy(this.fighter.root.position); return; }      // he has grown since, and it would no longer fit him
     const { root, cloths } = this.fighter, by = root.rotation.y - this.faced, c = Math.cos(by), s = Math.sin(by), { x: ax, y: ay, z: az } = this.last, { x, y, z } = root.position;
     const along = (q) => { for (let i = 0; i < q.length; i += 3) { const px = q[i] - ax, pz = q[i + 2] - az; q[i] = x + px * c + pz * s; q[i + 1] += y - ay; q[i + 2] = z + pz * c - px * s; } };
@@ -244,14 +257,19 @@ export class Figure {
     return all;
   }
   /* the same for someone who only stands there while the land carries him off under the camera, on a phone. That is all in a blur, so he moves in every
-     other frame, and in between he is taken along as he is, with his hair and his cape and all */
+     other frame, and in between he is taken along as he is, with his hair and his cape and all. Whoever fades is only taken along */
   drift(dt) {
     this.owed += dt;
-    if ((this.odd = !this.odd)) { const all = this.owed; this.owed = 0; return all; }
+    if ((this.odd = !this.odd) && !this.away) { const all = this.owed; this.owed = 0; return all; }
     const { root } = this.fighter;
-    this.group.position.subVectors(root.position, this.last); root.position.copy(this.last);
+    this.aside(spot.subVectors(root.position, this.last)); root.position.copy(this.last);
     this.off = this.stale = true;
     return 0;
+  }
+  /* puts all of him so far from where he was last worked out. His head has a place of its own in the world, see poise() in fighter.js */
+  aside(by) {
+    const { position: p } = this.group, { elements: e } = this.fighter.bones.Head.matrixWorld;
+    e[12] += by.x - p.x; e[13] += by.y - p.y; e[14] += by.z - p.z; p.copy(by);
   }
   rest(calm) {
     if (calm === this.calm) return;

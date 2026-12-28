@@ -72,6 +72,7 @@ export const afar = (a, b) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y) > 1;
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const middle = (u) => { const p = V(u.x - CX, 0, u.y - CZ); return p.setY(rise(p.x, p.z)); };       // of the tile a unit is on
 const tiled = ({ root: { position: p } }) => V(Math.round(p.x + CX) - CX, p.y, Math.round(p.z + CZ) - CZ);       // and the same from where he stands
+const nextTo = (p, ...units) => units.some((u) => Math.max(Math.abs(p.x + CX - u.x), Math.abs(p.z + CZ - u.y)) < 1.5);        // whether that is on a tile beside one of theirs, corners too
 const { lerp, smoothstep, clamp } = THREE.MathUtils;
 const plunge = (k) => { const e = k * k * k * (k * (k * 6 - 15) + 10); return lerp(e, easeInOutQuad(k), 0.25); };   // off gently, then all at once
 
@@ -172,7 +173,7 @@ export function createExchange({ fx, cast, isEnabled, onHit }) {
       const p = v.root.position; land.find(land.place(p, spot).add(v.shift), spot); v.shift.y = (rise(spot.x, spot.z) - p.y) * TILE;      // there may be steps where he stands back to
     }
     fade(pair.before.map((v) => v.fighter), 1 - smoothstep(way, ...FADE));
-    for (const v of cast) v.adrift = k > 0 && k < 1 && !pair.both.includes(v);
+    for (const v of cast) { v.adrift = k > 0 && k < 1 && !pair.both.includes(v); v.away = pair.before.includes(v) && way > 0; }
   };
   /* the others stay on their tiles, and by the time the camera is down those
      are as far off as they really are: at the back of the picture, or out of
@@ -180,12 +181,17 @@ export function createExchange({ fx, cast, isEnabled, onHit }) {
      Whoever is on the camera's side of them is left out of it, for in a
      narrow window the camera is further off than the next tile, and he would
      stand right before it. He keeps to his tile and fades on the way down,
-     and is there again on the way up */
+     and is there again on the way up. So does everyone who is not on a tile
+     next to one of the two: a fight has a few people in it and not a dozen,
+     and nobody who is gone is moved or drawn */
   const around = () => {
-    const { both, at, mid, toward, x } = pair;
+    const { both, src, tgt, at, mid, toward, x } = pair;
     for (const v of cast) {
       if (both.includes(v) || v.fallen) continue;
-      const go = tiled(v).sub(at).multiplyScalar(TILE * LIFE).addScaledVector(at, TILE).sub(mid), off = -go.dot(toward);
+      const go = tiled(v);
+      if (!nextTo(go, src, tgt)) { pair.before.push(v); continue; }
+      go.sub(at).multiplyScalar(TILE * LIFE).addScaledVector(at, TILE).sub(mid);
+      const off = -go.dot(toward);
       if (off < -1) pair.before.push(v); else if (off > 1 && Math.abs(go.dot(x)) < 8 + off) pair.behind.push(v);
     }
   };
@@ -203,7 +209,7 @@ export function createExchange({ fx, cast, isEnabled, onHit }) {
   };
 
   /* two who fight from afar. Each stands as near the middle as his own tile goes, where that is level. Whoever
-     is on the line between them stands back from it, and whoever is in front of it is left out of the picture */
+     is on the line between them stands back from it, and whoever is in front of it, or not next to either of them, is left out of the picture */
   const apart = (src, tgt) => {
     const A = src.view, D = tgt.view, foe = middle(tgt), via = middle(src), { toward } = director.side(src, tgt);
     const at = via.clone().lerp(foe, 0.5), way = foe.clone().sub(via).setY(0).normalize(), most = foe.clone().sub(via).setY(0).length() / 2 * TILE * LIFE;
@@ -215,7 +221,7 @@ export function createExchange({ fx, cast, isEnabled, onHit }) {
     for (const v of cast) {
       if (v === A || v === D || v.fallen) continue;
       const home = tiled(v), go = home.clone().sub(at).multiplyScalar(TILE * LIFE).addScaledVector(way, (near - far) / 2), off = -go.dot(beside), along = Math.abs(go.dot(way));
-      if (off < -1.5) { pair.before.push(v); continue; }
+      if (off < -1.5 || !nextTo(home, src, tgt)) { pair.before.push(v); continue; }
       if (off < CLEAR) { if (along < pair.half + 1) pair.between.push([v, off - CLEAR + home.sub(v.root.position).dot(beside) * TILE * LIFE]); }
       else if (along > pair.half + 5 + off * 1.2) continue;
       pair.behind.push(v);

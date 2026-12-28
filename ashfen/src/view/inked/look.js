@@ -264,7 +264,7 @@ export function createLook({ renderer, scene, isEnabled }) {
         // whoever looks on while two others fight only stands about too, but on a computer that may show
         const idle = !v.led && !v.picked && !v.busy && !v.fallen;
         v.stale = dt <= 0;
-        const by = dt <= 0 ? 0 : LEAN && idle && v.adrift ? v.drift(dt) : v.due(dt, idle && (mix === 0 || (LEAN && mix === 1 && !director.fights(v))));
+        const by = dt <= 0 ? 0 : v.away || (LEAN && idle && v.adrift) ? v.drift(dt) : v.due(dt, idle && (mix === 0 || (LEAN && mix === 1 && !director.fights(v))));
         if (by) v.step(by);
       }
       sight.sort();

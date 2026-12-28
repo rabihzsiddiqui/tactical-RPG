@@ -49,7 +49,11 @@ function comb(s, out, back, parted) {
 
 export const CAP = 0.0105;         // how far off the skull the cap lies that the locks grow from
 const N = 18, ACROSS = 4;   // joints in a lock, and strips across it
-const THIN = { every: 2, rows: 3, cols: 2, wide: 1.35 };   // see thin()
+const FAR = [3, 3, 4, 1.7], DOT = 0.012;      // what is left of it on the map, as cut() has it, and how wide a dot of the screen is there, in metres. See carved()
+/* and how the loose ends of that swing: how fast, how soon it dies down, how much of his own movement they feel, how far they go at the most, against
+   the size of his head, how far they turn back to straight down when that tips, how much of the wind is left by the time it has bent a whole lock, and
+   how late each half of them is */
+const SWING = { stiff: 90, tame: 6.6, felt: 0.35, most: 0.055, hang: 0.6, wind: 0.45, late: [0, 1.7] };
 
 /* how far up the collar p is, 1 being its top edge, and how much further out
    than the collar there. Less than nothing is inside it */
@@ -265,7 +269,7 @@ const HANG = [[0.05, 0.6, 0.9], [0.05, 0.6, 0.1], [0.4, 0.85, 0.85], [0.45, 0.9,
 const STEP = 1 / 90, KEEP = 0.9;   // seconds a step, and how much of its speed a point has left after one
 const LONG = 2;                    // how many of those steps are taken in one for someone who stands about far off
 const UP = new THREE.Vector3(0, 1, 0), tipped = new THREE.Quaternion(), level = new THREE.Quaternion(), between = new THREE.Quaternion();
-const along = new THREE.Vector3(), n = new THREE.Vector3(), out = new THREE.Vector3();
+const along = new THREE.Vector3(), n = new THREE.Vector3(), out = new THREE.Vector3(), to = V(), c = V(), one = V(), root = new THREE.Matrix4(), NONE = new Float32Array(0);
 /* the point that is being moved, and the same one in the head's own space. There are ten thousand of them, a few
    times each in a frame, so all that is done to them is written out in plain numbers, with nothing new made for it */
 const at = new Float64Array(3), own = new Float64Array(3);
@@ -325,38 +329,97 @@ export class Hair {
     return { of, every, rows, cols, wide, shape };
   }
 
-  /* for when he is seen from far off: half of the locks, and only those
-     are moved at all. Coming back, each of the others falls in with the one
-     that went on for it */
-  thin(on) {
-    if (on === (this.head !== this.whole)) return;
-    this.sparse ??= this.cut(THIN.every, THIN.rows, THIN.cols, THIN.wide);
-    this.head = on ? this.sparse : this.whole;
-    this.mesh.geometry = this.head.shape;
-    if (on) return;
-    const { pos, old, to } = this, L = (N + 1) * 3;
-    this.readBones();
-    for (let k = 0; k < this.locks.length; k++) {
-      const by = (k - k % THIN.every) * L, at = k * L;
-      if (by !== at) for (let c = 0; c < L; c++) { pos[at + c] = to[at + c] + pos[by + c] - to[by + c]; old[at + c] = to[at + c] + old[by + c] - to[by + c]; }
+  /* On the map his whole head is some thirty dots across, and nobody can tell
+     a lock from the next. So there his hair is one still piece, as it lies
+     when it has come to rest, carved once and carried by his head. Two bones
+     more swing about that, and the loose ends of the locks hang on those, half
+     of them on each. That is all there is to move, however many locks he has.
+     It comes back as a mesh that view/inked/bundle.js can put in with the rest
+     of him. Call it on a chibi in his stance */
+  carved() {
+    const whole = this.head, M = (N / FAR[1] + 1) * (ACROSS / FAR[2] + 1);
+    this.head = this.cut(...FAR); this.settle(); this.draw(DOT);
+    const { shape: g, of, rows, cols } = this.head, { position: P, normal: Q } = g.attributes, on = new Uint16Array(P.count * 4), by = new Float32Array(P.count * 4);
+    for (let v = 0; v < P.count; v++) {
+      const L = of[Math.floor(v / M)], i = Math.floor(v % M / (ACROSS / cols + 1)) * rows;
+      a.fromBufferAttribute(P, v).applyMatrix4(this.back); P.setXYZ(v, a.x, a.y, a.z);
+      b.fromBufferAttribute(Q, v).transformDirection(this.back); Q.setXYZ(v, b.x, b.y, b.z);
+      // what lies on his head stays there, and only what hangs down from it swings
+      const loose = this.bend[L * (N + 1) + i] * eased(1, 1.5, a.sub(this.mid).divide(this.fat).length());
+      on[v * 4 + 1] = 1 + L % 2; by[v * 4] = 1 - loose; by[v * 4 + 1] = loose;
+    }
+    g.setAttribute("skinIndex", new THREE.BufferAttribute(on, 4)); g.setAttribute("skinWeight", new THREE.BufferAttribute(by, 4));
+    this.head = whole;
+    this.swings = SWING.late.map((late) => { const bone = new THREE.Bone(); bone.matrixAutoUpdate = false; return { bone, late, off: V(), speed: V() }; });
+    this.swing(0);
+    g.computeBoundingBox();
+    const m = (this.still = new THREE.SkinnedMesh(g, this.mesh.material));
+    m.bind(new THREE.Skeleton([this.bone, ...this.swings.map((s) => s.bone)], [this.bind, ...this.swings.map((s) => s.bone.matrix.clone().invert().multiply(this.now))]), new THREE.Matrix4());
+    Object.assign(m.userData, { light: true, as: this.mesh.userData.as ?? this.mesh.id });
+    return m;
+  }
+
+  /* where his head has got to, and how it is turned */
+  follow() {
+    const D = this.now.multiplyMatrices(this.bone.matrixWorld, this.bind);
+    this.size = D.getMaxScaleOnAxis();
+    this.back.copy(D).invert();
+    out.copy(this.mid).applyMatrix4(D);
+    D.decompose(a, tipped, b);
+    along.set(0, 0, 1).applyQuaternion(tipped);
+    level.setFromAxisAngle(UP, Math.atan2(along.x, along.z));
+  }
+
+  /* moves those two bones on */
+  swing(dt) {
+    this.follow();
+    const { size, blow, air, calmer, was } = this, moved = was ? a.subVectors(out, was) : a.set(0, 0, 0), jump = moved.length() > 0.8, most = SWING.most * size;
+    (this.was ??= V()).copy(out);
+    this.time += dt;
+    const t = this.time, breath = 0.5 + 0.5 * sin(t * 0.9) * sin(t * 0.37 + 1), n = Math.ceil(dt / 0.02), h = min(dt, 0.1) / n;
+    between.slerpQuaternions(tipped, level, SWING.hang); one.setScalar(size);
+    for (const { bone, late, off, speed } of this.swings) {
+      const wave = sin(t * 1.7 - late), aside = 0.016 * sin(t * 1.1 + late * 1.7), lean = (0.04 * breath + 0.016 * wave) * calmer, side = 0.048 + 0.018 * wave;      // the wind, as in substep()
+      to.set(blow.x * lean + blow.z * aside + air.x * side, 0, blow.z * lean - blow.x * aside + air.z * side).multiplyScalar(size * SWING.wind);
+      if (jump || !dt) { off.copy(dt ? to : off.set(0, 0, 0)); speed.set(0, 0, 0); }
+      else {
+        off.addScaledVector(moved, -SWING.felt);
+        for (let i = 0; i < n; i++) { speed.addScaledVector(c.subVectors(to, off), SWING.stiff * h).multiplyScalar(1 / (1 + SWING.tame * h)); off.addScaledVector(speed, h); }
+        off.clampLength(0, most);
+      }
+      bone.matrix.compose(c.copy(out).add(off), between, one).multiply(root.makeTranslation(-this.mid.x, -this.mid.y, -this.mid.z));
+      bone.matrixWorld.copy(bone.matrix);
     }
   }
 
-  /* takes a box out to the tips of it. Whatever is not being moved lies about where it was left, and does not count */
-  span(box) { for (const k of this.head.of) box.expandByPoint(a.fromArray(this.pos, (k * (N + 1) + N) * 3)); }
+  /* for when he is seen from far off, where that piece is shown in place of
+     all this. Coming back, every lock starts from where that had it */
+  thin(on) {
+    if (!this.still || on === !!this.kept) return;
+    this.mesh.visible = !on; this.still.visible = on; this.was = null;
+    if (on) { this.kept = [this.pos, this.old]; this.pos = this.old = NONE; return; }
+    [this.pos, this.old] = this.kept; this.kept = null;
+    this.readBones();
+    const { pos, old, to, bend, pace } = this, h = STEP * pace;
+    for (let j = 0; j < bend.length; j++) {
+      const { off, speed } = this.swings[Math.floor(j / (N + 1)) % 2], by = bend[j];
+      for (let k = 0; k < 3; k++) { const x = (pos[j * 3 + k] = to[j * 3 + k] + off.getComponent(k) * by); old[j * 3 + k] = x - speed.getComponent(k) * by * h; }
+    }
+  }
+
+  /* takes a box out to the tips of it */
+  span(box) {
+    if (this.kept) { const { boundingBox: { min: A, max: B } } = this.still.geometry; for (let i = 0; i < 8; i++) box.expandByPoint(a.set(i & 1 ? A.x : B.x, i & 2 ? A.y : B.y, i & 4 ? A.z : B.z).applyMatrix4(this.now)); return; }
+    for (const k of this.head.of) box.expandByPoint(a.fromArray(this.pos, (k * (N + 1) + N) * 3));
+  }
 
   /* where every joint wants to be. A root goes wherever the head goes, but
      down stays down: when he bows his head only the start of a lock tips with
      it, and the rest hangs as before. */
   readBones() {
-    const { to, locks } = this, D = this.now.multiplyMatrices(this.bone.matrixWorld, this.bind);
-    this.size = D.getMaxScaleOnAxis();
-    this.back.copy(D).invert();
-    out.copy(this.mid).applyMatrix4(D);
+    this.follow();
+    const { to, locks, now: D } = this;
     this.unbody.copy(this.body.multiplyMatrices(this.neck.matrixWorld, this.neckBind)).invert();
-    D.decompose(a, tipped, b);
-    along.set(0, 0, 1).applyQuaternion(tipped);
-    level.setFromAxisAngle(UP, Math.atan2(along.x, along.z));
     this.turns.forEach((row, k) => row.forEach((m, i) => m.makeRotationFromQuaternion(between.slerpQuaternions(tipped, level, eased(...HANG[k], i / N) * HANG[k][2]))));
     const { on, long, size } = this;
     for (const L of this.head.of) {
@@ -418,7 +481,7 @@ export class Hair {
     through(this.body.elements, own, at);
   }
 
-  settle() { this.gust = this.gustTo; this.readBones(); this.pos.set(this.to); this.old.set(this.to); this.was = null; settled(this, () => { for (let i = 0; i < 40; i++) this.substep(); }); this.draw(); }
+  settle() { if (this.kept) { this.was = null; this.swing(1 / 60); return; } this.gust = this.gustTo; this.readBones(); this.pos.set(this.to); this.old.set(this.to); this.was = null; settled(this, () => { for (let i = 0; i < 40; i++) this.substep(); }); this.draw(); }
 
   substep() {
     const { pos, old, to, locks, bend, late, long, posed, size, pace } = this, bx = this.blow.x, bz = this.blow.z, { air: { x: ax, z: az }, calmer } = this;
@@ -457,6 +520,7 @@ export class Hair {
   }
 
   step(dt) {
+    if (this.kept) { if (dt > 0) this.swing(dt); return; }
     const pace = paced(dt, this.calm ? LONG : 1, this.once, STEP), ratio = pace / this.pace, { pos, old } = this, h = STEP * pace;
     if (ratio !== 1) { for (let i = 0; i < old.length; i++) old[i] = pos[i] + (old[i] - pos[i]) * ratio; this.pace = pace; }      // how fast each point goes is counted in steps
     this.readBones();
@@ -481,6 +545,7 @@ export class Hair {
      its own like a shard of glass. pixel: how wide one is where he stands. A
      tip finer than that would break up into a row of dots. */
   draw(pixel = 0) {
+    if (this.kept) return;
     out.copy(this.mid).applyMatrix4(this.now);      // the middle of this head, not of whichever was moved last
     const { pos, size, taper } = this, { of, rows, cols, wide, shape } = this.head, P = shape.attributes.position, Q = shape.attributes.normal, p = P.array, q = Q.array, { x: ox, y: oy, z: oz } = out;
     let v = 0;

@@ -7,7 +7,7 @@
    build is different, and a piece goes from one list to the other in a frame.
 
    Hair and cloth have ways of their own to do with less; see thin() in
-   remake/hair.js, and ease in remake/cloth.js. */
+   remake/hair.js and remake/cloth.js. */
 
 import * as THREE from "three";
 import { MeshoptSimplifier } from "meshoptimizer/simplifier";

@@ -25,6 +25,7 @@ const a = V(0, 0, 0), b = V(0, 0, 0);
    on it, for a tube this wide would hang as smooth as a bell */
 class Sewn extends Cloth {
   constructor({ pleats = null, ...o }) { super(o); this.pleats = pleats; }
+  fewest = { long: 6, wide: 6, folds: 0 };
   sew(q) {
     const w = this.cols * 3;
     for (let i = w; i < q.length; i += w) for (let k = i; k < i + 3; k++) q[k] = q[k + w - 3] = (q[k] + q[k + w - 3]) / 2;
@@ -32,7 +33,7 @@ class Sewn extends Cloth {
   substep() { super.substep(); this.sew(this.pos); this.sew(this.old); }
   shade() {
     super.shade();
-    if (this.pleats) {
+    if (this.pleats && !this.few) {      // too fine for the few threads there are on the map
       const [n, deep] = this.pleats, { rows, cols } = this, at = this.attr.array, N = this.mesh.geometry.attributes.normal.array;
       for (let r = 1, i = cols * 3; r < rows; r++) for (let c = 0; c < cols; c++, i += 3) {
         const t = r / (rows - 1), th = c / (cols - 1) * 2 * PI, out = deep * pow(t, 0.8) * (0.7 * cos(th * n + 0.8 + 0.7 * sin(th)) + 0.45 * cos(th * (n - 3) + 2 - t));
@@ -72,6 +73,11 @@ class Skirt extends Sewn {
     }));
     this.place();
   }
+  pick(rs, cs) {
+    const o = super.pick(rs, cs);
+    return { ...o, lap: new Float32Array(o.pos.length), high: rs.map((r) => this.high[r]), beside: rs.map((r) => this.beside[r]),
+      sides: this.sides.map(({ from }) => ({ way: cs.map(() => V(0, 0, 0)), from: from.map(({ bone, dirs }) => ({ bone, dirs: cs.map((c) => dirs[c]) })), at: cs.map((c) => c / cs.at(-1)) })) };
+  }
   /* for each row how high it was cut, which of those it is beside, and how far down that */
   place() {
     const [H, K, F] = this.trail.map((k) => k.y);
@@ -98,7 +104,7 @@ class Skirt extends Sewn {
     });
   }
   wrap() {
-    const { trail, high, cols, rows, lap, centre, thick } = this;
+    const { trail, high, cols, rows, lap, centre, thick, sides: [{ at }] } = this;
     side.subVectors(trail[0].l, trail[0].r).normalize();
     for (let r = 1; r < rows; r++) {
       let k = -1; while (k + 2 < trail.length && trail[k + 1].y > high[r]) k++;
@@ -109,7 +115,7 @@ class Skirt extends Sewn {
       leg.copy(B.l).sub(B.at).multiplyScalar(A ? t : 1); if (A) leg.addScaledVector(a.copy(A.l).sub(A.at), 1 - t);
       const lx = leg.dot(side), lz = leg.dot(ahead), fat = (0.125 + 0.025 * r / rows) * thick;
       for (let c = 0, i = r * cols * 3; c < cols; c++, i += 3) {
-        const th = about(c / (cols - 1)), s = sin(th), z = cos(th), far = abs(lx * s + lz * z) + fat;
+        const th = about(at ? at[c] : c / (cols - 1)), s = sin(th), z = cos(th), far = abs(lx * s + lz * z) + fat;
         lap[i] = mid.x + (side.x * s + ahead.x * z) * far; lap[i + 1] = max(this.floor + 0.03, mid.y + (side.y * s + ahead.y * z) * far); lap[i + 2] = mid.z + (side.z * s + ahead.z * z) * far;
         // near the ground it lies spread
         const low = ease(0.2, 0.03, lap[i + 1] - this.floor) * (1 - abs(down.y)) * 0.07 * r / rows * Math.sign(s);
@@ -171,6 +177,7 @@ class Bell extends Sewn {
     const then = super.refit(A);
     return () => { this.cut = then().flat().map((p) => this.A.worldToLocal(p.clone())); };
   }
+  pick(rs, cs) { return { ...super.pick(rs, cs), cut: rs.flatMap((r) => cs.map((c) => this.cut[r * this.cols + c])), sides: cs.map((c) => this.sides[c]), way: cs.map((c) => this.way[c]) }; }
   readBones() {
     super.readBones();
     this.from.setFromMatrixPosition(this.A.matrixWorld); this.along.setFromMatrixPosition(this.B.matrixWorld).sub(this.from);
@@ -197,6 +204,7 @@ class Bell extends Sewn {
   thick = 1;
   /* an arm hangs, so what was along it when it was cut is up and down now */
   tailor(wide, tall, thick) {
+    this.fitted = [wide, tall, thick];
     const { cols, scale } = this, flat = this.rest.flat(), { from, to, long } = this.links;
     const span = (i, j) => Math.hypot((flat[i].x - flat[j].x) * tall, (flat[i].y - flat[j].y) * wide, (flat[i].z - flat[j].z) * wide) * scale;
     for (let l = 0; l < long.length; l++) long[l] = span(from[l], to[l]);
@@ -256,7 +264,14 @@ export class Laid {
    moves. reach(th) says how far down it comes at each way round, and how freely it
    lifts there; u is how much of the way round it goes */
 export class Petals extends Laid {
-  constructor({ reach, u = [0, 1], cols = 120, ...o }) { super({ ...o, u, v: [0, 1], cols, rows: 14 }); this.reach = reach; this.time = 0; this.was = V(0, 0, 0); this.stir = 0; }
+  constructor({ reach, u = [0, 1], cols = 120, ...o }) { super({ ...o, u, v: [0, 1], cols, rows: 14 }); this.reach = reach; this.time = 0; this.was = V(0, 0, 0); this.stir = 0; this.whole = { cols, rows: 14, off: this.off, shape: this.mesh.geometry }; }
+  /* and with a third of the points on the map, a little further off it, or it would come through between them */
+  thin(on) {
+    const { cols, off } = this.whole;
+    this.few ??= { cols: Math.ceil(cols / 3), rows: 5, off: off * 2, shape: new THREE.PlaneGeometry(1, 1, Math.ceil(cols / 3), 5) };
+    const { shape, ...how } = on ? this.few : this.whole;
+    Object.assign(this, how); this.mesh.geometry = shape;
+  }
   step(dt) {
     const at = this.on.centre; this.time += dt;
     this.stir += (min(1, at.distanceTo(this.was) / max(dt, 1e-3) / 3) - this.stir) * min(1, dt * 5); this.was.copy(at);
@@ -286,7 +301,9 @@ export class Train extends Cloth {
     super({ ...o, back, capsules: [...skull, ...capsules] });
     this.size = size; this.skulls = skull.length; this.onHead = true;
   }
+  fewest = { long: 9, wide: 5, folds: 0 };
   tailor(wide, tall, thick) {
+    this.fitted = [wide, tall, thick];
     const h = this.size(), { cols, rows, scale } = this, flat = this.rest.flat(), { from, to, long } = this.links, last = (this.back?.length ?? 0) - 1;
     // how much of a row goes by the head and how much by the body
     const by = (i) => ease(0.42, 0.12, Math.floor(i / cols) / (rows - 1)), span = (i, j) => { const k = (by(i) + by(j)) / 2, w = mix(wide, h, k), t = mix(tall, h, k); return Math.hypot((flat[i].x - flat[j].x) * w, (flat[i].y - flat[j].y) * t, (flat[i].z - flat[j].z) * w) * scale; };
