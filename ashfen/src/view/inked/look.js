@@ -24,6 +24,7 @@
      moves.js        the swordplay, and the bow, the fire and the healing
      magic.js        what the arms do for those last two
      gale.js         the wind, as lines in the air. What stirs in it goes by remake/wind.js
+     lunge.js        a thrust with a spear
      struck.js       what a blow does to whoever it is meant for
      rooted.js       hips and feet moved by hand, for that and for shots and spells
      idle.js         how each of them stands, on the map and in a fight, and walks

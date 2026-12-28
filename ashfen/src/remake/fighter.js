@@ -336,16 +336,14 @@ export class Fighter {
      out, slower and slower, and as that runs out his back and his sword arm go
      on round the way the weapon was going, until the next move has taken him
      over. He is never quite still, however long he holds it.
-     loose: how far his elbow and wrist go with it, for a swing that ends with them bent.
-     straight: for a thrust, which goes round nothing. Its arms are drawn by hand, see hold() */
-  follow({ loose = 0, straight = false } = {}) { this.run = { act: this.now, loose, straight, time: 0, on: 0, round: null }; }
+     loose: how far his elbow and wrist go with it, for a swing that ends with them bent. */
+  follow({ loose = 0 } = {}) { this.run = { act: this.now, loose, time: 0, on: 0, round: null }; }
   carry(dt) {
     const { run } = this, w = run?.act.getEffectiveWeight();
     if (!run) return;
     if (w < 0.001) { this.run = null; return; }
     run.time += dt;
     run.act.timeScale = 0.3 + 0.7 * Math.exp(-run.time / 0.035);
-    if (run.straight) return;
     if (!run.round) { if (this.fast > FAST) return; run.round = this.round.clone(); }
     run.on += dt;
     const by = w * TURNS.reduce((a, [far, soon]) => a + far * (1 - Math.exp(-run.on / soon)), 0);
@@ -471,7 +469,10 @@ export class Fighter {
      twist is how far his shoulders turn to his left, radians. An archer's
      right hand may have a hook, how far it has gone to the string of the bow
      instead, from 0 to 1, and draw, how far back it has that, in metres; and
-     the pose an arrow, from 0 in the quiver to 1 on the bow. See archery.js */
+     the pose an arrow, from 0 in the quiver to 1 on the bow. See archery.js.
+     The right hand may also have a fist, the place in the world where it is
+     to hold what it holds, elbow, which way that points then, and grip, from
+     0 to 1, how much of the arm is worked out from there. See lunge.js */
   hold() {
     const { on } = this.pose;
     if (!on || on > 0.999) this.went.clear();
@@ -485,13 +486,14 @@ export class Fighter {
       const upper = way(p.upper), fore = way(p.fore);
       if (p.hook) { const to = this.archery.reach({ upper, thumb: way(p.thumb), draw: p.draw }); upper.lerp(to[0], p.hook).normalize(); fore.lerp(to[1], p.hook).normalize(); }
       if (this.archery && s === "r") this.archery.clear(upper, fore);
-      const hinge = upper.clone().cross(fore).normalize();   // an elbow only bends the one way
+      let hinge = upper.clone().cross(fore).normalize();   // an elbow only bends the one way
       let hand;
       if (p.blade) {   // arm() has how it lies in the fist
         const along = way(p.blade), sharp = off(way(p.edge), along), lean = Math.atan2(this.along.y, this.along.z);
         const y = along.clone().multiplyScalar(Math.sin(lean)).addScaledVector(sharp, Math.cos(lean)), z = along.multiplyScalar(Math.cos(lean)).addScaledVector(sharp, -Math.sin(lean));
         hand = basis(y.clone().cross(z), y);
       } else hand = basis(fore.clone().cross(off(way(p.thumb), fore)), fore);
+      if (p.fist && p.grip) { this.grasp(p, hand, way(p.elbow), upper, fore); hinge = upper.clone().cross(fore).normalize(); }
       // the forearm goes half the way round with the hand
       const round = off(new THREE.Vector3(1, 0, 0).applyQuaternion(hand), fore), by = Math.atan2(hinge.clone().cross(round).dot(fore), hinge.dot(round)) / 2;
       const to = [basis(hinge, upper), basis(hinge.clone().applyAxisAngle(fore, by), fore), hand];
@@ -508,6 +510,23 @@ export class Fighter {
         if (l > 1e-6) b.quaternion.multiply(turn.setFromAxisAngle(face.set(go.x, go.y, go.z).divideScalar(l), 2 * Math.atan2(l, go.w) * on));
       });
     }
+  }
+
+  /* how his right arm has to lie for his fist to be at p.fist, once his feet have put his hips where push has them. hand: how that is
+     turned, pole: which way his elbow points. All in the rig's own space, before anything is stretched, and counted from his hips */
+  grasp({ fist, grip }, hand, pole, upper, fore) {
+    const { rig, bones: { pelvis, upperarm_r, lowerarm_r, hand_r } } = this, { push } = this.feet;
+    hand_r.updateWorldMatrix(true, false);
+    const into = shape.copy(rig.matrixWorld).invert(), at = (b) => new THREE.Vector3().setFromMatrixPosition(b.matrixWorld).applyMatrix4(into), hip = at(pelvis), s = at(upperarm_r), e = at(lowerarm_r), h = at(hand_r);
+    const a = s.distanceTo(e), b = e.distanceTo(h), to = push ? fist.clone().sub(push.hip).applyQuaternion(this.root.quaternion.clone().invert()).divide(rig.scale).applyAxisAngle(AHEAD, -push.lean).add(hip) : fist.clone().applyMatrix4(into);
+    to.sub(this.weapon.position.clone().applyQuaternion(hand)).sub(s);
+    const l = to.length(), far = Math.min(l, (a + b) * 0.995); to.divideScalar(l);
+    this.short = l - far;                // how much too far off it is for his arm, for the checks
+    const on = (a * a + far * far - b * b) / (2 * far), out = Math.sqrt(Math.max(0, a * a - on * on));
+    pole.addScaledVector(to, -pole.dot(to)).normalize();
+    const elbow = to.clone().multiplyScalar(on).addScaledVector(pole, out);
+    upper.lerp(elbow.clone().normalize(), grip).normalize();
+    fore.lerp(to.multiplyScalar(far).sub(elbow).normalize(), grip).normalize();
   }
 
   point(bone, out = new THREE.Vector3()) { return out.setFromMatrixPosition(this.bones[bone].matrixWorld); }
