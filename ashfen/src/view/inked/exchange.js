@@ -116,7 +116,7 @@ function approach(from, via, end, begin, stride, togo) {
 
 export function createExchange({ fx, cast, isEnabled, onHit }) {
   const shot = { pos: V(0, 5, 10), at: V(0, 0, 0), fov: 30, roll: 0 };
-  let mix = 0, up = 0, shake = 0, time = 0, cutId = 0, pair = null, struck = new Set(), coming = [], swift = false, odd = false, back = 1;      // back: how many times further off the camera is than it would be in a wide window
+  let mix = 0, up = 0, shake = 0, time = 0, cutId = 0, pair = null, struck = new Set(), coming = [], straight = new Set(), swift = false, odd = false, back = 1;      // back: how many times further off the camera is than it would be in a wide window
   const target = V(0, 0, 0), jolt = V(0, 0, 0), beam = V(0, 0, 0), spot = V(0, 0, 0), home = V(0, 0, 0);
 
   const move = (s, ms, ease = easeInOutQuad) => {
@@ -147,7 +147,13 @@ export function createExchange({ fx, cast, isEnabled, onHit }) {
     right: (dir) => (!pair || dir.dot(pair.x) > 0 ? 1 : -1),        // whether that way runs to the right of the picture
     move(s, ms, ease) { return pair ? move(s, ms, ease) : Promise.resolve(); },
     cut(s) { if (pair) cut(s); },
-    shot(name, dir, now = false, ms = 420) { if (!pair) return; if (now) cut(framed(name, dir)); else move(framed(name, dir), ms); },
+    /* on: how much further along dir than the shot is made for */
+    shot(name, dir, now = false, ms = 420, on = 0) {
+      if (!pair) return;
+      const s = framed(name, dir);
+      if (on) for (const p of [s.pos, s.at]) p.addScaledVector(dir, on);
+      if (now) cut(s); else move(s, ms);
+    },
     home(ms) { if (pair) move(framed("wide", pair.x), ms); },
     /* over to whoever is being shot at along dir, together with the arrow */
     follow(dir, ms) { if (!pair) return; move(framed("struck", dir), ms * 1.06, (k) => { swift = k < 0.85; return smoothstep(k, 0.12, 1); }); },
@@ -385,15 +391,21 @@ export function createExchange({ fx, cast, isEnabled, onHit }) {
     director, cam,
     attacks: {
       /* blows: the events of the exchange, in order */
-      begin(blows) { struck = new Set(); coming = blows.filter((e) => e.type === "strike"); },
+      begin(blows) {
+        struck = new Set(); coming = blows.filter((e) => e.type === "strike");
+        // whether each is followed at once by another from the same one. After one that brings a new level there is something to read first
+        straight = new Set(blows.filter((e, i) => e.type === "strike" && blows[i + 1]?.type === "strike" && blows[i + 1].srcId === e.srcId));
+      },
       async play(src, tgt, { hit, dmg, crit, dead, onImpact }) {
-        const again = struck.has(src.id);
+        const again = struck.has(src.id), flows = straight.has(coming[0]);
         struck.add(src.id);
         coming = coming.slice(1);
+        const [then] = coming;
         const both = [src.view, tgt.view];
         for (const v of both) v.detail(true);       // with the cinematics off it is fought up on the map
-        await (src.team === tgt.team ? mend : strike)({ fx, cam }, src.view, tgt.view, { hit, dmg, crit, dead, again, more: coming[0]?.srcId === src.id, next: coming[0]?.crit ? (crit ? AFTER_CRIT_MS : AFTER_BLOW_MS) / 1000 : null, onImpact });
-        if (!pair) for (const v of both) v.detail(false);
+        await (src.team === tgt.team ? mend : strike)({ fx, cam }, src.view, tgt.view, { hit, dmg, crit, dead, again, more: then?.srcId === src.id, next: then?.crit ? (crit ? AFTER_CRIT_MS : AFTER_BLOW_MS) / 1000 : null,
+          then: flows ? { hit: then.hit, dmg: then.dmg, crit: then.hit && then.crit, dead: then.hit && then.hpAfter <= 0 } : null, onImpact });
+        if (!pair && !src.view.flow) for (const v of both) v.detail(false);
       },
     },
   };

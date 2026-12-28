@@ -131,6 +131,8 @@ export class Figure {
     this.screen.updateMatrixWorld = (force) => { if (!this.dozing) all.call(this.screen, force); };
     this.off = false; this.odd = made % 2 > 0;   // whether he has only been taken along, and whether he was moved last, see drift()
     this.adrift = false;           // whether the land is spreading under him while two others go to fight
+    this.whirl = 0;                // how far round he is turned from the way he faces, in radians, in the middle of a blow. See whirl.js
+    this.flow = null;              // what is to be done when his next blow is asked for, if he is on the way into it already. See flow() in moves.js
     this.thrown = 0;               // how far from where he stood he is to lie on the map, if a blow has thrown him further than that. See struck.js
     this.led = 0;                  // his pace in metres a second while exchange.js walks him, instead of scene.js
     /* scene.js also swings the limbs of a voxel body from here. A figure has
@@ -144,7 +146,7 @@ export class Figure {
     mend(f); this.group.visible = true;
     f.feet.push = null; f.flex = f.planted = null; f.pose = { on: 0 }; f.pitch = 0; f.flash(0, 0, 0); f.archery?.gather(); f.breeze = null;
     f.mixer.stopAllAction(); f.now = null; f.restless = "Stance";
-    this.gait = "idle"; this.busy = this.fallen = this.picked = false; this.led = this.thrown = 0; this.shift.set(0, 0, 0);
+    this.gait = "idle"; this.busy = this.fallen = this.picked = false; this.led = this.thrown = this.whirl = 0; this.flow = null; this.shift.set(0, 0, 0);
     this.ready.reset();
     this.grow(0);
     f.idle(0); f.mixer.update(0.4);
@@ -167,7 +169,7 @@ export class Figure {
     if (this.off) { this.off = false; this.group.position.set(0, 0, 0); this.group.updateMatrix(); this.group.matrixWorld.copy(this.group.matrix); }
     land.place(this.root.position, root.position).add(this.shift);
     root.position.y -= lowered(this.root.position.x, this.root.position.z) * TILE;
-    root.rotation.y = this.root.rotation.y;
+    root.rotation.y = this.root.rotation.y + this.whirl;
     // where it is level round him his feet need not ask about every point of a boot. In a blow they go further than that
     const { x, z } = this.root.position;
     if (x !== this.spot.x || z !== this.spot.z) { this.spot.set(x, 0, z); this.even = even(x, z); }
