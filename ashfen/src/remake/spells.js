@@ -50,14 +50,15 @@ export function createSpells({ mat, quad, put, SOFT, NOISE }) {
         gl_FragColor = vec4(c*clear(.3),1.); }`,
   }));
 
-  /* a point that shines: a coal that has caught, a crystal that has woken */
-  const haloU = { uAt: { value: V() }, uSize: { value: 1 }, uGain: { value: 0 }, uCol: { value: new THREE.Color() } };
+  /* a point that shines: a coal that has caught, as a star of four rays, or a crystal that has woken, which is round, with a wreath of fine ones that turns slowly */
+  const haloU = { uAt: { value: V() }, uSize: { value: 1 }, uGain: { value: 0 }, uCol: { value: new THREE.Color() }, uRound: { value: 0 } };
   const halo = put(plane(), mat({
     uniforms: haloU,
     vertexShader: `uniform vec3 uAt; uniform float uSize; varying vec2 vP; varying float vZ; void main(){ vP = position.xy*2.; vec4 m = viewMatrix*vec4(uAt,1.); vZ = -m.z - .15; m.xy += vP*uSize; gl_Position = projectionMatrix*m; }`,
-    fragmentShader: `precision highp float; varying vec2 vP; uniform float uGain, uTime; uniform vec3 uCol; ${SOFT}
-      void main(){ float r = length(vP), a = .9+.1*sin(uTime*9.); vec2 q = abs(vP);
-        float ray = max(0.,1.-q.x*1.1)*exp(-q.y*mix(26.,70.,q.x)) + .8*max(0.,1.-q.y*1.1)*exp(-q.x*mix(26.,70.,q.y));
+    fragmentShader: `precision highp float; varying vec2 vP; uniform float uGain, uTime, uRound; uniform vec3 uCol; ${SOFT}
+      void main(){ float r = length(vP), a = .9+.1*sin(uTime*9.); vec2 q = abs(vP); float an = atan(vP.y, vP.x) + uTime*.35, s = sin(an*5.5), far = .5+.22*sin(an*2.+uTime*1.7)+.16*sin(an*3.-uTime*2.3);
+        float ray = uRound > .5 ? exp(-s*s*r*r*160.)*smoothstep(far,far*.15,r)*.7*smoothstep(.02,.1,r)
+          : max(0.,1.-q.x*1.1)*exp(-q.y*mix(26.,70.,q.x)) + .8*max(0.,1.-q.y*1.1)*exp(-q.x*mix(26.,70.,q.y));
         gl_FragColor = vec4((uCol*(exp(-r*r*9.)*.8+ray*.75)*smoothstep(1.,.6,r) + vec3(1.)*exp(-r*r*140.)*1.6)*uGain*a*clear(.1),1.); }`,
   }));
 
@@ -80,6 +81,29 @@ export function createSpells({ mat, quad, put, SOFT, NOISE }) {
       void main(){ float r = length(vP) + (noise(vP*4.)-.5)*.03;
         gl_FragColor = vec4(uCol*1.5*(ring(r,uK*1.7)+.8*ring(r,uK*1.7-.32)+.5*ring(r,uK*1.7-.64))*clear(.2),1.); }`,
   }));
+
+  /* Strands of light on their way somewhere, laid down as with a broad brush: white along the middle, then the colour of it, then a thin wash, and dry bristle
+     marks where they end. Each is a strip that is turned to the lens. Where they are is up to whoever weaves them, see weave() */
+  const STRANDS = 3, PIECES = 40;
+  const weaves = [0, 1].map(() => {
+    const row = PIECES + 1, along = [], index = [];
+    for (let s = 0; s < STRANDS; s++) for (let i = 0; i < row; i++) { along.push(i / PIECES, 1, s, i / PIECES, -1, s); if (i) { const b = (s * row + i) * 2; index.push(b - 2, b - 1, b, b, b - 1, b + 1); } }
+    const g = new THREE.BufferGeometry(), uniforms = { uWide: { value: 0.05 }, uThin: { value: V(1, 0.6, 0.6) }, uGain: { value: 0 }, uFrom: { value: new THREE.Color() }, uTo: { value: new THREE.Color() } };
+    for (const n of ["position", "aGoes"]) g.setAttribute(n, new THREE.BufferAttribute(new Float32Array(STRANDS * row * 6), 3).setUsage(THREE.DynamicDrawUsage));
+    g.setAttribute("aAlong", new THREE.Float32BufferAttribute(along, 3)); g.setIndex(index);
+    return put(g, mat({
+      side: THREE.DoubleSide, uniforms,
+      vertexShader: `attribute vec3 aGoes, aAlong; uniform float uWide; uniform vec3 uThin; varying vec3 vA; varying float vZ;
+        void main(){ vA = aAlong; vec4 m = viewMatrix*vec4(position,1.); vec2 d = (viewMatrix*vec4(aGoes,0.)).xy; float l = length(d); d = l > 1e-5 ? d/l : vec2(0.,1.); int k = int(aAlong.z+.5);
+          float w = uWide*(k == 0 ? uThin.x : k == 1 ? uThin.y : uThin.z)*pow(aAlong.x,.6)*(1.-.8*smoothstep(.86,1.,aAlong.x)); m.xy += vec2(-d.y,d.x)*aAlong.y*w; vZ = -m.z - .06; gl_Position = projectionMatrix*m; }`,
+      fragmentShader: `precision highp float; varying vec3 vA; uniform float uGain, uTime; uniform vec3 uFrom, uTo; ${SOFT} ${NOISE}
+        void main(){ float u = vA.x, v = abs(vA.y), old = 1.-u, soft = max(fwidth(vA.y)*1.4,.05);
+          float dry = .55*noise(vec2(u*5.-uTime*2., vA.y*3.+vA.z*7.))+.45*noise(vec2(u*11.-uTime*3., vA.y*9.+vA.z*5.)), left = smoothstep(-.06,.06,dry-(old*1.02-.2));
+          float body = 1.-smoothstep(1.-soft*2.,1.,v), mid = 1.-smoothstep(.6-soft,.6+soft,v), heart = 1.-smoothstep(.24-soft,.24+soft,v);
+          vec3 c = mix(uFrom,uTo,u); gl_FragColor = vec4((c*(.22*body+.5*mid)+mix(c,vec3(1.),.75)*heart*(.35+1.1*u))*left*smoothstep(0.,.12,u)*uGain*clear(.16),1.); }`,
+    }));
+  });
+  const goes = V(), was = V();
 
   /* sparks and motes. Each goes its own way: up on the heat, down on its weight, or to a point it is sent to */
   const motes = Array.from({ length: MOTES }, () => ({ p: V(), v: V(), from: V(), by: V(), to: null, life: 0, max: 1, lift: 0, drag: 1, size: 0.02, col: new THREE.Color(), wait: 0, sway: 0 }));
@@ -106,7 +130,7 @@ export function createSpells({ mat, quad, put, SOFT, NOISE }) {
     }
   };
   let blastFor = 0.5, graceFor = 1, seed = 0;
-  const all = [...flames, blast, halo, shafts, rings], out = () => { for (const o of all) o.visible = false; };
+  const all = [...flames, blast, halo, shafts, rings, ...weaves], out = () => { for (const o of all) o.visible = false; };
   out();
 
   return {
@@ -115,7 +139,20 @@ export function createSpells({ mat, quad, put, SOFT, NOISE }) {
     flame(p, size, tail, gain = 1, n = 0) { const o = flames[n], { uAt, uSize, uTail, uGain } = o.material.uniforms; uAt.value.copy(p); uSize.value = Math.max(1e-3, size); uTail.value.copy(tail); uGain.value = gain; o.visible = size > 0.001 && gain > 0; },
     douse(n = 0) { flames[n].visible = false; },
     blast(p, size, seconds = 0.5) { blastU.uAt.value.copy(p); blastU.uSize.value = size; blastU.uK.value = 0; blastU.uSeed.value = (seed += 3.7); blastFor = seconds; blast.visible = true; },
-    halo(p, size, color, gain) { haloU.uAt.value.copy(p); haloU.uSize.value = size; haloU.uCol.value.set(color); haloU.uGain.value = gain; halo.visible = gain > 0.004; },
+    halo(p, size, color, gain, round = false) { haloU.uRound.value = round ? 1 : 0; haloU.uAt.value.copy(p); haloU.uSize.value = size; haloU.uCol.value.set(color); haloU.uGain.value = gain; halo.visible = gain > 0.004; },
+    /* three strands, wherever they are now. place(strand, along, out) says where, from the end of one, 0, to its head, 1. n: which of the two weaves. wide: metres to either side, thin:
+       how much of that each strand has. from and to: its colour at the end and at the head. gain 0 puts it out */
+    weave(n, place, { wide = 0.05, thin = [1, 0.6, 0.6], from, to = from, gain = 1 }) {
+      const o = weaves[n], { uWide, uThin, uGain, uFrom, uTo } = o.material.uniforms, { position: { array: P }, aGoes: { array: G } } = o.geometry.attributes;
+      o.visible = gain > 0.004;
+      if (!o.visible) return;
+      uWide.value = wide; uThin.value.fromArray(thin); uGain.value = gain; uFrom.value.set(from); uTo.value.set(to);
+      for (let s = 0, k = 0; s < STRANDS; s++) for (let i = 0; i <= PIECES; i++, k += 6) {
+        place(s, i / PIECES, at); goes.subVectors(at, was); was.copy(at);
+        for (const j of [k, k + 3]) { P[j] = at.x; P[j + 1] = at.y; P[j + 2] = at.z; if (i) { G[j] = goes.x; G[j + 1] = goes.y; G[j + 2] = goes.z; if (i === 1) { G[j - 6] = goes.x; G[j - 5] = goes.y; G[j - 4] = goes.z; } } }
+      }
+      o.geometry.attributes.position.needsUpdate = o.geometry.attributes.aGoes.needsUpdate = true;
+    },
     grace(p, color, seconds) { graceU.uAt.value.copy(p); graceU.uCol.value.set(color); graceU.uK.value = 0; graceFor = seconds; shafts.visible = rings.visible = true; },
     ready() { for (const o of all) o.visible = true; },
     calm() { out(); for (const m of motes) m.life = 0; },

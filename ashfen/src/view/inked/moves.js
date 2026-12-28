@@ -904,47 +904,53 @@ async function flame(stage, line, A, foe, { hit, dmg, crit, dead, onImpact }, { 
    and its light goes across and comes down on whoever is hurt. onImpact runs
    when it is there */
 const BALM = 0x7fe8b4, STONE = 0x8fd4ff;
-/* up on her toes under the staff, and a step toward whoever is hurt as the light goes over */
-const reaching = ({ send, down }) => ({
-  end: down,
-  hips: [[0, 0, 0], [0.36, -0.03, -0.045], [send - 0.2, 0.01, 0.035], [send + 0.06, 0.13, -0.05], [send + 0.65, 0.16, -0.06], [down - 0.7, 0.14, -0.05], [down - 0.05, 0, 0]],
-  back: [[0, 0], [0.36, 0.05], [send - 0.2, -0.07], [send + 0.1, 0.07], [down - 0.7, 0.06], [down - 0.05, 0]],
-  feet: [[[0.36, send, 0, 0, 0, 0.4], [send, down - 0.5, 0, 0, 0, 0.4]], [[0.36, send - 0.18, 0, 0, 0, 0.35], [send - 0.18, send + 0.06, 0.23, 0, 0.07, 0.1], [down - 0.62, down - 0.24, 0, 0, 0.05, 0.25]]],
-});
 const SOAKS = 340, HEEDS = 700, SEEN = 220;      // how long somebody has been healed before they say thank you, how long before the end of that the camera goes back to both, and when she can be seen in it and answers, ms
 export async function mend(stage, A, D, { onImpact }) {
-  const { fx, cam } = stage, { spells } = fx, line = new Line(A, D), sw = SWING[A.key].mend, a = A.fighter, d = D.fighter, stone = V(0, 0, 0), p = V(0, 0, 0), up = V(0, 0, 0);
+  const { fx, cam } = stage, { spells } = fx, line = new Line(A, D), sw = SWING[A.key].mend, a = A.fighter, d = D.fighter, stone = V(0, 0, 0), p = V(0, 0, 0), up = V(0, 0, 0), was = V(0, 0, 0), heart = V(0, 0, 0);
   line.tipped(fx.frame);
   A.busy = D.busy = true;
-  let spark = 0;
-  A.gait = "idle";
-  a.play("Spell_Simple_Enter", { fade: 0.3, speed: 0.7 });
+  let spark = 0, before = [0, 0];
+  if (A.gait === "walk") { A.gait = "idle"; a.idle(0.3); }
   cam.shot("mend", line.x, false, 760);
-  const stand = new Planted(line, A).sets().begin(reaching(sw));
+  const stand = new Planted(line, A).sets().begin({ ...sw.body, end: sw.down }), looks = [[0.14, "lowered"], [0.6, "calm"]], crosses = sw.there - sw.send;
+  a.blade.localToWorld(was.copy(a.stone));
   const arms = tween(sw.down * 1000, (k) => {
     stand.step(k * sw.down);
-    const t = k * sw.down, pose = sw.at(t), lit = smoothstep(t, 0.25, sw.send) * (1 - smoothstep(t, sw.there + 0.5, sw.down - 0.2));
-    a.pose = { on: smoothstep(t, 0, 0.2) * (1 - smoothstep(t, sw.down - 0.45, sw.down)), ...pose }; a.pitch = pose.lean;
-    a.blade.localToWorld(stone.copy(a.stone));
-    const flare = 1 + 1.1 * Math.exp(-(((t - sw.send) / 0.13) ** 2));
-    spells.halo(stone, lerp(0.35, 0.8, lit) * (0.8 + 0.2 * flare), STONE, lit * 0.9 * flare);
-    a.flash(0.002 * lit * flare, 0.006 * lit * flare, 0.01 * lit * flare);
+    const t = k * sw.down, lit = smoothstep(t, 0.2, sw.send) * (1 - smoothstep(t, sw.there + 0.4, sw.down - 0.3));
+    while (looks.length && t >= looks[0][0]) a.mood(looks.shift()[1]);
+    a.pose = { on: smoothstep(t, 0, 0.2) * (1 - smoothstep(t, sw.down - 0.5, sw.down)), ...sw.at(t) };
+    // where the stone was in the last picture, and as much further as it goes until this one
+    a.blade.localToWorld(p.copy(a.stone)); stone.copy(p).addScaledVector(up.subVectors(p, was), clamp((t - before[1]) / Math.max(1e-3, before[1] - before[0]), 0, 1.5)); was.copy(p); before = [before[1], t];
+    const flare = Math.exp(-(((t - sw.send) / 0.11) ** 2));
+    spells.halo(stone, lerp(0.3, 0.62, lit) + 0.26 * flare, STONE, lit * (0.85 + 0.7 * flare), true);
+    a.flash(0.002 * lit * (1 + flare), 0.006 * lit * (1 + flare), 0.01 * lit * (1 + flare));
     if (t > spark && t < sw.send && lit > 0.05) {      // motes come together at the stone
-      spark = t + 0.035; const w = Math.random() * 6.3, r = 0.35 + Math.random() * 0.3;
-      spells.scatter(p.copy(stone).add(up.set(Math.cos(w) * r, (Math.random() - 0.6) * 0.6, Math.sin(w) * r)), { n: 1, spread: 0.02, to: stone, life: 0.4, color: STONE, bright: 1.6, size: 0.012 });
+      spark = t + 0.03; const w = Math.random() * 6.3, r = 0.35 + Math.random() * 0.35;
+      spells.scatter(p.copy(stone).add(up.set(Math.cos(w) * r, (Math.random() - 0.6) * 0.6, Math.sin(w) * r)), { n: 1, spread: 0.02, to: stone, life: 0.4, color: Math.random() < 0.4 ? BALM : STONE, bright: 1.7, size: 0.014 });
     }
+    // and its light goes out of it in three strands, over in an arc and down on whoever is hurt
+    const far = (t - sw.send) / crosses, head = clamp(far, 0, 1) ** 1.15, tail = clamp((far - 0.62) / 0.95, 0, 1);
+    spells.weave(0, (n, along, out) => {
+      const s = lerp(tail, head, along), r = 1 - s, open = Math.sin(Math.PI * s) ** 0.8 * (n ? 0.1 : 0.03), turn = n * 2.1 + s * 8 - t * 6;
+      out.copy(stone).multiplyScalar(r * r * r).addScaledVector(up.copy(stone).addScaledVector(line.x, 0.4).setY(stone.y + 0.5), 3 * r * r * s).addScaledVector(up.copy(heart).addScaledVector(line.x, -0.35).setY(heart.y + 1.15), 3 * r * s * s).addScaledVector(heart, s * s * s);
+      out.addScaledVector(line.z, open * Math.sin(turn)).y += open * Math.cos(turn);
+    }, { wide: 0.055, thin: [1, 0.45, 0.4], from: STONE, to: BALM, gain: far > 0 && tail < 1 ? 1.25 : 0 });
   });
   await wait(sw.send * 1000);
-  d.point("spine_03", p); p.y += 0.1;
-  for (const [n, late] of [[26, 0.05], [22, 0.22]]) spells.scatter(stone, { n, spread: 0.08, to: p, late, life: sw.there - sw.send, color: n === 26 ? BALM : STONE, bright: 2.2, size: 0.026 });
-  cam.shot("mended", line.x, false, (sw.there - sw.send) * 1000 + 160);
-  await wait((sw.there - sw.send) * 1000);
+  d.point("spine_03", heart); heart.y += 0.1;
+  cam.shot("mended", line.x, false, crosses * 1000 + 160);
+  await wait(crosses * 1000);
 
   // it is there, and goes through whoever it is meant for
   onImpact();
-  const feet = d.root.position.clone();
+  const feet = d.root.position.clone(), tall = d.point("Head", up).y - feet.y + 0.35;
   spells.grace(feet, BALM, 1.5);
-  spells.scatter(p, { n: 22, spread: 0.12, wild: 1.3, lift: 0.8, drag: 2.4, life: 0.9, color: BALM, bright: 2.2, size: 0.022 });
+  spells.scatter(heart, { n: 22, spread: 0.12, wild: 1.3, lift: 0.8, drag: 2.4, life: 0.9, color: BALM, bright: 2.2, size: 0.022 });
+  // three strands of it rise about them from the ground, half way round each, and close over their head
+  tween(1100, (k) => {
+    const head = 1.12 * (1 - (1 - k) ** 1.7), tail = clamp((k - 0.2) / 0.8, 0, 1) ** 1.2;
+    spells.weave(1, (n, along, out) => { const s = Math.min(1, lerp(tail, head, along)), turn = n * 2.094 + s * 5.2 + 0.6, r = 0.46 * (1 - 0.45 * s * s); out.copy(feet).addScaledVector(line.x, r * Math.cos(turn)).addScaledVector(line.z, r * Math.sin(turn)).y += 0.03 + s * tall; }, { wide: 0.06, thin: [1, 0.8, 0.8], from: BALM, to: 0xc8ffe0, gain: k < 1 ? 1.1 * (1 - smoothstep(k, 0.6, 1)) : 0 });
+  });
   let rise = 0;
   const glow = tween(1050, (k) => {
     const w = smoothstep(k, 0, 0.1) * (1 - smoothstep(k, 0.35, 1));
@@ -958,9 +964,8 @@ export async function mend(stage, A, D, { onImpact }) {
   const told = thanks.play();
   await glow;
   d.pitch = 0;
-  a.idle(0.5);
   await arms;
-  a.pose = { on: 0 }; a.pitch = 0; a.flash(0, 0, 0); spells.halo(stone, 0, 0, 0);
+  a.pose = { on: 0 }; a.flash(0, 0, 0); spells.halo(stone, 0, 0, 0);
   await wait(Math.max(0, thanks.ms - HEEDS - (sw.down - sw.there) * 1000 + SOAKS));
   cam.home(HEEDS);
   await Promise.all([told, cam.live && wait(SEEN).then(() => new Thanks(stage, line, A, p, -1).play())]);

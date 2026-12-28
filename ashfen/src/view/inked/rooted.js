@@ -3,7 +3,7 @@
    whoever stands still to shoot, to throw or to heal, and has to put weight
    behind that. */
 
-import { track } from "../../remake/track.js";
+import { track, tracks } from "../../remake/track.js";
 import * as THREE from "three";
 
 const { clamp, lerp, smoothstep } = THREE.MathUtils;
@@ -12,6 +12,12 @@ const { clamp, lerp, smoothstep } = THREE.MathUtils;
 export const SPINE = [["spine_01", 0.3], ["spine_02", 0.3], ["spine_03", 0.4]], HEAD = [["neck_01", 0.55], ["Head", 0.45]];
 export const add = (flex, bone, x, y, z) => { const v = (flex[bone] ??= [0, 0, 0]); v[0] += x; v[1] += y; v[2] += z; };
 export const bend = (flex, part, x, y, z) => { for (const [bone, share] of part) add(flex, bone, x * share, y * share, z * share); };
+
+/* a turn round to their left, then ahead, then over to their right; the same from a bend; and a turn as a bend */
+const UP = new THREE.Vector3(0, 1, 0), still = new THREE.Quaternion(), line = new THREE.Vector3();
+const angled = (left, ahead, over) => new THREE.Quaternion().setFromEuler(new THREE.Euler(ahead, left, over, "YXZ"));
+const turning = (x, y, z) => { const l = Math.hypot(x, y, z); return new THREE.Quaternion().setFromAxisAngle(l ? line.set(x, y, z).divideScalar(l) : UP, l); };
+const turned = ({ x, y, z, w }) => { const s = Math.hypot(x, y, z) * Math.sign(w || 1), k = Math.abs(s) < 1e-6 ? 0 : 2 * Math.atan2(Math.abs(s), Math.abs(w)) / s; return [x * k, y * k, z * k]; };
 
 /* where a foot goes: from where it stands through some moves, each [from, until, how far back, how far to his left, how high, how far up on its toes].
    One that is not lifted slides, and slows down as it does. was: where it is by then, if that is not on its print */
@@ -42,6 +48,23 @@ export class Rooted {
     this.hips = line.local(f.feet.push.hip);
     this.hind = (this.prints[0].x - this.prints[1].x) * this.back > 0 ? 0 : 1;
   }
+  /* which way their chest is in their stance, in their own space, from one shoulder to the other and up along the back */
+  chest() {
+    const { f } = this;
+    return f.during("Stance", 0, () => {
+      const into = f.rig.matrixWorld.clone().invert(), at = (n) => f.point(n).applyMatrix4(into), up = at("neck_01").sub(at("spine_02")).normalize(), left = at("upperarm_l").sub(at("upperarm_r"));
+      left.addScaledVector(up, -left.dot(up)).normalize();
+      return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(left, up, left.clone().cross(up)));
+    });
+  }
+  /* Bends the back and the neck of somebody who gets all the way out of their stance, so that the chest is told which way to be, and not how much further to
+     go. chest: that, as [round to their left, how far it leans ahead, over to their right] from facing whoever is opposite and upright. look: the same for
+     the head, from looking at them. on: how much of the way they are out of their stance. Whatever else bends them, their hips or a breath, is made up for */
+  carried(flex, chest, look, on) {
+    const { f } = this, pitch = angled(0, f.pitch, 0), whole = angled(...chest).multiply(pitch.clone().multiply(this.stood ??= this.chest()).invert()).slerp(still, 1 - on);
+    bend(flex, SPINE, ...turned(whole.clone().multiply(turning(...flex.pelvis ?? [0, 0, 0]).invert())));
+    bend(flex, HEAD, ...turned(angled(...look).multiply(angled(0, -f.pitch * on, 0)).multiply(whole.invert())));
+  }
   /* and are given back */
   release() { this.f.feet.push = null; this.f.flex = null; this.feet = null; }
 
@@ -66,6 +89,7 @@ const V = (x, y, z) => new THREE.Vector3(x, y, z), NEAR = 0.06, ZERO = V(0, 0, 0
 /* and how whoever strikes from where he stands puts his weight into it. Times are in seconds.
    hips: [time, ahead, up] through the whole of it. back, turn: bends of his back on the way, [time, how far forward] and [time, how far round to his left].
    nod: the same for his head. feet: the moves of the hind one and of the front one, as in course(). x runs toward the enemy.
+   chest, look, rises: instead of those bends, for someone whose chest is told which way to be, see carried(). pelvis: how his hips are bent then, see SPINE
    stay: he does not come back out of it at the end, for another is to follow */
 export class Planted extends Rooted {
   constructor(line, unit) { super(line, unit, -1); this.at = [{}, {}]; this.late = null; }
@@ -98,8 +122,9 @@ export class Planted extends Rooted {
     if (done) this.late = null;
     return done ? 0 : 1 - smoothstep(t, 0, late.till);
   }
-  begin({ hips, back = [[0, 0]], turn = [[0, 0]], nod = [[0, 0]], feet: [hind, fore], end }) {
+  begin({ hips, back = [[0, 0]], turn = [[0, 0]], nod = [[0, 0]], chest, look, rises, pelvis, feet: [hind, fore], end }) {
     this.hold();
+    this.told = chest && { chest: tracks(chest), look: tracks(look), rises: track(rises), pelvis: tracks(pelvis) };
     const by = (i) => track(hips.map((k) => [k[0], k[i]])), line = (keys) => (keys.length > 1 ? track(keys) : () => keys[0][1]);
     this.x = by(1); this.y = by(2); this.leans = line(back); this.turns = line(turn); this.nods = line(nod); this.end = end;
     const { late } = this, moves = [];
@@ -130,7 +155,8 @@ export class Planted extends Rooted {
   step(t, stay = false) {
     if (!stay && t >= this.end) return this.release();
     const flex = {};
-    bend(flex, SPINE, this.leans(t), this.turns(t), 0); bend(flex, HEAD, this.nods(t), 0, 0);
+    if (this.told) { const { chest, look, rises, pelvis } = this.told; flex.pelvis = pelvis(t); this.carried(flex, chest(t), look(t), rises(t)); }
+    else { bend(flex, SPINE, this.leans(t), this.turns(t), 0); bend(flex, HEAD, this.nods(t), 0, 0); }
     this.go.forEach((go, i) => { const at = this.at[i], on = this.stair?.[i]; go(t, at); at.on = on ? on.d * smoothstep(at.x / on.x, 0.4, 1) : 0; });
     const still = this.late ? this.comes(t) : 0, by = this.late?.hips ?? ZERO;
     this.at.forEach((at, i) => { this.f.feet.push.bears[i] = 1 - smoothstep(at.y, 0, 0.04); at.y += at.on; });

@@ -59,7 +59,7 @@ const NEAREST = 0.5;                       // metres the lens keeps from the gro
 const SHOTS = {
   meet: { pos: [-1.5, 1.05, 8.4], at: [-0.75, 1.42, 0], fov: 33, both: 0.95, slim: 0.6, turn: 1, right: 0.8 },
   wide: { pos: [-0.9, 1.3, 7.3], at: [0.03, 1.12, 0], fov: 27, both: 0.6, turn: 1 },
-  mend: { by: -1, pos: [0.75, 1.3, 4.7], at: [-1.12, 1.5, 0], fov: 28, wide: 0.95 },      // someone who heals, and then whoever is healed
+  mend: { by: -1, pos: [1.32, 1.2, 3.2], at: [-1.05, 1.54, 0], fov: 29, wide: 0.95 },      // someone who heals, from before her, and then whoever is healed
   mended: { by: 1, pos: [-0.35, 1.25, 5.3], at: [1.2, 1.2, 0], fov: 29, wide: 0.95 },
   thanks: { by: 1, pos: [-1.62, 1.5, 2.15], at: [1.4, 1.26, 0], fov: 30, wide: 0.72 },       // and from before them, past her, while they thank her
   attention: { by: 1, pos: [-2.45, 1.3, 3.6], at: [1.14, 1.12, 0], fov: 30, wide: 0.79 },      // the same for one whose feet have to be seen as well

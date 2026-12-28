@@ -22,10 +22,6 @@ import { HEAD, Rooted, SPINE, add, bend, course } from "./rooted.js";
 const { lerp, smoothstep } = THREE.MathUtils;
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const spot = V(), tail = V(), was = V(), fist = V(), across = V(), UP = V(0, 1, 0), round = new THREE.Quaternion(), rolls = new THREE.Quaternion();
-/* a turn round to their left, then ahead, then over to their right; the same from a bend; and a turn as a bend, see SPINE */
-const angled = (left, ahead, over) => new THREE.Quaternion().setFromEuler(new THREE.Euler(ahead, left, over, "YXZ")), still = new THREE.Quaternion();
-const turning = (x, y, z) => { const l = Math.hypot(x, y, z); return new THREE.Quaternion().setFromAxisAngle(l ? V(x / l, y / l, z / l) : UP, l); };
-const turned = ({ x, y, z, w }) => { const s = Math.hypot(x, y, z) * Math.sign(w || 1), k = Math.abs(s) < 1e-6 ? 0 : 2 * Math.atan2(Math.abs(s), Math.abs(w)) / s; return [x * k, y * k, z * k]; };
 const PACE = 1.18;           // how much quicker all of it goes than the times below say
 const LANCE = 0.86;          // how much of his lance is below his fist
 const BACK = 0.45;           // how long before the end the arms begin to go back to where the stance has them
@@ -278,6 +274,7 @@ export class Thanks extends Rooted {
     const own = THANKS[unit.key] ?? THANKS.anyone;
     Object.assign(this, { fx, cam, own, to });
     this.arms = own.arms && tracks(own.arms); this.bends = own.spine && tracks(own.spine); this.nods = tracks(own.head);
+    if (own.chest) { this.chests = tracks(own.chest); this.rises = track(own.rises); }
     this.limbs = Object.entries(own.limbs ?? {}).map(([bone, keys]) => [bone, tracks(keys)]);
     this.ms = own.long * 1000 / PACE;
     this.there = own.hand && tracks(own.hand[3]);
@@ -285,22 +282,6 @@ export class Thanks extends Rooted {
 
   /* moves a place in the world so far to their right, up and ahead of them */
   beside(p, right, up, ahead) { const { line: { x, z }, back } = this; return p.addScaledVector(z, -right * back).addScaledVector(x, -ahead * back).setY(p.y + up); }
-
-  /* which way their chest is now, in their own space, from one shoulder to the other and up along the back */
-  chest() {
-    const { f } = this, into = f.rig.matrixWorld.clone().invert(), at = (n) => f.point(n, V()).applyMatrix4(into), up = at("neck_01").sub(at("spine_02")).normalize(), left = at("upperarm_l").sub(at("upperarm_r"));
-    left.addScaledVector(up, -left.dot(up)).normalize();
-    return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(left, up, left.clone().cross(up)));
-  }
-  /* bends their back and their neck for somebody whose chest is told which way to be, and whose head which way from where she is. pelvis: how far that is
-     bent by then, which the back need not do any more */
-  carried(t, flex, pelvis) {
-    const { f, own } = this, pitch = angled(0, f.pitch, 0);      // whatever breath they are taking, see mend() in moves.js, has bent both by then
-    this.stood ??= { from: this.chest().premultiply(pitch.clone().invert()), chest: tracks(own.chest), rises: track(own.rises) };
-    const { from, chest, rises } = this.stood, on = rises(t), whole = angled(...chest(t)).multiply(pitch.clone().multiply(from).invert()).slerp(still, 1 - on);
-    bend(flex, SPINE, ...turned(whole.clone().multiply(turning(...pelvis).invert())));
-    bend(flex, HEAD, ...turned(angled(...this.nods(t)).multiply(angled(0, -f.pitch * on, 0)).multiply(whole.invert())));
-  }
 
   /* their arms by then. One that goes to a place on them is worked out from where that is now, so it stays there while they breathe, whatever their build */
   pose(t) {
@@ -338,7 +319,7 @@ export class Thanks extends Rooted {
       const t = k * long, flex = {}, [near, up, left] = goes(t);
       while (faces.length && t >= faces[0][0]) f.mood(faces.shift()[1]);
       if (legs) { f.feet.push.knee = legs.knees(t); add(flex, "pelvis", ...legs.pelvis(t)); }
-      if (own.chest) this.carried(t, flex, flex.pelvis);
+      if (own.chest) this.carried(flex, this.chests(t), this.nods(t), this.rises(t));
       else { bend(flex, SPINE, ...this.bends(t)); bend(flex, HEAD, ...this.nods(t)); if (legs) bend(flex, SPINE, 0, -flex.pelvis[1], 0); }      // his chest stays as it is
       for (const [bone, by] of this.limbs) add(flex, bone, ...by(t));
       const pose = this.arms ? this.pose(t) : null;

@@ -39,15 +39,30 @@ export const CAST = {
   critTwin: both(0.12, RISE + GLARE + 0.36, [[0, CUP], [RISE + GLARE, CUP], [RISE + GLARE + 0.22, WIND]]),
 };
 
-/* her staff is in the right hand, and the left one goes out to whoever she heals */
-const staff = (twist, lean, [ru, rf, blade], [lu, lf, thumb]) => ({ twist, lean, l: { upper: lu, fore: lf, thumb }, r: { upper: ru, fore: rf, blade, edge: [0, -blade[2], blade[1]] } });
-const STAND = staff(0, 0, [[0.45, -1, 0.2], [0.3, 0.1, 1], [0.06, 1, 0.04]], [[0.35, -1, 0], [-0.3, -0.35, 0.9], [-0.3, 1, 0]]);
-const LIFT = staff(-0.15, -0.05, [[0.7, -0.3, 0.7], [0.25, 0.85, 0.7], [0.08, 1, 0.02]], [[0.45, -0.9, 0.4], [-0.35, 0.5, 0.8], [-0.4, 0.8, -0.3]]);
-const HIGH = staff(-0.2, -0.08, [[0.6, 0.45, 0.8], [0.12, 1, 0.35], [0.05, 1, 0.08]], [[0.5, -0.6, 0.7], [-0.15, 0.45, 1], [-0.5, 0.8, 0]]);
-const SEND = staff(0.18, 0.07, [[0.55, 0.3, 1], [0.2, 0.55, 1], [0.12, 1, 0.5]], [[0.3, -0.35, 1], [0, 0.12, 1], [-0.3, 1, -0.2]]);
-const GIVE = staff(0.14, 0.05, [[0.55, 0.18, 1], [0.2, 0.5, 1], [0.12, 1, 0.45]], [[0.32, -0.42, 1], [0.02, 0.05, 1], [-0.3, 1, -0.2]]);
-/* send: when the light leaves the stone. there: when it is with whoever it is meant for */
-export const MEND = { send: 0.95, there: 1.42, down: 2.9, at: tracks([[0, STAND], [0.4, LIFT], [0.74, HIGH], [0.98, SEND], [1.6, GIVE], [2.2, GIVE], [2.9, STAND]]) };
+/* Her staff is in the right hand, and the left one is open. She draws the staff back to her side, upright, while the light comes together in its stone and
+   she looks down into her palm; it goes up over her shoulder, and as she steps toward them it comes over and forward, with the light leaving it at the
+   end of that, and the open hand goes out with it. Then she lets both sink while she watches it go. The staff is out to the side of her or ahead of
+   her all the way, for a lens that is on that side of her has to see her face */
+const staff = ([ru, rf, blade], [lu, lf, thumb]) => ({ twist: 0, l: { upper: lu, fore: lf, thumb }, r: { upper: ru, fore: rf, blade, edge: [0, -blade[2], blade[1]] } });
+const STAND = staff([[0.45, -1, 0.2], [0.3, 0.1, 1], [0.06, 1, 0.04]], [[0.35, -1, 0], [-0.3, -0.35, 0.9], [-0.3, 1, 0]]);
+const DRAWN = staff([[0.8, -0.6, 0], [0.55, 0.4, 0.6], [0.2, 1, -0.25]], [[0.35, -1, 0.35], [-0.5, 0.2, 0.9], [0.6, 0.9, 0.2]]);
+const OVER = staff([[0.75, 0.3, 0.15], [0.15, 1, 0.3], [0.12, 1, -0.12]], [[0.4, -0.85, 0.55], [-0.35, 0.3, 1], [0.9, 0.6, 0]]);
+const SENT = staff([[0.3, -0.2, 1], [0.1, 0.22, 1], [0, 0.9, 0.42]], [[0.3, -0.45, 1], [0.1, 0.22, 1], [1, 0.25, 0]]);
+const SUNK = staff([[0.35, -0.42, 1], [0.12, -0.18, 1], [-0.02, 0.74, 0.68]], [[0.5, -0.5, 0.9], [0.35, 0.05, 1], [1, 0.4, 0]]);
+const WATCH = staff([[0.55, -0.8, 0.55], [0.3, 0.15, 1], [0.08, 1, 0.1]], [[0.45, -0.8, 0.6], [0.1, -0.12, 1], [0.8, 0.7, 0]]);
+/* send: when the light leaves the stone. there: when it is with whoever it is meant for. body: what goes on under that, see Planted.begin() */
+export const MEND = {
+  send: 0.88, there: 1.36, down: 2.85,
+  at: tracks([[0, STAND], [0.34, DRAWN], [0.6, OVER], [0.88, SENT], [1.12, SUNK], [1.75, WATCH], [2.2, WATCH], [2.85, STAND]]),
+  body: {
+    chest: [[0, [-0.78, 0.2, 0]], [0.34, [-1.05, -0.04, 0.04]], [0.6, [-0.85, -0.12, 0.02]], [0.88, [-0.3, 0.12, 0]], [1.12, [-0.22, 0.18, 0]], [1.75, [-0.42, 0.06, 0]], [2.3, [-0.6, 0.1, 0]], [2.8, [-0.78, 0.2, 0]]],
+    look: [[0, [0, 0, 0]], [0.3, [0.08, 0.22, -0.04]], [0.6, [0.16, 0, 0]], [0.88, [0.2, -0.02, 0]], [1.3, [0.2, 0.04, -0.06]], [2.3, [0.14, 0.03, -0.05]], [2.8, [0, 0, 0]]],
+    rises: [[0, 0], [0.3, 1], [2.3, 1], [2.8, 0]],
+    pelvis: [[0, [0, 0, 0]], [0.34, [0, -0.1, -0.03]], [0.6, [-0.04, 0, 0]], [0.88, [0.02, 0.32, 0]], [1.12, [0.03, 0.36, 0]], [1.75, [0, 0.22, 0]], [2.3, [0, 0.1, 0]], [2.8, [0, 0, 0]]],
+    hips: [[0, 0, 0], [0.32, -0.055, -0.035], [0.58, -0.01, 0.035], [0.88, 0.13, -0.03], [1.1, 0.165, -0.06], [1.75, 0.12, -0.02], [2.2, 0.1, -0.015], [2.78, 0, 0]],
+    feet: [[[0.3, 0.86, 0, 0, 0, 0.45], [0.86, 2.3, 0, 0, 0, 0.4]], [[0.3, 0.64, 0, 0, 0, 0.4], [0.64, 0.92, 0.23, 0, 0.07, 0.1], [2.24, 2.6, 0, 0, 0.05, 0.25]]],
+  },
+};
 
 /* the ways an upper arm and a forearm have to point for a hand to be at a place in the world. The elbow stays down and out, or goes where it is told, as [out to that side, up, ahead] */
 const V = () => new THREE.Vector3(), S = V(), E = V(), H = V(), dir = V(), pole = V(), q = new THREE.Quaternion();
