@@ -26,7 +26,7 @@ const REAL = TILE * LIFE;             // metres to a tile in a fight
 const STEP = 0.34;                    // metres from one spot where something may grow to the next
 const BLADES = 13000, STONES = 200;   // the most there can be of either
 const BACK = 15, SIDE = 5.5;          // how many metres of it there are behind the two who fight, and on either side of them
-const MOST = 600;                     // square metres that may be sown as thick as it should be. If there are more it is sown thinner
+const MOST = 540;                     // square metres that may be sown as thick as it should be. If there are more it is sown thinner
 const AWAY_MS = 2;                    // how long a frame may be kept from its work by the sowing, while there is nothing to be seen of it yet
 const DEEP = 0.42;                    // metres it comes up out of the ground
 const RAGGED = 0.34;                  // how far grass comes over the edge of a path, and the other way round, in tiles
@@ -151,7 +151,7 @@ export function createTurf(board) {
       const X = x / REAL, Z = z / REAL, soil = SOIL[paintOf(Math.round(X + CX + (dice(i, j, 63) - 0.5) * RAGGED), Math.round(Z + CZ + (dice(i, j, 64) - 0.5) * RAGGED))];
       if (!soil || wet(Math.round(X + CX), Math.round(Z + CZ))) continue;
       // in clumps, with bare ground between them
-      const clump = noise(x * 0.62, z * 0.62, 90) * 0.65 + noise(x * 1.9, z * 1.9, 92) * 0.35, thick = smoothstep(clump, 0.42, 0.72), p = dice(i, j, 61);
+      const clump = noise(x * 0.62, z * 0.62, 90) * 0.65 + noise(x * 1.9, z * 1.9, 92) * 0.35, thick = smoothstep(clump, 0.38, 0.68), p = dice(i, j, 61);
       const grows = p < thin * soil.much * (0.05 + thick * 0.8) * (front < -5 ? 0.6 : 1), lies = p > 1 - thin * soil.stones * (1.6 - thick);
       if (!grows && !lies) continue;
       // not on the steps of the keep, nor on the bank where a bridge comes down
