@@ -12,14 +12,14 @@
 import * as THREE from "three";
 import { HP_BAR_W } from "../meshes.js";
 import { BAR_LAYER } from "./paper.js";
+import { LIFE } from "../../ui/theme.js";
 
 const WIDE = 0.6, HIGH = 0.15;                 // of the strip and the line round it, in tiles
-const TONES = { player: [0x9cc6f6, 0x3f74c4], enemy: [0xf08a72, 0xa82a30] };      // light above and deep below
 const STAYS = 0.35, RUNS = 1.6;                // how long what is lost can be seen before it runs out, seconds, and how fast it does, whole strips a second
 const plane = new THREE.PlaneGeometry(WIDE, HIGH);
 
 export function createBar(team) {
-  const [light, deep] = TONES[team] ?? TONES.enemy, uHp = { value: 1 }, uWas = { value: 1 };
+  const [light, deep] = LIFE[team] ?? LIFE.enemy, uHp = { value: 1 }, uWas = { value: 1 };
   const m = new THREE.Mesh(plane, new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, depthTest: false,
     uniforms: { uHp, uWas, uLight: { value: new THREE.Color(light) }, uDeep: { value: new THREE.Color(deep) } },

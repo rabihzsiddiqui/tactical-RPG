@@ -1,6 +1,6 @@
 import { LEVEL_NAME } from "../core/map.js";
 import { GAME_TITLE, TAGLINE } from "./meta.js";
-import { C, SERIF, rgba } from "./theme.js";
+import { C, SERIF, INKED, rgba } from "./theme.js";
 import { Btn } from "./primitives.jsx";
 
 /* the very first thing a visitor sees, and also the deliberate user gesture
@@ -44,16 +44,17 @@ export const TITLE_CSS = `
 export default function TitleCard({ onBegin, onHelp, loading = null, optimize = null }) {
   const offer = optimize && loading === null && !optimize.always, busy = optimize?.state === "busy";
   return (
-    <div className="fixed inset-0 flex items-center justify-center"
-      style={{ zIndex: 60, background: C.table }}>
+    <div className={"fixed inset-0 flex items-center justify-center" + (INKED ? " nightfall" : "")}
+      style={{ zIndex: 60, background: INKED ? undefined : C.table }}>
       <div className="flex flex-col items-center text-center" style={{ padding: "0 24px", maxWidth: 420 }}>
         <div style={{ fontFamily: SERIF, fontSize: 11, letterSpacing: "0.28em", color: C.gold, marginBottom: 10 }}>
           ROUT THE ENEMY COMPANY
         </div>
-        <div style={{ fontFamily: SERIF, fontSize: 44, color: C.parch, lineHeight: 1.1 }}>
+        <div className="metal" style={{ fontFamily: SERIF, fontSize: 44, color: C.parch, lineHeight: 1.1 }}>
           {GAME_TITLE}
         </div>
-        <div style={{ fontFamily: SERIF, fontSize: 13, color: C.parchDim, marginTop: 14 }}>
+        {INKED && <div className="crest" />}
+        <div style={{ fontFamily: SERIF, fontSize: 13, color: C.parchDim, marginTop: INKED ? 8 : 14 }}>
           {TAGLINE}
         </div>
         <div style={{ fontFamily: SERIF, fontSize: 11, letterSpacing: "0.18em", color: C.rule, marginTop: 18, marginBottom: 26 }}>
