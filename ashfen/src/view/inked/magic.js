@@ -49,16 +49,17 @@ const GIVE = staff(0.14, 0.05, [[0.55, 0.18, 1], [0.2, 0.5, 1], [0.12, 1, 0.45]]
 /* send: when the light leaves the stone. there: when it is with whoever it is meant for */
 export const MEND = { send: 0.95, there: 1.42, down: 2.9, at: tracks([[0, STAND], [0.4, LIFT], [0.74, HIGH], [0.98, SEND], [1.6, GIVE], [2.2, GIVE], [2.9, STAND]]) };
 
-/* the ways an upper arm and a forearm have to point for the right hand to be at a place in the world. The elbow stays down and out */
+/* the ways an upper arm and a forearm have to point for a hand to be at a place in the world. The elbow stays down and out, or goes where it is told, as [out to that side, up, ahead] */
 const V = () => new THREE.Vector3(), S = V(), E = V(), H = V(), dir = V(), pole = V(), q = new THREE.Quaternion();
-export function touch(f, to) {
-  f.point("upperarm_r", S); f.point("lowerarm_r", E); f.point("hand_r", H);
+export function touch(f, to, side = "r", elbow = [0.7, -1, 0]) {
+  const out = side === "l" ? 1 : -1;
+  f.point(`upperarm_${side}`, S); f.point(`lowerarm_${side}`, E); f.point(`hand_${side}`, H);
   const one = S.distanceTo(E), two = E.distanceTo(H) + 0.075;      // to the palm and not to the wrist
   dir.subVectors(to, S); const far = Math.min(dir.length(), (one + two) * 0.995); dir.normalize();
   const along = (one * one - two * two + far * far) / (2 * far), off = Math.sqrt(Math.max(0, one * one - along * along));
-  q.copy(f.root.quaternion); pole.set(-0.7, -1, 0).applyQuaternion(q); pole.addScaledVector(dir, -pole.dot(dir)).normalize();
+  q.copy(f.root.quaternion); pole.set(elbow[0] * out, elbow[1], elbow[2]).applyQuaternion(q); pole.addScaledVector(dir, -pole.dot(dir)).normalize();
   E.copy(S).addScaledVector(dir, along).addScaledVector(pole, off); H.copy(S).addScaledVector(dir, far);
   q.invert();
-  const own = (v) => { v.normalize().applyQuaternion(q); return [-v.x, v.y, v.z]; };
+  const own = (v) => { v.normalize().applyQuaternion(q); return [out * v.x, v.y, v.z]; };
   return { upper: own(pole.subVectors(E, S)), fore: own(dir.subVectors(H, E)) };
 }

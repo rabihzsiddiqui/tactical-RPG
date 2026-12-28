@@ -56,7 +56,7 @@ READY.garrick = READY.mercenary = READY.kaelen;
 
 /* his lance goes up off the ground and level over his head, and comes down
    under his arm with the shield before him */
-const SHIELD = { low: { upper: [0.9, -1, 0.1], fore: [-0.8, 0, 1], thumb: [-0.12, 1, -0.05] }, up: { upper: [0.45, -0.75, 0.7], fore: [-0.2, 0.25, 1], thumb: [-0.05, 1, -0.2] } };
+export const SHIELD = { low: { upper: [0.9, -1, 0.1], fore: [-0.8, 0, 1], thumb: [-0.12, 1, -0.05] }, up: { upper: [0.45, -0.75, 0.7], fore: [-0.2, 0.25, 1], thumb: [-0.05, 1, -0.2] } };
 const post = { twist: 0, l: SHIELD.low, r: { upper: [1, -0.8, -0.15], fore: [0.9, -0.1, 0.7], blade: [0.04, 1, 0], edge: [0, 0, 1] } };
 READY.bram = {
   body: {

@@ -27,6 +27,7 @@ import { rise } from "./relief.js";
 import { LUNGE, Lunge } from "./lunge.js";
 import { add, bend, HEAD, Planted, SPINE } from "./rooted.js";
 import { Struck } from "./struck.js";
+import { Thanks } from "./thanks.js";
 import { WHIRL, Whirl } from "./whirl.js";
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -892,6 +893,7 @@ const reaching = ({ send, down }) => ({
   back: [[0, 0], [0.36, 0.05], [send - 0.2, -0.07], [send + 0.1, 0.07], [down - 0.7, 0.06], [down - 0.05, 0]],
   feet: [[[0.36, send, 0, 0, 0, 0.4], [send, down - 0.5, 0, 0, 0, 0.4]], [[0.36, send - 0.18, 0, 0, 0, 0.35], [send - 0.18, send + 0.06, 0.23, 0, 0.07, 0.1], [down - 0.62, down - 0.24, 0, 0, 0.05, 0.25]]],
 });
+const SOAKS = 420, HEEDS = 760, SEEN = 260;      // how long somebody has been healed before they say thank you, how long before the end of that the camera goes back to both, and when she can be seen in it and answers, ms
 export async function mend(stage, A, D, { onImpact }) {
   const { fx, cam } = stage, { spells } = fx, line = new Line(A, D), sw = SWING[A.key].mend, a = A.fighter, d = D.fighter, stone = V(0, 0, 0), p = V(0, 0, 0), up = V(0, 0, 0);
   line.tipped(fx.frame);
@@ -925,14 +927,22 @@ export async function mend(stage, A, D, { onImpact }) {
   spells.grace(feet, BALM, 1.5);
   spells.scatter(p, { n: 22, spread: 0.12, wild: 1.3, lift: 0.8, drag: 2.4, life: 0.9, color: BALM, bright: 2.2, size: 0.022 });
   let rise = 0;
-  await tween(1050, (k) => {
+  const glow = tween(1050, (k) => {
     const w = smoothstep(k, 0, 0.1) * (1 - smoothstep(k, 0.35, 1));
     d.flash(0.01 * w, 0.024 * w, 0.017 * w); d.pitch = -0.13 * smoothstep(k, 0, 0.3) * (1 - smoothstep(k, 0.55, 1));      // a breath, and their back straightens
     if (k * 1050 > rise && k < 0.75) { rise = k * 1050 + 24; const at = Math.random() * 6.3; spells.scatter(up.set(feet.x + Math.cos(at) * 0.42, feet.y + 0.1 + Math.random() * 0.5, feet.z + Math.sin(at) * 0.42), { n: 1, spread: 0.03, v: V(-Math.sin(at) * 0.5, 0.6, Math.cos(at) * 0.5), wild: 0.1, lift: 1.7, drag: 0.7, life: 1.1, sway: 2.2, color: BALM, bright: 2.2, size: 0.024 }); }
   });
-  d.pitch = 0; d.flash(0, 0, 0);
-  a.idle(0.5); cam.home(620);
+  // and before it has quite gone they thank her for it, each in a way of their own, see thanks.js
+  await wait(SOAKS);
+  cam.shot("thanks", line.x, false, 620);
+  const thanks = new Thanks(stage, line, D, a.point("spine_03").clone()), told = thanks.play();
+  await glow;
+  d.pitch = 0;
+  a.idle(0.5);
   await arms;
   a.pose = { on: 0 }; a.pitch = 0; a.flash(0, 0, 0); spells.halo(stone, 0, 0, 0);
+  await wait(Math.max(0, thanks.own.long * 1000 - HEEDS - (sw.down - sw.there) * 1000 + SOAKS));
+  cam.home(HEEDS);
+  await Promise.all([told, cam.live && wait(SEEN).then(() => new Thanks(stage, line, A, p, -1).play())]);
   A.busy = false; D.busy = false;
 }
