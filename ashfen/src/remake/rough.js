@@ -204,15 +204,31 @@ export function skirt(f, bones, trunk, { map, lining, top = 1.045, long = 0.49, 
   return c;
 }
 
-/* his trousers. The tunic hides them from the belt down to low, and there they are cut away and drawn in, or they would come through it */
-export function trousers(legs, { at }, mat, { low = 0.5, high = 0.83 } = {}) {
+/* his trousers. The tunic hides them from the belt down to low, and there they are cut away and drawn in, or they would come through it.
+   full: for whoever shows his thighs where his skirt opens. How many times as far out as on the kit each side of them is: toward the middle, away from it, in front, behind */
+export function trousers(legs, { at }, mat, { low = 0.5, high = 0.83, full } = {}) {
   if (high) cut(legs, (p) => p.y > low - 0.03 && p.y < high); else cut(legs, (p) => p.y > low - 0.03);
+  if (full) { fill(legs, at("thigh_l"), at("calf_l"), full); legs.material = mat; return; }
   const P = legs.geometry.attributes.position, hip = at("thigh_l"), knee = at("calf_l");
   for (let i = 0; i < P.count; i++) {
     const y = P.getY(i), k = mix(0.15, 0.5, ease(0.48, 0.7, y)), along = ease(knee.y, hip.y, y);
     P.setX(i, mix(P.getX(i), sign(P.getX(i)) * mix(knee.x, hip.x, along), k)); P.setZ(i, mix(P.getZ(i), mix(knee.z, hip.z, along), k));
   }
   legs.material = mat;
+}
+
+/* thicker thighs in the kit's trousers, from above the knee up. The kit has its points in small whole numbers of its own, so they are worked out in metres and put back */
+function fill(legs, hip, knee, full) {
+  const g = legs.geometry, { normal: N, skinIndex: I } = g.attributes, P = new THREE.Float32BufferAttribute(g.attributes.position.count * 3, 3), { bones, boneInverses } = legs.skeleton, b = I.getX(0), p = new THREE.Vector3(), n = new THREE.Vector3();
+  const back = new THREE.Matrix4().multiplyMatrices(bones[b].matrixWorld, boneInverses[b]).multiply(legs.bindMatrix).premultiply(legs.bindMatrixInverse).invert();
+  for (let i = 0; i < P.count; i++) {
+    legs.getVertexPosition(i, p); n.fromBufferAttribute(N, i);
+    const s = sign(p.x), up = ease(knee.y, hip.y, p.y), dx = p.x * s - mix(knee.x, hip.x, up), dz = p.z - mix(knee.z, hip.z, up), much = ease(knee.y - 0.03, knee.y + 0.22, p.y) * (1 - 0.65 * ease(0.65, 0.84, p.y));
+    const wide = mix(0.8, full[dx < 0 ? 0 : 1], much), deep = mix(0.8, full[dz > 0 ? 2 : 3], much);      // below the knee they are in his boots
+    p.x += s * dx * (wide - 1); p.z += dz * (deep - 1); p.applyMatrix4(back).toArray(P.array, i * 3);
+    n.set(n.x / wide, n.y, n.z / deep).normalize(); N.setXYZ(i, n.x, n.y, n.z);
+  }
+  g.setAttribute("position", P);
 }
 
 /* a belt round him between two heights */
