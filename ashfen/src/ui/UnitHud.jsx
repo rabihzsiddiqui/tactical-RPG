@@ -96,9 +96,11 @@ function Line({ k, v }) {
 
 /* the unit's portrait, with the team's colour behind the face, the way a
    portrait window says whose side a unit is on before the name does.
-   `children` lie over it, for the battle HUD's health gauge. */
-export function Face({ u, children }) {
-  const src = portraitOf(u);
+   `looks` is "right" or "left" where he has someone across from him, and
+   otherwise he looks the way his side does. `children` lie over it, for the
+   battle HUD's health gauge. */
+export function Face({ u, looks, children }) {
+  const src = portraitOf(u, looks ? looks === "right" : undefined);
   return (
     <div style={{
       position: "relative", width: FACE, height: FACE, flex: "0 0 auto",

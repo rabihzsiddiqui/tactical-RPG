@@ -21,7 +21,7 @@ import { flare, moulded } from "./armour.js";
 
 export const SKULL = { c: new THREE.Vector3(0, 1.721, -0.015), r: new THREE.Vector3(0.081, 0.084, 0.101) };
 const V = (x, y, z) => new THREE.Vector3(x, y, z), a = V(), b = V();
-const { sin, cos, min, max, pow, abs, hypot, sqrt, round, PI } = Math;
+const { sin, cos, min, max, pow, abs, hypot, sqrt, round, sign, PI } = Math;
 const mix = (a, b, t) => a + (b - a) * t;
 const eased = (from, to, v) => { const t = min(1, max(0, (v - from) / (to - from))); return t * t * (3 - 2 * t); };
 const outward = (p) => p.clone().sub(SKULL.c).divide(SKULL.r).divide(SKULL.r).normalize();
@@ -133,7 +133,7 @@ function grow({ s, out, back, collar, layer = 0.85, end, lift, rise = 0, sweep =
 /* every lock on his head: { path, wide, twist, tint, lee: how much of the wind it gets, over: whether it hangs over the collar,
    brow: if it is tucked behind the ear, how far forward it may be above, hold: how much of it, from the root, is fast to his head,
    hang: its row of HANG, cheek: which side of his face it hangs down, if it starts out lying on the skin there,
-   ear: whether it is one of those that hang over his right ear } */
+   ear: whether it is one of those that hang over an ear, -1 his right one and 1 his left } */
 function style(seed, collar, face) {
   const rnd = seeded(seed), locks = [], any = (a, b) => a + rnd() * (b - a);
   /* locks gather into points: each follows the one that leads its bunch, more
@@ -146,7 +146,7 @@ function style(seed, collar, face) {
     const [up, off] = beyond(path[N], collar), over = up < 0.85 && off > 0.012;
     locks.push({ path, over, wide: o.wide, brow: o.path || o.tuck === false ? null : o.frame ?? 0.06, dip: o.dip, hold: o.hold ?? 0, cheek: o.cheek ?? 0,
       hang: o.hang ?? (o.cheek ? 3 : o.path ? 1 : o.tuck !== false && path[0].z > 0 ? 2 : 0), lee: o.lee ?? (o.path ? 0 : o.tuck === false ? 0.3 : 1),
-      ear: (o.tuck === false || !!o.cheek) && path[N / 2].x < 0 && path[N / 2].z < (o.cheek ? -0.01 : 0), twist: o.twist ?? any(-0.35, 0.35), tint: rnd() * 3 });
+      ear: (o.tuck === false || !!o.cheek) && path[N / 2].z < (o.cheek ? -0.01 : 0) ? sign(path[N / 2].x) : 0, twist: o.twist ?? any(-0.35, 0.35), tint: rnd() * 3 });
   };
   for (const s of [1, -1]) {
     // lowest, from above the ear round to the nape: close to the neck and into the collar
@@ -281,7 +281,7 @@ export class Hair {
     this.gust = 0; this.gustTo = 0;   // 0 the air of the ruin, 1 a gale from below, as a critical blow gathers
     this.time = 0; this.left = 0;
     this.calm = false; this.pace = 1;      // whether he stands about far off
-    this.posed = false;   // for his portrait: out of the wind, and the hair over his right ear put away behind it
+    this.posed = 0;       // for his portrait, 1 if he looks right in it and -1 if left: out of the wind, and the hair over the ear on our side put away behind it
     this.locks = locks;
     const M = N + 1, count = this.locks.length * M;
     this.bind = bone.matrixWorld.clone().invert();
@@ -496,7 +496,7 @@ export class Hair {
         const sx = dy * nz - dz * ny, sy = dz * nx - dx * nz, sz = dx * ny - dy * nx, by = l.twist * i / N, C = cos(by), S = sin(by);
         const cx = sx * C - nx * S, cy = sy * C - ny * S, cz = sz * C - nz * S;     // across it
         nx = nx * C + sx * S; ny = ny * C + sy * S; nz = nz * C + sz * S;
-        const w = this.posed && l.ear ? 0 : max(l.wide * wide * taper[i] * size, pixel * 0.8);
+        const w = this.posed && l.ear === -this.posed ? 0 : max(l.wide * wide * taper[i] * size, pixel * 0.8);
         for (let g = 0; g <= ACROSS; g += cols, v += 3) {
           const s = (g / ACROSS) * 2 - 1, hump = (1 - s * s) * w * 0.32;
           p[v] = pos[j] + cx * s * w + nx * hump; p[v + 1] = pos[j + 1] + cy * s * w + ny * hump; p[v + 2] = pos[j + 2] + cz * s * w + nz * hump;

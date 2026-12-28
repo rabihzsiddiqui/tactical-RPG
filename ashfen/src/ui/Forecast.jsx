@@ -7,12 +7,11 @@
    since this shows both faces anyway.
 
    The two faces meet across the numbers, the attacker's on the left
-   looking right and the defender's on the right looking left (portrait.js
-   turns them by team, and only the player ever sees a forecast). Each
-   side's damage, hit, crit and number of attacks sit either side of one
-   column of labels, with dashes for a side that cannot strike back. The
-   weapon triangle is an arrow after each weapon: up for the side it
-   favours, down for the other.
+   looking right and the defender's, or whoever is healed, on the right
+   looking left. Each side's damage, hit, crit and number of attacks sit
+   either side of one column of labels, with dashes for a side that cannot
+   strike back. The weapon triangle is an arrow after each weapon: up for
+   the side it favours, down for the other.
 
    Each health bar pulses over the part the exchange could take from it:
    the other side's damage times its attacks, crits aside, so a bar that
@@ -226,11 +225,11 @@ export default function Forecast({ fc, boxRef, into, walks, onAttack, onHeal, on
       </div>
 
       <div className="flex items-center" style={{ gap: 8, marginTop: 7 }}>
-        <Face u={a} />
+        <Face u={a} looks="right" />
         {healing
           ? <Numbers heal={heal} style={{ flex: "1 1 0", minWidth: 0 }} />
           : <Numbers l={f.a} r={f.counters ? f.d : null} style={{ flex: "1 1 0", minWidth: 0 }} />}
-        <Face u={d} />
+        <Face u={d} looks="left" />
       </div>
 
       {/* top-aligned, so the HP label sits level with the bars and not
