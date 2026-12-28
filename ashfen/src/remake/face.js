@@ -158,12 +158,13 @@ const EYEBALL = (a, at = 40.5) => 81 + 5.6 * bell(a - at + 2.5, 7);
 const SPAN = [19, 63], GAZE = [40.5, 97];
 
 /* a woman's head, for a mood to begin with: a rounder brow, a short fine nose
-   that dips a little on its way down, full cheeks over a small chin, and eyes
+   that dips a little on its way down, full cheeks and a jaw that keeps its
+   width to the mouth and rounds in to a small blunt chin, set back under the lips, and eyes
    half as tall again as Kaelen's. Every one of them changes some of it */
 export const WOMAN = {
-  wide: through([[-22, 11], [-16, 18], [-8, 27], [4, 39.5], [15, 50], [28, 60], [45, 68.5], [62, 72.5], [84, 73.5], [104, 72], [122, 69], [150, 58]]),
-  fore: through([[-24, 78], [-18, 86], [-12, 90.5], [-4, 92.5], [8, 93.5], [18, 95], [30, 97.5], [42, 98], [62, 96.5], [84, 93.5], [98, 90.5], [106, 91.5], [111, 93], [117, 95], [123, 95.5], [130, 93.5], [142, 86.5], [160, 67]]),
-  jawline: through([[-26, 60], [-16, 45], [-4, 29.5], [10, 15], [28, 5.5], [50, -2.5], [74, -10], [92, -13.5]]),
+  wide: through([[-24, 16], [-16, 24], [-8, 31], [4, 41], [15, 49], [28, 57], [45, 65], [62, 70.5], [84, 73.5], [104, 72], [122, 69], [150, 58]]),
+  fore: through([[-24, 68], [-18, 79], [-12, 85.5], [-4, 89], [8, 91.5], [18, 93.8], [30, 97], [42, 98], [62, 96.5], [84, 93.5], [98, 90.5], [106, 91.5], [111, 93], [117, 95], [123, 95.5], [130, 93.5], [142, 86.5], [160, 67]]),
+  jawline: through([[-26, 58], [-20, 43], [-12, 30], [-2, 20.5], [12, 12], [28, 4], [46, -3.8], [62, -9.4], [76, -12.7], [92, -14]]),
   nose: through([[40, 119], [50, 119], [53.5, 118.2], [58, 115.8], [64, 112.4], [72, 108.2], [82, 104], [92, 100.4], [111, 93.4], [118, 90]]),
   ridge: [16, 112, 80], wings: 9.8, flank: 0.8, bridge: 0.12, mouth: 19.5, parting: through([[0, 28.6], [4, 29], [11, 28.4], [20, 28.4]]), rouge: 0.3, blush: 0.16, notch: 0.75,
   age: [[[49, 85.5, 0.1], [45.4, 81.5, 0.5], [42.6, 77.6, 0.1]], [[54.5, 86.6, 0.1], [50.4, 82, 0.5], [47.4, 77.6, 0.1]], [[59.4, 87.4, 0.1], [55.8, 83.2, 0.45], [53.2, 79.6, 0.1]]],      // a few strokes of the pen under the eye
@@ -515,9 +516,9 @@ export function fitted(m, at, skull) {
    nape it goes on up, narrowing, so what shows is where it runs into the head
    and not where it ends. of: the head from carve(), so that the one goes over into
    the other behind with no line between them. trap: how far out the muscle from his nape to his
-   shoulders has gone by the foot of it, in metres. thick: what Fighter.thicken() makes of
+   shoulders has gone by the foot of it, in metres. tuck: how much slimmer it is under the jaw, in metres. thick: what Fighter.thicken() makes of
    it afterwards */
-export function neck({ bones, foot, at, make, skin, girth = 1, nape = 0, trap = 0, of = null, thick = 1 }) {
+export function neck({ bones, foot, at, make, skin, girth = 1, nape = 0, trap = 0, tuck = 0, of = null, thick = 1 }) {
   const lo = foot.y - 0.03, hi = at.y + 0.045, end = hi + (nape ? 0.04 : 0), clay = nape ? of?.userData.clay : null;
   const g = grid(nape ? 56 : 40, nape ? 30 : 16, (u, v) => {
     const th = u * PI * 2 - PI, y = mix(lo, end, v), k = min(1, (y - lo) / (hi - lo)), front = cos(th);
@@ -529,6 +530,7 @@ export function neck({ bones, foot, at, make, skin, girth = 1, nape = 0, trap = 
       r += 0.012 * clamp(1 - k / 0.34) ** 2 * clamp(0.55 - front) - 0.0025 * bell(k - 0.62, 0.2);                  // it is slimmest under the jaw, and spreads out to the shoulders below
     }
     if (trap) r += trap / girth * min(0.5, clamp(1 - k / 0.66) ** 1.6) * (bell(abs(th) - 1.7, 0.6) + 0.25 * clamp(-front));      // from half way up behind it slopes down and out on either side, and leaves the throat alone
+    if (tuck) r -= tuck * clamp((k - 0.34) / 0.3) * clamp(front * 0.6 + 0.75);                                 // in under the jaw in front and at the sides, so that the jaw stands clear of it and has its line all the way
     const up = y - at.y, full = r * girth;
     r *= girth * (nape ? 1 - 0.75 * pow(clamp((up - 0.034) / 0.056), 1.6) : 1);
     const set = front < 0 ? front * nape * clamp(k * 1.6 - 0.1) * (1 - 0.12 * bell(th - PI * Math.sign(th), 0.2)) : 0;      // hollowed down the middle, between the two cords

@@ -34,8 +34,8 @@ const { calm: kind, lowered: closed, fierce: alarmed } = eyes({
   fierce: { inner: [18, 97], outer: [66, 93.2], top: 14, low: 6, iris: 12.4, brow: [[11, 121, 0.2], [14, 121.4, 1.6], [22, 121, 2.3], [32, 120.8, 2.2], [44, 120.4, 1.9], [57, 117.6, 1.2], [70, 112.6, 0.2]] },
 });
 const shape = {
-  ...WOMAN, hues: ["#160c08", "#42261a", "#8a5a34"], white: "#cbb59c", rouge: 0.36, blush: 0.16, size: [0.98, 0.88, 1.08, 0.98], back: NAPE,
-  wide: breadth({ chin: 0.94, jaw: 0.9, cheek: 1, temple: 0.99 }, WOMAN.wide), fore: profile({ chin: 1, mouth: 0.6 }, WOMAN.fore), jawline: jawline({ ear: 1, chin: 2 }, WOMAN.jawline), cheek: [35, 78, 52, 23, 26, 30],
+  ...WOMAN, hues: ["#160c08", "#42261a", "#8a5a34"], white: "#cbb59c", rouge: 0.36, blush: 0.16, size: [1.04, 0.84, 1.08, 0.98], back: NAPE,
+  wide: breadth({ chin: 1.12, jaw: 1.05, cheek: 1, temple: 0.99 }, WOMAN.wide), fore: profile({ chin: 0, mouth: 0.6 }, WOMAN.fore), jawline: jawline({ ear: 1, chin: 1 }, WOMAN.jawline), cheek: [35, 78, 52, 23, 26, 30],
   nose: ridge({ tip: -2.4, hump: -0.6, root: 0.2 }, WOMAN.nose), drop: -1.6, wings: 9.6, flank: 0.88,
   mouth: 15, raise: 3.4, parting: through([[0, 32], [4, 32.4], [10, 31.8], [18, 32]]), lips: [[[0, 35.2, 97.6], [12, 32, 86], 3.2, 0.7], [[0, 28.2, 97], [10.5, 29.6, 86], 4, 0.7]],
 };
@@ -197,7 +197,7 @@ export const mira = {
     put(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(Array.from({ length: 48 }, (_, i) => scarf(i / 48, 0)), true), 120, 0.0024, 7, true), m.wine);
     // what is behind her ears, down to the nape
     put(sheet((u, v) => over(head, toward(PI + (u - 0.5) * 3.7, mix(0.9, -0.75, v)), 1), 40, 24, 0.0002), m.wine);
-    f.rig.add(neck({ bones: [bones.neck_01, bones.Head], foot: at("neck_01"), at: head, make: () => m.wine, skin: SKIN, nape: 0.016 }));
+    f.rig.add(neck({ bones: [bones.neck_01, bones.Head], foot: at("neck_01"), at: head, make: () => m.wine, skin: SKIN, nape: 0.016, tuck: 0.003 }));
     f.bolt("Head", new THREE.Mesh(sheet((u, v) => over(head, toward((u - 0.5) * 2 * PI + PI, mix(1.5707, 0.75, 1 - v)), 6), 48, 14, 0.0002), m.linen));
     for (const t of TURNS) f.bolt("Head", new THREE.Mesh(sheet(((g) => (u, v) => g(u, 1 - v))(turnOf(head, t)), 96, 18, 0.0002), m.linen));
     // what holds it: a silver tulip with a blue stone over her left temple, lavender behind that, and a string of small leaves across her brow

@@ -40,8 +40,8 @@ const { calm: keen, lowered: closed, fierce: aiming } = eyes({
   fierce: { top: 7.4, low: 3.6, iris: 11, veil: 1, ink: [0.8, 2.8, 3.8] },
 });
 const shape = {
-  ...WOMAN, blush: 0.1, hues: ["#0f1c14", "#28523c", "#82b47c"], white: "#d2bea4", size: [0.96, 0.95, 1.12, 1], back: NAPE,
-  wide: breadth({ chin: 0.78, jaw: 0.83, cheek: 1.01, temple: 0.99 }, WOMAN.wide), fore: profile({ chin: 2.4 }, WOMAN.fore), jawline: jawline({ ear: 1 }, WOMAN.jawline), cheek: [37, 86, 50, 19, 21, 27],
+  ...WOMAN, blush: 0.1, hues: ["#0f1c14", "#28523c", "#82b47c"], white: "#d2bea4", size: [1.03, 0.87, 1.12, 1], back: NAPE,
+  wide: breadth({ chin: 1, jaw: 1, cheek: 1.01, temple: 0.99 }, WOMAN.wide), fore: profile({ chin: 0.6 }, WOMAN.fore), jawline: jawline({ ear: 1 }, WOMAN.jawline), cheek: [37, 86, 50, 19, 21, 27],
   nose: ridge({ tip: -0.6, hump: 2.2, root: 1.2 }, WOMAN.nose), drop: 0.4, wall: through([[42, 1.6], [56, 2], [80, 2.05], [100, 1.35]]),
   mouth: 15.5, raise: 3, rouge: 0.24, parting: through([[0, 31.6], [4, 31.9], [10, 31.4], [18, 31.8]]), lips: [[[0, 34.6, 97.4], [12, 32, 85.8], 2.8, 0.6], [[0, 28.2, 96.8], [10.5, 29.6, 86], 3.4, 0.6]],
 };
@@ -49,7 +49,7 @@ const moods = {
   calm: { ...MOODS.calm, ...shape, ...keen },
   lowered: { ...MOODS.lowered, ...shape, ...closed },
   fierce: {
-    ...MOODS.fierce, ...shape, ...aiming, ridge: [13, 106, 85], jaw: 7, cry: 3.4,
+    ...MOODS.fierce, ...shape, ...aiming, wide: breadth({ chin: 1.18, jaw: 1.05, cheek: 1.01, temple: 0.99 }, WOMAN.wide), ridge: [13, 106, 85], jaw: 7, cry: 3.4,
     lips: [[[0, 36.2, 97.4], [14, 31.6, 84.6], 2.8, 0.6], [[0, 17.2, 94.8], [13, 23, 83.6], 3.2, 0.6]], corner: 15.5,
     gape: [through([[0, 33.8], [5, 34.8], [10.5, 32.8], [15.5, 28]]), through([[0, 19.8], [6, 20], [11, 22.4], [15.5, 27.4]])],
   },
@@ -91,8 +91,8 @@ function swept() {
     const u = (i + any(0, 0.7)) / n, k = pow(u, 0.8), to = near.clone().lerp(wideEnd, k).add(V(any(-0.003, 0.003), any(-0.013, 0.011), any(-0.004, 0.004)));
     fringe(s, mix(a0, a1, u) + any(-0.02, 0.02), to, { rise: mix(0.012, 0.007, u) * any(0.8, 1.2), wide: any(0.004, 0.0085) * mix(1, 0.8, u), lie: any(0.01, 0.015), cheek: u > 0.55 ? s : 0 });
   } };
-  sweep(-1, 34, -PART, 1.12, V(-0.058, 1.709, 0.066), V(-0.0885, 1.655, 0.022));
-  sweep(1, 24, PART + 0.02, 1.12, V(0.066, 1.708, 0.058), V(0.0885, 1.655, 0.022));
+  sweep(-1, 34, -PART, 1.12, V(-0.064, 1.714, 0.062), V(-0.092, 1.657, 0.022));
+  sweep(1, 24, PART + 0.02, 1.12, V(0.07, 1.71, 0.055), V(0.092, 1.657, 0.022));
   // a few that have fallen forward, between her brows and beside one eye
   for (const [a, x, y, wide] of [[-0.16, -0.004, 1.71, 0.0044], [-0.1, -0.015, 1.7, 0.0032], [-0.2, 0.007, 1.717, 0.0026], [0.02, -0.029, 1.707, 0.0038], [0.05, -0.041, 1.712, 0.003]]) fringe(-1, a, V(x, y, 0.094 - 9 * x * x), { rise: 0.013, wide, lie: 0.013 });
   for (const [a, x, y, wide] of [[0.25, 0.034, 1.712, 0.0034], [0.3, 0.046, 1.705, 0.0028]]) fringe(1, a, V(x, y, 0.094 - 9 * x * x), { rise: 0.013, wide, lie: 0.013 });
@@ -350,7 +350,7 @@ export const nessa = {
     const head = at("Head"), pale = (o) => ink({ kind: "skin", drawn: true, facing: f.facing, ...o });
     const fit = fitted(moods.calm, head, SKULL), { head: skull, face } = carve({ at: head, skin: SKIN, ink: "#1d1210", moods, make: (map, crease) => pale({ map, crease }) });
     f.bolt("Head", skull);
-    f.rig.add(neck({ bones: [bones.neck_01, bones.Head], foot: at("neck_01"), at: head, make: (map) => pale({ map }), skin: SKIN, nape: 0.016, girth: 0.95, of: skull, thick: f.thick.neck }));
+    f.rig.add(neck({ bones: [bones.neck_01, bones.Head], foot: at("neck_01"), at: head, make: (map) => pale({ map }), skin: SKIN, nape: 0.016, tuck: 0.003, girth: 0.95, of: skull, thick: f.thick.neck }));
     const hair = ink({ kind: "hair", loose: true, color: HAIR, shade: 0x3a2440 });
     f.bolt("Head", cap(hair, fit));
     f.cloths.push(f.hair = new Hair({ bone: bones.Head, neck: bones.neck_01, collar: { y: 1.48, z: -0.02, h: 0.1 }, face, material: hair, locks: swept().map((l) => ({ ...l, path: l.path.map(fit) })), skull: fit.skull }));
