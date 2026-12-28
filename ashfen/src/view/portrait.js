@@ -7,7 +7,9 @@
 
    Players face right and enemies face left, so the forecast, which puts
    the player on the left, has the two looking at each other. The light
-   rig mirrors with the turn, so the lit side is always the face.
+   rig mirrors with the turn, so the lit side is always the face. The inked
+   look keeps one of everyone looking the other way as well, for a fight
+   that has the player on the right.
 
    Keyed by palette, class and facing, which is everything buildUnitMesh
    draws above the belt plus the turn, so the two brigands share one
@@ -74,15 +76,19 @@ function traceRim(data) {
 }
 const keyOf = (u) => u.pal + "|" + u.cls + "|" + (facesRight(u) ? "r" : "l");
 
-/* the portrait for a unit, or null if renderPortraits has not reached it */
-export function portraitOf(u) {
-  return own.get(u.id) || cache.get(keyOf(u)) || null;
+/* the portrait for a unit, or null if renderPortraits has not reached it.
+   `right` asks for the one that looks right, or left; without it he looks
+   the way his side does. The ones made here only have that way. */
+export function portraitOf(u, right = facesRight(u)) {
+  return own.get(ownKey(u, right)) || cache.get(keyOf(u)) || null;
 }
 
 /* keeps a portrait made elsewhere: the inked look draws its own. They go by
-   unit, since there two of one class can be two people, as the Brigands are */
+   unit, since there two of one class can be two people, as the Brigands are,
+   and by the way he looks in it */
 const own = new Map();
-export const keepPortrait = (u, url) => own.set(u.id, url);
+const ownKey = (u, right) => u.id + (right ? "|r" : "|l");
+export const keepPortrait = (u, right, url) => own.set(ownKey(u, right), url);
 
 /* renders every unit in `units` that has no portrait yet. scene.js calls
    this once, last thing before its loop starts: three draws Math.random

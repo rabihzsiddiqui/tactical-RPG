@@ -20,6 +20,8 @@
    left and red is right every time the panel appears. In the inked look
    the camera can come down on either side of a pair, and `cut.left` names
    the one it has on the left, so that each has their numbers under them.
+   Whoever is on the left looks right and whoever is on the right looks
+   left, so the two faces are always turned to each other.
 
    When the exchange comes from the forecast's Attack, the forecast hands
    over its box (morph.js) and this HUD's frame grows out of it: the panel
@@ -138,9 +140,9 @@ export default function BattleHud({ cut, units }) {
           <Side u={right} tri={triFor(right)} right />
         </div>
         <div className="flex items-center justify-between" style={{ gap: 8, marginTop: 6 }}>
-          <Face u={left} />
+          <Face u={left} looks="right" />
           <Numbers l={statFor(left)} r={statFor(right)} heal={heal} style={{ flex: "0 1 170px", minWidth: 0 }} />
-          <Face u={right} />
+          <Face u={right} looks="left" />
         </div>
         <div className="grid items-center" style={{ gridTemplateColumns: "1fr auto 1fr", columnGap: 6, marginTop: 7 }}>
           <Hp u={left} drain />
