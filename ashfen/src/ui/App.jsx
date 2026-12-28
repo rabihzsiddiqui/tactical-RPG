@@ -156,8 +156,10 @@ export default function App() {
   useEffect(() => {
     const mount = mountRef.current;
     if (!mount || look === null) return;
-    return mountScene({ mount, menuRef, forecastRef, hudRef, g, camRef, setCam, setFloats, tick, apiRef, createLook: look ? look.createLook : undefined, easel: look ? look.easel : undefined,
+    const unmount = mountScene({ mount, menuRef, forecastRef, hudRef, g, camRef, setCam, setFloats, tick, apiRef, createLook: look ? look.createLook : undefined, easel: look ? look.easel : undefined,
       onReady: (k) => setLoaded((was) => (was === null || k === 1 ? null : FIGURES + (1 - FIGURES) * k)) });
+    tick();      // apiRef is another one now, and after a restart the buttons still hold the last one
+    return unmount;
   }, [resetKey, look]);
 
   /* every way into and out of the manual routes through these two, so the

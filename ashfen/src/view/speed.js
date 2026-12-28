@@ -16,11 +16,12 @@ export function createSpeed(parent, renderer) {
       if (!on) { if (el) off(); return; }
       if (!el) {
         el = document.createElement("div");
-        el.style.cssText = "position:absolute;top:calc(4px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:20;padding:2px 8px;pointer-events:none;white-space:nowrap;font:600 12px/1.4 ui-monospace,Menlo,Consolas,monospace;color:#f4ead2;background:rgba(12,10,18,.72);border-radius:4px";
+        el.style.cssText = "position:absolute;top:calc(4px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:20;padding:2px 8px;pointer-events:none;width:max-content;max-width:calc(100% - 16px);text-align:center;font:600 12px/1.4 ui-monospace,Menlo,Consolas,monospace;color:#f4ead2;background:rgba(12,10,18,.72);border-radius:4px";
         el.textContent = "Measuring";
         parent.appendChild(el);
         renderer.info.autoReset = false;      // or it would only know of the last thing that was drawn
-        clear(now);
+        clear(now); renderer.info.reset();
+        return;
       }
       n++; work += performance.now() - now; longest = Math.max(longest, wait);
       if (now - begun >= EVERY_MS) {
