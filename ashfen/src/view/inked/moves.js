@@ -330,10 +330,9 @@ async function closeUp({ fx, cam }, line, A) {
    shield or on his weapon, if he has either */
 const fate = (D, { hit, dmg }) => (!hit ? "slip" : dmg === 0 && !SWING[D.key].bare ? "block" : "hurt");
 
-/* a shield he fails to get past keeps him that much further off */
-const bars = (ends, d) => (ends === "block" && d.shield ? 0.32 : 0);
-/* and one that is slipped falls a little short, so that the longest blades pass before him and not through his coat, metres */
-const SHY = 0.2;
+/* a shield he fails to get past keeps him that much further off, and a blow that is slipped falls short, so that the longest blades go by
+   before the other and not through his coat. Metres */
+const bars = (ends, d) => (ends === "slip" ? 0.2 : ends === "block" && d.shield ? 0.32 : 0);
 /* bends him forward or back, for someone who stands lower or higher */
 const tip = (f, to, ms) => { const was = f.pitch; return tween(ms, (k) => { f.pitch = lerp(was, to, easeInOutQuad(k)); }); };
 
@@ -356,7 +355,7 @@ export async function strike(stage, A, D, how) {
   const foe = new Struck(stage, line, D);
   if (near) await closeUp(stage, line, A);
   const spear = sw.lunge && new Lunge(line, A, sw.lunge, { to: d.point("spine_03", V(0, 0, 0)).addScaledVector(line.x, (ends === "block" ? -0.22 : -0.14) - barred), stop: ends === "block", near: cam.toward.dot(line.z) > 0 });
-  const spot = spear ? spear.spot : line.len - sw.close - barred - (ends === "slip" ? SHY : 0), hold = spear ? sw.lunge.hold : sw.hold, over = spear ? 0 : SLIP;
+  const spot = spear ? spear.spot : line.len - sw.close - barred, hold = spear ? sw.lunge.hold : sw.hold, over = spear ? 0 : SLIP;
   line.up = line.rise(Math.max(0, spot + over));      // how high he is when he strikes, against where he came from
   const bow = spear ? 0 : Math.atan2(line.up - step, sw.close) * AIM;
 
@@ -422,7 +421,7 @@ async function lands(stage, line, A, foe, sw, { dmg, crit, dead, next, then, onI
    which finds the other still reeling from it, or still on the way out of it. So the second begins before scene.js asks for
    it. By the time it does, the number of the first is up, and it only has to say what to do when the second lands. If that is a critical one,
    the picture jumps to his face from where the first has left him, and he is home again before it is back on the two of them */
-const CLEARS = 0.75;                // how much further off from someone who will slip the second one it is struck. He has no room to leap as far as he does from a first one, metres
+const CLEARS = 0.55;                // how much further off from someone who will slip the second one it is struck. He has no room to leap as far as he does from a first one, metres
 const READS = 190, HEARD = 60;      // how long the first is to be seen before a close-up cuts in, and before scene.js goes on, ms
 async function flow(stage, line, A, foe, { crit, then, next, spot }) {
   const { fx, cam } = stage, { D } = foe, a = A.fighter, slide = (ms) => tween(ms, (k) => { const x = spot + SLIP * easeOutCubic(k); line.put(A, x, line.rise(x)); });
