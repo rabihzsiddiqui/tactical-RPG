@@ -55,6 +55,7 @@ import { wash } from "./gouache.js";
 import { ready } from "./light.js";
 import { buildHall, createNight } from "./night.js";
 import { createPaper, BAR_LAYER } from "./paper.js";
+import { press } from "./layers.js";
 import { drained, forged, hung, painted } from "./prepare.js";
 import { DRAPE, aside, climb, drape, flat, rise } from "./relief.js";
 import { createSight } from "./sight.js";
@@ -329,6 +330,7 @@ export function createLook({ renderer, scene, isEnabled }) {
       await forged(renderer, made, part(0, 0.35));
       if (gone()) return;
       await hung(renderer, made, part(0.35, 0.6));
+      press(renderer);
       if (gone()) return;
 
       await look.portraits(units, async (k) => { part(0.6, 0.85)(k); await drained(renderer); return gone(); });

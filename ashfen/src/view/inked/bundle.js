@@ -7,8 +7,8 @@
    So for as long as he is small, all of his pieces are also kept as one: the
    points of the lighter lists from light.js, gathered in one set, that moves
    with one set of bones. Three kinds of lists run over it. For the picture
-   there is one for each paint, for his lines a single one, and for his shadow
-   another. The pieces themselves stay where they are and what they were, only
+   there is one for nearly all of his paints, and one more for each that is
+   too different, for his lines a single one, and for his shadow another. The pieces themselves stay where they are and what they were, only
    nobody is shown them until he is close enough for all of his detail.
 
    A few stay as they are, because they change while the game runs: his faces,
@@ -17,7 +17,9 @@
 
 import * as THREE from "three";
 import { INK_LAYER } from "../../remake/fighter.js";
+import { inkAll, joins } from "../../remake/ink.js";
 import { tagOf } from "../../remake/paint.js";
+import { FINE, layerOf, layers } from "./layers.js";
 
 const NOWHERE = new THREE.Matrix4();
 const same = (a, b) => a.elements.every((x, i) => Math.abs(x - b.elements[i]) < 1e-6);
@@ -42,8 +44,8 @@ export function bundle(fighter, wear, features) {
   };
 
   /* the points, only those that the lighter lists still use */
-  const position = [], normal = [], uv = [], skinIndex = [], skinWeight = [], part = [], p = new THREE.Vector3(), into = new THREE.Matrix4(), turn = new THREE.Matrix3();
-  const sets = new Map(), all = [], dark = [], copies = [];
+  const position = [], normal = [], uv = [], skinIndex = [], skinWeight = [], part = [], ink = [], p = new THREE.Vector3(), into = new THREE.Matrix4(), turn = new THREE.Matrix3();
+  const sets = new Map(), rows = [], all = [], dark = [], copies = [];
   for (const { o, g } of parts) {
     const A = g.attributes, at = new Map(), first = position.length / 3, tag = tagOf(o), index = g.index?.array ?? Array.from({ length: A.position.count }, (_, i) => i), slots = [], own = o.isSkinnedMesh ? 0 : slot(o, NOWHERE);
     if (o.isSkinnedMesh) turn.setFromMatrix4(o.bindMatrix);
@@ -51,6 +53,9 @@ export function bundle(fighter, wear, features) {
       const n = new THREE.Matrix3().setFromMatrix4(into.copy(rig.matrixWorld).invert().multiply(o.matrixWorld)).invert();
       turn.copy(n).multiply(n.clone().transpose());
     }
+    const joined = joins(o.material);
+    let row = joined ? rows.findIndex(([m, shaded]) => m === o.material && shaded === o.receiveShadow) : 0;
+    if (row < 0) row = rows.push([o.material, o.receiveShadow]) - 1;
     const list = Array.from(index, (i) => {
       if (at.has(i)) return at.get(i);
       const n = first + at.size;
@@ -62,11 +67,11 @@ export function bundle(fighter, wear, features) {
         const w = o.isSkinnedMesh ? A.skinWeight.getComponent(i, k) : k ? 0 : 1, b = o.isSkinnedMesh && w > 0 ? A.skinIndex.getComponent(i, k) : -1;
         skinWeight.push(w); skinIndex.push(b < 0 ? own : (slots[b] ??= slot(o.skeleton.bones[b], o.skeleton.boneInverses[b])));
       }
-      part.push(tag(A.part ? A.part.getX(i) : 0));
+      part.push(tag(A.part ? A.part.getX(i) : 0)); ink.push(row);
       return n;
     });
-    const key = [o.material.uuid, o.receiveShadow, o.renderOrder].join();
-    if (!sets.has(key)) sets.set(key, { like: o, list: [] });
+    const key = joined ? "joined" : [o.material.uuid, o.receiveShadow, o.renderOrder].join();
+    if (!sets.has(key)) sets.set(key, { like: o, joined, list: [] });
     for (const to of [sets.get(key).list, all, ...(o.castShadow ? [dark] : [])]) for (const i of list) to.push(i);
     for (const f of features) if (f.mesh === o && f.attr === A.position) {
       const pick = (from) => { const q = new Float32Array(at.size * 3); for (const [i, n] of at) for (let c = 0; c < 3; c++) q[(n - first) * 3 + c] = from[i * 3 + c]; return q; };
@@ -76,7 +81,7 @@ export function bundle(fighter, wear, features) {
 
   const points = {
     position: new THREE.Float32BufferAttribute(position, 3), normal: new THREE.Float32BufferAttribute(normal, 3), uv: new THREE.Float32BufferAttribute(uv, 2),
-    skinIndex: new THREE.Uint16BufferAttribute(skinIndex, 4), skinWeight: new THREE.Float32BufferAttribute(skinWeight, 4), part: new THREE.Float32BufferAttribute(part, 1),
+    skinIndex: new THREE.Uint16BufferAttribute(skinIndex, 4), skinWeight: new THREE.Float32BufferAttribute(skinWeight, 4), part: new THREE.Float32BufferAttribute(part, 1), ink: new THREE.Float32BufferAttribute(ink, 1),
   };
   const skeleton = new THREE.Skeleton(bones, inverses), Index = position.length / 3 < 65536 ? THREE.Uint16BufferAttribute : THREE.Uint32BufferAttribute;
   const mesh = (list, material, order) => {
@@ -90,7 +95,9 @@ export function bundle(fighter, wear, features) {
     rig.add(m);
     return m;
   };
-  const plain = parts[0].o, paints = [...sets.values()].map(({ like, list }) => { const m = mesh(list, like.material, like.renderOrder); m.receiveShadow = like.receiveShadow; return m; });
+  const paint = rows.length ? inkAll(rows, { layers, layer: layerOf, fine: FINE }) : null;
+  if (paint) fighter.mats.push(paint);
+  const plain = parts[0].o, paints = [...sets.values()].map(({ like, joined, list }) => { const m = mesh(list, joined ? paint : like.material, like.renderOrder); m.receiveShadow = joined || like.receiveShadow; return m; });
   const lines = mesh(all, plain.material, plain.renderOrder); lines.layers.set(INK_LAYER);
   const shade = mesh(dark, plain.material, plain.renderOrder); shade.castShadow = true;
   for (const c of copies) features.push({ mesh: lines, from: c.from, to: c.to, attr: { array: points.position.array.subarray(c.start, c.start + c.count), set needsUpdate(_) { points.position.addUpdateRange(c.start, c.count); points.position.needsUpdate = true; } } });
