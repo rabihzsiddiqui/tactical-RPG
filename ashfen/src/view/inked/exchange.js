@@ -60,10 +60,10 @@ const SHOTS = {
   meet: { pos: [-1.5, 1.05, 8.4], at: [-0.75, 1.42, 0], fov: 33, both: 0.95, slim: 0.6, turn: 1, right: 0.8 },
   wide: { pos: [-0.9, 1.3, 7.3], at: [0.03, 1.12, 0], fov: 27, both: 0.6, turn: 1 },
   mend: { by: -1, pos: [1.32, 1.2, 3.2], at: [-1.05, 1.54, 0], fov: 29, wide: 0.95 },      // someone who heals, from before her, and then whoever is healed
-  mended: { by: 1, pos: [-0.35, 1.25, 5.3], at: [1.2, 1.2, 0], fov: 29, wide: 0.95 },
+  mended: { by: 1, pos: [-0.35, 1.25, 5.3], at: [1.2, 1.07, 0], fov: 29, wide: 0.95 },      // low enough for the ground at their feet to show over the strip with their health
   thanks: { by: 1, pos: [-1.62, 1.5, 2.15], at: [1.4, 1.26, 0], fov: 30, wide: 0.72 },       // and from before them, past her, while they thank her
-  attention: { by: 1, pos: [-2.45, 1.3, 3.6], at: [1.14, 1.12, 0], fov: 30, wide: 0.79 },      // the same for one whose feet have to be seen as well
-  hearty: { by: 1, pos: [-2, 1.22, 2.8], at: [1.22, 1.34, 0], fov: 30, wide: 0.72 },      // and for one who steps up out of a crouch and puts his fist over his head
+  attention: { by: 1, pos: [-2.35, 1.3, 3.6], at: [1.3, 1.12, 0], fov: 30, wide: 0.79 },      // the same for one whose feet have to be seen as well
+  hearty: { by: 1, pos: [-2.2, 1.25, 3.25], at: [1.36, 1.1, 0], fov: 30.5, wide: 0.76 },      // and for one who gets up out of a crouch, down to his feet, which stay clear of the strip with their health, and up to the fist over his head
   close: { pos: [-2.9, 1.5, 4.7], at: [0, 1.12, 0], fov: 32, both: 0.55, turn: 0.86, legs: 0.42 },
   low: { pos: [-2.1, 0.5, 4.1], at: [0.1, 1.3, 0], fov: 36, both: 0.55, turn: 0.7, legs: 0.42 },
   leap: { pos: [-1.7, 0.35, 4.4], at: [0, 1.4, 0], fov: 37, both: 0.62, turn: 0.7 },       // from below, for someone who jumps

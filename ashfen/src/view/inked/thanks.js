@@ -86,7 +86,7 @@ function easy(me) {
   const { wide, tall, feet, hips, apart, face } = stands(me), [front, rear] = feet, goal = { ahead: front.ahead - EASY.behind * wide, right: front.right + EASY.apart * wide };
   const ankle = ({ ahead, right, long }, k) => ({ ahead: ahead - long * Math.cos(EASY.toes[k]), right: right - long * Math.sin(EASY.toes[k]) }), stood = [ankle(front, 0), ankle({ ...rear, ...goal }, 1)];
   const to = { ahead: (stood[0].ahead + stood[1].ahead) / 2 + 0.03 * wide, right: (stood[0].right + stood[1].right) / 2 + EASY.lean * wide };
-  const high = feet.map(({ y, high, leg }, k) => { const off = Math.hypot(stood[k].ahead - to.ahead, stood[k].right - to.right - (k - 0.5) * apart) / wide * tall; return front.y + high + Math.sqrt((leg * EASY.straight) ** 2 - off ** 2); });
+  const high = feet.map(({ high, leg }, k) => { const off = Math.hypot(stood[k].ahead - to.ahead, stood[k].right - to.right - (k - 0.5) * apart) / wide * tall; return front.y + high + Math.sqrt((leg * EASY.straight) ** 2 - off ** 2); });
   const ahead = to.ahead - hips.ahead, right = to.right - hips.right, up = Math.min(...high) - hips.y - climb(me, goal.ahead);
   const steps = [
     tracks([[0, [0, 0, 0, 0, 0]], [0.26, [0, 0, 0, 0, 0]], [0.42, [0, 0, 0, 0.14, 0.55]], [0.56, [0, 0, 0, 0, 1]], [2.02, [0, 0, 0, 0, 1]], [2.18, [0, 0, 0, 0.12, 0.45]], [2.34, [0, 0, 0, 0, 0]]]),
