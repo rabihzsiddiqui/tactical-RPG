@@ -18,6 +18,7 @@ import * as THREE from "three";
 import { ASH, ashU } from "./ash.js";
 import { INK_LAYER } from "./fighter.js";
 import { inkShared } from "./ink.js";
+import { WINDY, air } from "./wind.js";
 
 const VERT = `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }`;
 
@@ -192,7 +193,9 @@ export function pieces() {
       #include <skinning_pars_vertex>
       attribute float part;
       attribute vec3 whole;      // see whole in view/inked/shapes.js. Nothing, on whatever does not have it
-      uniform vec3 uGone;
+      attribute vec4 stir;       // nor this: see swayed in wind.js
+      uniform vec3 uGone; uniform float uTime;
+      ${WINDY}
       varying vec3 vN, vAt; varying float vZ, vSide; varying vec2 vU; flat varying float vPart;
       void main(){ vU = uv; vPart = part;
         #include <beginnormal_vertex>
@@ -201,6 +204,7 @@ export function pieces() {
         #include <defaultnormal_vertex>
         vN = transformedNormal;
         #include <begin_vertex>
+        transformed = swayed(transformed, stir, uTime);
         #include <skinning_vertex>
         #include <project_vertex>
         vZ = -mvPosition.z;
@@ -219,8 +223,9 @@ export function pieces() {
           n = normalize(n + vec3(across/max(length(across), 1e-9)*fold.x + up/max(length(up), 1e-9)*fold.y, 0.)*2.);
         }
         gl_FragColor = vec4(n.xy, vZ - uFocus, uId > 0. ? 1. + mod(uId*37. + vPart*11., 509.) + uHair : uId < 0. ? uId : vPart); }`,
-    uniforms: { uCut: U(null), uHasCut: U(0), uCrease: U(null), uHasCrease: U(0), uFacing: U(new THREE.Vector3()), uId: U(0), uFocus: U(5), uHair: U(0), uGone: U(new THREE.Vector3(0, 0, 1)), uBurns: U(0), ...ashU }, side: THREE.DoubleSide,
+    uniforms: { uCut: U(null), uHasCut: U(0), uCrease: U(null), uHasCrease: U(0), uFacing: U(new THREE.Vector3()), uId: U(0), uFocus: U(5), uHair: U(0), uGone: U(new THREE.Vector3(0, 0, 1)), uBurns: U(0), ...ashU, ...air }, side: THREE.DoubleSide,
   });
+  Object.assign(figMat.defaultAttributeValues, { stir: [0, 0, 0, 0], whole: [0, 0, 0] });      // what a mesh without them has there
   // torn cloth keeps its tears in this pass too, and every mesh its own number: above zero for a figure's, below for the rest, and none for one that has it written on its points
   const here = figMat.uniforms.uGone.value;
   figMat.onBeforeRender = (r, s, c, g, obj) => {

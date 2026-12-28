@@ -15,9 +15,9 @@ import { INK_LAYER } from "../../remake/fighter.js";
 import { seeded } from "../../remake/ornament.js";
 import { buildBridge } from "./bridge.js";
 import { LIFE } from "./figure.js";
-import { gouache } from "./gouache.js";
+import { gouache, swept } from "./gouache.js";
 import { BED, LEDGE, RIVER, STEPS, TREAD, earth, paved, wet } from "./relief.js";
-import { dye, fuse, join, place, whole } from "./shapes.js";
+import { dye, fuse, join, place, rooted, whole } from "./shapes.js";
 import { brink, buildSkyline } from "./skyline.js";
 
 const WATER = -0.1, FAR = 34;                  // how far the country goes on past the map
@@ -182,6 +182,10 @@ function conifer(rnd, tall) {
   return join(parts);
 }
 
+/* how a conifer takes the wind, tall as it is and rooted at (x, z): it leans further the higher up, and the
+   ends of its boughs shiver. A gust moves the top of it by a fifteenth of its height */
+const windy = (x, z, tall) => (X, Y, Z) => { const u = Math.max(0, Y / tall), r = Math.min(1, Math.hypot(X - x, Z - z) / (tall * 0.28)); return [tall * (0.066 * u ** 1.6 + 0.012 * r), 0.25 + 0.75 * r]; };
+
 /* a tuft of brush: long leaves out of one root, knee high to a man */
 function brush(rnd) {
   const pos = [], shades = [];
@@ -204,11 +208,12 @@ function brush(rnd) {
 
 export function buildBoard() {
   const board = new THREE.Group(), rnd = seeded(41);
-  const paint = { ground: gouache("ground"), wall: gouache("wall"), prop: gouache("prop", { stands: true }), leaf: gouache("prop", { side: THREE.DoubleSide, stands: true, sway: true }), water: gouache("water"), step: gouache("prop"), whole: gouache("prop", { stands: true, whole: true }) };
+  const paint = { ground: gouache("ground"), wall: gouache("wall"), pine: gouache("prop", { stands: true, sway: true }), leaf: gouache("prop", { side: THREE.DoubleSide, stands: true, sway: true, leaf: true }), water: gouache("water"), step: gouache("prop"), whole: gouache("prop", { stands: true, whole: true }) };
   const add = (geo, mat, { cast = true, ink = true } = {}) => {
     const m = new THREE.Mesh(geo, mat);
     m.castShadow = cast; m.receiveShadow = true;
     if (ink) m.layers.enable(INK_LAYER);
+    if (geo.attributes.stir) m.customDepthMaterial = swept;
     board.add(m);
     return m;
   };
@@ -229,20 +234,20 @@ export function buildBoard() {
   water.renderOrder = -1;
   sunk.push(water);
 
-  const still = [], bushes = [], low = [], timber = [], railings = [];
+  const pines = [], bushes = [], low = [], timber = [], railings = [];
   for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) {
-    const t = cell(x, y), X = x - CX, Z = y - CZ, stand = (geo, mat, off, size = 1) => { const m = add(geo, mat); (mat === paint.leaf ? bushes : still).push(m); m.position.set(X + (rnd() - 0.5) * off, t.h, Z + (rnd() - 0.5) * off); m.rotation.y = rnd() * 6.28; m.scale.setScalar(size); return m; };
+    const t = cell(x, y), X = x - CX, Z = y - CZ, stand = (geo, mat, off, size = 1) => { const m = add(geo, mat); (mat === paint.leaf ? bushes : pines).push(m); m.customDepthMaterial = swept; m.position.set(X + (rnd() - 0.5) * off, t.h, Z + (rnd() - 0.5) * off); m.rotation.y = rnd() * 6.28; m.scale.setScalar(size); return m; };
     // a unit can stand in a wood, so its trees keep to the back and the sides of the tile
-    if (t.tree) for (const [dx, dz, s] of [[-0.30, -0.24, 1.25], [0.27, -0.30, 1.5], [0.36, 0.16, 0.8]]) stand(conifer(rnd, s), paint.prop, 0.06).position.add(V(dx, 0, dz));
+    if (t.tree) for (const [dx, dz, s] of [[-0.30, -0.24, 1.25], [0.27, -0.30, 1.5], [0.36, 0.16, 0.8]]) { const m = stand(conifer(rnd, s), paint.pine, 0.06); m.position.add(V(dx, 0, dz)); m.userData.tall = s; }
     if (t.bush) stand(brush(rnd), paint.leaf, 0.08, 1.1);
     if (t.bridge && !(inB(x - 1, y) && cell(x - 1, y).bridge)) { let w = 1; while (inB(x + w, y) && cell(x + w, y).bridge) w++; const { frame, rails } = buildBridge(seeded(x + 5), w, X + (w - 1) / 2, Z); timber.push(frame); railings.push(rails); for (let i = 0; i < 51; i++) rnd(); }      // the woods stand where they have always stood
   }
   slim.push(add(join(timber), paint.step), add(join(railings), paint.whole));
-  // one mesh of all the bushes, so each point has to know how it stirs in the wind: which way and how far, and when
+  // all the trees are one mesh and all the bushes another, so each point has to know where it is rooted and how it takes the wind
+  for (const { geometry, position: at, userData: { tall } } of pines) rooted(geometry, at.x, at.z, windy(0, 0, tall));
   for (const m of bushes) {
-    const P = m.geometry.attributes.position, stir = new Float32Array(P.count * 4), at = m.position, c = Math.cos(m.rotation.y), s = Math.sin(m.rotation.y);
-    for (let i = 0; i < P.count; i++) { const far = P.getY(i) ** 2 * 0.1 * m.scale.x; stir.set([far * c, -far * s, at.x * 2 + P.getX(i) * 5, at.z * 2.2], i * 4); }
-    m.geometry.setAttribute("stir", new THREE.BufferAttribute(stir, 4));
+    const P = m.geometry.attributes.position, at = m.position;
+    rooted(m.geometry, at.x, at.z, (x, y) => [y ** 1.5 * 0.5 * m.scale.x, 0.8]);
     m.geometry.setAttribute("root", new THREE.BufferAttribute(new Float32Array(P.count * 3).map((_, i) => at.getComponent(i % 3)), 3));
   }
   /* brush is knee high wherever it grows. Were it to spread with the land as the
@@ -253,7 +258,7 @@ export function buildBoard() {
     low.push((s) => {
       if (s === was) return; was = s;
       for (let i = 0; i < at.length; i++) P.array[i] = root.array[i] + (at[i] - root.array[i]) / s;
-      for (let i = 0; i < sway.length; i += 4) { stir.array[i] = sway[i] / s; stir.array[i + 1] = sway[i + 1] / s; }
+      for (let i = 0; i < sway.length; i += 4) stir.array[i + 2] = sway[i + 2] / s;
       P.needsUpdate = stir.needsUpdate = true;
     });
   }
@@ -264,24 +269,24 @@ export function buildBoard() {
      does not end at a line */
   const fallen = [], loose = [], woods = new THREE.Group();
   for (const [x, y] of [[3.36, 1.42], [8.7, 2.4], [4.37, 3.3], [7.63, 3.3], [3.36, 0.4], [7.7, 0.36]]) for (const size of [0.07, 0.054, 0.042]) fallen.push(place(rock(rnd, size + rnd() * 0.012), { at: [x - CX + (rnd() - 0.5) * 0.16, 0.005, y - CZ + (rnd() - 0.5) * 0.16], turn: [0, rnd() * 6, 0] }));
-  const kinds = [0, 1, 2].map((i) => conifer(rnd, 1.5 + i * 0.28)), spots = [[], [], []];
+  const TALL = [0, 1, 2].map((i) => 1.5 + i * 0.28), kinds = TALL.map((tall) => conifer(rnd, tall)), spots = [[], [], []];
   for (let k = 0; k < 900; k++) {
     const a = rnd() * 6.283, r = 1 + 30 * rnd() ** 1.25, w = MW / 2 + r, h = MH / 2 + r, q = Math.max(Math.abs(Math.cos(a)), Math.abs(Math.sin(a)));
     const X = (Math.cos(a) / q) * w, Z = (Math.sin(a) / q) * h;
     if (Math.abs(Z - (RIVER - CZ)) < 0.9 || (Z > 0 && r < 7 && Math.abs(X) < 9 && rnd() < 0.8)) continue;     // the camera looks in over this side
     if (Math.sin(X * 0.55 + 1) + Math.sin(Z * 0.6 + X * 0.2) < -0.25 + (r < 3 ? 0.9 : 0)) { if (rnd() < 0.16) { const r = place(rock(rnd, 0.08 + rnd() * 0.22), { at: [X, 0, Z], turn: [0, rnd() * 6, 0] }); if (Z > brink(X) + 0.2) loose.push(whole(r, X, Z)); } continue; }
-    const spot = new THREE.Matrix4().compose(V(X, 0, Z), new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), rnd() * 6), V(1, 1, 1).multiplyScalar(0.7 + rnd() * 0.6));
+    const turn = rnd() * 6, size = 0.7 + rnd() * 0.6, spot = new THREE.Matrix4().compose(V(X, 0, Z), new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), turn), V(size, size, size));
     if (Z > brink(X) + 0.2) spots[k % 3].push(spot);
   }
   // in strips from west to east, so that those nobody sees, and the moon's shadows of them, can be left out
   const strip = (m) => EDGES.findIndex((x) => m.elements[12] < x);
   EDGES.forEach((_, n) => {
-    const here = kinds.flatMap((g, i) => spots[i].filter((s) => strip(s) === n).map((s) => g.clone().applyMatrix4(s)));
-    if (here.length) woods.add(add(join(here), paint.prop));
+    const here = kinds.flatMap((g, i) => spots[i].filter((s) => strip(s) === n).map((s) => { const [x, , z] = s.elements.slice(12); return rooted(g.clone().applyMatrix4(s), x, z, windy(x, z, TALL[i] * s.getMaxScaleOnAxis())); }));
+    if (here.length) woods.add(add(join(here), paint.pine));
   });
   board.add(woods);
   slim.push(add(join(fallen), paint.step)); add(join(loose), paint.whole);
-  fuse(still, board);
+  fuse(pines, board);
 
   /* past the cliff. A fight is seen from down here, and for that the land goes on instead, as far as the
      painted backdrop. It comes up out of the dark over the valley, which itself stays where it is: anything

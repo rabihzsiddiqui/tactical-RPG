@@ -25,6 +25,7 @@ import * as THREE from "three";
 import { MW, MH, CX, CZ, cell, inB } from "../../core/map.js";
 import { TILE as METRES, land } from "./figure.js";
 import { inkShared } from "../../remake/ink.js";
+import { WINDY, air } from "../../remake/wind.js";
 import { MATTER, SHINE, about } from "../../remake/matter.js";
 
 /* muted jewel tones over chalk, as they should look on the screen */
@@ -59,7 +60,7 @@ export const wash = {
   uGlow: { value: 1 },     // how much of the lamp the ground takes for candlelight, see glow in night.js
   uGone: { value: new THREE.Vector3(0, 0, 1) },    // what stands farther along the ground than z, going the way of (x, y), is left out: the camera's side of a fight. In metres
   uDoused: { value: 0 },   // how much of the firelight is gone from there, where whatever burns has been left out as well: see clearing.js
-  uTime: { value: 0 },
+  uTime: air.uTime,
   uLand: { value: land.lay(new THREE.Vector4()) },
 };
 
@@ -117,11 +118,21 @@ const GLOSS = `
       return s*((.045*smoothstep(.030, .036, u) + .07*smoothstep(.10, .115, u) + .40*smoothstep(.6, .66, u))/max(most, 1e-4)); }
   #endif`;
 
+/* the shadow of what stirs in the wind stirs with it. Every mesh in paint made with `sway` wants this for its customDepthMaterial */
+export const swept = new THREE.MeshDepthMaterial({ side: THREE.DoubleSide });
+swept.onBeforeCompile = (sh) => {
+  sh.uniforms.uTime = air.uTime;
+  sh.vertexShader = sh.vertexShader.replace("#include <common>", `#include <common>
+    attribute vec4 stir; uniform float uTime; ${WINDY}`).replace("#include <begin_vertex>", "#include <begin_vertex>\n transformed = swayed(transformed, stir, uTime);");
+};
+
+/* stands: it steps aside when it is between the camera and a fight. whole: all of it at once, see whole in shapes.js.
+   sway: it stirs in the wind, as rooted in shapes.js has written on it. leaf: it is as smooth as a leaf */
 export function gouache(kind = "prop", o = {}) {
   const m = new THREE.MeshLambertMaterial({ vertexColors: kind === "prop" || kind === "wall", side: o.side ?? THREE.FrontSide, flatShading: o.flat ?? false });
   m.defines = { ...m.defines, WASH_KIND: KIND[kind], ...(o.stands ? { WASH_STANDS: 1 } : {}), ...(o.whole ? { WASH_WHOLE: 1 } : {}), ...(o.sway ? { WASH_SWAY: 1 } : {}) };
   m.defines.HEIGHT = METRES.toFixed(2);
-  const of = MATTER[{ ground: "stone", water: "water", prop: o.sway ? "leaf" : null }[kind]];
+  const of = MATTER[{ ground: "stone", water: "water", prop: o.leaf ? "leaf" : null }[kind]];
   if (of) m.defines.WASH_SHINE = 1;
   if (o.stands) m.userData.gone = wash.uGone;
   const tones = (n) => ({ value: INKS[n].map(lin) });
@@ -137,14 +148,15 @@ export function gouache(kind = "prop", o = {}) {
       .replace("#include <common>", `#include <common>
         varying vec3 vT; varying vec2 vGone; uniform float uTime; uniform vec4 uLand;
         #ifdef WASH_SWAY
-          attribute vec4 stir;       // the way a leaf goes and how far, and when: see the bushes in board.js
+          attribute vec4 stir;       // how it takes the wind: see swayed in remake/wind.js, and rooted in shapes.js
+          ${WINDY}
         #endif
         #ifdef WASH_WHOLE
           attribute vec3 whole;      // the point of the board the whole of a piece goes by: see whole in shapes.js
         #endif`)
       .replace("#include <begin_vertex>", `#include <begin_vertex>
         #ifdef WASH_SWAY
-        transformed.xz += stir.xy*(sin(uTime*1.7 + stir.z) + .6*sin(uTime*.6 + stir.w));
+        transformed = swayed(transformed, stir, uTime);
         #endif`)
       .replace("#include <project_vertex>", `#include <project_vertex>
         // back to tiles, whatever the mesh's own place on the board
