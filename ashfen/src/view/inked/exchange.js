@@ -1,8 +1,8 @@
 /* the fight, seen: whoever attacks walks at the enemy, and while he is still
-   walking the camera falls out of the sky to the two of them. On the way
+   walking the camera falls out of the sky to him and goes along with him. On the way
    down the land spreads out to its true size, both change from chibi to
-   real proportions, and he goes on walking, over the real ground, until he
-   stands in front of him. If he stood beside him to begin with there is no
+   real proportions, and he goes on walking, over the real ground, straight
+   into his first blow: he does not stop before it. If he stood beside him to begin with there is no
    walk, and the camera comes down on the two of them as they are. Then the
    blows, and the same again backward.
    If one of them stands higher than the other they do not fight in the
@@ -28,7 +28,7 @@ import { LEAN } from "../../remake/lean.js";
 import { playCritCharge } from "../audio.js";
 import { CX, CZ } from "../../core/map.js";
 import { LIFE, TILE, land } from "./figure.js";
-import { mend, strike } from "./moves.js";
+import { charges, mend, strike } from "./moves.js";
 import { Framing } from "./framing.js";
 import { climb, foothold, lowered, paved, rise } from "./relief.js";
 
@@ -36,8 +36,11 @@ const FALL_MS = 1400, RISE_MS = 1300;
 const GAP = 2.95;                          // metres between them when they fight, as in the first duel
 const WIDER = 3.6;                         // and when there is a slope between them
 const STEP = 1.2, SLOW = 0.55;             // how quick his steps are over the real ground, against the walk as it was made, and his pace as he comes to a stop, in metres a second
-const LEFT = 1.4;                          // metres he has still to go when the camera is down
-const SETTLE_MS = 380;                     // from his last step to the first blow
+const LEFT = 0.5;                          // metres he has still to go when the camera is down, if he has to stand still for what he does then
+const RUN = 1.25, SHORT = [0.8, 0.25];     // and if he walks right into the blow. That comes with a step of his, somewhere between so many metres before his place, and for a critical in the middle of that
+const QUICK = 1.3;                         // and how much quicker he is by then
+const SETTLE_MS = 380;                     // from the end of the camera's fall to the first blow, if he stood there already
+const HALT_MS = 120;                       // and from his last step, for whoever comes up and has to stand for it
 const HUD_ROOM = 0.075;                    // the battle panel lies over the foot of the picture, so the picture moves up by this much of its height
 const PANEL = { tall: 118, flat: 68, wide: 700, off: 8, w: 900, h: 560 };      // how high that panel is, how high from which width on, how far from the edge, and the size of the window it is drawn for, in px: see ui/BattleHud.jsx and ui/HudLayer.jsx
 const MORE = { garrick: 0.22 };              // how much further up than other heads his horns go, in metres
@@ -48,12 +51,13 @@ const NEAREST = 0.5;                       // metres the lens keeps from the gro
    toward the camera, from the ground halfway between them. In meet he is
    still on his way.
    both: both of them are to be in the picture, with so many metres on either side. Then only the side it is looked at from
-   counts, and framing.js finds out how near that can be. turn: how far round behind whoever strikes the camera goes in a
-   tall window, in radians. There the two of them would be small side by side, and one behind the other they fill it.
+   counts, and framing.js finds out how near that can be. slim: the same for a tall window, if it is less there. turn: how far
+   round behind whoever strikes the camera goes in a tall window, in radians. There the two of them would be small side by side,
+   and one behind the other they fill it. right: how much of that is left for whoever stands on the right, if it is not the usual
    legs: how much of their legs may be lost behind the panel, in metres, so that a blow is seen from nearer
    wide: for one that keeps its place, how many metres there have to be on either side of the middle in such a window */
 const SHOTS = {
-  meet: { pos: [-1.5, 1.05, 8.4], at: [-0.75, 1.42, 0], fov: 33, both: 0.7, turn: 1 },
+  meet: { pos: [-1.5, 1.05, 8.4], at: [-0.75, 1.42, 0], fov: 33, both: 0.95, slim: 0.6, turn: 1, right: 0.8 },
   wide: { pos: [-0.9, 1.3, 7.3], at: [0.03, 1.12, 0], fov: 27, both: 0.6, turn: 1 },
   mend: { pos: [0.75, 1.3, 4.7], at: [-1.12, 1.5, 0], fov: 28, wide: 0.95 },      // someone who heals, and then whoever is healed
   mended: { pos: [-0.35, 1.25, 5.3], at: [1.2, 1.2, 0], fov: 29, wide: 0.95 },
@@ -96,8 +100,8 @@ const round = (by) => THREE.MathUtils.euclideanModulo(by + Math.PI, Math.PI * 2)
    tiles, and in the time it takes him the land grows under it, so how fast
    he gets along it is worked out beforehand, a step at a time: `more` is
    what he has to add to his pace on the way down to arrive with togo to go.
-   begin: his pace as it starts, in metres a second */
-function approach(from, via, end, begin, stride, togo) {
+   begin: his pace as it starts, in metres a second. on: he does not slow down toward the end but goes a little quicker */
+function approach(from, via, end, begin, stride, togo, on = false) {
   const at = V(0, 0, 0);
   const path = from.distanceTo(via) < 0.02 ? new THREE.LineCurve3(from, end) : new THREE.QuadraticBezierCurve3(from, via, end);
   const len = path.getLength(), DT = 5;
@@ -106,7 +110,7 @@ function approach(from, via, end, begin, stride, togo) {
     const gone = [0], pace = [begin];
     for (let t = DT, u = 0, v = begin; u < len - 1e-4 && t <= until; t += DT) {
       const down = Math.min(1, t / FALL_MS), left = (len - u) * TILE * LIFE ** plunge(down);
-      const want = Math.max(SLOW, (stride * STEP + more * (1 - down)) * Math.min(1, 0.25 + left / 0.7));
+      const want = Math.max(SLOW, (stride * STEP + more * (1 - down)) * (on ? lerp(QUICK, 1, Math.min(1, left / RUN)) : Math.min(1, 0.25 + left / 0.7)));
       v += (want - v) * (1 - Math.exp(-DT / (begin > 0 ? brake : 200)));
       u = Math.min(len, u + (v / (TILE * LIFE ** plunge(down))) * (DT / 1000));
       gone.push(u); pace.push(v);
@@ -124,13 +128,14 @@ function approach(from, via, end, begin, stride, togo) {
     at: (t) => path.getPointAt(Math.min(1, read(gone, t) / len), at),
     yaw: (t) => { const d = path.getTangentAt(Math.min(1, read(gone, t) / len)); return Math.atan2(d.x, d.z); },
     pace: (t) => (t > gone.length * DT ? 0 : read(pace, t)),
+    left: (t) => (len - read(gone, t)) * TILE * land.s,      // how far he has still to go, in metres
   };
 }
 
 export function createExchange({ fx, cast, isEnabled, onHit, onStrike }) {
   const shot = { pos: V(0, 5, 10), at: V(0, 0, 0), fov: 30, roll: 0, both: 0, room: 0.7, wide: 0, legs: 0, turn: 0, trail: 0, whom: 1 }, framing = new Framing(), gone = V(0, 0, 0);      // both: 1 if framing.js says how far off it is, 0 if it is as it was written down
   let mix = 0, up = 0, shake = 0, time = 0, cutId = 0, pair = null, struck = new Set(), coming = [], straight = new Set(), swift = false, odd = false, narrow = 0, live = 0;      // narrow: 0 in a wide window and 1 in a tall one. live: how far the camera goes by where the two of them are, and not by where they are to stand. gone: how far the one who is looked at has been thrown from his place, a little late
-  const target = V(0, 0, 0), jolt = V(0, 0, 0), beam = V(0, 0, 0), spot = V(0, 0, 0), home = V(0, 0, 0), from = V(0, 0, 0), who = [0, 1].map(() => ({ hips: V(0, 0, 0), floor: 0 }));
+  const target = V(0, 0, 0), jolt = V(0, 0, 0), beam = V(0, 0, 0), spot = V(0, 0, 0), home = V(0, 0, 0), from = V(0, 0, 0), toe = V(0, 0, 0), who = [0, 1].map(() => ({ hips: V(0, 0, 0), floor: 0 }));
 
   const move = (s, ms, ease = easeInOutQuad) => {
     const id = ++cutId, a = polar(shot.pos, shot.at), b = polar(s.pos, s.at), was = { ...shot }, turn = round(b.yaw - a.yaw);
@@ -153,16 +158,18 @@ export function createExchange({ fx, cast, isEnabled, onHit, onStrike }) {
     const s = (pair.half && FAR_SHOTS[name]) || SHOTS[name], mid = s.on ? pair.mid.clone().addScaledVector(dir, s.on * pair.half).setY(standing(s.on * dir.dot(pair.way))) : pair.mid;
     const side = s.on ? pair.beside : pair.toward, out = ([x, y, z]) => mid.clone().addScaledVector(dir, x).addScaledVector(side, z).add(V(0, y, 0));
     const pos = out(s.pos), at = out(s.at), front = Math.atan2(side.x, side.z);
-    const far = s.turn * (pair.half || dir.dot(pair.x) > 0 ? 1 : 0.6);      // between blows it is behind the one on the left. It need not go all the way round for the other
-    return { pos, at, fov: s.fov, roll: 0, both: s.both ? 1 : s.tall ? narrow : 0, room: s.both ?? s.tall, trail: s.trail ?? 0, whom: s.on * dir.dot(pair.way) < 0 ? 0 : 1, wide: s.wide ?? 0, legs: s.legs ?? 0,
+    const far = s.turn * (pair.half || dir.dot(pair.x) > 0 ? 1 : s.right ?? 0.6);      // between blows it is behind the one on the left. It need not go all the way round for the other
+    return { pos, at, fov: s.fov, roll: 0, both: s.both ? 1 : s.tall ? narrow : 0, room: lerp(s.both ?? s.tall, s.slim ?? s.both ?? s.tall, narrow), trail: s.trail ?? 0, whom: s.on * dir.dot(pair.way) < 0 ? 0 : 1, wide: s.wide ?? 0, legs: s.legs ?? 0,
       turn: s.turn ? round(front + clamp(round(Math.atan2(-dir.x, -dir.z) - front), -far, far) - polar(pos, at).yaw) : 0 };
   };
-  /* where the two of them are, for framing.js: on their places while the camera is on its way, and from then on wherever they have got to */
+  /* where the two of them are, for framing.js: on their places while the camera is on its way, or, if one of them is still walking, where he is by then, and from then on wherever they have got to.
+     pair.walks: one of them has come walking */
   const whereabouts = () => {
     pair.both.forEach((v, i) => {
       const w = who[i], floor = standing(i ? 1 : -1);
       w.floor = floor; w.lies = !!v.fallen; w.more = MORE[v.key] ?? 0;
-      if (pair.half) w.hips.copy(pair.mid).addScaledVector(pair.way, (i ? 1 : -1) * pair.half);
+      if (pair.walks) land.place(v.root.position, w.hips).add(v.shift);
+      else if (pair.half) w.hips.copy(pair.mid).addScaledVector(pair.way, (i ? 1 : -1) * pair.half);
       else w.hips.copy(pair.at).multiplyScalar(TILE).addScaledVector(pair.way, i ? pair.far : pair.near);
       w.hips.y = floor + 0.95;
       if (live > 0) w.hips.lerp(v.fighter.point("pelvis", spot), smoothstep(live, 0, 1));
@@ -291,7 +298,7 @@ export function createExchange({ fx, cast, isEnabled, onHit, onStrike }) {
   };
 
   /* the moment before the first blow. If that is a critical, its buildup begins here */
-  const breath = () => { if (coming[0]?.crit) playCritCharge(SETTLE_MS / 1000 + RISE); return tween(SETTLE_MS, () => {}); };
+  const breath = (ms = SETTLE_MS) => { if (coming[0]?.crit) playCritCharge(ms / 1000 + RISE); return tween(ms, () => {}); };
 
   const director = {
     get enabled() { return isEnabled(); },
@@ -344,8 +351,8 @@ export function createExchange({ fx, cast, isEnabled, onHit, onStrike }) {
     /* src walks, tgt waits for him. led is his pace if he is walking already.
        If he has come to stand beside him before this, he stays where he is */
     async flyIn(src, tgt) {
-      const A = src.view, from = A.root.position.clone(), { way, via, at, slope } = meet(src, tgt);
-      if (pair.half || (!A.led && from.distanceTo(foothold(src.x, src.y, home)) < 0.02)) {
+      const A = src.view, from = A.root.position.clone(), { way, via, at } = meet(src, tgt);
+      if (!A.led && (pair.half || from.distanceTo(foothold(src.x, src.y, home)) < 0.02)) {
         src.anim.targetYaw = Math.atan2(way.x, way.z);
         cut(framed("wide", way));
         await tween(FALL_MS, (k) => { mix = plunge(k); land.spread(LIFE ** mix); build(smoothstep(k, 0.18, 0.95), k); stand(); });
@@ -353,11 +360,16 @@ export function createExchange({ fx, cast, isEnabled, onHit, onStrike }) {
         await breath();
         return;
       }
-      const walk = approach(from, via, at.clone().addScaledVector(way, pair.near / (TILE * LIFE)), A.led, A.stride, slope ? LEFT / 2 : LEFT);
-      const last = walk.ms - FALL_MS;
-      let landed = false;
-      cut(framed("meet", way));
-      await tween(walk.ms, (k) => {
+      /* whoever strikes with what he has in his hand walks right into it, see strike() in moves.js. The rest have to stand for it */
+      const on = src.team !== tgt.team && charges(A.key), crit = !!coming[0]?.crit;
+      const goal = at.clone().addScaledVector(way, pair.near / (TILE * LIFE));
+      const walk = approach(from, via, goal, A.led, A.stride, on ? RUN : LEFT, on);
+      let landed = false, charged = false, reach = 0, go;
+      const off = new Promise((ok) => { go = ok; });
+      pair.walks = true;
+      cut(pair.half ? { ...framed("aim", way), trail: 1, whom: 0 } : framed("meet", way));
+      const step = (k) => {
+        if (!go) return;
         const t = k * walk.ms, f = Math.min(1, t / FALL_MS);
         mix = plunge(f);
         land.spread(LIFE ** mix);
@@ -365,12 +377,24 @@ export function createExchange({ fx, cast, isEnabled, onHit, onStrike }) {
         const p = A.root.position.copy(walk.at(t)); p.y = rise(p.x, p.z); A.led = walk.pace(t);
         stand(2);
         src.anim.targetYaw = walk.yaw(t);
-        if (f >= 1 && !landed) { landed = true; shake = Math.max(shake, 0.45); move(framed("wide", way), Math.max(300, last) + SETTLE_MS * 0.6); }
-      });
-      mix = 1; build(1); A.led = 0;
-      await breath();
+        if (f < 1) return;
+        if (!landed) { landed = true; shake = Math.max(shake, 0.45); if (!on) move(framed(pair.half ? "aim" : "wide", way), Math.max(300, walk.ms - FALL_MS) + SETTLE_MS * 0.6); }
+        if (!on) return;
+        const left = walk.left(t), late = (SHORT[0] + SHORT[1]) / 2;
+        if (crit && !charged && walk.left(t + SETTLE_MS) < late) { charged = true; playCritCharge(SETTLE_MS / 1000 + RISE); }
+        // his feet are furthest apart as one of them comes down, and from there he goes
+        const apart = Math.abs(A.fighter.point("ball_l", spot).sub(A.fighter.point("ball_r", toe)).dot(way));
+        if (left < (crit ? late : SHORT[1]) || (!crit && left < SHORT[0] && apart < reach)) { A.home = goal; go(); go = null; }
+        reach = apart;
+      };
+      const walked = tween(walk.ms, step);
+      await (on ? off : walked);
+      if (on) return;
+      A.led = 0;
+      await breath(crit ? SETTLE_MS : HALT_MS);
     },
     async flyOut() {
+      pair.walks = false;
       const { both: [A, D] } = pair, flung = [A, D].filter((v) => v.thrown).map((v) => [v, v.shift.clone()]);
       await tween(RISE_MS, (k) => {
         mix = 1 - plunge(k);

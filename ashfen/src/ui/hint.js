@@ -1,3 +1,13 @@
+import { wep } from "../core/combat.js";
+import { K } from "../core/util.js";
+
+/* whether the unit that is picked could walk up to somebody and act on them this turn, for tapping them does both at once */
+function inReach({ units, sel }) {
+  const u = units.find((z) => z.id === sel.id), heals = !!wep(u).staff;
+  const some = units.some((o) => o.hp > 0 && o.id !== u.id && sel.atk.has(K(o.x, o.y)) && (heals ? o.team === u.team && o.hp < o.maxHp : o.team !== u.team));
+  return some && (heals ? "an ally to heal" : "an enemy to attack");
+}
+
 /* one line of text that always names the next action, driven by game
    state. Never returns empty. See PROJECT_PLAN.md's P1 section for the
    state-to-text mapping this implements. */
@@ -17,7 +27,8 @@ export function hintFor(g) {
     if (g.sel.mode === "targetHeal") return "Tap a green ally to see the heal.";
     if (g.sel.mode === "going") return "On the way.";
     if (g.sel.mode === "action") return "Choose an action.";
-    return "Tap a blue tile to move there.";
+    const who = inReach(g);
+    return who ? `Tap blue to move, or ${who}.` : "Tap blue to move.";
   }
   const allActed = g.units
     .filter((u) => u.team === "player" && u.hp > 0)
