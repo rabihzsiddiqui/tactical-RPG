@@ -24,6 +24,7 @@ import { playBowDraw, playBowLoose, playCritCharge, playCritLightning } from "..
 import { CAST, MEND, touch } from "./magic.js";
 import { TILE, land } from "./figure.js";
 import { rise } from "./relief.js";
+import { LUNGE, Lunge } from "./lunge.js";
 import { add, bend, HEAD, Planted, SPINE } from "./rooted.js";
 import { Struck } from "./struck.js";
 
@@ -36,43 +37,6 @@ const on = V(0, 0, 0), on2 = V(0, 0, 0), lean = new THREE.Matrix4();
 
 const GLARE = 660, GLARE_S = GLARE / 1000;   // how long the critical close-up lasts once he has looked up, ms
 
-/* the arms of someone who thrusts instead of swinging, over the legs and the
-   back of a stock swing, as poses for Fighter.hold(). Times are in seconds
-   into the clip, as in SWING. The point goes on into the enemy after it has
-   landed, and up, as he sinks into his knee behind it. Then he has it out
-   again, and the last pose is his guard, which is how he stands anyway, so
-   he keeps that all the way home */
-const COVER = { upper: [0.35, -0.75, 0.7], fore: [-0.35, 0.35, 1], thumb: [0.05, 1, -0.3] }, OPEN = { upper: [0.9, -0.75, -0.1], fore: [0.5, -0.25, 1], thumb: [-0.1, 1, 0.2] };      // his shield before him, and swung aside
-const thrust = (twist, l, upper, fore, blade) => ({ twist, l, r: { upper, fore, blade, edge: [0, -blade[2], blade[1]] } });
-const guard = thrust(0, COVER, [0.4, -1, -0.45], [0.12, -0.1, 1], [0.02, 0.16, 1]);
-const THRUST = {
-  under: tracks([
-    [0, guard],
-    [0.24, thrust(-0.45, COVER, [0.55, -0.6, -1], [0.1, -0.3, 1], [0.02, 0.12, 1])],
-    [0.44, thrust(0.3, OPEN, [0.14, -0.2, 1], [-0.02, 0.2, 1], [-0.02, 0.18, 1])],
-    [0.66, thrust(0.6, OPEN, [0.06, 0.06, 1], [-0.07, 0.24, 1], [-0.05, 0.34, 1])],
-    [1, guard],
-  ]),
-  over: tracks([
-    [0, guard],
-    [0.24, thrust(-0.4, COVER, [1, 0.25, -0.6], [0.05, 1, 0.05], [-0.05, -0.02, 1])],
-    [0.44, thrust(0.3, OPEN, [0.28, 0.5, 1], [-0.02, 0.2, 1], [-0.02, 0.05, 1])],
-    [0.66, thrust(0.6, OPEN, [0.12, 0.5, 1], [-0.07, 0.24, 1], [-0.05, 0.3, 1])],
-    [1, guard],
-  ]),
-  leap: tracks([
-    [0, thrust(-0.2, COVER, [1, 0.15, -0.35], [0.05, 1, 0.35], [-0.1, -0.1, 1])],
-    [0.5, thrust(-0.5, COVER, [1, 0.6, -0.5], [0.1, 1, -0.1], [-0.05, -0.2, 1])],
-    [0.66, thrust(0.3, OPEN, [0.26, 0.5, 1], [-0.02, 0.25, 1], [-0.02, 0.12, 1])],
-    [0.92, thrust(0.6, OPEN, [0.1, 0.6, 1], [-0.07, 0.4, 1], [-0.05, 0.44, 1])],
-    [1.3, guard],
-  ]),
-};
-/* the Soldier thrusts the same way, but he is seen from his shield's side, and behind that there would be nothing to see
-   of it. So his goes out behind him as the spear goes in, for the balance. when: draws back, is in, comes out, is done */
-const FRONT = { upper: [0.5, -1, 0.5], fore: [-0.3, -0.02, 1], thumb: [0, 1, -0.05] }, BEHIND = { upper: [0.6, -0.75, -0.8], fore: [0.45, -0.9, -0.25], thumb: [0.2, 0.3, 1] };
-const flung = (arms, when) => { const l = tracks(when.map((t, i) => [t, i % 3 ? BEHIND : FRONT])); return (t) => ({ ...arms(t), l: l(t) }); };
-const STAB = { under: flung(THRUST.under, [0.16, 0.42, 0.68, 0.98]), over: flung(THRUST.over, [0.16, 0.42, 0.68, 0.98]), leap: flung(THRUST.leap, [0.42, 0.66, 0.92, 1.28]) };
 /* when an archer is in each of her poses, ARCHER or HIP, in seconds. draw: when she begins to pull the string. loose: when the arrow goes. down: when her arms are back at her sides */
 const shots = ({ rest, reach, pull, bring, nock, full, held, gone, after }) => {
   const shot = (at, loose, down) => ({ draw: at.at(-2)[0], loose, down, at: tracks([...at, [loose, held], [loose + 0.09, gone], [loose + 0.42, after], [down, rest]]) });
@@ -92,13 +56,13 @@ const LOW = { twist: 0.03, l: { upper: [0.3, -1, -0.12], fore: [0.12, -1, 0.35],
 const LEVEL = { twist: 0.03, l: { upper: [0.7, -1, -0.3], fore: [-0.45, -0.6, 0.4], thumb: [-0.3, 0.4, -0.8] }, r: { upper: [0.28, -1, 0.25], fore: [0.08, -0.12, 1], blade: [0, 0.08, 1], edge: [0, -1, 0.08] } };
 /* and on the heavy way home for someone with an axe, whose hands would else go to his knees, and it between them: out at his side, its head toward the enemy */
 const ASIDE = { twist: -0.12, l: { upper: [0.7, -0.8, 0.35], fore: [0.15, -0.1, 1], thumb: [-0.7, 0.7, 0] }, r: { upper: [0.75, -1, 0], fore: [0.5, -0.5, 0.9], blade: [0.35, 0.05, 1], edge: [0, -1, 0.05] } };
-const HOME = 0.75, LETGO = 0.3;    // seconds he keeps his guard after the blow has run out, on the way home, and how many more it takes him to let go of it
 
 /* a critical blow that comes down from above, with all of him behind it, in seconds and metres. crouch: before he leaves the ground.
    air: until he is back on it, which is when the blow lands. from: where in the clip he begins, with the weapon on its way up, and
    go: where it starts to come down. far: how far off he jumps from, high: how high, sink: how far he goes into his knees as he lands */
 const LEAP = { crouch: 0.13, air: 0.46, from: 0.06, go: 0.22, far: 2.3, high: 0.68, sink: 0.13 };
-/* see SWING in duel.js for what each of these is. arms: one of THRUST or STAB. after: how a light way home begins, if not with DROP.
+/* see SWING in duel.js for what each of these is. lunge: one of LUNGE, for a thrust, and then only rot is needed
+   besides. after: how a light way home begins, if not with DROP.
    loud: his face shows it when he strikes. fade: how long he takes to be in the swing, seconds */
 const SWING = {
   kaelen: {
@@ -114,18 +78,14 @@ const SWING = {
     back: { sink: 0.12, coil: 130, kick: 170, high: 0.03, clear: 0.1, give: 0.22, rise: 440 }, trail: 0xff8a4a, ghost: 0x9a2410, bolt: 0xff4a1c, near: [0.147, 22.3],
   },
   bram: {
-    first: { clip: "Sword_Attack", go: 0.24, at: 0.44, close: 2.3, coil: 0.75, hold: 0.24, rot: 0, arms: THRUST.under },
-    again: { clip: "Sword_Attack", go: 0.24, at: 0.44, close: 2.2, coil: 0.8, hold: 0.24, rot: 0, arms: THRUST.over },
-    crit: { clip: "Sword_Regular_C", at: 0.66, close: 4.6, hold: 0.26, rot: 0, arms: THRUST.leap },
+    first: { lunge: LUNGE.under, rot: 0 }, again: { lunge: LUNGE.over, rot: 0 }, crit: { lunge: LUNGE.leap, rot: 0 },
     loud: true, back: { sink: 0.12, coil: 130, kick: 170, high: 0.03, clear: 0.1, give: 0.22, rise: 440 }, trail: 0xc4ccd8, ghost: 0x50688c, bolt: 0x8fb0e8, near: [0.085, 17.8],
   },
   ilya: { cast: CAST, bare: true, trail: 0xffa04a, ghost: 0x8a2c10, bolt: 0xff7a2c, near: [0.068, 19.7] },
   mira: { mend: MEND, bare: true, trail: 0xbfe6ff, ghost: 0x3a6c86, bolt: 0x8fd0ff, near: [0.034, 17] },
   nessa: { shot: shots(HIP), stand: { wide: 0.17, sink: 0.055, kick: 0.13 }, bare: true, trail: 0xdfe8bc, ghost: 0x3f7a4c, bolt: 0x5fce7e, near: [0.057, 18.7] },
   soldier: {
-    first: { clip: "Sword_Attack", go: 0.24, at: 0.44, close: 2.2, coil: 0.8, hold: 0.24, rot: 0, arms: STAB.over },
-    again: { clip: "Sword_Attack", go: 0.24, at: 0.44, close: 2.3, coil: 0.75, hold: 0.24, rot: 0, arms: STAB.under },
-    crit: { clip: "Sword_Regular_C", at: 0.66, close: 4.6, hold: 0.26, rot: 0, arms: STAB.leap },
+    first: { lunge: LUNGE.over, rot: 0 }, again: { lunge: LUNGE.under, rot: 0 }, crit: { lunge: LUNGE.leap, rot: 0 },
     loud: true, back: { sink: 0.12, coil: 120, kick: 160, high: 0.03, clear: 0.1, give: 0.2, rise: 410 }, trail: 0xffb8b4, ghost: 0x801024, bolt: 0xe8204a, near: [0.034, 15.6, [1.2, -0.2, 1.06]],
   },
   sniper: { shot: shots(ARCHER), stand: { wide: 0.25, sink: 0.1, kick: 0.06 }, bare: true, trail: 0xffb0a8, ghost: 0x7a1020, bolt: 0xe01c40, near: [0.035, 17.9] },
@@ -190,7 +150,7 @@ const puff = (fx, p, way, n) => fx.puff(p.x, p.z, way, n);
 /* Garrick kicks himself back to where he came from: he sinks over his near
    foot, drives off it until the leg is straight, comes down on the hind one
    and slides to a stop with his weight in the knee, then rises. */
-async function springBack({ fx, cam }, line, A, sw) {
+async function springBack({ fx, cam }, line, A, sw, spear) {
   const f = A.fighter, { feet } = f, S = SWING[A.key], { sink, coil, kick, high, clear, give, rise, arms } = S.back, step = line.up;
   const world = feet.mark(), prints = world.map((p) => line.local(p)), { push } = feet, near = prints[0].x > prints[1].x ? 0 : 1, far = 1 - near;
   const hind = feet.legs[0].own.ball.z < feet.legs[1].own.ball.z ? 0 : 1, fore = 1 - hind;   // as he stands at home
@@ -208,7 +168,8 @@ async function springBack({ fx, cam }, line, A, sw) {
     ...[0, 0.15, 0.3, 0.45].map((t) => [coil + kick + air + t * slid, () => { for (const b of ["ball_l", "ball_r"]) { f.point(b, foot); puff(fx, line.local(foot), 1, 5); } }]),
   ];
   const total = coil + kick + air + Math.max(slid, rise), hip = V(0, 0, 0);
-  const ahead = sw.clip === "Sword_Attack" ? null : track([[0, 0], [coil + kick, 1], [coil + kick + air, 1], [total, 0]]);      // the other swings leave him with a knee turned out, which would flick round all at once
+  push.over = !!sw.lunge;
+  const ahead = sw.lunge || sw.clip === "Sword_Attack" ? null : track([[0, 0], [coil + kick, 1], [coil + kick + air, 1], [total, 0]]);      // the other swings leave him with a knee turned out, which would flick round all at once
   await tween(total, (all) => {
     const now = all * total;
     let t = now;
@@ -243,6 +204,7 @@ async function springBack({ fx, cam }, line, A, sw) {
       rouse(lerp(0.35, 1, back));
     }
     push.hip.copy(hip).applyMatrix4(line.out);
+    if (spear) spear.ease(now / 1000, total / 1000);
   });
   bent.stop();
   feet.push = null;
@@ -327,17 +289,7 @@ async function dashBack({ fx, cam }, line, A, sw) {
   feet.push = null;
 }
 
-/* has his arms do what a row of SWING says, from the start of its clip until he has let go of it. It runs beside the blow */
 const nod = ([out, up, ahead], c, s) => [out, up * c - ahead * s, ahead * c + up * s];
-function wield(f, { arms, go = 0, at, coil = 1, hold }) {
-  const began = go / coil, end = at + hold + HOME, all = began - go + end + LETGO;
-  return tween(all * 1000, (k) => {
-    const s = k * all, t = s < began ? s * coil : s - began + go, pose = arms(t), c = Math.cos(f.pitch), d = Math.sin(f.pitch);
-    for (const n of ["upper", "fore", "blade", "edge"]) pose.r[n] = nod(pose.r[n], c, d);      // hold() has its own idea of what is ahead, so he has to be bent with them
-    f.pose = { on: k < 1 ? smoothstep(s, 0, 0.12) * (1 - smoothstep(t, end, end + LETGO)) : 0, ...pose };
-  });
-}
-
 /* the moment before a critical blow: eyes down while the weapon comes up,
    then he looks at the enemy, and the picture jumps in to his face as the
    lightning runs behind it. near: how far over the middle of his head it is
@@ -379,20 +331,23 @@ export async function strike(stage, A, D, how) {
   const { dmg, crit, dead, again, next, onImpact } = how, ends = fate(D, how), { fx, cam } = stage, line = new Line(A, D), S = SWING[A.key], a = A.fighter, d = D.fighter;
   const near = crit && cam.live, sw = S[near ? "crit" : again ? "again" : "first"], { step } = line;
   const barred = ends === "block" && d.shield ? 0.32 : 0;      // a shield he fails to get past keeps him that much further off
-  const spot = line.len - sw.close - barred, lead = 0.13, at = V(0, 0, 0);   // lead: the ribbon only draws the blow, not the windup
-  line.up = line.rise(spot + SLIP);      // how high he is when he strikes, against where he came from
-  const bow = Math.atan2(line.up - step, sw.close) * AIM, pitch = (to, ms) => { const was = a.pitch; return tween(ms, (k) => { a.pitch = lerp(was, to, easeInOutQuad(k)); }); };
+  const lead = 0.13, at = V(0, 0, 0);   // lead: the ribbon only draws the blow, not the windup
+  const pitch = (to, ms) => { const was = a.pitch; return tween(ms, (k) => { a.pitch = lerp(was, to, easeInOutQuad(k)); }); };
   line.tipped(fx.frame);
   A.busy = D.busy = true;
   const foe = new Struck(stage, line, D);
-  if (near) { await closeUp(stage, line, A); cam.shot(sw.leap ? "leap" : "low", line.x, true); if (sw.leap) cam.shot("low", line.x, false, (sw.leap.crouch + sw.leap.air) * 1000); } else cam.shot(again ? "low" : "close", line.x);
+  if (near) await closeUp(stage, line, A);
+  const spear = sw.lunge && new Lunge(line, A, sw.lunge, { to: d.point("spine_03", V(0, 0, 0)).addScaledVector(line.x, (ends === "block" ? -0.22 : -0.14) - barred), stop: ends === "block", near: cam.toward.dot(line.z) > 0 });
+  const spot = spear ? spear.spot : line.len - sw.close - barred, hold = spear ? sw.lunge.hold : sw.hold, over = spear ? 0 : SLIP;
+  line.up = line.rise(Math.max(0, spot + over));      // how high he is when he strikes, against where he came from
+  const bow = spear ? 0 : Math.atan2(line.up - step, sw.close) * AIM;
 
-  const due = (sw.leap ? sw.leap.crouch + sw.leap.air : sw.go ? sw.go / sw.coil + sw.at - sw.go : sw.at) * 1000;      // until it lands
-  foe.wary(due);
+  const due = (spear ? spear.at : sw.leap ? sw.leap.crouch + sw.leap.air : sw.go ? sw.go / sw.coil + sw.at - sw.go : sw.at) * 1000;      // until it lands
+  if (near) { const jumps = sw.leap || spear; cam.shot(jumps ? "leap" : "low", line.x, true); if (jumps) cam.shot("low", line.x, false, due); } else cam.shot(again ? "low" : "close", line.x);
   ready(stage, line, foe, ends, due);
-  if (sw.arms) wield(a, sw);
   if (S.loud && !near) a.mood("fierce");
-  if (sw.leap) await leap(stage, line, A, sw, { spot, bow, pitch });
+  if (spear) await plunge(stage, line, A, spear);
+  else if (sw.leap) await leap(stage, line, A, sw, { spot, bow, pitch });
   else if (!sw.go) {
     /* a two metre leap of its own, so it starts from a step behind him. On the cut, where that cannot be seen */
     const low = line.rise(Math.max(0, spot - 1.8));
@@ -419,23 +374,38 @@ export async function strike(stage, A, D, how) {
 
   // contact
   d.point("spine_03", at); at.addScaledVector(line.x, -0.22 - barred).addScaledVector(cam.toward, 0.1); at.y += ends === "hurt" ? 0.08 : 0.2;
+  if (spear) spear.tip(spear.at, at).addScaledVector(cam.toward, 0.1);
   const spray = line.way(1, 0.25).addScaledVector(cam.toward, 0.2);
   onImpact();
-  a.follow({ loose: sw.loose, straight: !!sw.arms });
+  if (!spear) a.follow({ loose: sw.loose });
   if (sw.leap) crash(stage, line, A, sw, spot);
-  tween(sw.hold * 1000 - 20, (k) => { const x = spot + SLIP * easeOutCubic(k); line.put(A, x, line.rise(x)); });      // his weight is still going forward
-  take(stage, line, foe, { ends, dmg, crit, dead, at, spray, rot: sw.rot, way: a.way.clone().applyQuaternion(a.root.quaternion), force: S.back.light ? 1 : 1.2 });
+  if (!spear) tween(hold * 1000 - 20, (k) => { const x = spot + SLIP * easeOutCubic(k); line.put(A, x, line.rise(x)); });      // his weight is still going forward
+  take(stage, line, foe, { ends, dmg, crit, dead, at, spray, rot: sw.rot, way: spear ? line.way(...spear.aim(spear.at)) : a.way.clone().applyQuaternion(a.root.quaternion), force: S.back.light ? 1 : 1.2 });
   await wait(80);
   fx.endTrail();
-  await wait(sw.hold * 1000 - 80);
+  await wait(hold * 1000 - 80);
   if (dead) await wait(220); else foe.recover();
-  pitch(0, 260);
-  await (S.back.light ? dashBack : springBack)(stage, line, A, sw);
+  if (!spear) pitch(0, 260);
+  await (S.back.light ? dashBack : springBack)(stage, line, A, sw, spear);
   A.shift.set(0, 0, 0);
   await foe.over;
   if (next != null && cam.live) playCritCharge(0.15 + next + RISE);
   if (!dead) await wait(150);
   A.busy = false; D.busy = false;
+}
+
+/* the thrust itself, see lunge.js: the light along the shaft and the dust under his feet. It ends on the frame of contact, and he goes on by himself */
+async function plunge({ fx, cam }, line, A, it) {
+  const { draw, drive, out, high } = it.kind, S = SWING[A.key], from = V(0, 0, 0), to = V(0, 0, 0), off = draw + drive * 0.4, foot = (i, t) => it.prints[i].x + it.go[i](t, {}).x;
+  tween(it.all * 1000, (k) => {
+    const t = k * it.all;
+    it.step(t);
+    if (t > off && t < it.at + 0.05) fx.wake(it.tip(Math.max(off, t - 0.09), from), it.tip(t, to), S.trail, high ? 1.7 : 1.2); else if (t >= it.at + 0.05) fx.endWake();
+  });
+  wait(draw * 1000).then(() => { fx.puff(foot(it.hind, draw), it.prints[it.hind].z, -1, high ? 20 : 14); fx.streak(-0.3 + (it.kind.start ?? 0), it.spot + 0.5, S.trail); haunt(fx, A.fighter, drive * 1000, high ? 4 : 3, S.ghost, 0.9); });
+  wait((it.at + 0.01) * 1000).then(() => { fx.puff(foot(1 - it.hind, it.at), it.prints[1 - it.hind].z, 1, high ? 18 : 9); if (high) cam.shake(1); });
+  wait((it.at + out) * 1000).then(() => fx.puff(foot(it.hind, it.at + out), it.prints[it.hind].z, -1, 6));
+  await wait(it.at * 1000);
 }
 
 /* off the ground with both feet and down on the enemy, weapon first. See LEAP. It ends on the frame of contact */

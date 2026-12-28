@@ -13,8 +13,12 @@
 import * as THREE from "three";
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z), Q = () => new THREE.Quaternion();
+const { clamp, lerp, smoothstep } = THREE.MathUtils;
 const FLEX = 1.1;   // the furthest toes bend up, radians
 const CLEAR = 0.012;   // how far off the floor a weapon is kept, metres
+const STEP = [-0.08, 0.14];      // the furthest one of his feet stands below or above where he does, metres. Up is one step of a stair. Past that he takes a shorter stance
+const RAMP = 0.14;     // and the same for one who is on the move
+const NEAR = 0.3;      // and how much shorter at the most
 const JOINTS = ["thigh", "calf", "foot", "ball"];
 
 /* the ways a foot can come down on something: flat, on an edge, on its heel or on its toes */
@@ -74,6 +78,8 @@ export class Feet {
     this.tilted = false; this.held = Q();
     this.arms = [[weapon, ends(weapon, blade)], [blade, ends(blade)]];   // the hilt, or the haft, and then the blade
     this.under = null;   // how high the ground lies at (x, z), for a figure on uneven ground. Null where it is level with his root
+    this.slope = null;   // and the same without its steps, as a ramp
+    this.still = 1; this.came = V(0, 0, 0);   // 1 once he has come to a stand, and where he was the last time
     this.stand = null;   // how far the clips have to be raised for this figure to stand on the floor. Until level() finds out, plant() leaves him as he was made
     this.legs = ["l", "r"].map((s) => {
       const joints = JOINTS.map((n) => bones[`${n}_${s}`]), [, , foot, ball] = joints;
@@ -81,7 +87,7 @@ export class Feet {
       for (const p of heel) foot.worldToLocal(p);
       for (const p of toes) ball.worldToLocal(p);
       return {
-        joints, heel, toes, bent: false, print: spot(), own: spot(), was: joints.map(Q), turns: joints.map(Q), at: joints.map(() => V(0, 0, 0)),
+        joints, heel, toes, bent: false, print: spot(), own: spot(), on: V(0, 0, 0), to: V(0, 0, 0), sole: [], off: 0, part: 1, firm: 1, was: joints.map(Q), turns: joints.map(Q), at: joints.map(() => V(0, 0, 0)),
         across: V(-1, 0, 0).applyQuaternion(ball.getWorldQuaternion(Q()).invert()),   // the line the toes bend about
       };
     });
@@ -141,15 +147,17 @@ export class Feet {
     if (this.tilted) { this.hand.quaternion.copy(this.held); this.tilted = false; }
   }
 
-  /* leaves every matrix up to date */
-  plant() {
-    const { rig } = this;
+  /* dt: how long since the last time, or 0 to have him stand at once. Leaves every matrix up to date */
+  plant(dt = 0) {
+    const { rig, came } = this, { position } = rig.parent, goes = came.distanceTo(position) > 0.3 * dt;
     this.undo();
+    this.still = dt ? clamp(this.still + (goes ? -dt / 0.1 : dt / 0.2), 0, 1) : 1;
+    came.copy(position);
     rig.position.set(0, this.stand ?? 0, 0);
     rig.parent.updateMatrixWorld(true);
     if (this.stand === null) return;
     this.rest.setFromMatrixPosition(this.pelvis.matrixWorld);
-    if (this.push) this.reach(); else this.settle();
+    if (this.push) this.reach(); else if (this.under && this.uneven()) this.straddle(); else this.settle(this.lowest());
     let moved = this.tilt(CLEAR);
     // a stretched arm turns his hand a little otherwise than it was told to, so look again
     for (let k = 0; moved && k < 2; k++) { rig.parent.updateMatrixWorld(true); if (!this.tilt(CLEAR - 0.001)) break; }
@@ -157,12 +165,83 @@ export class Feet {
     if (moved) rig.parent.updateMatrixWorld(true);
   }
 
-  settle() {
+  /* lowest: how far his soles are off the ground */
+  settle(lowest) {
     const { rig } = this;
     // some clips hold him a few fingers' breadth up. Let him down, unless he is really leaving the ground, or has fallen on it
-    const { smoothstep } = THREE.MathUtils, over = Math.max(0, this.lowest()), hip = this.legs[0].joints[0].matrixWorld.elements[13] - this.floor;
+    const over = Math.max(0, lowest), hip = this.legs[0].joints[0].matrixWorld.elements[13] - this.floor;
     const down = Math.min(this.stand, over * (1 - smoothstep(over, 0.07, 0.2)) * smoothstep(hip, 0.25, 0.5));
     if (down > 0) { rig.position.y -= down; rig.parent.updateMatrixWorld(true); }
+  }
+
+  /* whether the ground under either of his feet is higher or lower than where he stands */
+  uneven() {
+    const { x, z } = this.rig.parent.position, own = this.slope(x, z), other = (ground) => Math.abs(ground - own) > 0.005;
+    for (const { joints, heel, toes } of this.legs) {
+      const { elements: e } = joints[3].matrixWorld;
+      if (other(this.slope(e[12], e[14]))) return true;
+      for (const [bone, points] of [[joints[3], toes], [joints[2], heel]]) for (const p of points) { t.copy(p).applyMatrix4(bone.matrixWorld); if (other(this.under(t.x, t.z))) return true; }
+    }
+    return false;
+  }
+
+  /* The clips know only level ground. Here each foot goes as much higher or lower as the ground under it is. The hips come down as far as the
+     lower one needs, or go up with the higher one as far as the leg of the lower one lets them. bend() then sees to what is left. Without this
+     both legs were folded up under him wherever the ground rose, and hung in the air wherever it fell.
+     A foot that stands goes by the steps of a stair. One in the air, or of someone on the move, goes by the slope they lie on, so that it does
+     not leap at the edge of each */
+  straddle() {
+    const { rig, legs, slope } = this, { x, y, z } = rig.parent.position, ground = slope(x, z), tall = rig.scale.y, was = rig.position.y;
+    const much = (1 - smoothstep(y - ground, 0.05, 0.3)) * smoothstep(legs[0].joints[0].matrixWorld.elements[13] - y, 0.25, 0.5);      // nothing of this for one who leaps, or lies there
+    if (!much) { this.settle(this.lowest()); return; }
+    for (const l of legs) { l.off = Math.min(this.low(l.joints[2], l.heel), this.low(l.joints[3], l.toes)); l.on.setFromMatrixPosition(l.joints[3].matrixWorld).sub(rig.parent.position); }
+    const low = Math.min(legs[0].off, legs[1].off), ramp = ({ on }, part) => slope(x + on.x * part, z + on.z * part) - ground;
+    this.settle(low);
+    for (const l of legs) {
+      const { sole, joints, heel, toes } = l, own = l.off - was + rig.position.y;
+      l.firm = this.still * (1 - smoothstep(l.off - low, 0.02, 0.1));
+      const rises = l.firm < 1 ? ramp(l, 1) : 0;
+      l.part = Math.max(NEAR, RAMP / Math.max(RAMP, Math.abs(rises)));
+      if (!l.firm) continue;
+      sole.length = 0;      // the points of his boot that would touch level ground
+      for (const [bone, points] of [[joints[2], heel], [joints[3], toes]]) for (const p of points) { t.copy(p).applyMatrix4(bone.matrixWorld); if (t.y - y - own < 0.05) sole.push(t.x, t.z, t.y - own - y + ground); }
+      l.part = lerp(l.part, this.stride(l), l.firm);
+    }
+    const [one, two] = legs.map((l) => l.part);
+    let down = 0, up = 0, spare = Infinity;
+    legs.forEach((l, i) => {
+      const { on, firm, to: ankle } = l, air = l.off - low, part = lerp(1, Math.min(l.part, (1 + (i ? one : two)) / 2), much);      // when one foot has to come in, the other comes half as much
+      let by = lerp(firm < 1 ? clamp(ramp(l, part), -RAMP, RAMP) : 0, firm ? clamp(this.lies(l, part), ...STEP) : 0, firm);
+      by *= by < 0 ? much * (1 - smoothstep(air, 0.3, 0.6)) : much;      // a foot that is high up does not reach down for the ground
+      this.read(l);
+      const [h, k, a] = l.at, whole = h.distanceTo(k) + k.distanceTo(a);
+      ankle.setFromMatrixPosition(l.joints[2].matrixWorld); ankle.x += on.x * (part - 1); ankle.y += by; ankle.z += on.z * (part - 1);
+      to.copy(ankle).applyMatrix4(toRig).sub(h);
+      const higher = (stretch) => (to.y + Math.sqrt(Math.max(0, whole * whole * stretch * stretch - to.x * to.x - to.z * to.z))) * tall;      // how much higher his hips can go before that leg is stretched so far
+      down = Math.max(down, -higher(0.985)); spare = Math.min(spare, higher(0.97));
+      up = Math.max(up, by * 0.8 * (1 - smoothstep(air, 0.02, 0.15)));
+    });
+    up = Math.min(up, spare);
+    if (down > 0 || up > 0) { rig.position.y += Math.max(0, up) - Math.min(down, 0.16); rig.parent.updateMatrixWorld(true); }
+    for (const l of legs) { this.read(l); to.copy(l.to).applyMatrix4(toRig); this.fold(l); }
+    rig.parent.updateMatrixWorld(true);
+  }
+
+  /* how long the step of that foot can be, as a part of what it is, before the ground there is further up or down than he would go. The one for
+     a foot that stands, which looks for the last place on the stairs that will do */
+  stride(l) {
+    const far = (part) => { const by = this.lies(l, part); return by < STEP[0] || by > STEP[1]; };
+    if (!far(1)) return 1;
+    let part = NEAR;
+    for (let most = 1, k = 0; k < 6; k++) { const half = (part + most) / 2; if (far(half)) most = half; else part = half; }
+    return Math.max(NEAR, part - 0.02);      // not with his toecap right on the edge
+  }
+
+  /* how much higher the ground under that boot is than where he stands, if his step were that part as long */
+  lies({ on, sole }, part) {
+    let most = -Infinity;
+    for (let i = 0; i < sole.length; i += 3) most = Math.max(most, this.under(sole[i] + on.x * (part - 1), sole[i + 1] + on.z * (part - 1)) - sole[i + 2]);
+    return most;
   }
 
   /* puts his hips and his feet where push has them */

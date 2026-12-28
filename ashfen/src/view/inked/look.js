@@ -24,6 +24,7 @@
      moves.js        the swordplay, and the bow, the fire and the healing
      magic.js        what the arms do for those last two
      gale.js         the wind, as lines in the air. What stirs in it goes by remake/wind.js
+     lunge.js        a thrust with a spear
      struck.js       what a blow does to whoever it is meant for
      rooted.js       hips and feet moved by hand, for that and for shots and spells
      idle.js         how each of them stands, on the map and in a fight, and walks
@@ -36,7 +37,6 @@
    camera are in metres. */
 
 import * as THREE from "three";
-import { CX, CZ, lvlH } from "../../core/map.js";
 import { loadWardrobe } from "../../remake/fighter.js";
 import { createAsh } from "../../remake/ash.js";
 import { createFx } from "../../remake/fx.js";
@@ -52,7 +52,7 @@ import { wash } from "./gouache.js";
 import { ready } from "./light.js";
 import { buildHall, createNight } from "./night.js";
 import { createPaper, BAR_LAYER } from "./paper.js";
-import { DRAPE, aside, climb, drape, flat, rise } from "./relief.js";
+import { DRAPE, aside, climb, drape, flat, foothold, rise } from "./relief.js";
 import { createSight } from "./sight.js";
 import { createTurf } from "./turf.js";
 
@@ -169,7 +169,7 @@ export function createLook({ renderer, scene, isEnabled }) {
     if (on) fx.ready(cast.map((f) => f.fighter)); else fx.calm();
     for (const { fighter: f } of cast) if (on) for (const o of f.faces) o.visible = true; else f.mood("calm");
   };
-  const breathe = () => new Promise((r) => setTimeout(r));
+  const breathe = () => new Promise((r) => setTimeout(r)), onto = new THREE.Vector3();
 
   const look = {
     table, director, attacks, barLayer: BAR_LAYER, pace: PACE,
@@ -181,16 +181,17 @@ export function createLook({ renderer, scene, isEnabled }) {
     laid, flat,
     /* where he is on his way over the edge between two tiles, k from 0 to 1: how high, and how far to the right of the straight line */
     way(from, to, k, out) {
-      const off = aside(from, to) * Math.sin(Math.PI * k);
-      out.set(lerp(from.x, to.x, k) - CX + off, 0, lerp(from.y, to.y, k) - CZ);
+      foothold(from.x, from.y, out).lerp(foothold(to.x, to.y, onto), k).x += aside(from, to) * Math.sin(Math.PI * k);
       return out.setY(rise(out.x, out.z));
     },
+    /* and where he stands on one */
+    stand: (u, out) => foothold(u.x, u.y, out),
 
     figure(u) {
       const f = figures[keyOf(u)];
       f.team = u.team;
       f.root.removeFromParent();
-      f.root.position.set(u.x - CX, lvlH(u.x, u.y), u.y - CZ); f.root.rotation.set(0, 0, 0);
+      foothold(u.x, u.y, f.root.position); f.root.rotation.set(0, 0, 0);
       f.reset();
       cast.push(f); scene.add(f.screen);
       return f;

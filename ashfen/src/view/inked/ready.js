@@ -151,32 +151,38 @@ READY.mira = {
   ],
   ring: 0.09, round: 3.4,
 };
-/* the head of his axe comes up out of his palm, out and round behind his shoulder, and down into both fists' guard:
-   the edge toward the enemy, his empty hand open beside the haft */
-const GUARD = { low: { upper: [0.35, -1, 0.2], fore: [-0.35, -0.42, 0.9], thumb: [-0.2, 0.2, 1] }, up: { upper: [0.55, -0.9, 0.35], fore: [-0.25, 0.4, 1], thumb: [-0.5, 0.9, 0] } };
-const weigh = { twist: 0, l: GUARD.low, r: { upper: [0.45, -1, 0.02], fore: [-0.25, -0.6, 0.9], blade: [-1, 0.16, 0.28], edge: [0.1, 0.3, 1] } };
+/* his left hand lets go of the axe, and the right one swings it up over his shoulder and down again before him, where the left one
+   has hold of it once more. It stays low all the while: up there with the axe its arm would go through his neck.
+   haft: where on it that hand is, and clasp: how much it has hold of it, see Fighter.clasp() */
+const OPEN = { upper: [0.6, -1, 0.1], fore: [0.12, -0.35, 1], thumb: [-0.5, 0.8, 0.2] }, OUT = { upper: [0.75, -0.9, -0.05], fore: [0.4, -0.45, 0.85], thumb: [-0.5, 0.8, 0.2] };
+const swung = (twist, l, clasp, upper, fore, blade, edge) => ({ twist, l: { ...l, haft: 0.34, clasp }, r: { upper, fore, blade, edge } });
+const level = swung(0, OPEN, 1, [0.68, -1, 0.24], [-0.05, -0.42, 1], [-1, 0.2, 0.2], [0.2, -0.6, 1]);
 READY.doran = {
   body: {
-    from: "Idle_Loop", turn: -0.3, rounds: 1,
-    hips: (s) => [0.012 * wave(s), 0, -0.085 - 0.012 * wave(s, 0.1)],
+    from: "Idle_Loop", turn: -0.35, rounds: 1, fists: true,
+    hips: (s) => [-0.01 + 0.012 * wave(s), 0, -0.085 - 0.012 * wave(s, 0.1)],
     add: (s) => ({
-      spine_01: [0.12 + 0.02 * wave(s), 0, 0], spine_03: [-0.02 - 0.03 * wave(s, 0.15), 0, 0], neck_01: [-0.05, 0, 0],
+      spine_01: [0.14 + 0.02 * wave(s), 0, 0.02], spine_03: [0.02 - 0.03 * wave(s, 0.15), 0, 0], neck_01: [-0.07, 0, 0],
       thigh_l: [0, 0, -0.2], foot_l: [0, 0, 0.2], thigh_r: [0, 0, 0.2], foot_r: [0, 0, -0.2],
     }),
   },
   toward: [
-    [0, weigh],
-    [0.4, { twist: -0.15, l: GUARD.up, r: { upper: [1, 0.2, 0.2], fore: [0.6, 0.8, 0.5], blade: [0.7, 1, 0.1], edge: [0.6, -0.1, 1] } }],
-    [0.8, { twist: -0.25, l: GUARD.up, r: { upper: [1, 0.35, -0.1], fore: [0.5, 1, 0.1], blade: [0.8, 0.8, -0.7], edge: [0.4, 0.5, 1] } }],
-    [1.4, { twist: -0.1, l: GUARD.up, r: { upper: [1, -0.6, 0], fore: [0.55, 0.45, 0.85], blade: [0.5, 1, 0.05], edge: [0.35, -0.1, 1] } }],
+    [0, level],
+    [0.16, swung(0, OPEN, 0, [0.75, -0.9, 0.3], [0.15, -0.1, 1], [-0.45, 0.6, 0.7], [0.1, -0.7, 1])],
+    [0.42, swung(-0.05, OUT, 0, [1, -0.25, 0.3], [0.45, 0.8, 0.6], [0.45, 1, 0.3], [0.3, -0.3, 1])],
+    [0.78, swung(-0.18, OUT, 0, [1, -0.1, 0], [0.4, 1, 0.1], [0.8, 0.8, -0.6], [0.5, 0.4, 1])],
+    [1.1, swung(0, OPEN, 0, [0.9, -0.6, 0.3], [0.3, 0.4, 1], [0.35, 0.9, 0.7], [0.2, -0.6, 1])],
+    [1.42, swung(0.02, OPEN, 1, [0.72, -1, 0.15], [0, -0.3, 1], [-0.7, 0.55, 0.55], [0.15, -0.7, 1])],
   ],
   across: [
-    [0, weigh],
-    [0.4, { twist: -0.1, l: GUARD.up, r: { upper: [1, 0.3, 0.6], fore: [0.5, 0.8, 0.7], blade: [0.35, 1, 0.6], edge: [0.2, -0.5, 1] } }],
-    [0.8, { twist: -0.2, l: GUARD.up, r: { upper: [1, 0.3, 0.3], fore: [0.45, 1, 0.3], blade: [0.35, 1, -0.4], edge: [0.2, 0.4, 1] } }],
-    [1.4, { twist: 0, l: GUARD.up, r: { upper: [1, -0.6, 0.45], fore: [0.4, 0.1, 1], blade: [0.15, 0.9, 0.75], edge: [0.1, -0.75, 0.9] } }],
+    [0, level],
+    [0.16, swung(0, OPEN, 0, [0.75, -0.9, 0.3], [0.15, -0.1, 1], [-0.45, 0.6, 0.7], [0.1, -0.7, 1])],
+    [0.42, swung(-0.05, OUT, 0, [1, -0.2, 0.4], [0.4, 0.85, 0.6], [0.3, 1, 0.45], [0.2, -0.45, 1])],
+    [0.78, swung(-0.18, OUT, 0, [1, -0.1, 0.1], [0.35, 1, 0.15], [0.5, 1, -0.6], [0.3, 0.5, 1])],
+    [1.1, swung(0, OPEN, 0, [0.9, -0.6, 0.3], [0.25, 0.35, 1], [0.2, 0.85, 0.9], [0.1, -0.8, 0.9])],
+    [1.42, swung(0.02, OPEN, 1, [0.75, -1, 0], [0, -0.3, 1], [-0.4, 0.55, 0.9], [0.05, -0.8, 0.7])],
   ],
-  ring: 0.2, round: 2.6,
+  ring: 0.12, round: 2.6,
 };
 
 READY.brigand = READY.brigand2 = READY.kaelen;

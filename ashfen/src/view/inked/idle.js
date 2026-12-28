@@ -8,7 +8,8 @@
    propped on his spear and half asleep on his feet, the Sniper dead still but
    for his head, which turns slowly as he looks for someone, the Mercenary
    lounging, one hand on his hip and the flat of his sword bouncing on his shoulder.
-   Doran weighs the head of his axe in his palm. The heavy Brigand rocks on wide
+   Doran has his axe across his thighs in both hands, and now and then has a
+   look at its edge. The heavy Brigand rocks on wide
    legs and laughs at something, the thin one stoops with his arms hanging, and
    cannot keep still.
 
@@ -36,7 +37,9 @@ const turnBy = (x, y, z) => Q().setFromEuler(EULER.set(x, y, z, "YXZ"));
    radians, and hips, how he shifts them, [across, back, up] in metres. At AT
    he stands his tallest, for that is when his feet are measured. arm: how he
    holds his arms, for someone who does not hold them there as he does in the
-   fight */
+   fight, and to another way he has of holding them, with much(s) for how far
+   he has gone over to it. For a weapon that takes two hands: haft(s) is where
+   on it the other one is, see Fighter.clasp(), and fists keeps both closed */
 const AT = 0.32;
 const wave = (s, n = 1, late = 0) => Math.sin((s * n - late) * Math.PI * 2), dip = (s, n) => (1 - Math.cos(s * n * Math.PI * 2)) / 2;
 /* the Soldier's long watch: he sinks slowly onto his spear until his chin is nearly on his chest, is up again with a start, and looks to the one side and the other */
@@ -47,8 +50,10 @@ const peer = (s) => smoothstep(s, 0.6, 0.68) * (1 - smoothstep(s, 0.72, 0.82) * 
 const watch = (s) => smoothstep(s, 0.14, 0.27) - 2 * smoothstep(s, 0.46, 0.66) + smoothstep(s, 0.86, 0.99);
 /* he lifts the blade off his shoulder and lets it drop back, twice, and then leaves it there for the rest of the round */
 const tap = (s) => { const t = s * 6; return t > 1 && t < 3 ? Math.sin((t % 1) * Math.PI) ** 2 : 0; };
-/* and Doran the head of his axe into his palm, three times a round */
-const pat = (s) => { const t = (s * 3) % 1; return t < 0.45 ? Math.sin((t / 0.45) * Math.PI) ** 1.5 : 0; };
+/* Doran has the head of his axe up before him for a third of the round, and while it is there he turns the haft over in his hands and back, to see both sides of the edge. It drops the last bit into his palm */
+const judge = (s) => ease(0.42, 0.52, s) - ease(0.78, 0.86, s), roll = (s) => ease(0.54, 0.61, s) - ease(0.67, 0.75, s), settle = (s) => Math.sin(ease(0.83, 0.93, s) * Math.PI);
+/* in a fight his front hand goes down the haft and back up under the head */
+const slide = (s) => ease(0.42, 0.54, s) - ease(0.66, 0.76, s);
 /* a laugh, that shakes him for a third of the round and dies away */
 const laugh = (s) => { const t = (s - 0.45) / 0.35; return t > 0 && t < 1 ? Math.sin(t * Math.PI) * Math.sin(t * Math.PI * 12) : 0; };
 /* there and back in quick jerks: at one side, at the other, and still in between */
@@ -164,19 +169,22 @@ const MAP = {
       upperarm_l: [-0.0139, 0.8447, -0.5134, 0.1504], lowerarm_l: [0.4684, 0.323, 0.1891, 0.8003], hand_l: [0, 0.3743, 0, 0.9273],
     },
   },
+  // the axe low across his thighs in both hands. Every so often he brings the head up, turns the edge to the light, and lets it drop back
   doran: {
-    from: "Idle_Loop", turn: -0.2, rounds: 2,
-    hips: (s) => [0.012 * wave(s), 0, -0.018 * dip(s, 2)],
+    from: "Idle_Loop", turn: -0.2, rounds: 3, fists: true,
+    haft: (s) => 0.36 - 0.05 * judge(s) + 0.03 * roll(s),
+    hips: (s) => [-0.03 + 0.012 * wave(s), 0, -0.022 - 0.014 * dip(s, 3)],
     add: (s) => ({
-      spine_01: [0.02 + 0.015 * dip(s, 2), 0, -0.03 * wave(s)], spine_03: [-0.03 - 0.045 * wave(s, 2, 0.2), 0.04 * wave(s, 1, 0.1), 0.02 * wave(s)],
-      hand_r: [0, 0, 0.42 * pat(s)], lowerarm_r: [0.08 * pat(s), 0, 0], lowerarm_l: [-0.1 * pat(s + 0.2), 0, 0],
-      neck_01: [0.06 + 0.03 * wave(s, 2, 0.3), 0, 0.02 * wave(s)],
+      pelvis: [0, 0, -0.05], spine_01: [0.05 + 0.015 * dip(s, 3), 0, 0.06 - 0.02 * wave(s)], spine_03: [0.02 - 0.045 * wave(s, 3, 0.2), 0.05 * wave(s, 1, 0.1), 0.02 * wave(s)],
+      upperarm_r: [0.05 + 0.03 * wave(s, 3, 0.25), 0, 0], hand_r: [0.05 * wave(s, 3, 0.35) - 0.12 * settle(s), 0.5 * roll(s), 0],
+      neck_01: [0.03 + 0.03 * wave(s, 3, 0.3) + 0.12 * judge(s), 0.1 * wave(s, 1, 0.35) * (1 - judge(s)) + 0.16 * judge(s), 0.02 * wave(s) - 0.06 * roll(s)],
       thigh_l: [0, 0, -0.07], foot_l: [0, 0, 0.07], thigh_r: [0, 0, 0.07], foot_r: [0, 0, -0.07],
     }),
     arm: {
-      upperarm_r: [-0.1646, 0.6771, -0.7011, -0.151], lowerarm_r: [0.3537, -0.3093, -0.1252, 0.8738], hand_r: [0.0989, -0.15, -0.6476, 0.7405],
-      upperarm_l: [0.2306, -0.5605, 0.6273, -0.489], lowerarm_l: [0.4182, -0.1041, -0.0483, 0.9011], hand_l: [0, -0.1147, 0, 0.9934],
+      upperarm_r: [-0.1691, 0.6122, -0.7212, -0.2765], lowerarm_r: [0.406, -0.1528, -0.0691, 0.8983], hand_r: [0.2053, -0.1529, 0.084, 0.963],
+      upperarm_l: [0.1234, -0.8205, 0.496, -0.2558], lowerarm_l: [0.6153, -0.3094, -0.2857, 0.6663], hand_l: [0.5898, -0.3938, 0.1749, 0.683],
     },
+    to: { much: judge, upperarm_r: [-0.1073, 0.5948, -0.7255, -0.3292], lowerarm_r: [0.5562, -0.0633, -0.0425, 0.8276], hand_r: [0.1787, -0.0617, 0.0833, 0.9784] },
   },
   brigand: {
     from: "Idle_Loop", turn: 0.15, rounds: 2,
@@ -208,7 +216,8 @@ const MAP = {
   },
 };
 
-/* what each of them does in his guard in a fight, laid over it the same way as above. Kaelen is calm, and has nothing here */
+/* what each of them does in his guard in a fight, laid over it the same way as above. Kaelen is calm, and has nothing here. feet: where a foot
+   goes instead of where the guard has it, [across, back, turned], in metres and radians */
 const FIGHT = {
   // the whole suit heaves
   garrick: {
@@ -250,9 +259,16 @@ const FIGHT = {
     hips: (s) => [-0.012 - 0.036 * wave(s), 0, -0.024 * dip(s, 1)],
     add: (s) => ({ pelvis: [0, 0.05 * wave(s), -0.05 * wave(s)], spine_01: [-0.02 + 0.02 * dip(s, 2), 0.04 * wave(s), 0.09 * wave(s)], spine_03: [-0.02 - 0.04 * wave(s, 2, 0.2), 0.05 * wave(s, 1, 0.1), -0.04 * wave(s)], upperarm_r: [0.04 * wave(s, 2, 0.25), 0, 0], hand_r: [0.07 * wave(s, 2, 0.35), 0, 0], neck_01: [0.02 * wave(s, 2, 0.3), 0, 0.06 * wave(s, 1, 0.15)] }),
   },
+  // sat back on his hind leg with the head of the axe between him and the other, easy in the knees, as if there were a tree before him. His front hand is never long in one place
   doran: {
-    hips: (s) => [0.032 * wave(s), 0, -0.024 * dip(s, 2)],
-    add: (s) => ({ pelvis: [0, 0, 0.03 * wave(s)], spine_01: [0.02 * dip(s, 2), 0, -0.07 * wave(s)], spine_03: [-0.05 * wave(s, 2, 0.2), 0.06 * wave(s, 1, 0.1), 0.03 * wave(s)], upperarm_l: [0.04 * wave(s, 2, 0.3), 0, 0], upperarm_r: [0.04 * wave(s, 2, 0.3), 0, 0], neck_01: [0.03 * wave(s, 2, 0.35), 0, 0.03 * wave(s)] }),
+    feet: { l: [0.06, -0.1, 0.1], r: [-0.08, 0.14, -0.25] },
+    hips: (s) => [-0.02 + 0.018 * wave(s, 2), 0.05 - 0.02 * slide(s), -0.12 - 0.014 * dip(s, 3)],
+    add: (s) => ({
+      pelvis: [0.06, 0, -0.03 + 0.02 * wave(s, 2)], spine_01: [0.15 + 0.02 * dip(s, 3), 0, 0.03 - 0.04 * wave(s, 2)], spine_02: [0.08, 0, 0],
+      spine_03: [0.04 - 0.035 * wave(s, 3, 0.2), 0.04 * wave(s, 2, 0.1) + 0.05 * slide(s), 0.02 * wave(s, 2)],
+      upperarm_r: [0.03 * wave(s, 3, 0.3), 0, 0], hand_r: [0.04 * wave(s, 2, 0.3) + 0.09 * slide(s), 0, 0], neck_01: [-0.13 + 0.02 * wave(s, 3, 0.35), 0, 0.03 + 0.02 * wave(s, 2)],
+    }),
+    haft: (s) => 0.34 - 0.12 * slide(s),
   },
   // from leg to leg, and his belly goes with him
   brigand: {
@@ -335,17 +351,18 @@ const reader = (clip) => {
 /* a row like those above, drawn over its stock idle. For each track of the
    fight's stance it gives back that track's values on the map; the sword arm
    keeps to the grip it has in the fight */
-const ARM = new Set(["upperarm_r", "lowerarm_r", "hand_r"]);
+const ARM = new Set(["upperarm_r", "lowerarm_r", "hand_r"]), FINGER = /^(thumb|index|middle|ring|pinky)_/;
 function draw(fighter, M, long, times) {
-  const under = fighter.stock[M.from], stock = reader(under), real = reader(fighter.clips.Stance), aside = Q().setFromAxisAngle(new THREE.Vector3(0, 0, 1), M.turn), q = Q();
+  const under = fighter.stock[M.from], stock = reader(under), real = reader(fighter.clips.Stance), aside = Q().setFromAxisAngle(new THREE.Vector3(0, 0, 1), M.turn), q = Q(), other = Q();
   const moves = times.map((t) => { const s = ((t - AT) / long + 1) % 1; return { hips: M.hips(s), add: Object.fromEntries(Object.entries(M.add(s)).map(([b, v]) => [b, turnBy(...v)])) }; });
   return ({ name }) => {
     const [bone, what] = name.split("."), out = [];
     times.forEach((t, i) => {
-      const own = M.arm?.[bone] ?? fighter.grip?.[bone], v = what === "quaternion" && own ? [...own] : ARM.has(bone) ? real(name, 0) : stock(name, (t / long) * under.duration) ?? real(name, 0);
+      const own = M.arm?.[bone] ?? fighter.grip?.[bone], v = what === "quaternion" && own ? [...own] : ARM.has(bone) || (M.fists && FINGER.test(bone)) ? real(name, 0) : stock(name, (t / long) * under.duration) ?? real(name, 0);
       if (what === "position" && bone === "pelvis") moves[i].hips.forEach((d, a) => { v[a] += d; });
       if (what === "quaternion") {
         q.fromArray(v);
+        if (M.to?.[bone]) q.slerp(other.fromArray(M.to[bone]), M.to.much(((t - AT) / long + 1) % 1));
         if (bone === "pelvis") q.premultiply(aside);
         if (moves[i].add[bone]) q.multiply(moves[i].add[bone]);
         q.toArray(v);
@@ -360,7 +377,7 @@ function draw(fighter, M, long, times) {
 /* lays something over a clip while his feet stay where that has them: M.hips and M.add are as in MAP, at(t) says how far round it is by
    then. read is the clip, see reader(). Gives back what each of the bones it touches comes to, by the name of the track. It works in the
    space of the bone everything hangs from, with the joints as far apart as they were made */
-const LEG = ["thigh", "calf", "foot"], from = new THREE.Vector3(), dir = new THREE.Vector3(), pole = new THREE.Vector3(), knee = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3(), by = new THREE.Quaternion();
+const UPRIGHT = new THREE.Vector3(0, 0, 1), LEG = ["thigh", "calf", "foot"], from = new THREE.Vector3(), dir = new THREE.Vector3(), pole = new THREE.Vector3(), knee = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3(), by = new THREE.Quaternion();
 function overlay(bones, read, times, M, at) {
   const out = {}, put = (name, q) => { const v = q.toArray(), o = (out[name] ??= []), n = o.length - 4; if (n >= 0 && v[0] * o[n] + v[1] * o[n + 1] + v[2] * o[n + 2] + v[3] * o[n + 3] < 0) v.forEach((x, i) => { v[i] = -x; }); o.push(...v); };
   for (const t of times) {
@@ -370,15 +387,18 @@ function overlay(bones, read, times, M, at) {
     for (const side of ["l", "r"]) {
       const [thigh, calf, foot] = LEG.map((n) => ({ off: bones[`${n}_${side}`].position, q: Q().fromArray(read(`${n}_${side}.quaternion`, t)) }));
       // where the clip has the leg
-      const h0 = thigh.off.clone().applyQuaternion(q0).add(p0), qt = q0.clone().multiply(thigh.q), k0 = calf.off.clone().applyQuaternion(qt).add(h0), qc = qt.clone().multiply(calf.q), f0 = foot.off.clone().applyQuaternion(qc).add(k0), qf = qc.clone().multiply(foot.q);
+      const h0 = thigh.off.clone().applyQuaternion(q0).add(p0), qt = q0.clone().multiply(thigh.q), k0 = calf.off.clone().applyQuaternion(qt).add(h0), qc = qt.clone().multiply(calf.q), f0 = foot.off.clone().applyQuaternion(qc).add(k0), qf = qc.clone().multiply(foot.q), knee0 = b.subVectors(k0, h0).normalize().clone(), shin0 = b.subVectors(f0, k0).normalize().clone();
+      // or where he puts it instead
+      const own = M.feet?.[side];
+      if (own) { f0.x += own[0]; f0.y += own[1]; qf.premultiply(by.setFromAxisAngle(UPRIGHT, own[2])); }
       // and where it goes for the foot to be there still, from other hips. The knee looks the way it did
       const h1 = thigh.off.clone().applyQuaternion(q1).add(p1), up = calf.off.length(), low = foot.off.length();
       dir.subVectors(f0, h1); const far = Math.min(dir.length(), (up + low) * 0.9995); dir.normalize();
       pole.subVectors(k0, h1).addScaledVector(dir, -a.subVectors(k0, h1).dot(dir)).normalize();
       const on = (up * up + far * far - low * low) / (2 * far);
       knee.copy(h1).addScaledVector(dir, on).addScaledVector(pole, Math.sqrt(Math.max(0, up * up - on * on)));
-      qt.premultiply(by.setFromUnitVectors(a.subVectors(k0, h0).normalize(), b.subVectors(knee, h1).normalize()));
-      qc.premultiply(by.setFromUnitVectors(a.subVectors(f0, k0).normalize(), b.copy(h1).addScaledVector(dir, far).sub(knee).normalize()));
+      qt.premultiply(by.setFromUnitVectors(knee0, b.subVectors(knee, h1).normalize()));
+      qc.premultiply(by.setFromUnitVectors(shin0, b.copy(h1).addScaledVector(dir, far).sub(knee).normalize()));
       put(`thigh_${side}.quaternion`, q1.clone().invert().multiply(qt)); put(`calf_${side}.quaternion`, qt.clone().invert().multiply(qc)); put(`foot_${side}.quaternion`, qc.clone().invert().multiply(qf));
     }
   }
@@ -405,6 +425,8 @@ export class Idle {
     const M = MAP[fighter.key], fight = fighter.clips.Stance, long = fight.duration * M.rounds, times = ticks(long), real = reader(fight), map = draw(fighter, M, long, times);
     const again = (name, t) => real(name, t % fight.duration || (t && fight.duration)), own = FIGHT[fighter.key] ? overlay(fighter.bones, again, times, FIGHT[fighter.key], (t) => ((t - AT) / long + 1) % 1) : {};
     this.parts = [];
+    const F = FIGHT[fighter.key];
+    if (M.haft) fighter.second = (time) => { const s = ((time - AT) / long + 1) % 1; return THREE.MathUtils.lerp(M.haft(s), F.haft(s), this.k); };
     gait(fighter);
     const tracks = fight.tracks.map((was) => {
       const what = was.name.split(".")[1], one = own[was.name] ?? times.flatMap((t) => again(was.name, t)), other = map(was);

@@ -30,7 +30,7 @@ export const course = (moves) => (t, out) => {
 /* someone on his feet, whose hips and feet are moved by hand along the line of the fight and not by his clip.
    back: which way along it is behind him, 1 for whoever is struck and -1 for whoever strikes */
 export class Rooted {
-  constructor(line, { fighter }, back = 1) { this.f = fighter; this.line = line; this.back = back; }
+  constructor(line, { fighter }, back = 1) { this.f = fighter; this.line = line; this.back = back; this.steep = 0.4; }   // steep: the highest step he takes, metres
 
   /* his hips and his feet are his own from here on, and not the clip's */
   hold() {
@@ -50,7 +50,7 @@ export class Rooted {
     const { f, line, world, prints, hips } = this, { push } = f.feet;
     let sunk = 0;
     if (feet) feet.forEach((at, i) => {
-      const p = prints[i], by = line.step && at.x ? line.rise(p.x + at.x) - line.rise(p.x) : 0, up = Math.abs(by) < 0.4 ? by : 0;      // on a slope a step goes up or down as well, but nobody steps into the river
+      const p = prints[i], by = line.step && at.x ? line.rise(p.x + at.x) - line.rise(p.x) : 0, up = Math.abs(by) < this.steep ? by : 0;      // on a slope a step goes up or down as well, but nobody steps into the river
       world[i].copy(line.world(p.x + at.x, p.y + at.y + up, p.z + at.z)); push.tip[i] = at.tip; sunk += up / 2;
     });
     push.hip.copy(line.world(hips.x + x, hips.y + y + sunk, hips.z + z));
