@@ -21,7 +21,7 @@ import { LIFE, TILE } from "./figure.js";
 import { INKS, gouache, paintOf } from "./gouache.js";
 import { before, clearing, earth, level, tread, wet } from "./relief.js";
 
-const { lerp, clamp, smoothstep } = THREE.MathUtils;
+const { lerp, smoothstep } = THREE.MathUtils;
 const REAL = TILE * LIFE;             // metres to a tile in a fight
 const STEP = 0.34;                    // metres from one spot where something may grow to the next
 const BLADES = 13000, STONES = 200;   // the most there can be of either
