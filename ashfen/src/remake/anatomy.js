@@ -61,12 +61,14 @@ export class Anatomy {
   move(kind, s, x, y, z) {
     const { out, J, B, mid } = this;
     if (kind === 0) {
-      const { trunk } = this, d = z - mid, a = abs(x);
+      const { trunk } = this, { trap } = B, d = z - mid, a = abs(x);
       const X = x * trunk.at(0, y), Y = this.high(y), Z = mid + d * trunk.at(d > 0 ? 1 : 2, y);
       // out at the shoulder it goes over into his arm, and below the hip, away from the middle, into his leg, or a plate on the one would not lie on the other any more
       const arm = ease(J.upperarm_l.x * 0.45, J.upperarm_l.x, a) * ease(J.upperarm_l.y - 0.17, J.upperarm_l.y - 0.07, y), leg = ease(0.03, 0.12, a) * ease(J.thigh_l.y + 0.03, J.thigh_l.y - 0.09, y), k = max(arm, leg);
       if (k > 0) this.move(arm > leg ? 3 : 1, x < 0 ? -1 : 1, x, y, z);
       out[0] = X + (out[0] - X) * k; out[1] = Y + (out[1] - Y) * k; out[2] = Z + (out[2] - Z) * k;
+      // the slope from his neck down to his shoulders, that all he wears there lies on. On the kit that is nearly level
+      if (trap && y > 1.36) out[1] += trap * ease(1.36, 1.45, y) * ease(0.03, 0.075, a) * (1 - ease(0.07, J.upperarm_l.x, a)) * ease(0.075, -0.02, z);
     } else if (kind === 1) {
       const { leg } = this, dx = x * s - J.thigh_l.x, k = min(1, max(0, (J.calf_l.y - y) / (J.calf_l.y - J.foot_l.y))), c = J.calf_l.z + (J.foot_l.z - J.calf_l.z) * k, d = z - c;
       out[0] = s * (B.hip[0] + dx * leg.at(dx < 0 ? 0 : 1, y)); out[1] = this.high(y); out[2] = c + d * leg.at(d > 0 ? 2 : 3, y);
