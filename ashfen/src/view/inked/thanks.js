@@ -13,7 +13,7 @@
    seconds and places in metres. */
 
 import * as THREE from "three";
-import { tracks } from "../../remake/track.js";
+import { track, tracks } from "../../remake/track.js";
 import { tween } from "../anim.js";
 import { SHIELD } from "./ready.js";
 import { touch } from "./magic.js";
@@ -22,41 +22,53 @@ import { HEAD, Rooted, SPINE, add, bend, course } from "./rooted.js";
 const { lerp, smoothstep } = THREE.MathUtils;
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const spot = V(), tail = V(), was = V(), fist = V(), across = V(), UP = V(0, 1, 0), round = new THREE.Quaternion(), rolls = new THREE.Quaternion();
+/* a turn round to their left, then ahead, then over to their right; the same from a bend; and a turn as a bend, see SPINE */
+const angled = (left, ahead, over) => new THREE.Quaternion().setFromEuler(new THREE.Euler(ahead, left, over, "YXZ")), still = new THREE.Quaternion();
+const turning = (x, y, z) => { const l = Math.hypot(x, y, z); return new THREE.Quaternion().setFromAxisAngle(l ? V(x / l, y / l, z / l) : UP, l); };
+const turned = ({ x, y, z, w }) => { const s = Math.hypot(x, y, z) * Math.sign(w || 1), k = Math.abs(s) < 1e-6 ? 0 : 2 * Math.atan2(Math.abs(s), Math.abs(w)) / s; return [x * k, y * k, z * k]; };
 const PACE = 1.18;           // how much quicker all of it goes than the times below say
 const LANCE = 0.86;          // how much of his lance is below his fist
 const BACK = 0.45;           // how long before the end the arms begin to go back to where the stance has them
 
 /* his shield down at his side, so that it hides neither his face nor his chest */
 const SIDE = { upper: [0.6, -1, -0.12], fore: [0.12, -0.8, 0.7], thumb: [-0.05, 0.7, 0.8] };
-/* the axe before him as in his stance, on its way up, and over his right shoulder with its head behind him, out of the way of his neck.
-   His left hand has let go of it and does something of its own */
+/* the axe before him as in his stance, on its way up beside him with the edge out to the side, and over his right shoulder with its head behind him, out of the way of his neck. rests: where his
+   fist is then from the joint of that shoulder, out, up and ahead, so that the haft lies on top of it. His left hand has let go of it and does something of its own */
 const AXE = {
   low: { upper: [0.6, -0.79, -0.11], fore: [0.02, -0.32, 0.95], blade: [-0.31, 0.44, 0.84], edge: [0.09, -0.87, 0.48] },
-  up: { upper: [0.7, -0.9, 0.2], fore: [0.2, 0.55, 0.85], blade: [0.2, 1, 0.2], edge: [0, -0.2, 1] },
-  over: { upper: [0.7, -1, 0.3], fore: [0.3, 0.9, 0.72], blade: [0.42, 0.34, -1], edge: [0.3, 1, 0.45] },
+  up: { upper: [0.7, -0.85, 0.25], fore: [0.75, 0.35, 0.6], blade: [0.3, 1, 0.05], edge: [0.9, -0.28, 0.4] },
+  over: { upper: [0.5, -1, 0.35], fore: [-0.2, 0.8, 0.6], blade: [0.02, 0.345, -0.93], edge: [0.35, 0.88, 0.35] },
+  rests: [0, 0.055, 0.21],
 };
-const ROLLED = { upper: [0.7, -1, 0.05], fore: [0.3, 0.1, 1], thumb: [-0.4, 1, 0] }, OPEN = { upper: [0.6, -1, 0.1], fore: [0.12, -0.35, 1], thumb: [-0.5, 0.8, 0.2] };
-const axe = (l, r = AXE.over) => ({ twist: 0, l: { ...l, haft: 0.34, clasp: 0 }, r });
+const axe = (upper, fore, thumb, r = AXE.over) => ({ twist: 0, l: { upper, fore, thumb, haft: 0.34, clasp: 0 }, r });
+/* from one pose to another and back so many times, each of them that long: somebody who laughs shakes like that */
+const shakes = (from, each, n, a, b) => Array.from({ length: n }, (_, i) => [[from + i * each, a], [from + (i + 0.42) * each, b]]).flat();
+
+/* for those who step out of their stance, everything is counted from where that has them by then: ahead, and to their right. This is how both feet
+   stand there, the front one and then the hind one: where the ball is, how far behind it the ankle is and how high, which way the toes point, and how
+   long the leg is. And where their hips are, how far those two joints are apart, and which way they face */
+function stands({ f, line, back, prints, hind }) {
+  const { x: wide, y: tall } = f.rig.scale, own = (p) => ({ ahead: -p.x * back, right: -p.z * back, y: p.y }), at = (n) => own(line.local(f.point(n, V())));      // on the map they are drawn wider than they are tall
+  const feet = [1 - hind, hind].map((i) => {
+    const { print: { ankle }, at: [thigh, calf, foot] } = f.feet.legs[i];
+    return { ...own(prints[i]), long: Math.hypot(ankle.x, ankle.z) * wide, now: Math.atan2(ankle.x, -ankle.z), high: ankle.y * tall, leg: (thigh.distanceTo(calf) + calf.distanceTo(foot)) * tall };
+  });
+  const [l, r] = [at("thigh_l"), at("thigh_r")], middle = (k) => (l[k] + r[k]) / 2;
+  return { wide, tall, feet, hips: { ahead: middle("ahead"), right: middle("right"), y: middle("y") }, apart: Math.hypot(l.ahead - r.ahead, l.right - r.right), face: Math.atan2(l.ahead - r.ahead, r.right - l.right) };
+}
+/* how far place() lifts his hips by itself when the hind foot goes there, on ground that rises */
+const climb = ({ line, back, prints, hind, steep }, ahead) => { const by = line.step ? line.rise(-ahead * back) - line.rise(prints[hind].x) : 0; return Math.abs(by) < steep ? by / 2 : 0; };
 
 /* Bram comes to attention out of his wide stance. His weight goes over onto the front leg first, the heel of the hind one comes up, and that foot steps
    in beside the other. As it lands his hips face her, they are over the middle of both feet, and his knees are straight. On the way back his hips go
    first as well, and the foot reaches back after them and comes down on its toes.
-   Everything here is counted from where his stance has him by then: ahead, and to his right. Gives where his hips go, [ahead, to his right, up], what
-   his feet do, how far each of them is turned, how far his hips are, and how much his knees point straight ahead */
+   Gives where his hips go, [ahead, to his right, up], how they are bent, see SPINE, how much his knees point straight ahead, and what his feet do */
 const APART = 0.24, TOES = [-0.13, 0.2];       // how far his feet are apart when he stands at attention, in his own measure, and which way the front one points then and the hind one, radians to his right
 const STRAIGHT = 0.985;                      // and how straight his legs are, 1 is all the way
-function attention({ f, line, back, prints, hind, steep }) {
-  const { x: wide, y: tall } = f.rig.scale, fore = 1 - hind;      // on the map he is drawn wider than he is tall
-  const own = (p) => ({ ahead: -p.x * back, right: -p.z * back, y: p.y }), at = (n) => own(line.local(f.point(n, V())));
-  const feet = [fore, hind].map((i, k) => {      // the front one, and the hind one
-    const { print: { ankle }, at: [thigh, calf, foot] } = f.feet.legs[i], long = Math.hypot(ankle.x, ankle.z) * wide, now = Math.atan2(ankle.x, -ankle.z);
-    return { ...own(prints[i]), long, now, by: TOES[k] - now, high: ankle.y * tall, leg: (thigh.distanceTo(calf) + calf.distanceTo(foot)) * tall };
-  });
-  const [front, rear] = feet, goal = { ahead: front.ahead + 0.01, right: front.right + APART * wide };
-  const hips = [at("thigh_l"), at("thigh_r")], middle = (k) => (hips[0][k] + hips[1][k]) / 2, face = Math.atan2(hips[0].ahead - hips[1].ahead, hips[1].right - hips[0].right);
-  const go = goal.ahead - rear.ahead, over = goal.right - rear.right, ahead = front.ahead - middle("ahead") - 0.4 * front.long, right = front.right + APART * wide / 2 - middle("right");
-  const climbs = line.step ? line.rise(-goal.ahead * back) - line.rise(prints[hind].x) : 0;      // place() lifts his hips by half of that already
-  const up = front.y + front.high + STRAIGHT * Math.min(front.leg, rear.leg) - middle("y") - (Math.abs(climbs) < steep ? climbs / 2 : 0);
+function attention(me) {
+  const { wide, feet, hips, face } = stands(me), [front, rear] = feet, goal = { ahead: front.ahead + 0.01, right: front.right + APART * wide };
+  const go = goal.ahead - rear.ahead, over = goal.right - rear.right, ahead = front.ahead - hips.ahead - 0.4 * front.long, right = front.right + APART * wide / 2 - hips.right;
+  const up = front.y + front.high + STRAIGHT * Math.min(front.leg, rear.leg) - hips.y - climb(me, goal.ahead);
   const steps = [
     tracks([[0, [0, 0, 0, 0, 0]], [0.3, [0, 0, 0, 0, 0]], [0.44, [0, 0, 0, 0.16, 0.55]], [0.6, [0, 0, 0, 0, 1]], [1.7, [0, 0, 0, 0, 1]], [1.88, [0, 0, 0, 0.14, 0.45]], [2.06, [0, 0, 0, 0, 0]]]),
     tracks([[0, [0, 0, 0, 0, 0]], [0.1, [0, 0, 0, 0, 0]], [0.28, [0.04, 0, 0.015, 0.6, 0.05]], [0.45, [0.62, 0.3, 0.075, 0.42, 0.7]], [0.56, [0.96, 0.9, 0.035, 0.04, 1]], [0.61, [1, 1, 0, 0, 1]],
@@ -65,11 +77,37 @@ function attention({ f, line, back, prints, hind, steep }) {
   return {
     hips: tracks([[0, [0, 0, 0]], [0.12, [ahead * 0.06, right * 0.2, -0.015]], [0.3, [ahead * 0.45, right * 0.65, -0.02]], [0.5, [ahead * 0.88, right * 0.95, up * 0.55]], [0.64, [ahead, right, up * 0.95]], [0.76, [ahead, right, up]],
       [1.54, [ahead, right, up]], [1.72, [ahead * 0.86, right, up * 0.45]], [1.92, [ahead * 0.42, right * 0.7, -0.01]], [2.12, [ahead * 0.05, right * 0.1, -0.02]], [2.28, [0, 0, 0]]]),
-    faces: ((k) => (t) => face * k(t))(tracks([[0, 0], [0.16, 0.05], [0.6, 1], [1.62, 1], [2.1, 0]])),
+    pelvis: tracks([[0, [0, 0, 0]], [0.16, [0, face * 0.05, 0]], [0.6, [0, face, 0]], [1.62, [0, face, 0]], [2.1, [0, 0, 0]]]),
     knees: tracks([[0, 0], [0.34, 0.5], [1.9, 0.5], [2.3, 0.1]]),
-    foot: (k, t) => { const [part, side, high, tip, turned] = steps[k](t); return { x: k * part * go, z: k * side * over, y: high, tip, turned: turned * feet[k].by, way: feet[k].now + turned * feet[k].by }; },
+    foot: walks(steps, feet, TOES, go, over),
   };
 }
+/* Doran gets up out of his crouch and steps up to where he can stand at his ease: his hips go over onto the front leg, and the hind foot comes up beside
+   it and lands well apart from it, a little behind. That is the leg he puts his weight on, under the axe. His knees give when that lands on his
+   shoulder, and once more before the fist goes up. Then he drops back into his crouch, hips first */
+const EASY = { apart: 0.43, behind: 0.12, toes: [-0.32, 0.42], straight: 0.982, lean: 0.035 };      // the same measures for him, and how far his hips are out over the hind leg, metres
+function easy(me) {
+  const { wide, tall, feet, hips, apart, face } = stands(me), [front, rear] = feet, goal = { ahead: front.ahead - EASY.behind * wide, right: front.right + EASY.apart * wide };
+  const ankle = ({ ahead, right, long }, k) => ({ ahead: ahead - long * Math.cos(EASY.toes[k]), right: right - long * Math.sin(EASY.toes[k]) }), stood = [ankle(front, 0), ankle({ ...rear, ...goal }, 1)];
+  const to = { ahead: (stood[0].ahead + stood[1].ahead) / 2 + 0.03 * wide, right: (stood[0].right + stood[1].right) / 2 + EASY.lean * wide };
+  const high = feet.map(({ y, high, leg }, k) => { const off = Math.hypot(stood[k].ahead - to.ahead, stood[k].right - to.right - (k - 0.5) * apart) / wide * tall; return front.y + high + Math.sqrt((leg * EASY.straight) ** 2 - off ** 2); });
+  const go = goal.ahead - rear.ahead, over = goal.right - rear.right, ahead = to.ahead - hips.ahead, right = to.right - hips.right, up = Math.min(...high) - hips.y - climb(me, goal.ahead);
+  const steps = [
+    tracks([[0, [0, 0, 0, 0, 0]], [0.26, [0, 0, 0, 0, 0]], [0.42, [0, 0, 0, 0.14, 0.55]], [0.56, [0, 0, 0, 0, 1]], [2.02, [0, 0, 0, 0, 1]], [2.18, [0, 0, 0, 0.12, 0.45]], [2.34, [0, 0, 0, 0, 0]]]),
+    tracks([[0, [0, 0, 0, 0, 0]], [0.08, [0, 0, 0, 0, 0]], [0.24, [0.03, 0, 0.012, 0.6, 0.04]], [0.4, [0.55, 0.4, 0.1, 0.45, 0.6]], [0.52, [0.95, 0.94, 0.05, -0.08, 0.96]], [0.57, [1, 1, 0, 0, 1]],
+      [1.98, [1, 1, 0, 0, 1]], [2.1, [0.96, 1, 0.02, 0.34, 0.92]], [2.25, [0.46, 0.5, 0.08, 0.42, 0.48]], [2.39, [0.03, 0.03, 0.008, 0.36, 0.04]], [2.5, [0, 0, 0, 0, 0]]]),
+  ];
+  return {
+    hips: tracks([[0, [0, 0, 0]], [0.1, [ahead * 0.05, right * 0.1, -0.02]], [0.28, [ahead * 0.46, right * 0.3, up * 0.22]], [0.46, [ahead * 0.88, right * 0.7, up * 0.8]], [0.58, [ahead, right, up]], [0.7, [ahead, right * 1.1, up - 0.045]], [0.86, [ahead, right, up - 0.004]],
+      [1.02, [ahead, right, up - 0.006]], [1.16, [ahead * 0.98, right, up - 0.05]], [1.32, [ahead * 1.03, right * 0.9, up + 0.006]], [1.46, [ahead, right, up - 0.008]], [1.92, [ahead, right, up]],
+      [2.04, [ahead * 0.93, right * 0.96, up * 0.8]], [2.24, [ahead * 0.45, right * 0.6, up * 0.2]], [2.42, [ahead * 0.05, right * 0.1, -0.035]], [2.58, [0, 0, 0]]]),
+    pelvis: tracks([[0, [0, 0, 0]], [0.12, [0, 0.04 * face, 0]], [0.56, [-0.07, face, -0.05]], [0.72, [-0.05, face, -0.09]], [1.32, [-0.12, face, -0.06]], [1.96, [-0.08, face, -0.07]], [2.4, [0, 0, 0]]]),
+    knees: tracks([[0, 0], [0.34, 0.5], [2.1, 0.5], [2.5, 0]]),
+    foot: walks(steps, feet, EASY.toes, go, over),
+  };
+}
+/* what steps, as [how much of the way it has gone, how much to the side, how high it is, how far up on its toes, how much of the way it is turned], come to for each foot */
+const walks = (steps, feet, toes, go, over) => (k, t) => { const [part, side, high, tip, turned] = steps[k](t), { now } = feet[k], by = turned * (toes[k] - now); return { x: k * part * go, z: k * side * over, y: high, tip, turned: by, way: now + by }; };
 
 /* long: how long it takes in all. shot: which one of those in exchange.js they are seen in, if it is not the usual.
    arms: poses for hold() in fighter.js on the way. up: how soon they are in the first of them.
@@ -161,28 +199,41 @@ export const THANKS = {
     },
   },
   doran: {
-    long: 2.6, up: 0.32,
+    long: 2.6, up: 0.3, shot: "hearty",
     arms: [
-      [0, axe(OPEN, AXE.low)],
-      [0.2, axe(OPEN, AXE.low)],
-      [0.42, axe(ROLLED, AXE.up)],
-      [0.62, axe(ROLLED)],
-      [0.8, axe({ upper: [1, -0.5, -0.45], fore: [0.35, -0.2, 1], thumb: [-0.4, 1, 0] })],
-      [1.0, axe({ upper: [0.8, -0.75, 0.35], fore: [0.25, 0.1, 1], thumb: [-0.4, 1, 0] })],
-      [1.26, axe({ upper: [1, -0.3, 0.2], fore: [0.3, 1, 0.3], thumb: [-0.5, 0, -1] })],
-      [1.4, axe({ upper: [1, -0.42, 0.24], fore: [0.34, 1, 0.38], thumb: [-0.5, 0, -1] })],
-      [1.54, axe({ upper: [1, -0.28, 0.22], fore: [0.28, 1, 0.28], thumb: [-0.5, 0, -1] })],
-      [1.8, axe({ upper: [1, -0.34, 0.24], fore: [0.3, 1, 0.32], thumb: [-0.5, 0, -1] })],
-      [2.0, axe({ upper: [1, -0.65, 0.1], fore: [0.6, 0.35, 0.8], thumb: [-0.5, 0.7, -0.4] })],
-      [2.2, axe({ upper: [0.85, -0.9, 0.2], fore: [0.2, 0.1, 1], thumb: [-0.4, 1, 0] }, AXE.up)],
-      [2.4, axe(OPEN, AXE.low)],
-      [2.6, axe(OPEN, AXE.low)],
+      [0, axe([0.6, -1, 0.1], [0.12, -0.35, 1], [-0.5, 0.8, 0.2], AXE.low)],
+      [0.12, axe([0.6, -1, 0.1], [0.12, -0.35, 1], [-0.5, 0.8, 0.2], AXE.low)],
+      [0.36, axe([0.45, -1, 0.15], [0.15, -0.6, 0.8], [-0.5, 0.8, 0.3], AXE.up)],
+      [0.57, axe([0.6, -0.75, 0.6], [-0.4, 0.1, 0.9], [-0.2, 1, 0])],
+      [0.72, axe([1, 0.05, 0.45], [-0.5, -0.35, 0.8], [-0.2, 0.9, 0.4])],
+      [0.87, axe([1, 0.05, -0.6], [0.1, -0.6, 0.8], [-0.3, 0.8, 0.6])],
+      [1.0, axe([0.6, -1, -0.45], [0.2, -0.4, 0.9], [-0.4, 0.9, 0.4])],
+      [1.12, axe([0.5, -1, -0.4], [0.15, 0, 1], [-0.3, 1, 0])],
+      [1.34, axe([0.5, 0.8, 0.5], [0.06, 1, 0.12], [0.3, 0, -1])],
+      ...shakes(1.5, 0.19, 2, axe([0.9, 0.02, 0.42], [0.1, 1, 0.16], [0.3, 0, -1]), axe([0.86, 0.16, 0.48], [0.1, 1, 0.1], [0.3, 0, -1])),
+      [1.9, axe([0.9, 0, 0.42], [0.12, 1, 0.2], [0.3, 0, -1])],
+      [2.1, axe([0.7, -0.7, 0.45], [0.2, 0.3, 1], [-0.4, 0.8, -0.3], AXE.up)],
+      [2.32, axe([0.6, -1, 0.1], [0.12, -0.35, 1], [-0.5, 0.8, 0.2], AXE.low)],
+      [2.6, axe([0.6, -1, 0.1], [0.12, -0.35, 1], [-0.5, 0.8, 0.2], AXE.low)],
     ],
-    hips: [[0, [0, 0, 0]], [0.55, [0, 0.02, 0.02]], [1.0, [0, 0, 0.02]], [1.26, [0.03, 0.03, 0.03]], [1.85, [0.03, 0.02, 0.03]], [2.4, [0, 0, 0]]],
-    spine: [[0, [0, 0, 0]], [0.55, [0.04, 0.08, 0]], [0.8, [-0.04, 0.2, 0]], [1.0, [0.03, 0, 0]], [1.26, [-0.12, -0.05, -0.04]], [1.85, [-0.1, -0.05, -0.04]], [2.4, [0, 0, 0]]],
-    head: [[0, [0, 0, 0]], [0.52, [0.14, 0.42, 0]], [1.0, [0.12, 0.4, 0]], [1.24, [-0.08, 0, -0.08]], [1.85, [-0.06, 0, -0.08]], [2.4, [0, 0, 0]]],
-    limbs: { clavicle_l: [[0.4, [0, 0, 0]], [0.58, [-0.12, 0, -0.16]], [0.74, [0.1, 0, -0.18]], [0.9, [0.1, 0, 0.06]], [1.06, [0, 0, 0]]] },
-    face: [[1.12, "glad"], [2.0, "calm"]],
+    /* the haft is laid on his shoulder, wherever he has that. On the map, where he is drawn wider than he is tall, all of it is as well */
+    each(t, me, { r }) {
+      const { f, f: { rig: { scale } } } = me, [out, up, ahead] = AXE.rests;
+      me.holds ??= tracks([[0, 0], [0.36, 0], [0.57, 1], [1.94, 1], [2.1, 0]]);
+      r.fist = me.beside(f.point("upperarm_r", fist), out * scale.x, up * scale.y, ahead * scale.z); r.elbow = [0.6, -1, 0.1]; r.grip = me.holds(t);
+      const by = r.grip; r.blade = r.blade.map((v, i) => v * lerp(1, scale.getComponent(i) / scale.y, by));
+    },
+    legs: easy,
+    chest: [[0, [-0.3, 0.3, 0]], [0.55, [-0.1, 0.12, 0.02]], [0.7, [0, 0.16, 0.06]], [0.87, [0.32, 0.02, 0]], [1.02, [0.12, 0.1, 0]], [1.16, [0.1, 0.26, 0]], [1.32, [-0.1, -0.1, 0.03]],
+      ...shakes(1.5, 0.19, 2, [-0.04, -0.08, 0], [-0.04, 0.02, 0]), [1.88, [-0.04, -0.05, 0]], [2.1, [-0.2, 0.16, 0]], [2.5, [-0.5, 0.35, 0]]],
+    rises: [[0, 0], [0.12, 0.03], [0.5, 1], [2.0, 1], [2.46, 0]],
+    head: [[0, [0, 0, 0]], [0.36, [0.3, 0.2, 0]], [0.55, [0.62, 0.24, 0]], [0.94, [0.62, 0.22, -0.05]], [1.16, [0.1, 0.12, 0]], [1.32, [0, -0.22, 0]],
+      ...shakes(1.5, 0.19, 2, [0, -0.22, 0.05], [0, -0.08, 0.05]), [1.88, [0, -0.12, 0.04]], [2.1, [0, 0.03, 0]], [2.5, [0, 0, 0]]],
+    limbs: {
+      clavicle_l: [[0, [0, 0, 0]], [0.42, [0, 0, 0]], [0.57, [0, -0.16, 0.04]], [0.72, [0, 0, 0.26]], [0.87, [0, 0.2, 0.08]], [1.0, [0, 0.06, -0.08]], [1.14, [0, 0, 0]], [1.32, [0, 0, 0.2]], ...shakes(1.5, 0.19, 2, [0, 0, 0.04], [0, 0, 0.15]), [1.88, [0, 0, 0.04]], [2.1, [0, 0, 0]]],
+      clavicle_r: [[0, [0, 0, 0]], [0.5, [0, 0, -0.06]], [0.64, [0, 0, 0.06]], [0.8, [0, 0, 0]], ...shakes(1.5, 0.19, 2, [0, 0, 0], [0, 0, -0.1]), [1.88, [0, 0, 0]]],
+    },
+    face: [[0.24, "lowered"], [1.18, "glad"], [2.06, "calm"]],
   },
   /* a nod, for whoever has no way of their own yet */
   anyone: {
@@ -208,7 +259,7 @@ export class Thanks extends Rooted {
     super(line, unit, back);
     const own = THANKS[unit.key] ?? THANKS.anyone;
     Object.assign(this, { fx, cam, own, to });
-    this.arms = own.arms && tracks(own.arms); this.bends = tracks(own.spine); this.nods = tracks(own.head);
+    this.arms = own.arms && tracks(own.arms); this.bends = own.spine && tracks(own.spine); this.nods = tracks(own.head);
     this.limbs = Object.entries(own.limbs ?? {}).map(([bone, keys]) => [bone, tracks(keys)]);
     this.ms = own.long * 1000 / PACE;
     this.there = own.hand && tracks(own.hand[3]);
@@ -216,6 +267,22 @@ export class Thanks extends Rooted {
 
   /* moves a place in the world so far to their right, up and ahead of them */
   beside(p, right, up, ahead) { const { line: { x, z }, back } = this; return p.addScaledVector(z, -right * back).addScaledVector(x, -ahead * back).setY(p.y + up); }
+
+  /* which way their chest is now, in their own space, from one shoulder to the other and up along the back */
+  chest() {
+    const { f } = this, into = f.rig.matrixWorld.clone().invert(), at = (n) => f.point(n, V()).applyMatrix4(into), up = at("neck_01").sub(at("spine_02")).normalize(), left = at("upperarm_l").sub(at("upperarm_r"));
+    left.addScaledVector(up, -left.dot(up)).normalize();
+    return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(left, up, left.clone().cross(up)));
+  }
+  /* bends their back and their neck for somebody whose chest is told which way to be, and whose head which way from where she is. pelvis: how far that is
+     bent by then, which the back need not do any more */
+  carried(t, flex, pelvis) {
+    const { f, own } = this, pitch = angled(0, f.pitch, 0);      // whatever breath they are taking, see mend() in moves.js, has bent both by then
+    this.stood ??= { from: this.chest().premultiply(pitch.clone().invert()), chest: tracks(own.chest), rises: track(own.rises) };
+    const { from, chest, rises } = this.stood, on = rises(t), whole = angled(...chest(t)).multiply(pitch.clone().multiply(from).invert()).slerp(still, 1 - on);
+    bend(flex, SPINE, ...turned(whole.clone().multiply(turning(...pelvis).invert())));
+    bend(flex, HEAD, ...turned(angled(...this.nods(t)).multiply(angled(0, -f.pitch * on, 0)).multiply(whole.invert())));
+  }
 
   /* their arms by then. One that goes to a place on them is worked out from where that is now, so it stays there while they breathe, whatever their build */
   pose(t) {
@@ -252,8 +319,9 @@ export class Thanks extends Rooted {
     return tween(this.ms, (k) => {
       const t = k * long, flex = {}, [near, up, left] = goes(t);
       while (faces.length && t >= faces[0][0]) f.mood(faces.shift()[1]);
-      bend(flex, SPINE, ...this.bends(t)); bend(flex, HEAD, ...this.nods(t));
-      if (legs) { const by = legs.faces(t); f.feet.push.knee = legs.knees(t); add(flex, "pelvis", 0, by, 0); bend(flex, SPINE, 0, -by, 0); }      // his chest stays as it is
+      if (legs) { f.feet.push.knee = legs.knees(t); add(flex, "pelvis", ...legs.pelvis(t)); }
+      if (own.chest) this.carried(t, flex, flex.pelvis);
+      else { bend(flex, SPINE, ...this.bends(t)); bend(flex, HEAD, ...this.nods(t)); if (legs) bend(flex, SPINE, 0, -flex.pelvis[1], 0); }      // his chest stays as it is
       for (const [bone, by] of this.limbs) add(flex, bone, ...by(t));
       const pose = this.arms ? this.pose(t) : null;
       own.each?.(t, this, pose);

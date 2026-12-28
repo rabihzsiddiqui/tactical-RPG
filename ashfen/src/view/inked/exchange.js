@@ -63,6 +63,7 @@ const SHOTS = {
   mended: { by: 1, pos: [-0.35, 1.25, 5.3], at: [1.2, 1.2, 0], fov: 29, wide: 0.95 },
   thanks: { by: 1, pos: [-1.62, 1.5, 2.15], at: [1.4, 1.26, 0], fov: 30, wide: 0.72 },       // and from before them, past her, while they thank her
   attention: { by: 1, pos: [-2.45, 1.3, 3.6], at: [1.14, 1.12, 0], fov: 30, wide: 0.79 },      // the same for one whose feet have to be seen as well
+  hearty: { by: 1, pos: [-2, 1.22, 2.8], at: [1.22, 1.34, 0], fov: 30, wide: 0.72 },      // and for one who steps up out of a crouch and puts his fist over his head
   close: { pos: [-2.9, 1.5, 4.7], at: [0, 1.12, 0], fov: 32, both: 0.55, turn: 0.86, legs: 0.42 },
   low: { pos: [-2.1, 0.5, 4.1], at: [0.1, 1.3, 0], fov: 36, both: 0.55, turn: 0.7, legs: 0.42 },
   leap: { pos: [-1.7, 0.35, 4.4], at: [0, 1.4, 0], fov: 37, both: 0.62, turn: 0.7 },       // from below, for someone who jumps
