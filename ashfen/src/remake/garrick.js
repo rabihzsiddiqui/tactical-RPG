@@ -90,7 +90,7 @@ const shoulder = (s, { size, from, to, point }) => {
 export const garrick = {
   masked: true, gloves: 0x241a1a,
   dye: { cloth: 0x3c1418, leather: 0x1c1514, metal: 0x8a7a66 },
-  build: [1.2, 1.18, 1.2], head: 1.0,
+  build: [1.2, 1.18, 1.2], head: 1.13,
   thick: { upperarm: 1.06, lowerarm: 1.08, thigh: 1.06, calf: 1.08 },
   // crouched, axe upright before him, the big bit toward the enemy
   stance: { from: "Sword_Idle", arm: { upperarm_r: [0.2979, -0.5118, 0.7303, 0.3382], lowerarm_r: [0.6913, 0.2407, 0.1364, 0.6675], hand_r: [0.0396, -0.0077, -0.035, 0.9986] } },

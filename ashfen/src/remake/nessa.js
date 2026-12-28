@@ -48,9 +48,9 @@ const moods = {
   calm: { ...MOODS.calm, ...shape, ...keen },
   lowered: { ...MOODS.lowered, ...shape, ...closed },
   fierce: {
-    ...MOODS.fierce, ...shape, ...aiming, ridge: [13, 106, 85], jaw: 2,
-    lips: [[[0, 35.8, 97.4], [13, 31.4, 85], 3, 0.6], [[0, 25.6, 95.8], [12, 28.6, 85], 3.5, 0.6]], corner: 15,
-    gape: [through([[0, 33.6], [5, 34.2], [10, 33], [15, 30.2]]), through([[0, 28.4], [6, 28], [11, 28.6], [15, 29.8]])],
+    ...MOODS.fierce, ...shape, ...aiming, ridge: [13, 106, 85], jaw: 7, cry: 3.4,
+    lips: [[[0, 36.2, 97.4], [14, 31.6, 84.6], 2.8, 0.6], [[0, 17.2, 94.8], [13, 23, 83.6], 3.2, 0.6]], corner: 15.5,
+    gape: [through([[0, 33.8], [5, 34.8], [10.5, 32.8], [15.5, 28]]), through([[0, 19.8], [6, 20], [11, 22.4], [15.5, 27.4]])],
   },
 };
 
@@ -319,7 +319,7 @@ export const guardOf = (off = 0) => (u, v) => {
 export const nessa = {
   skin: 0xd8ab8c, skinShade: 0x6b3f48,
   dye: { cloth: COAT, leather: LEATHER, metal: 0x8a8a80 },
-  build: [0.86, 1.03, 0.88], head: 0.9,
+  build: [0.86, 1.03, 0.88], head: 1.03,
   thick: { hand: 0.82, neck: 0.8 },
   // at her ease, the bow before her and low: ARCHER.rest in archery.js, as it is on her
   stance: { from: "Idle_Loop", turn: -0.5, arm: {

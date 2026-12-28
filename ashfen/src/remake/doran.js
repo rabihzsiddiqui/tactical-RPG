@@ -129,7 +129,7 @@ const TRUNK = trunkOf({
 export const doran = {
   skin: BARE, skinShade: SHADE,
   dye: { cloth: RUSSET, leather: LEATHER, metal: BRONZE },
-  build: [1.17, 1.01, 1.17], head: 0.96,
+  build: [1.17, 1.01, 1.17], head: 1.12,
   thick: { hand: 1.1, thigh: 1.06, calf: 1.05 },
   // the axe upright before him and his other fist up
   stance: { from: "Idle_Shield_Loop", turn: -0.35, arm: {

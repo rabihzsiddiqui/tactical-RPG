@@ -101,7 +101,11 @@ const broad = {
 const glower = {
   calm: { ...MOODS.calm, ...broad, ...dull, lips: [[[0, 32, 99], [20, 24.6, 82], 3.2, 0.6], [[0, 25, 98], [18, 22.8, 82], 3.6, 0.6]], parting: through([[0, 28.4], [6, 28], [15, 25.8], [26, 21.8]]) },
   lowered: { ...MOODS.lowered, ...broad, ...closed },
-  fierce: { ...MOODS.fierce, ...broad, ...raging },
+  fierce: {
+    ...MOODS.fierce, ...broad, ...raging, jaw: 13, cry: 5,
+    lips: [[[0, 37.4, 99.4], [24, 26.4, 80], 3, 0.8], [[0, 9, 95], [22, 18.4, 79], 3.4, 0.8]], corner: 24,
+    gape: [through([[0, 34.2], [7, 35.4], [15, 33.2], [21, 28.6], [24, 23.4]]), through([[0, 12], [9, 12.2], [17, 14.8], [24, 22.6]])],
+  },
 };
 
 /* what is left of his hair after shaving: a shadow on the skin */
@@ -120,7 +124,7 @@ const shaved = (skin) => texture(canvas(1024, 1024, (x, w, h) => {
 export const brigand = {
   skin: BARE, skinShade: 0x5c3038,
   dye: { cloth: CRIMSON, leather: LEATHER, metal: IRON },
-  build: [1.21, 0.93, 1.21], head: 1.03,
+  build: [1.21, 0.93, 1.21], head: 1.2,
   thick: { hand: 1.12, thigh: 1.12, calf: 1.08, foot: 1.04, neck: 1.22 },
   // legs wide, the axe low at his side, and an open hand held out: come on, then
   stance: { from: "Spell_Simple_Idle_Loop", grip: "Sword_Idle", turn: 0.4, arm: {
@@ -220,7 +224,13 @@ const rises = through([[0, 28.9], [6, 29.2], [13, 32.4], [22, 39.8], [32, 51]]),
 const leer = {
   calm: { ...MOODS.calm, ...gaunt, ...staring, notch: 0.7, brow: arch, lips: grin, parting: rises, mouth: 31, right: { brow: bar, lips: shut, parting: level, mouth: 25 } },
   lowered: { ...MOODS.lowered, ...gaunt, ...closing, lips: grin, parting: rises, mouth: 31, right: { brow: bar, lips: shut, parting: level, mouth: 25 } },
-  fierce: { ...MOODS.fierce, ...gaunt, ...wild },
+  // a grin on the one side only, up to the ear
+  fierce: {
+    ...MOODS.fierce, ...gaunt, ...wild, corner: 30,
+    lips: [[[0, 36.6, 99.4], [30, 42.4, 77], 2.7, 0.8], [[0, 17.4, 95.8], [28, 37, 76.4], 3.2, 0.8]],
+    gape: [through([[0, 33.8], [8, 35], [18, 36.8], [25, 39], [30, 42]]), through([[0, 20.2], [9, 20.6], [18, 25], [25, 33], [30, 41.4]])],
+    right: { lips: [[[0, 36.6, 99.4], [21, 28.6, 81], 2.7, 0.8], [[0, 17.4, 95.8], [20, 25, 80], 3.2, 0.8]], gape: [through([[0, 33.8], [7, 33.6], [14, 30.8], [20, 27.4], [30, 27]]), through([[0, 20.2], [8, 21], [14, 23.6], [20, 27], [30, 27]])] },
+  },
 };
 
 /* long, and never combed. On his right it hangs over his cheek and his
@@ -267,7 +277,7 @@ function tangled() {
 export const brigand2 = {
   skin: THIN, skinShade: 0x5c3a3c,
   dye: { cloth: CRIMSON, leather: LEATHER, metal: IRON },
-  build: [0.94, 1.18, 0.94], head: 0.93,
+  build: [0.94, 1.18, 0.94], head: 1.04,
   thick: { thigh: 0.9, calf: 0.94, hand: 1, foot: 0.96, neck: 0.92 },
   // crouched and stooping, one long arm out before him and the hatchet cocked behind it
   stance: { from: "Sword_Idle", turn: 0.4, arm: {

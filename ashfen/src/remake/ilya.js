@@ -44,9 +44,9 @@ const moods = {
   calm: { ...MOODS.calm, ...shape, ...grave },
   lowered: { ...MOODS.lowered, ...shape, ...closed },
   fierce: {
-    ...MOODS.fierce, ...shape, ...calling, jaw: 3, ridge: WOMAN.ridge,
-    lips: [[[0, 37.4, 97.4], [12.5, 32.6, 85.5], 3, 0.7], [[0, 23.4, 95], [12, 27.4, 84.5], 3.3, 0.7]], corner: 14,
-    gape: [through([[0, 34.8], [5, 35], [10, 33.2], [14, 30]]), through([[0, 25.8], [5, 25.6], [10, 27], [14, 29.4]])],
+    ...MOODS.fierce, ...shape, ...calling, jaw: 9, ridge: WOMAN.ridge, cry: 3,
+    lips: [[[0, 37.6, 97.4], [11.5, 32, 85.5], 2.8, 0.7], [[0, 14.6, 94], [10.5, 22, 83.5], 3.2, 0.7]], corner: 12.5,
+    gape: [through([[0, 35], [4, 35.4], [8.5, 33.4], [12.5, 28]]), through([[0, 17], [4, 17.4], [8.5, 20.4], [12.5, 27.2]])],
   },
 };
 
@@ -210,7 +210,7 @@ const petal = (th, n, from = 0) => { const k = abs((((th - from) * n / (2 * PI))
 export const ilya = {
   skin: 0xd9ae90, skinShade: 0x7a4a50,
   dye: { cloth: 0x11363b, leather: SHOE, metal: 0x8a8a80 },
-  build: [0.83, 1.0, 0.86], head: 0.94,
+  build: [0.83, 1.0, 0.86], head: 1.07,
   thick: { hand: 0.8, neck: 0.8, upperarm: 0.92, lowerarm: 0.92 },
   // the branch in her left hand, and the right one open at her side
   stance: { from: "Idle_Loop", turn: -0.5, arm: {

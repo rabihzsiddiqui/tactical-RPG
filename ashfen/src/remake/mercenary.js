@@ -29,7 +29,7 @@ const COLLAR = { y: 1.482, z: -0.008, h: 0.092 };
 
 /* ------------------------------------------------------------------ face */
 
-/* long and narrow, all edges: high cheekbones, a pointed chin, an eagle's nose, and
+/* broad and all edges: high cheekbones, a jaw as wide as his mouth is hard, a blunt chin, an eagle's nose, and
    slanted eyes with next to nothing to be read in them */
 const { calm: cold, lowered: closed, fierce: cruel } = eyes({
   inner: [18, 93.4], outer: [65.5, 99.8], top: 5.2, low: 3, peak: 0.6, sag: 0.36, square: 0.6, ink: [0.9, 2.9, 3.6], wing: [8, 2.6], fold: 3.4, iris: 9.2, veil: 1.4,
@@ -37,8 +37,8 @@ const { calm: cold, lowered: closed, fierce: cruel } = eyes({
   fierce: { top: 4.6, low: 3.2, iris: 7.4, veil: 0.6, fold: 2.6 },
 });
 const shape = {
-  size: [0.95, 1.04, 1.1, 1.01], skull: [130, -2, 77, 70, 92], back: NAPE,
-  wide: breadth({ chin: 0.76, jaw: 0.89, cheek: 1.02, temple: 0.97 }), fore: profile({ chin: 3, brow: 1 }), jawline: jawline({ ear: 2, chin: -1 }), cheek: [38, 86, 50, 20, 22, 28],
+  size: [1.06, 0.97, 1.06, 1.02], skull: [130, -2, 77, 70, 92], back: NAPE,
+  wide: breadth({ chin: 0.86, jaw: 0.98, cheek: 1.03, temple: 0.98 }), fore: profile({ chin: 3, brow: 1 }), jawline: jawline({ ear: 2, chin: -1 }), cheek: [38, 86, 50, 20, 22, 28],
   nose: ridge({ tip: 1, hump: 4.4, root: 1 }), drop: 4, wall: through([[42, 1.6], [56, 2.05], [80, 2.1], [100, 1.4]]), wings: 12, flank: 0.92, hues: ["#1f0f0b", "#6a3418", "#b27434"], white: "#c4ab90",
 };
 /* a thin cut from the cheek down over the edge of his jaw, on his left: the side he is seen from in a fight */
@@ -52,7 +52,13 @@ const calm = { ...MOODS.calm, ...shape, ...cold, scar, brow: raised, lips: curle
 const moods = {
   calm,
   lowered: { ...MOODS.lowered, ...shape, ...closed, scar, lips: curled, parting: smile, right: { lips: flat, parting: shut } },
-  fierce: { ...MOODS.fierce, ...shape, ...cruel, scar },
+  // his teeth on the side of the scar, and hardly any on the other
+  fierce: {
+    ...MOODS.fierce, ...shape, ...cruel, scar, corner: 27,
+    lips: [[[0, 36.4, 99.4], [26, 35.4, 79.6], 2.7, 0.8], [[0, 18.4, 96], [25, 30.4, 79], 3.1, 0.8]],
+    gape: [through([[0, 33.6], [8, 35], [16, 35], [22, 34], [27, 33.6]]), through([[0, 21.6], [9, 21], [17, 23.4], [23, 28.4], [27, 33]])],
+    right: { brow: cruel.brow.map(([x, y, w]) => [x, y - 1.6, w]), lips: [[[0, 36.4, 99.4], [21, 28.8, 82], 2.7, 0.7], [[0, 18.4, 96], [19, 25.6, 82], 3.1, 0.7]], gape: [through([[0, 33.6], [7, 32.4], [13, 29.6], [19, 27.6], [27, 27]]), through([[0, 21.6], [7, 23], [13, 25.4], [19, 27.2], [27, 27]])] },
+  },
 };
 
 /* ------------------------------------------------------------------ hair */
@@ -224,7 +230,7 @@ function longsword(m) {
 export const mercenary = {
   skin: BARE, skinShade: SHADE, gloves: 0x2a2024,
   dye: { cloth: BOOTS, leather: BOOTS, metal: SILVER },
-  build: [0.97, 1.14, 0.97], head: 0.94,
+  build: [0.97, 1.14, 0.97], head: 1.13,
   thick: { upperarm: 1.1, lowerarm: 1.04, thigh: 1.02 },
   // side on, the way one waits for somebody who is late: the point of his sword at the other's chest and his left hand on his hip
   stance: { from: "Idle_Loop", turn: 0.8, arm: {

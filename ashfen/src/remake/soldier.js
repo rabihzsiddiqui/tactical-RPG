@@ -49,7 +49,10 @@ const parting = through([[0, 28.8], [5, 28.8], [15, 27], [27, 23.2]]);
 const moods = {
   calm: { ...MOODS.calm, ...shape, ...weary, age, lips: flat, parting, notch: 0.7 },
   lowered: { ...MOODS.lowered, ...shape, ...closed, age, lips: flat, parting },
-  fierce: { ...MOODS.fierce, ...shape, ...afraid, jaw: 9, age },
+  fierce: { ...MOODS.fierce, ...shape, ...afraid, jaw: 14, age, cry: 4.6,
+    lips: [[[0, 37.2, 99.4], [22, 26.6, 80.5], 2.8, 0.8], [[0, 7.4, 94.5], [20, 17.6, 79], 3.2, 0.8]], corner: 22,
+    gape: [through([[0, 34.2], [6, 35.2], [14, 32.8], [19, 28.4], [22, 22.6]]), through([[0, 10.4], [8, 10.6], [15, 13.4], [22, 21.8]])],
+  },
 };
 
 /* two days of beard, painted on the skin: a flat shade with a clear edge, and short strokes in it */
@@ -236,7 +239,7 @@ const board = () => texture(canvas(1024, 1024, (x, w) => {
 export const soldier = {
   skin: BARE, skinShade: SHADE,
   dye: { cloth: LEATHER, leather: LEATHER, metal: IRON },
-  build: [1.02, 1.03, 1.02], head: 0.94,
+  build: [1.02, 1.03, 1.02], head: 1.06,
   thick: { upperarm: 1.02, lowerarm: 1.05, hand: 1.08, thigh: 1.05, calf: 1.08, foot: 1.04, ball: 1.04, neck: 1.15 },
   // his shield before his belly, the spear drawn back at his hip and its point at the other's throat
   stance: { from: "Idle_Shield_Loop", turn: 0.4, arm: {

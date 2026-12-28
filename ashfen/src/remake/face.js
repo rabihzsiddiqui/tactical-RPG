@@ -172,7 +172,8 @@ export const WOMAN = {
 /* what changes from one mood to the next. lid and under are the edges of the
    eye, and brow, lash and low the brush strokes round it: [x, y, half the
    width]. gape is an open mouth, its upper edge and its lower one, out to
-   the CORNER of it. age is the lines of his years. scar is one stroke, on
+   the CORNER of it: clenched teeth, or a shout if there is a cry, which is
+   how much of the upper teeth shows then, in millimetres. age is the lines of his years. scar is one stroke, on
    the one side it is drawn on: x is not mirrored there. right is whatever is
    different on the right half of his face, for a crooked smile or one brow up.
    wide, fore, jawline, wall and profile stand in for WIDE, FORE, JAW, WALL
@@ -246,7 +247,7 @@ export function cast(dx, dy, dz, m, near = depth(dx, dy, dz, m)) {
     if (a > from && !m.shut) p[2] -= 1.8 * clamp((inside + 1) / 1.6);
   }
   // and the teeth, behind the lips
-  if (m.gape && p[2] > 60 && a < (m.corner ?? CORNER)) p[2] -= 4 * clamp((min(m.gape[0](a) - p[1], p[1] - m.gape[1](a)) + 0.6) / 2);
+  if (m.gape && p[2] > 60 && a < (m.corner ?? CORNER)) p[2] -= (m.cry ? 9 : 4) * clamp((min(m.gape[0](a) - p[1], p[1] - m.gape[1](a)) + 0.6) / 2);
   return [MIDDLE[0] + dx * near, MIDDLE[1] + dy * near, MIDDLE[2] + dz * near + (p[2] - was) * (m.size?.[3] ?? 1)];
 }
 const slope = (p, h, m) => {
@@ -360,7 +361,19 @@ function paint({ skin, ink }, mood, PX) {
     g.fillStyle = shade; g.fillRect(0, (1 - INNER[1] * 2) * PX, INNER[0] * PX * 1.2, INNER[1] * 2 * PX);
     if (mood.gape) {
       // clenched teeth, dark at the corners and where the two rows meet
-      const [up, down] = mood.gape, C = mood.corner ?? CORNER, inside = () => { g.beginPath(); for (let x = -C; x <= C; x++) g.lineTo(...px(x, up(abs(x)))); for (let x = C; x >= -C; x--) g.lineTo(...px(x, down(abs(x)))); g.closePath(); };
+      const C = mood.corner ?? CORNER, edge = (k, x) => sideOf(mood, x).gape[k](abs(x)), inside = () => { g.beginPath(); for (let x = -C; x <= C; x++) g.lineTo(...px(x, edge(0, x))); for (let x = C; x >= -C; x--) g.lineTo(...px(x, edge(1, x))); g.closePath(); };
+      const low = edge(1, 0) - 18.4, far = C / CORNER;
+      if (mood.cry) {
+        // a shout: the dark of the mouth, the tongue at the bottom of it, and as much as cry says of the upper teeth
+        inside(); g.fillStyle = "#36100f"; g.fill(); g.save(); g.clip();
+        g.fillStyle = "#8a3a34"; g.beginPath(); g.ellipse(...px(0, edge(1, 0) - 0.6), C * 0.62 / 160 * PX, (edge(0, 0) - edge(1, 0)) * 0.42 / 160 * PX, 0, 0, 7); g.fill();
+        wash([[-C * 0.5, edge(1, 0) + 1.6, 0.4], [0, edge(1, 0) + 3.2, 1], [C * 0.5, edge(1, 0) + 1.6, 0.4]], "#b9604f", 0.5);
+        g.fillStyle = "#d9c1a8"; g.beginPath(); for (let x = -C; x <= C; x++) g.lineTo(...px(x, edge(0, x) + 1)); for (let x = C; x >= -C; x--) g.lineTo(...px(x, edge(0, x) - mood.cry * sqrt(clamp(1 - pow(abs(x) / (C * 0.9), 2))))); g.closePath(); g.fill();
+        wash([[-C, edge(0, C) + 0.4, 0.4], [-C * 0.4, edge(0, C * 0.4) + 0.4, 0.8], [0, edge(0, 0) + 0.4, 0.8], [C * 0.4, edge(0, C * 0.4) + 0.4, 0.8], [C, edge(0, C) + 0.4, 0.4]], "#5a2a20", 0.7);
+        g.restore();
+        wash([[-12 * far, 12.6 + low, 1], [0, 11.4 + low, 2.4], [12 * far, 12.6 + low, 1]], rust, 0.5);
+        return;
+      }
       inside(); g.fillStyle = "#d3b39c"; g.fill(); g.save(); g.clip();
       for (const s of [1, -1]) wash([[s * 27, 38, 3], [s * 23.5, 27, 6], [s * 27, 16, 3]], "#2a0e0c", 1.4);
       wash([[-24, 33, 1], [-7, 36, 2.2], [0, 35, 2.2], [7, 36, 2.2], [24, 33, 1]], "#5a2a20", 0.8);          // the shade of the upper lip
