@@ -33,6 +33,7 @@ export const BAR_LAYER = 3;
 const VERT = `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }`;
 const NOISE = grain("chalk");
 
+const AFAR = 0.7;      // how much of the moon's line along their edges there is on the map, as a part of what there is in a fight
 /* how much is left of what a dot of pass 2 shows: all of it, but for those who fade, see fade() in remake/ash.js. Needs uFaint */
 const FAINT = `float faint(vec4 f){ return f.x > 2. ? uFaint : 1.; }`;
 
@@ -299,7 +300,7 @@ export function createPaper(renderer) {
       ink.uniforms.uSpan.value = (2 * dist * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2))) / rtFig.height;
       // not on a face that fills the picture, nor on a portrait, which are lit as they should be
       moon.copy(inkShared.uMoonDir.value).transformDirection(camera.matrixWorldInverse);
-      ink.uniforms.uRim.value.set(moon.x, moon.y, 0).normalize().setZ(plain ? 0 : near * THREE.MathUtils.smoothstep(dist, 1.8, 3.2) * THREE.MathUtils.lerp(1, 0.6, THREE.MathUtils.smoothstep(moon.z, 0, 0.8)));
+      ink.uniforms.uRim.value.set(moon.x, moon.y, 0).normalize().setZ(plain ? 0 : Math.max(near * THREE.MathUtils.smoothstep(dist, 1.8, 3.2), AFAR * (1 - near)) * THREE.MathUtils.lerp(1, 0.6, THREE.MathUtils.smoothstep(moon.z, 0, 0.8)));
       camera.getWorldDirection(level).setY(0).normalize().multiplyScalar(1000).add(camera.position).project(camera);
       ink.uniforms.uDist.value = dist; ink.uniforms.uHorizon.value = level.y * 0.5 + 0.5;
       if (spark) {
