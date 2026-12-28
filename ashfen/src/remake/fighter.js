@@ -429,18 +429,28 @@ export class Fighter {
   glare() { this.mood("fierce"); if (this.hair) this.hair.gustTo = 1; this.bowTo = 0.06; }
   idle(fade = 0.3) { this.mood("calm"); this.bowTo = 0; this.play(this.restless, { fade, loop: true, speed: 0.8 }); }
 
-  /* where the balls of his feet are at one moment of a clip, left then right, and his hips, from his root. He himself stays as he is */
-  footing(name, at) {
+  /* what look() finds when he is in one moment of a clip. He himself stays as he is */
+  during(name, at, look) {
     this.feet.undo();
     const { root } = this, bones = Object.values(this.bones), was = bones.map((b) => [b.position.clone(), b.quaternion.clone(), b.scale.clone()]);
     const mixer = new THREE.AnimationMixer(this.mixer.getRoot()), act = mixer.clipAction(this.clips[name]);
     act.play(); act.time = at; mixer.update(0);
     root.updateMatrixWorld(true);
-    const places = ["ball_l", "ball_r", "pelvis"].map((b) => root.worldToLocal(this.point(b)));
+    const found = look();
     mixer.stopAllAction(); mixer.uncacheRoot(mixer.getRoot());
     bones.forEach((b, i) => { b.position.copy(was[i][0]); b.quaternion.copy(was[i][1]); b.scale.copy(was[i][2]); });
     root.updateMatrixWorld(true);
-    return places;
+    return found;
+  }
+  /* where the balls of his feet are at that moment, left then right, and his hips, from his root */
+  footing(name, at) { return this.during(name, at, () => ["ball_l", "ball_r", "pelvis"].map((b) => this.root.worldToLocal(this.point(b)))); }
+  /* and where his feet and his hips are in the world when he has taken his stance here, turned that way. See stands() in feet.js */
+  stance(yaw) {
+    const { rotation } = this.root, was = rotation.y;
+    rotation.y = yaw;
+    const found = this.during("Stance", 0, () => this.feet.stands());
+    rotation.y = was; this.root.updateMatrixWorld(true);
+    return found;
   }
 
   flash(r, g, b) { for (const m of this.mats) m.userData.flash.value.setRGB(r, g, b); }

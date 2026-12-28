@@ -6,7 +6,7 @@
 import { track } from "../../remake/track.js";
 import * as THREE from "three";
 
-const { lerp, smoothstep } = THREE.MathUtils;
+const { clamp, lerp, smoothstep } = THREE.MathUtils;
 
 /* how a bend of his back, or of his neck, is shared out over the bones in it. Bends are in radians: forward, round to his left, over onto his right side */
 export const SPINE = [["spine_01", 0.3], ["spine_02", 0.3], ["spine_03", 0.4]], HEAD = [["neck_01", 0.55], ["Head", 0.45]];
@@ -61,23 +61,79 @@ export class Rooted {
   }
 }
 
+const V = (x, y, z) => new THREE.Vector3(x, y, z), NEAR = 0.06, ZERO = V(0, 0, 0);      // metres. NEAR: how far from its place in his stance a foot may be if he stands, for he is never quite still
+
 /* and how whoever strikes from where he stands puts his weight into it. Times are in seconds.
    hips: [time, ahead, up] through the whole of it. back, turn: bends of his back on the way, [time, how far forward] and [time, how far round to his left].
    nod: the same for his head. feet: the moves of the hind one and of the front one, as in course(). x runs toward the enemy.
    stay: he does not come back out of it at the end, for another is to follow */
 export class Planted extends Rooted {
-  constructor(line, unit) { super(line, unit, -1); this.at = [{}, {}]; }
+  constructor(line, unit) { super(line, unit, -1); this.at = [{}, {}]; this.late = null; }
+  hold() { super.hold(); Object.assign(this.f.feet.push, { along: true, bears: [0, 0] }); }
+  /* Takes his stance, for someone who may still be in the middle of a step. Held as they were, his feet would be up on their toes from then on,
+     or in the air, and point where he was going while his legs turn to the enemy. So whichever is up comes down where it belongs in his stance,
+     and then the other one steps to its own place. at once: where a cut hides it. Someone who stands already stays as he is */
+  sets(atOnce = false) {
+    this.hold();
+    const { f, line, prints, hips } = this, { legs } = f.feet, { spots, hip } = f.stance(Math.atan2(line.x.x, line.x.z)), to = spots.map((s) => line.local(s.ball));
+    const far = prints.map((p, i) => p.distanceTo(to[i])), ground = (p) => (line.step ? line.rise(p.x) : 0);
+    if (Math.max(...far) < NEAR) return this;
+    const up = prints.map((p, i) => p.y - to[i].y), first = Math.abs(up[0] - up[1]) > 0.02 ? +(up[1] > up[0]) : +(far[1] > far[0]);
+    const feet = legs.map(({ print }, i) => ({ foot: print.foot.clone(), toe: print.toe.clone(), ankle: print.ankle.clone(), off: V(prints[i].x - to[i].x, up[i] - ground(prints[i]) + ground(to[i]), prints[i].z - to[i].z), to: spots[i], high: 0.07 * smoothstep(far[i], 0.03, 0.2), from: 0, till: clamp(far[i] / 1.8, 0.16, 0.3) }));
+    Object.assign(feet[1 - first], { from: feet[first].till - 0.02, till: feet[first].till + clamp(far[1 - first] / 1.6, 0.18, 0.3) });
+    this.prints = to; this.hips = line.local(hip);
+    this.hind = (to[0].x - to[1].x) * this.back > 0 ? 0 : 1;
+    this.late = { feet, first, hips: hips.sub(this.hips), till: atOnce ? 0 : feet[1 - first].till };
+    if (atOnce) { f.feet.push.sunk = null; this.comes(0); }
+    return this;
+  }
+  /* how far he has got with that. Gives back how much of the way his hips have still to go */
+  comes(t) {
+    const { late, at } = this, { legs } = this.f.feet, done = t >= late.till;
+    late.feet.forEach(({ foot, toe, ankle, off, to, high, from, till }, i) => {
+      const { print } = legs[i], k = done ? 1 : clamp((t - from) / (till - from), 0, 1), e = i === late.first ? 1 - (1 - k) * (1 - k) : smoothstep(k, 0, 1), round = done ? 1 : smoothstep(t, 0, till);      // the first is on its way already, and the other one turns on its ball until it goes
+      print.foot.slerpQuaternions(foot, to.foot, round); print.toe.slerpQuaternions(toe, to.toe, round); print.ankle.lerpVectors(ankle, to.ankle, round);
+      at[i].x += off.x * (1 - e); at[i].z += off.z * (1 - e); at[i].y += off.y * (1 - e) + high * Math.sin(Math.PI * k);
+    });
+    if (done) this.late = null;
+    return done ? 0 : 1 - smoothstep(t, 0, late.till);
+  }
   begin({ hips, back = [[0, 0]], turn = [[0, 0]], nod = [[0, 0]], feet: [hind, fore], end }) {
     this.hold();
     const by = (i) => track(hips.map((k) => [k[0], k[i]])), line = (keys) => (keys.length > 1 ? track(keys) : () => keys[0][1]);
     this.x = by(1); this.y = by(2); this.leans = line(back); this.turns = line(turn); this.nods = line(nod); this.end = end;
-    this.go = []; this.go[this.hind] = course(hind); this.go[1 - this.hind] = course(fore);
+    const { late } = this, moves = [];
+    moves[this.hind] = hind; moves[1 - this.hind] = fore;
+    this.stair = this.line.step ? moves.map((m, i) => this.treads(m, i)) : null;
+    /* a step that begins before he has taken his stance is one with the step into it */
+    this.go = moves.map((m, i) => {
+      const own = late?.feet[i], [[from, , x, ...how], ...rest] = m;
+      if (!own || !x || from >= own.till) return course(m);
+      own.till = Math.max(own.till, own.from + 0.34); own.high = 0; late.till = Math.max(late.till, own.till);
+      return course([[own.from, own.till, x, ...how], ...rest]);
+    });
     return this;
+  }
+  /* On a stair a foot has to come down with its toes on the same step as its ball, or they would bend up against the next one. So it goes a
+     little further, or less far, and higher, over the edges. Gives back where that is, and how much higher the step is there than the slope
+     they all lie on, which is what place() goes by */
+  treads(moves, i) {
+    const { line, prints } = this, { print, toes } = this.f.feet.legs[i], { toe } = this.late?.feet[i].to ?? print, { x: at, y, z } = prints[i], step = moves.find((m) => m[2]);
+    if (!step) return null;
+    const { rig } = this.f.feet, round = rig.getWorldQuaternion(new THREE.Quaternion()), boot = toes.map((p) => line.local(p.clone().applyQuaternion(toe).multiply(rig.scale).applyQuaternion(round).add(line.world(0, 0))));      // the points of his toecap, from the ball of the foot
+    const ahead = Math.max(...boot.map((p) => p.x)), sole = -Math.min(...boot.map((p) => p.y));
+    const good = (x) => Math.abs(line.tread(at + x + ahead, z) - line.tread(at + x, z)) < 0.03, off = [...Array(11).keys()].flatMap((n) => [-n, n]).find((n) => good(step[2] + n / 100)) ?? 0, x = step[2] + off / 100;
+    for (const m of moves) { if (m[2]) m[2] = x; if (m[4]) m[4] += 0.05; }
+    const over = line.rise(at + x) - line.rise(at), d = line.tread(at + x, z) + sole - y - (Math.abs(over) < this.steep ? over : 0);
+    return Math.abs(d) < 0.2 ? { x, d } : null;
   }
   step(t, stay = false) {
     if (!stay && t >= this.end) return this.release();
     const flex = {};
     bend(flex, SPINE, this.leans(t), this.turns(t), 0); bend(flex, HEAD, this.nods(t), 0, 0);
-    this.place({ x: this.x(t), y: this.y(t), flex }, this.go.map((go, i) => go(t, this.at[i])), stay ? 1 : 1 - smoothstep(t, this.end - 0.18, this.end));
+    this.go.forEach((go, i) => { const at = this.at[i], on = this.stair?.[i]; go(t, at); at.on = on ? on.d * smoothstep(at.x / on.x, 0.4, 1) : 0; });
+    const still = this.late ? this.comes(t) : 0, by = this.late?.hips ?? ZERO;
+    this.at.forEach((at, i) => { this.f.feet.push.bears[i] = 1 - smoothstep(at.y, 0, 0.04); at.y += at.on; });
+    this.place({ x: this.x(t) + by.x * still, y: this.y(t) + by.y * still, z: by.z * still, flex }, this.at, stay ? 1 : 1 - smoothstep(t, this.end - 0.18, this.end));
   }
 }

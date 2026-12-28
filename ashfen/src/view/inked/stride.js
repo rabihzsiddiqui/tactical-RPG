@@ -15,8 +15,8 @@ export class Stride extends Rooted {
   /* clip, at: which moment of it he is to be in. pace: how fast he comes, metres a second */
   constructor(line, A, clip, at, pace) {
     super(line, A, -1);
+    this.hold();      // before he is looked at in the clip, or his feet are not where they were
     const f = A.fighter, places = f.footing(clip, at).map((p) => line.own(f, p));
-    this.hold();
     const { prints, hips, hind: free } = this, stands = 1 - free;
     Object.assign(this, { free, stands, to: places[free], ground: line.own(f, f.feet.legs[free].own.ball).y });
     this.fits = places[stands].x < places[free].x;                         // whether it is that foot he pushes himself off from
