@@ -5,11 +5,11 @@
 /* widest: the most pixels across. samples: how many to a pixel's edge. moon,
    lamp: how wide their shadow maps are. hairs: how many the brush over the
    backdrop has to a side. taps: how many times the picture is laid over
-   itself for the smear of the camera's fall */
+   itself for the smear of the camera's fall. turf: how much of the grass there is at their feet */
 export const FINISH = {
-  High: { widest: 2048, samples: 4, moon: 2048, lamp: 2048, hairs: 3, taps: 22 },
-  Medium: { widest: 1600, samples: 2, moon: 2048, lamp: 1024, hairs: 2, taps: 16 },
-  Low: { widest: 1200, samples: 0, moon: 1536, lamp: 1024, hairs: 1, taps: 12 },
+  High: { widest: 2048, samples: 4, moon: 2048, lamp: 2048, hairs: 3, taps: 22, turf: 1 },
+  Medium: { widest: 1600, samples: 2, moon: 2048, lamp: 1024, hairs: 2, taps: 16, turf: 0.85 },
+  Low: { widest: 1200, samples: 0, moon: 1536, lamp: 1024, hairs: 1, taps: 12, turf: 0.55 },
 };
 /* the way down: a level, and how much of its width */
 const STEPS = [["High", 1], ["Medium", 1], ["Low", 1], ["Low", 0.8], ["Low", 0.64], ["Low", 0.5]];

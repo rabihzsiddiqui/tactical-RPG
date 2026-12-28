@@ -210,9 +210,14 @@ export function gouache(kind = "prop", o = {}) {
         #endif
         #if WASH_KIND == 2
         {
-          vec2 c0 = floor(gP), lost = vec2(gFbm(gP*2.1), gFbm(gP*2.1+31.7)) - .5;
-          int t = gTile(c0), near = gTile(floor(gP + lost*.62));
-          if (gFlat(t) && gFlat(near)) t = near;            // a path's edge wanders, and a hill's. Stone does not
+          vec2 lost = vec2(0.), off = vec2(.31, -.31);
+          int t = gTile(floor(gP));
+          // a path's edge wanders, and a hill's. Stone does not. It never gets further than off, so most of the land need not ask
+          if (!gFlat(t) || gTile(floor(gP + off.xx)) != t || gTile(floor(gP + off.xy)) != t || gTile(floor(gP + off.yx)) != t || gTile(floor(gP + off.yy)) != t) {
+            lost = vec2(gFbm(gP*2.1), gFbm(gP*2.1+31.7)) - .5;
+            int near = gTile(floor(gP + lost*.62));
+            if (gFlat(t) && gFlat(near)) t = near;
+          }
           vec3 a = uTones[t*3], b = uTones[t*3+1], c = uTones[t*3+2];
           float n = gFbm(gP*vec2(1.7,2.6) + 11.), n2 = gFbm(gP*vec2(3.4,5.6)+vec2(5.,29.));
           gWash = mix(a, mix(a,b,.62), gCut(.43, n));
@@ -252,7 +257,7 @@ export function gouache(kind = "prop", o = {}) {
           if (gP.x > -.02 && gP.y > -.02 && gP.x < ${MW}.02 && gP.y < ${MH}.02) {
             vec2 e = min(fract(gP), 1.-fract(gP)); float w = max(fwidth(gP.x)*.7, .006);
             float l = 1. - smoothstep(w*.6, w*1.5, min(e.x, e.y));
-            gWash = mix(gWash, gWash*vec3(.42,.38,.46), l*smoothstep(.25,.5,gNoise(gP*5.))*mix(.62,.16,uClose));
+            if (l > 0.) gWash = mix(gWash, gWash*vec3(.42,.38,.46), l*smoothstep(.25,.5,gNoise(gP*5.))*mix(.62,.16,uClose));
           }
         }
         #elif WASH_KIND == 3
@@ -279,7 +284,13 @@ export function gouache(kind = "prop", o = {}) {
         diffuseColor.rgb = vec3(1.);`)
       .replace("#include <opaque_fragment>", `
         {
-          float ragged = (gFbm(gP*3.1)-.5)*.5;
+          float ragged = 0.;                       // how torn the edge of a light is, which is only asked where there is one
+          #ifdef WASH_SHINE
+            if (gFire.r > .03 || gPolish > 0.)
+          #else
+            if (gFire.r > .03)
+          #endif
+          ragged = (gFbm(gP*3.1)-.5)*.5;
           float fire = (gFire.r*(1. + ragged) + ragged*.06)*(1. - uDoused*smoothstep(-2., 1., dot(vGone, uGone.xy) - uGone.z));
           vec3 dark = uShade;
           #if WASH_KIND == 3

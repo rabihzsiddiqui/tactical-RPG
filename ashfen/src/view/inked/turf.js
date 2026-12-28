@@ -139,9 +139,9 @@ export function createTurf(board) {
 
   /* mid: the middle of the fight, in tiles. half: metres from there to either of the two. way: from the one to the other.
      toward: the way to the camera, along an axis of the map. reach: how many metres off that is */
-  function* sow({ mid, half, way, reach, ...at }) {
+  function* sow({ mid, half, way, reach, much, ...at }) {
     toward = at.toward; blades = stones = 0;
-    const mx = mid.x * REAL, mz = mid.z * REAL, wide = half + SIDE, far = wide + BACK * 0.55, thin = Math.min(1, MOST / (2 * wide * (reach + BACK)));
+    const mx = mid.x * REAL, mz = mid.z * REAL, wide = half + SIDE, far = wide + BACK * 0.55, thin = much * Math.min(1, MOST / (2 * wide * (reach + BACK)));
     const deep = (s) => (toward.x ? [toward.x * s, 0] : [0, toward.z * s]), a = deep(-BACK), b = deep(reach);
     const span = (m, p, q, across) => (across ? [m - far, m + far] : [m + Math.min(p, q), m + Math.max(p, q)]).map((v) => Math.floor(v / STEP));
     const [i0, i1] = span(mx, a[0], b[0], !toward.x), [j0, j1] = span(mz, a[1], b[1], !toward.z);
@@ -170,13 +170,14 @@ export function createTurf(board) {
 
   return {
     meshes: all,
-    /* ground: what sow() wants to know, or null if nobody fights. near: 0 over the map, 1 in the fight. s: how large the land lies */
-    lay(ground, near, s) {
+    /* ground: what sow() wants to know, or null if nobody fights. near: 0 over the map, 1 in the fight. s: how large the land lies.
+       much: how much of it there should be, which is asked when it is sown and not in the middle of a fight */
+    lay(ground, near, s, much = 1) {
       const up = smoothstep(near, 0.25, 0.8);
       for (const m of all) { m.visible = !!ground && up > 0; m.scale.y = 1 / s; m.position.y = -(1 - up) * DEEP / TILE / s; }
       if (!ground) return;
       const next = [ground.mid.x, ground.mid.z, ground.half, ground.reach, ground.toward.x, ground.toward.z].map((v) => v.toFixed(2)).join();
-      if (next !== key) { key = next; work = sow({ ...ground, mid: ground.mid.clone() }); }
+      if (next !== key) { key = next; work = sow({ ...ground, mid: ground.mid.clone(), much }); }
       for (const from = performance.now(); work && (up > 0 || performance.now() - from < AWAY_MS);) if (work.next().done) work = null;
     },
   };

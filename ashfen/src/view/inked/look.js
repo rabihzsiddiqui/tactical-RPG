@@ -127,7 +127,7 @@ export function createLook({ renderer, scene, isEnabled }) {
     clear(director.front, near);
     const at = land.lay(wash.uLand.value);
     for (const g of [board, table]) { g.position.set(at.x, at.y, at.z); g.scale.setScalar(at.w); }
-    table.scale.y = TILE; board.userData.level(land.s); turf.lay(director.field, near, land.s);
+    table.scale.y = TILE; board.userData.level(land.s); turf.lay(director.field, near, land.s, row?.turf);
     board.updateMatrixWorld();
   };
   /* and the light on it. near: 0 over the map, 1 in a fight. wide: how many metres of it need shadows */

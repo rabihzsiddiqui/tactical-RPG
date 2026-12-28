@@ -78,6 +78,6 @@ export function dabs() {
   made = new THREE.DataTexture(data, SIZE, SIZE);
   made.wrapS = made.wrapT = THREE.RepeatWrapping;
   made.minFilter = THREE.LinearMipmapLinearFilter; made.magFilter = THREE.LinearFilter;
-  made.generateMipmaps = true; made.anisotropy = 4; made.needsUpdate = true;
+  made.generateMipmaps = true; made.anisotropy = 2; made.needsUpdate = true;
   return made;
 }
