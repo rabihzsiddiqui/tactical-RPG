@@ -258,12 +258,14 @@ export class Feet {
     this.legs.forEach((l, i) => {
       const { print, own, at: [h, k, a], turns } = l, hold = push.hold[i], still = push.like ? 1 - push.like[i] : hold;
       this.read(l);
-      turn.setFromAxisAngle(X, push.tip[i]);
+      ankle.lerpVectors(own.ankle, print.ankle, push.like ? still : 1);
+      tread.copy(ankle).setY(0).normalize().negate();      // which way his toes point. A foot goes up on them the way it is turned, or one that is turned out would roll over onto its edge
+      turn.setFromAxisAngle(side.set(tread.z, 0, -tread.x), push.tip[i]);
       const over = (stands) => to.applyMatrix4(toRig).add(t.copy(stands).applyQuaternion(turn));   // the ankle, for a ball that is at to
       root.localToWorld(to.copy(own.ball)).add(drift).y += push.lift[i];
       here.copy(over(own.ankle));
       to.copy(print.ball);
-      over(ankle.lerpVectors(own.ankle, print.ankle, push.like ? still : 1)).sub(h);
+      over(ankle).sub(h);
       const whole = h.distanceTo(k) + k.distanceTo(a), far = to.length() / whole;
       // a knee that comes out straight all at once is seen to snap, so the last of the way is given out slowly
       if (push.like && far > 0.92) to.setLength(whole * (0.995 - 0.075 * Math.exp((0.92 - far) / 0.075)));
@@ -271,7 +273,6 @@ export class Feet {
       to.lerpVectors(here, to, hold);
       turns[2].slerpQuaternions(own.foot, print.foot, still).premultiply(turn);
       turns[3].slerpQuaternions(own.toe, print.toe, still).premultiply(turn);
-      tread.copy(ankle).setY(0).normalize().negate();
       if (tread.x * (i ? -1 : 1) < 0) tread.x *= 0.5;      // a foot that is turned in does not have to take the knee all the way in with it
       this.fold(l, push.knee, push.over ? tread : null);
       if (push.on < 1) l.joints.forEach((b, i) => b.quaternion.slerp(l.was[i], 1 - push.on));
