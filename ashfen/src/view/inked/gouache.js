@@ -130,7 +130,7 @@ swept.onBeforeCompile = (sh) => {
    sway: it stirs in the wind, as rooted in shapes.js has written on it. leaf: it is as smooth as a leaf */
 export function gouache(kind = "prop", o = {}) {
   const m = new THREE.MeshLambertMaterial({ vertexColors: kind === "prop" || kind === "wall", side: o.side ?? THREE.FrontSide, flatShading: o.flat ?? false });
-  m.defines = { ...m.defines, WASH_KIND: KIND[kind], ...(o.stands ? { WASH_STANDS: 1 } : {}), ...(o.whole ? { WASH_WHOLE: 1 } : {}), ...(o.sway ? { WASH_SWAY: 1 } : {}) };
+  m.defines = { ...m.defines, WASH_KIND: KIND[kind], ...(o.stands ? { WASH_STANDS: 1 } : {}), ...(o.whole ? { WASH_WHOLE: 1 } : {}), ...(o.open ? { WASH_OPEN: 1 } : {}), ...(o.sway ? { WASH_SWAY: 1 } : {}) };
   m.defines.HEIGHT = METRES.toFixed(2);
   const of = MATTER[{ ground: "stone", water: "water", prop: o.leaf ? "leaf" : null }[kind]];
   if (of) m.defines.WASH_SHINE = 1;
@@ -284,7 +284,12 @@ export function gouache(kind = "prop", o = {}) {
           float fire = (gFire.r*(1. + ragged) + ragged*.06)*(1. - uDoused*smoothstep(-2., 1., dot(vGone, uGone.xy) - uGone.z));
           vec3 dark = uShade;
           #if WASH_KIND == 3
-            dark *= 2.3;         // water has the sky in it, even in the shade of a bridge
+            dark *= 2.8;         // water has the sky in it, even in the shade of a bridge
+          #endif
+          #ifdef WASH_OPEN
+          { // what is seen from its dark side and has to be made out there: some light off the water, and each way it faces a tone of its own
+            vec3 face = abs(normalize(cross(dFdx(vT), dFdy(vT))));
+            dark *= vec3(1.12, 1., .88)*(1. + 1.1*face.x + .7*face.z); }
           #endif
           vec3 c = gWash*mix(dark, uMoonlit, gCut(gMoon.b, .30));
           c += gWash*uEmber*(gCut(fire, .10)*.10 + gCut(fire, .42)*.20 + gCut(fire, 1.2)*.34 + gCut(fire, 3.2)*.42);

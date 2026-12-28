@@ -15,12 +15,13 @@
 import * as THREE from "three";
 import { dye, join, place, whole } from "./shapes.js";
 
-const PAINT = { board: [0x9c8468, 0x8d755c, 0xa38c73, 0x826c56], beam: [0xae9074, 0x9a7e66], under: 0x2c2430, stone: [0x7a706c, 0x6a615f, 0x877c74] };
+const PAINT = { board: [0x9c8468, 0x8a7259, 0xa68f75, 0x7e6852], beam: [0xae9074, 0x9a7e66], under: 0x1c1720, stone: [0x7c7462, 0x6c6555, 0x887f6b] };
 const { lerp } = THREE.MathUtils;
 
 const HALF = 0.53;               // from the middle of the river to the end of the boards
 const ROWS = 20;                 // how many boards one crosses on the way over
-const THICK = 0.022;             // a board
+const THICK = 0.022, TOP = 0.002;  // a board, and how high the top of it is, a finger over the ground it runs out on
+const GAP = 0.0075, SEAM = 0.002;  // between two of them side by side, and end to end
 const BEAM = [-0.028, -0.085];   // the long beams, top and bottom
 const CAP = -0.125;              // the foot of the beams that lie across the piles
 const FOOT = -0.42;              // and of the piles, a good way under the water
@@ -44,16 +45,21 @@ export function buildBridge(rnd, w, X, Z) {
     into.push(dye(g.translate(...from.addScaledVector(way, 0.5).toArray()), color));
   };
 
-  /* the boards, each row in a few lengths that do not end over the same beam as the ones beside them. What
-     shows between two of them is dark, and nothing of the river comes through: from far off that would only be dots */
+  /* the boards, each row in a few lengths that do not end over the same beam as the ones beside them. They lie
+     flat on one dark sheet, which shows between them: a true gap would be a row of dots from any distance. Only at
+     the sides of the bridge can one see how thick they are, so there each has an end of its own */
   const deep = (HALF * 2) / ROWS;
   for (let r = 0; r < ROWS; r++) {
-    const z = -HALF + deep * r, cuts = [-edge - 0.012 + off(0.012)];
+    const z = -HALF + deep * r, ends = [-edge - 0.014 + off(0.01), edge + 0.014 + off(0.01)], cuts = [ends[0]];
     for (let x = -w / 2 + (r % 2 ? 0.5 : 0.95) + off(0.06); x < edge - 0.3; x += 0.9 + off(0.06)) cuts.push(x);
-    cuts.push(edge + 0.012 + off(0.012));
-    for (let i = 1; i < cuts.length; i++) { const top = 0.002 - rnd() * 0.002; block(frame, some(PAINT.board), [cuts[i - 1] + 0.0015, cuts[i] - 0.0015], [top - THICK, top], [z + 0.0015, z + deep - 0.0015], 0.0015); }
+    cuts.push(ends[1]);
+    for (let i = 1; i < cuts.length; i++) {
+      const long = cuts[i] - cuts[i - 1] - (i < cuts.length - 1 ? SEAM : 0), wide = deep - GAP, color = some(PAINT.board);
+      frame.push(dye(place(new THREE.PlaneGeometry(long, wide), { at: [cuts[i - 1] + long / 2, TOP, z + deep / 2], turn: [-Math.PI / 2, 0, 0] }), color));
+      for (const x of [i === 1 && ends[0] + 0.02, i === cuts.length - 1 && ends[1] - 0.02]) if (x) block(frame, color, [x - 0.02, x + 0.02], [TOP - THICK, TOP - 0.0004], [z + GAP / 2, z + deep - GAP / 2]);
+    }
   }
-  block(frame, PAINT.under, [-edge, edge], [BEAM[0], -THICK * 0.6], [-HALF + 0.01, HALF - 0.01]);
+  block(frame, PAINT.under, [-edge, edge], [BEAM[0], TOP - 0.0008], [-HALF + 0.002, HALF - 0.002]);
 
   // the beams under them, the outer two to be seen from the side, and the piles, those at the sides leaning out a little
   const lines = [-edge + 0.025, ...Array.from({ length: w * 2 - 1 }, (_, i) => -w / 2 + (i + 1) / 2), edge - 0.025];
