@@ -14,7 +14,8 @@ import * as THREE from "three";
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0);
 const { lerp } = THREE.MathUtils;
-const LATE = 0.085;                  // how long it takes to come most of the way to where it should be, seconds
+const LATE = 0.085, WARY = 0.045;     // how long it takes to come most of the way to where it should be, seconds. The second is for when it has to open up, or whoever leaps home is out of the picture before it has caught up with him
+const LIES = 1.15;                   // how many metres there are to be on either side of the hips of somebody who lies on the ground
 const TALL = 1.92, OVER = 0.98;      // how much room upwards somebody takes, in metres, and how much of that is over his hips
 const EDGE = 0.03;                   // the part of the picture that is left free at the top
 const SKY = 0.17;                    // how much further down than the middle they are where there is height to spare, as a part of it
@@ -31,7 +32,7 @@ export class Framing {
   /* a blow has landed. k: how hard */
   punch(k) { this.push = Math.max(this.push, k); }
 
-  /* who: for both of them, where their hips are and how high the ground is under them, in the world. from: the way from what is looked at
+  /* who: for both of them, where their hips are, how high the ground is under them, in the world, and whether they lie on it. from: the way from what is looked at
      to the camera, of length 1. room: how many metres there are to be on either side of each. legs: how much of their legs may be left out. foot: how far down the picture goes before
      the panel begins, and up: how far its middle has been moved up, both as parts of its height. dt in seconds */
   aim(who, from, { fov, aspect, room, legs, foot, up, dt }) {
@@ -47,12 +48,13 @@ export class Framing {
     let dist = this.cut ? 12 : this.dist;
     for (let i = 0; i < 6; i++) {
       let l = Infinity, r = -Infinity, lo = Infinity, hi = -Infinity, least = 0, dl = 1, dr = 1, dlo = 1, dhi = 1;
-      for (const { hips, floor } of who) {
+      for (const { hips, floor, lies } of who) {
+        const aside = lies ? Math.max(room, LIES) : room;
         off.subVectors(hips, to);
         const x = off.dot(across), near = (off.x * from.x + off.z * from.z) / cos, down = floor + legs - to.y, top = Math.max(floor + TALL, hips.y + OVER) - to.y, z = near * cos;
         const d = Math.max(0.5, dist - z);
-        least = Math.max(least, (Math.abs(x) + room) / wide + z);
-        const left = (x - room) / d, right = (x + room) / d, low = (down * cos - near * sin) / d, over = (top * cos - near * sin) / d;
+        least = Math.max(least, (Math.abs(x) + aside) / wide + z);
+        const left = (x - aside) / d, right = (x + aside) / d, low = (down * cos - near * sin) / d, over = (top * cos - near * sin) / d;
         if (left < l) { l = left; dl = d; } if (right > r) { r = right; dr = d; }
         if (low < lo) { lo = low; dlo = d; } if (over > hi) { hi = over; dhi = d; }
       }
@@ -62,7 +64,7 @@ export class Framing {
       to.addScaledVector(across, (l + r) / (1 / dl + 1 / dr)); to.y += ((lo + hi) / 2 - middle) * 2 / (1 / dlo + 1 / dhi) / cos;
       dist = next;
     }
-    const k = this.cut ? 1 : 1 - Math.exp(-dt / LATE);
+    const k = this.cut ? 1 : 1 - Math.exp(-dt / (dist > this.dist ? WARY : LATE));
     this.cut = false;
     this.at.lerp(to, k); this.dist = lerp(this.dist, dist, k);
     this.push *= Math.exp(-dt / SPENT);

@@ -160,7 +160,7 @@ export function createExchange({ fx, cast, isEnabled, onHit, onStrike }) {
   const whereabouts = () => {
     pair.both.forEach((v, i) => {
       const w = who[i], floor = standing(i ? 1 : -1);
-      w.floor = floor;
+      w.floor = floor; w.lies = !!v.fallen;
       if (pair.half) w.hips.copy(pair.mid).addScaledVector(pair.way, (i ? 1 : -1) * pair.half);
       else w.hips.copy(pair.at).multiplyScalar(TILE).addScaledVector(pair.way, i ? pair.far : pair.near);
       w.hips.y = floor + 0.95;
