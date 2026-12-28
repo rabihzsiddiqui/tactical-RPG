@@ -49,6 +49,8 @@ if it cannot keep up.
 | `fullplate.js` | Kaelen's harness and circlet, after his character sheet. Bram and Garrick wear the same in other steel |
 | `face.js` | his head, sculpted from solid forms after the sheet, once for each expression in `MOODS`. Only colour is painted on it; its lines come from `paint.js` |
 | `features.js` | what the shape of a face is given with: how broad it is, its profile, jaw, nose and the back of the skull, and `eyes()`, which makes an eye open, shut and angry from a few numbers. Everyone but Kaelen is made with it |
+| `anatomy.js` | gives a figure a body of its own once it is dressed: moves its joints and draws every point of it over again, clothes and armour included |
+| `bodies.js` | everyone's body in numbers, for `anatomy.js`: where the joints are and how full each side of the trunk, legs and arms is. Kaelen has the kit's own |
 | `bearing.js` | which way a bone is turned in the world, without the figure's stretch getting into it |
 | `feet.js` | keeps boots and weapons on the floor and out of it, whatever the clip does, and holds a foot on its print while someone kicks off it |
 | `hair.js` | collar-length hair: each lock is grown from the scalp, then sways and streams as a small chain. `crop()` is for hair too short to move |

@@ -38,8 +38,8 @@ const { calm: cold, lowered: closed, fierce: cruel } = eyes({
 });
 const shape = {
   size: [1.06, 0.97, 1.06, 1.02], skull: [130, -2, 77, 70, 92], back: NAPE,
-  wide: breadth({ chin: 0.86, jaw: 0.98, cheek: 1.03, temple: 0.98 }), fore: profile({ chin: 3, brow: 1 }), jawline: jawline({ ear: 2, chin: -1 }), cheek: [38, 86, 50, 20, 22, 28],
-  nose: ridge({ tip: 1, hump: 4.4, root: 1 }), drop: 4, wall: through([[42, 1.6], [56, 2.05], [80, 2.1], [100, 1.4]]), wings: 12, flank: 0.92, hues: ["#1f0f0b", "#6a3418", "#b27434"], white: "#c4ab90",
+  wide: breadth({ chin: 0.86, jaw: 0.98, cheek: 1.03, temple: 0.98 }), fore: profile({ chin: 5.5, mouth: 2, brow: 1 }), jawline: jawline({ ear: 2, chin: -1 }), cheek: [38, 86, 50, 20, 22, 28],
+  nose: ridge({ tip: -2.5, hump: 2.9, root: -3 }), drop: 4, wall: through([[42, 1.6], [56, 2.05], [80, 2.1], [100, 1.4]]), wings: 12, flank: 0.92, hues: ["#1f0f0b", "#6a3418", "#b27434"], white: "#c4ab90",
 };
 /* a thin cut from the cheek down over the edge of his jaw, on his left: the side he is seen from in a fight */
 const scar = [[57, 38, 0.2], [53, 27, 0.6], [48.5, 16, 0.7], [45.5, 5, 0.6], [44, -4, 0.2]];
@@ -313,7 +313,7 @@ export const mercenary = {
     /* his head */
     const at = bones.Head.getWorldPosition(V(0, 0, 0)), pale = (o) => ink({ kind: "skin", drawn: true, facing: f.facing, ...o });
     const fit = fitted(moods.calm, at, SKULL), { head, face } = carve({ at, skin: SKIN, ink: "#17100f", moods, make: (map, crease) => pale({ map, crease }) });
-    f.rig.add(neck({ bones: [bones.neck_01, bones.Head], foot: bones.neck_01.getWorldPosition(V(0, 0, 0)), at, make: (map) => pale({ map }), skin: "#bb8860", nape: 0.016, girth: 0.84 }));
+    f.rig.add(neck({ bones: [bones.neck_01, bones.Head], foot: bones.neck_01.getWorldPosition(V(0, 0, 0)), at, make: (map) => pale({ map }), skin: "#bb8860", nape: 0.016, girth: 0.84, of: head }));
     f.bolt("Head", head);
     const black = ink({ kind: "hair", loose: true, color: HAIR, shade: 0x302c46 }), stubble = ink({ kind: "hair", loose: true, color: 0x2a2125, shade: 0x302c46 });
     f.bolt("Head", cap(black, fit));

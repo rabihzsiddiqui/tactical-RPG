@@ -50,12 +50,12 @@ const CHIBI = {
     eyes: 1,
   },
   brigand: {
-    scale: [1.86, 0.86, 1.86], head: 2.75, neck: 1.45, weapon: [1.6, 1], chin: 0.45, cloth: 1.5, flare: 0,
+    scale: [1.86, 0.86, 1.86], head: 2.75, neck: 1.45, weapon: [1.6, 1], chin: 0.45, cloth: 2.1, flare: 0,
     bulk: { upperarm: [1.15, 1.05], lowerarm: [1.2, 1.05], hand: [1.5, 1.4], thigh: [1.2, 1], calf: [1.2, 1], foot: [0.84, 0.8], ball: [0.84, 0.8] },
     eyes: 1,
   },
   brigand2: {
-    scale: [1.5, 0.98, 1.5], head: 2.6, neck: 1.45, weapon: [1.6, 1], chin: 0.45, cloth: 1.5, flare: 0,
+    scale: [1.5, 0.98, 1.5], head: 2.6, neck: 1.45, weapon: [1.6, 1], chin: 0.45, cloth: 2, flare: 0,
     bulk: { upperarm: [1.15, 1.05], lowerarm: [1.2, 1.05], hand: [1.5, 1.4], thigh: [1.2, 1], calf: [1.2, 1], foot: [0.84, 0.8], ball: [0.84, 0.8] },
     eyes: 1,
   },
@@ -85,7 +85,7 @@ const CHIBI = {
     eyes: 1,
   },
   sniper: {
-    scale: [1.5, 0.92, 1.5], head: 2.45, neck: 1.4, weapon: [1.2, 0.95], chin: 0.4, cloth: 1.5, flare: 0,
+    scale: [1.5, 0.92, 1.5], head: 2.45, neck: 1.4, weapon: [1.2, 0.95], chin: 0.4, cloth: 1.75, flare: 0,
     bulk: { upperarm: [1.15, 1.05], lowerarm: [1.2, 1.05], hand: [1.6, 1.5], thigh: [1.15, 1], calf: [1.15, 1], foot: [0.86, 0.82], ball: [0.86, 0.82] },
     eyes: 1,
   },
@@ -134,9 +134,9 @@ export class Proportions {
     this.joints = Object.values(bones).filter((b) => bulkOf(C, b.parent)).map((b) => ({ b, at: b.position.clone(), bulk: bulkOf(C, b.parent) }));
 
     this.neck = { bone: bones.Head, at: bones.Head.position.clone() };
-    this.weapon = { at: weapon.position.clone() };
+    this.weapon = { at: weapon.position.clone(), size: weapon.scale.x };
     if (shield) {
-      this.shield = { at: shield.position.clone(), turn: shield.quaternion.clone(), edge: [] };
+      this.shield = { at: shield.position.clone(), size: shield.scale.x, turn: shield.quaternion.clone(), edge: [] };
       for (const { geometry: { attributes: { position: P } } } of shield.children) for (let i = 0; i < P.count; i += 40) this.shield.edge.push(new THREE.Vector3().fromBufferAttribute(P, i));
     }
     // what he wears that has another place on the map: a bone of its own, and where that is then
@@ -233,7 +233,7 @@ export class Proportions {
     const { f: { shield }, k, chibi: C } = this, [w, l] = (C.bulk.hand ?? ONE).map((s) => lerp(s, 1, k));
     shield.position.copy(this.shield.at).multiply({ x: w, y: l, z: w });
     shield.quaternion.copy(this.shield.turn);
-    shield.scale.set(lerp(C.shield[0], 1, k), lerp(C.shield[1], 1, k), 1);
+    shield.scale.set(lerp(C.shield[0], this.shield.size, k), lerp(C.shield[1], this.shield.size, k), this.shield.size);
   }
 
   shape(k) {
@@ -254,8 +254,8 @@ export class Proportions {
     // the fist grows about the wrist, so what is in it moves out with it
     const [w, l] = (C.bulk.hand ?? ONE).map((s) => lerp(s, 1, k));
     f.weapon.position.copy(this.weapon.at).multiply({ x: w, y: l, z: w });
-    const thick = lerp(C.weapon[0], 1, k);
-    f.weapon.scale.set(thick, lerp(C.weapon[1], 1, k), thick);
+    const { size } = this.weapon, thick = lerp(C.weapon[0], size, k);
+    f.weapon.scale.set(thick, lerp(C.weapon[1], size, k), thick);
     if (f.shield) this.hold();
     if (this.hung) { this.hung.bone.position.lerpVectors(...this.hung.at, k); this.hung.bone.quaternion.slerpQuaternions(...this.hung.turn, k); }
     f.feet.legs.forEach((leg, n) => {

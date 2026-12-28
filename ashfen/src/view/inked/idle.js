@@ -336,7 +336,7 @@ const reader = (clip) => {
    keeps to the grip it has in the fight */
 const ARM = new Set(["upperarm_r", "lowerarm_r", "hand_r"]);
 function draw(fighter, M, long, times) {
-  const under = fighter.kit.clips[M.from], stock = reader(under), real = reader(fighter.clips.Stance), aside = Q().setFromAxisAngle(new THREE.Vector3(0, 0, 1), M.turn), q = Q();
+  const under = fighter.stock[M.from], stock = reader(under), real = reader(fighter.clips.Stance), aside = Q().setFromAxisAngle(new THREE.Vector3(0, 0, 1), M.turn), q = Q();
   const moves = times.map((t) => { const s = ((t - AT) / long + 1) % 1; return { hips: M.hips(s), add: Object.fromEntries(Object.entries(M.add(s)).map(([b, v]) => [b, turnBy(...v)])) }; });
   return ({ name }) => {
     const [bone, what] = name.split("."), out = [];

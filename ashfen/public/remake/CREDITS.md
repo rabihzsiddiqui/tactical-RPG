@@ -17,6 +17,10 @@ The files were fetched from two public GitHub copies of those packs,
 **Changed here:** unused vertex data and animation tracks were dropped, textures
 were shrunk and saved as WebP, and the meshes were compressed with meshopt.
 
+The proportions in `src/remake/bodies.js` were measured on bodies made with
+[MakeHuman](https://static.makehumancommunity.org/), whose base mesh and targets
+are CC0 1.0 as well. The mesh itself is not in here.
+
 Faces, armour, weapons, hair, capes, ornament, the keep, the sky and every effect are drawn
 by the code in `src/remake`. No pictures or models from any other game or artist
 are used.

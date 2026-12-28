@@ -107,6 +107,22 @@ export class Cloth {
     this.mesh.receiveShadow = true;
   }
 
+  /* cuts it over again for a body that has been drawn over, see anatomy.js:
+     the sheet as its wearer was, but where he is slimmer or longer now, so is
+     that. What it gives back is for when his joints have been moved as well,
+     for the pins go with those */
+  refit(A) {
+    const at = this.rest.map((row) => row.map((p, c) => A.sheet(p, this.pins[c].holds, !!this.back)));
+    for (const k of this.capsules) { k.r *= A.stout(k.A); k.made = undefined; }
+    this.back?.forEach((k) => { k.gap *= A.stout(k.bone, true); k.made = undefined; });
+    return () => {
+      this.pins.forEach((q, c) => { for (const h of q.holds) h.local = h.bone.worldToLocal(at[0][c].clone()); });
+      this.rest = at.map((row, r) => row.map((p, c) => A.cut(p, this.pins[c].holds)));
+      this.tailor(1, 1, 1);
+      return at;
+    };
+  }
+
   /* cuts the sheet for a wearer of other proportions: how wide and how tall
      he is against the way he was made, and how thick. Can be called every
      frame while he changes. The pins are on his bones, and move by themselves */

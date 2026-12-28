@@ -508,15 +508,20 @@ export function fitted(m, at, skull) {
    times as thick as Kaelen's, and nape, how much further back it goes up into
    the skull, in metres. His own is hidden by his hair and stops short. With a
    nape it goes on up, narrowing, so what shows is where it runs into the head
-   and not where it ends */
-export function neck({ bones, foot, at, make, skin, girth = 1, nape = 0 }) {
+   and not where it ends. of: the head from carve(), so that no line is drawn where
+   the one goes over into the other behind */
+export function neck({ bones, foot, at, make, skin, girth = 1, nape = 0, of = null }) {
   const lo = foot.y - 0.03, hi = at.y + 0.045, end = hi + (nape ? 0.04 : 0);
   const g = grid(40, nape ? 24 : 16, (u, v) => {
     const th = u * PI * 2 - PI, y = mix(lo, end, v), k = min(1, (y - lo) / (hi - lo)), front = cos(th);
     let r = mix(0.05, 0.045, k) + 0.016 * bell(k, 0.3);
     r += 0.0028 * bell(abs(th) - mix(0.32, 1.5, k), 0.26) - 0.0015 * bell(abs(th) - mix(0.72, 1.9, k), 0.25);      // the cords, from behind the ear to the pit of the throat
     if (front > 0) r += 0.004 * bell(th, 0.22) * bell(k - 0.55, 0.16);                                             // the apple
-    r *= girth * (nape ? 1 - 0.75 * pow(clamp((y - at.y + 0.005) / 0.09), 1.6) : 1);
+    if (nape) {
+      r += 0.0022 * bell(abs(th) - mix(0.3, 1.55, k), 0.2) - 0.0016 * bell(abs(th) - mix(0.6, 1.9, k), 0.2);      // the cords stand out more on a bare one
+      r += 0.012 * clamp(1 - k / 0.34) ** 2 * clamp(0.55 - front) - 0.0025 * bell(k - 0.62, 0.2);                  // it is slimmest under the jaw, and spreads out to the shoulders below
+    }
+    r *= girth * (nape ? 1 - 0.75 * pow(clamp((y - at.y - 0.034) / 0.056), 1.6) : 1);
     const set = front < 0 ? front * nape * clamp(k * 1.6 - 0.1) * (1 - 0.12 * bell(th - PI * Math.sign(th), 0.2)) : 0;      // hollowed down the middle, between the two cords
     return [[sin(th) * r + mix(foot.x, at.x, k), y, cos(th) * r * 1.08 + mix(foot.z + 0.004, at.z + 0.012, k) + set], [u, k]];
   });
@@ -524,17 +529,30 @@ export function neck({ bones, foot, at, make, skin, girth = 1, nape = 0 }) {
   for (let i = 0; i < P.count; i++) { const t = clamp((P.getY(i) - foot.y - 0.01) / (at.y - foot.y + 0.005)), s = t * t * (3 - 2 * t); idx.push(0, 1, 0, 0); w.push(1 - s, s, 0, 0); }
   g.setAttribute("skinIndex", new THREE.Uint16BufferAttribute(idx, 4));
   g.setAttribute("skinWeight", new THREE.Float32BufferAttribute(w, 4));
-  // the shade the jaw casts, painted in: low in front under the chin, climbing to the ears
+  // the shade the jaw casts, painted in: low in front under the chin, climbing to the ears. And the pen, on a bare one: down the cords, and the pit between them
   const map = texture(canvas(256, 256, (c) => {
     c.fillStyle = skin; c.fillRect(0, 0, 256, 256);
     c.fillStyle = "#a8663e";
     for (let i = 0; i < 6; i++) {
       c.globalAlpha = 0.16; c.beginPath(); c.moveTo(0, 0);
-      for (let x = 0; x <= 256; x += 4) c.lineTo(x, 256 * (0.42 + 0.2 * bell(x - 128, 26) + 0.05 * bell(abs(x - 128) - 60, 18) - i * 0.006));
+      for (let x = 0; x <= 256; x += 4) c.lineTo(x, 256 * (0.42 + 0.2 * bell(x - 128, 26) + 0.05 * bell(abs(x - 128) - 60, 18) - i * 0.006) * (nape ? 1 - clamp((abs(x - 128) - 66 - i * 3) / 30) : 1));      // behind there is no jaw to cast any
       c.lineTo(256, 0); c.fill();
     }
+    if (!nape) return;
+    c.strokeStyle = "#5a2c1c"; c.lineCap = "round";
+    const X = (th) => (th + PI) / (2 * PI) * 256, Y = (k) => 256 * (1 - k * (hi - lo) / (end - lo));
+    for (const s of [1, -1]) for (const [k0, k1, off, w, a] of [[0.2, 0.62, 0.13, 1.5, 0.6], [0.24, 0.4, -0.16, 1.1, 0.4]]) for (let i = 0; i < 24; i++) {
+      const at = (t) => { const k = mix(k0, k1, t); return [X(s * (mix(0.3, 1.55, k) + off)), Y(k)]; }, t = i / 24;
+      c.globalAlpha = a; c.lineWidth = w * Math.sin(PI * (t * 0.92 + 0.06)); c.beginPath(); c.moveTo(...at(t)); c.lineTo(...at(t + 1 / 24)); c.stroke();
+    }
+    c.globalAlpha = 1;
   }));
   const m = new THREE.SkinnedMesh(g, make(map));
   m.bind(new THREE.Skeleton(bones), new THREE.Matrix4());
+  if (of) {
+    const faces = of.children.filter((o) => o.userData.mood);
+    for (const o of [m, ...faces]) o.userData.as = faces[0].id;
+    g.setAttribute("part", new THREE.BufferAttribute(new Float32Array(P.count).fill(of.id % 1000), 1));      // as weld() in fighter.js counts them
+  }
   return m;
 }

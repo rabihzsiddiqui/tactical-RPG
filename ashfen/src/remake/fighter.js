@@ -15,6 +15,8 @@ import { brocade, gilding, crest, scroll } from "./ornament.js";
 import { fullPlate, circlet, COLLAR } from "./fullplate.js";
 import { Hair, cap } from "./hair.js";
 import { Feet } from "./feet.js";
+import { reshape } from "./anatomy.js";
+import { BODIES } from "./bodies.js";
 import { bearing } from "./bearing.js";
 import { WAY } from "./wind.js";
 import { carve, neck } from "./face.js";
@@ -76,18 +78,28 @@ const near = (a, b) => a - Math.round((a - b) / (Math.PI * 2)) * Math.PI * 2;
    it still rises and falls with the breath. Any other clip can be had with
    his arms set the same way. bow is for someone who stoops: how far each of
    these bones is bent forward out of the clip, radians. grip is for a clip
-   with an open right hand: another one, to take his fingers from */
-export function posed(clips, { from, turn = 0, arm, bow = {}, grip }, name = "Stance") {
+   with an open right hand: another one, to take his fingers from. close brings
+   his feet nearer together, by so many radians at each hip */
+export function posed(clips, { from, turn = 0, arm, bow = {}, grip, close = 0 }, name = "Stance") {
   const c = clips[from].clone(), q = new THREE.Quaternion(), by = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), turn);
   c.name = name;
   for (const t of c.tracks) {
-    const bone = t.name.replace(".quaternion", ""), shut = grip && /^(thumb|index|middle|ring|pinky)_.*_r$/.test(bone) && clips[grip].tracks.find((o) => o.name === t.name), set = shut ? shut.values.slice(0, 4) : arm[bone], bent = bow[bone] && t.name !== bone && new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), bow[bone]);
+    const bone = t.name.replace(".quaternion", ""), shut = grip && /^(thumb|index|middle|ring|pinky)_.*_r$/.test(bone) && clips[grip].tracks.find((o) => o.name === t.name), set = shut ? shut.values.slice(0, 4) : arm[bone], inward = close && /^(thigh|foot)_[lr]$/.test(bone) ? close * (bone[0] === "t" ? 1 : -1) * (bone.endsWith("l") ? 1 : -1) : 0, bent = t.name !== bone && (bow[bone] || inward) && new THREE.Quaternion().setFromEuler(new THREE.Euler(bow[bone] ?? 0, 0, inward));
     if (bent) { t.values = t.values.slice(); for (let i = 0; i < t.values.length; i += 4) q.fromArray(t.values, i).multiply(bent).toArray(t.values, i); }
     if (set) t.values = t.values.map((_, i) => set[i % 4]);
     else if (t.name === "pelvis.quaternion") for (let i = 0; i < t.values.length; i += 4) q.fromArray(t.values, i).premultiply(by).toArray(t.values, i);
   }
   return c;
 }
+
+/* the clips for longer legs than they were made for: his hips go as much
+   higher, and as much further, as his legs are longer */
+const HIP = 0.971;
+const striding = (clips, by) => Object.fromEntries(Object.entries(clips).map(([name, clip]) => {
+  const c = clip.clone();
+  for (const t of c.tracks) if (t.name === "pelvis.position") t.values = t.values.map((v) => v * by);
+  return [name, c];
+}));
 
 /* what he does while the picture closes in on him before a critical blow.
    Out of his stance the weapon sweeps up beside his face, shoulder first and
@@ -150,11 +162,13 @@ export class Fighter {
     W.dress(this, { ink, body, legs, parts, bones: this.bones });
     this.weld();
     if (W.thick) this.thicken(W.thick);
+    const own = BODIES[key], [wide, tall, deep] = W.build;
+    if (own) reshape(this, own, [wide / tall, deep / tall]);
     this.feet = new Feet(this.rig, this.bones, this.weapon, this.blade);
     this.faces = this.rig.children.filter((o) => o.userData.mood);
     this.mood("calm");
 
-    this.rig.scale.set(...W.build);
+    if (own) this.rig.scale.setScalar(tall); else this.rig.scale.set(wide, tall, deep);      // how slim he is has gone into his body by then
     this.head = W.head ?? 1;
     this.bones.Head.matrixWorldAutoUpdate = false;   // see poise()
     this.poise();
@@ -162,10 +176,11 @@ export class Fighter {
 
     this.mixer = new THREE.AnimationMixer(this.rig);
     /* the stock dash carries the body off by itself. Here it stays put, and duel.js does the carrying */
-    const dash = kit.clips.Sword_Dash_RM.clone();
+    const clips = own ? striding(kit.clips, own.hip[1] / HIP) : kit.clips, dash = clips.Sword_Dash_RM.clone();
     dash.tracks = dash.tracks.filter((t) => t.name !== "root.position");
-    this.clips = { ...kit.clips, Dash_Cut: dash, Stance: posed(kit.clips, { ...W.stance, bow: W.bow }) };
-    for (const [n, arm] of Object.entries(W.carry ?? {})) this.clips[n] = posed(kit.clips, { from: n, arm, bow: W.bow }, n);
+    this.stock = clips;
+    this.clips = { ...clips, Dash_Cut: dash, Stance: posed(clips, { ...W.stance, bow: W.bow, close: own?.close }) };
+    for (const [n, arm] of Object.entries(W.carry ?? {})) this.clips[n] = posed(clips, { from: n, arm, bow: W.bow }, n);
     this.clips.Brace = brace(this.clips.Stance, W.brace);
     if (this.grip) for (const t of this.clips.Stance.tracks) {      // and the hand with the staff stays closed on it, as it is while they stand, in clips made for empty hands
       const bone = t.name.replace(".quaternion", "");
@@ -206,6 +221,7 @@ export class Fighter {
      figure is posed or scaled. */
   bolt(bone, obj, x = 0, y = 0, z = 0) {
     obj.position.set(x, y, z);
+    if (x || y || z) obj.userData.seat = new THREE.Vector3(x, y, z);      // a thing by itself, a pouch or a buckle, and not cut to his body like what is modelled where it lies
     this.rig.add(obj);
     this.rig.updateMatrixWorld(true);
     this.bones[bone].attach(obj);
@@ -245,7 +261,9 @@ export class Fighter {
         g.setAttribute("part", new THREE.BufferAttribute(part, 1));
         return g;
       })), set[0][0].material);
-      Object.assign(one.userData, set[0][0].userData);
+      Object.assign(one.userData, set[0][0].userData, { seat: null });
+      let from = 0;
+      one.userData.seats = set.map(([o]) => { let top = o; while (!top.parent.isBone) top = top.parent; return { from, to: (from += o.geometry.attributes.position.count), seat: top.userData.seat }; }).filter((q) => q.seat);
       for (const [o] of set) { while (o.children.length) o.parent.attach(o.children[0]); o.removeFromParent(); }
       this.rig.add(one);
       one.bind(skeleton, new THREE.Matrix4());
@@ -563,7 +581,7 @@ export const WARDROBE = {
   kaelen: {
     skin: 0xcb9f79, skinShade: 0x6b3f48,
     dye: { cloth: 0x1a2a5c, leather: 0x141826, metal: 0x7d9cd0 },
-    build: [0.93, 1.1, 0.94], head: 0.79,
+    build: [0.93, 1.1, 0.94], head: 1,
     // at his ease: upright, the point lowered, his fist a hand's breadth out from the hip plate, which sways toward it
     stance: { from: "Idle_Loop", turn: -0.5, arm: { upperarm_r: [0.3192, -0.6689, 0.6413, 0.2374], lowerarm_r: [0.2151, 0.1896, 0.1212, 0.9464], hand_r: [-0.2744, 0.0393, 0.122, 0.9473] } },
     // the blade upright past his cheek, edge to the enemy

@@ -92,7 +92,7 @@ const TINT = { move: [0x2f5cae, 0.5], attack: [0xa02430, 0.5], heal: [0x3f8456, 
    carry, for a staff beside a face throws its shadow over it. Kaelen has his back
    half to us and looks along the picture, his eyes very slightly down */
 const PORTRAIT = {
-  kaelen: { turn: 2.38, look: 0.99, chin: -0.15, from: [0, 0.02, 1.25], at: [0, 0.035] },
+  kaelen: { turn: 2.38, look: 0.99, chin: -0.15, from: [0, 0.025, 1.56], at: [0, 0.044] },
   garrick: { turn: 0.62, from: [0.1, 0.102, 1.81], at: [0.02, 0.113] },
   bram: { turn: 1.35, look: 0.95, chin: -0.1, from: [0, 0.048, 1.84], at: [0, 0.048] },
   nessa: { turn: 1.35, look: 0.95, chin: -0.1, from: [0, 0.046, 1.77], at: [0, 0.069] },
