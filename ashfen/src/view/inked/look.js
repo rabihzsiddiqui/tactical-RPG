@@ -135,6 +135,7 @@ const SHUTTER_MS = 80;        // how long the shutter is open while the camera f
 export function createLook({ renderer, scene, isEnabled }) {
   const table = new THREE.Group();                 // what scene.js puts on the board, in tiles
   scene.add(board, table);
+  scene.matrixAutoUpdate = false;                  // it never moves, and three.js would think it did, in every picture, and go through everything in it
   scene.remove(...scene.children.filter((o) => o.isLight));
   const night = createNight(scene, hall);
   /* the lines and the bars are drawn as layers of their own. A light that is not in those as well is gone for three.js in the meantime, and coming back
@@ -271,7 +272,7 @@ export function createLook({ renderer, scene, isEnabled }) {
         // whoever looks on while two others fight only stands about too, but on a computer that may show
         const idle = !v.led && !v.picked && !v.busy && !v.fallen;
         v.stale = dt <= 0;
-        const by = dt <= 0 ? 0 : LEAN && idle && v.adrift ? v.drift(dt) : v.due(dt, idle && (mix === 0 || (LEAN && mix === 1 && !director.fights(v))));
+        const by = dt <= 0 ? 0 : v.away || (LEAN && idle && v.adrift) ? v.drift(dt) : v.due(dt, idle && (mix === 0 || (LEAN && mix === 1 && !director.fights(v))));
         if (by) v.step(by);
       }
       sight.sort();

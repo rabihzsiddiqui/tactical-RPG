@@ -7,10 +7,12 @@
 
 import * as THREE from "three";
 import { seeded } from "./ornament.js";
+import { ACROSS, blades } from "./blades.js";
 import { Train, mix } from "./robes.js";
 
 const { PI, cos, max, min, pow, sin, sqrt } = Math;
-const ROWS = 22, ACROSS = 2;      // joints in a lock, and strips across it
+const ROWS = 22;      // joints in a lock
+const FAR = { rows: 7, every: 2, broad: 1.6 };      // and on the map: every so many-th lock, so much broader
 const c = new THREE.Vector3(), d = new THREE.Vector3(), n = new THREE.Vector3(), w = new THREE.Vector3(), q = new THREE.Vector3();
 
 export class Mane extends Train {
@@ -19,7 +21,7 @@ export class Mane extends Train {
      root: over how much of the way down they begin, one here and one there, and how far beneath the sheet, so that they come out from under what is over them. plait: where across the sheet a plait hangs, if there is one, and how thick it is */
   constructor({ heart, material, locks = 90, under = 0, ends = [0.72, 1], wide = [0.008, 0.017], deep = 0.02, root = [0, 0], plait = null, seed = 3, ...o }) {
     super({ ...o, material });
-    this.sheet = this.mesh; this.heart = heart; this.sunk = root[1];
+    this.sheet = this.mesh; this.joints = ROWS; this.heart = heart; this.sunk = root[1];
     const rnd = seeded(seed), any = (a, b) => a + rnd() * (b - a);
     this.strands = Array.from({ length: locks }, (_, i) => ({ u: (i + any(0.1, 0.9)) / locks, off: deep * pow(rnd(), 1.3), wide: any(...wide), end: any(...ends), lean: any(-0.05, 0.05), wave: any(0.004, 0.014), beat: any(3, 6), at: any(0, 6), twist: any(-0.5, 0.5), tint: rnd() * 3, plait: 0 }));
     const early = seeded(seed + 1);
@@ -29,18 +31,22 @@ export class Mane extends Train {
     if (plait) for (const s of [0, 1]) this.strands.push({ u: plait[0], off: deep + plait[1] * 0.8, wide: plait[1], end: 0.86, lean: 0, wave: 0, beat: 0, at: s * PI, twist: 0, tint: s * 1.4, plait: plait[1] });
     // they lie over one another in no order, or each would cover the next like a row of tiles
     for (let i = this.strands.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [this.strands[i], this.strands[j]] = [this.strands[j], this.strands[i]]; }
-    const uv = [], idx = [];
-    this.strands.forEach(({ tint }, k) => {
-      for (let i = 0; i <= ROWS; i++) for (let j = 0; j <= ACROSS; j++) uv.push(j / ACROSS * 0.35 + tint, i / ROWS);
-      for (let i = 0; i < ROWS; i++) for (let j = 0; j < ACROSS; j++) { const v = (k * (ROWS + 1) + i) * (ACROSS + 1) + j; idx.push(v, v + 1, v + ACROSS + 1, v + 1, v + ACROSS + 2, v + ACROSS + 1); }
-    });
-    const g = new THREE.BufferGeometry();
-    for (const k of ["position", "normal"]) g.setAttribute(k, new THREE.BufferAttribute(new Float32Array(uv.length / 2 * 3), 3));
-    g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx);
-    this.mesh = new THREE.Mesh(g, material);
+    this.mesh = new THREE.Mesh(blades(this.strands, ROWS), material);
     this.mesh.frustumCulled = false; this.mesh.userData.light = true;
     this.beads = [];
   }
+  thin(on) {
+    if (on === !!this.few) return;
+    super.thin(on);
+    if (!this.sparser) {
+      // the plait and the broad ones underneath all stay
+      let n = 0;
+      const strands = this.strands.filter((l) => l.plait || l.off < 0 || n++ % FAR.every === 0).map((l) => (l.plait || l.off < 0 ? l : { ...l, wide: l.wide * FAR.broad }));
+      this.sparser = [strands, FAR.rows, blades(strands, FAR.rows)]; this.dense = [this.strands, ROWS, this.mesh.geometry];
+    }
+    [this.strands, this.joints, this.mesh.geometry] = on ? this.sparser : this.dense;
+  }
+  lying() { return this.sheet; }
   /* how broad the sheet is half way down, in metres */
   breadth() { const row = this.rest[this.rows >> 1]; return row.reduce((l, p, i) => l + (i ? p.distanceTo(row[i - 1]) : 0), 0); }
   /* threads something on to the plait, so far down */
@@ -54,14 +60,14 @@ export class Mane extends Train {
   }
   write() {
     const drawn = this.mesh; this.mesh = this.sheet; super.write(); this.mesh = drawn;
-    const at = this.attr.array, N = this.sheet.geometry.attributes.normal.array, { position, normal } = drawn.geometry.attributes, p = position.array, m = normal.array, big = this.size();
+    const at = this.attr.array, N = this.sheet.geometry.attributes.normal.array, { position, normal } = drawn.geometry.attributes, p = position.array, m = normal.array, big = this.size(), rows = this.joints;
     // which side of the sheet is the outer one goes by how it was hung. It is the one away from the head
     const k0 = (this.cols + (this.cols >> 1)) * 3; c.setFromMatrixPosition(this.heart.matrixWorld);
     const flip = (at[k0] - c.x) * N[k0] + (at[k0 + 2] - c.z) * N[k0 + 2] < 0 ? -1 : 1;
     let v = 0;
     for (const l of this.strands) {
-      for (let i = 0; i <= ROWS; i++) {
-        const t = i / ROWS, y = mix(l.from ?? 0, l.end, t), out = l.from === undefined || !this.sunk ? 1 : min(1, t * 7), grow = mix(big, 1, min(1, t * 2.6)), coil = l.plait ? t * 46 * l.end + l.at : 0;
+      for (let i = 0; i <= rows; i++) {
+        const t = i / rows, y = mix(l.from ?? 0, l.end, t), out = l.from === undefined || !this.sunk ? 1 : min(1, t * 7), grow = mix(big, 1, min(1, t * 2.6)), coil = l.plait ? t * 46 * l.end + l.at : 0;
         const u = min(1, max(0, l.u + l.lean * t + l.wave * sin(l.at + t * l.beat) * t));
         this.read(at, u, y, c); this.read(N, u, y, n).multiplyScalar(flip).normalize();
         this.read(at, u, min(1, y + 0.03), d).sub(this.read(at, u, max(0, y - 0.03), q));      // down it

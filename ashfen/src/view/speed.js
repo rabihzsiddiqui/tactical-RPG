@@ -1,10 +1,17 @@
 /* how fast the game is running, in a line at the top of the picture, for
    whoever has it switched on in Options: how many pictures a second, how
    long the longest wait for one was, how long the page itself is at work on
-   one, how much it asks of the graphics card for it, and how finely it is
-   drawn. Good for a screenshot when it runs badly on some machine. */
+   one, how much it asks of the graphics card for it, how finely it is
+   drawn, and on which card. Good for a screenshot when it runs badly on some machine. */
 
 const EVERY_MS = 1000;
+
+/* the card's name, as short as it goes: "ANGLE (NVIDIA, NVIDIA GeForce RTX 5080 (0x00002C02) Direct3D11 vs_5_0 ps_5_0, D3D11)" is too long for the line */
+export function cardOf(renderer) {
+  const gl = renderer.getContext(), more = gl.getExtension("WEBGL_debug_renderer_info"), full = String(gl.getParameter(more ? more.UNMASKED_RENDERER_WEBGL : gl.RENDERER));
+  return shortened(full);
+}
+export const shortened = (full) => (/^ANGLE \([^,]*, (?:ANGLE Metal Renderer: )?(.*?)(?: \(0x| Direct3D| OpenGL|, |\)$)/.exec(full)?.[1] ?? full).replace(/, or similar$/, "").slice(0, 40);
 
 export function createSpeed(parent, renderer) {
   let el = null, begun = 0, n = 0, work = 0, longest = 0;

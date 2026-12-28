@@ -133,13 +133,18 @@ export function inkMaterial(o) {
           /* many paints in one: which of them a piece has is written on its points, and what it is like in a list. See inkAll() */
           flat varying float vInkOf;
           uniform sampler2D uInkList; uniform highp sampler2DArray uInkLayers;
-          int inkKind; bool inkLit, inkShiny, inkShaded;
+          int inkKind; bool inkLit, inkShiny, inkShaded, inkDrawn;
           vec3 uGilt, uShade; float uGloss, uSheen, uWash, uWear; vec4 uMatter; vec2 uGold;
           vec4 inkOf(int i){ return texelFetch(uInkList, ivec2(i, int(vInkOf + .5)), 0); }
           vec3 inkLayer(vec2 uv, float layer, float held){ return texture(uInkLayers, vec3(mix(uv, clamp(uv, INK_RIM, 1. - INK_RIM), held), max(layer, 0.))).rgb; }
         #else
           uniform int inkKind; uniform bool inkLit, inkShiny;
           uniform vec3 uGilt, uShade; uniform float uGloss, uSheen, uWash, uWear; uniform vec4 uMatter; uniform vec2 uGold;
+          #ifdef INK_DRAWN
+            const bool inkDrawn = true;
+          #else
+            const bool inkDrawn = false;
+          #endif
         #endif
         ${grain("ink", "inkHash", "inkNoise")}
         /* a painted reflection: ground, a hot line at the horizon, a dark
@@ -189,8 +194,8 @@ export function inkMaterial(o) {
         material.a = rough*rough; material.nv = saturate(dot(normal, normalize(vViewPosition)));`)
       .replace("#include <map_fragment>", `#include <map_fragment>
         #ifdef INK_ALL
-        vec4 inkA = inkOf(0), inkB = inkOf(2), inkC = inkOf(3), inkD = inkOf(4), inkMap = inkOf(5), inkMask = inkOf(6), inkE = inkOf(7);
-        inkKind = int(inkA.w); inkLit = inkMask.z > .5; inkShiny = inkMask.w > .5; inkShaded = inkE.w > .5;
+        vec4 inkA = inkOf(0), inkB = inkOf(2), inkC = inkOf(3), inkD = inkOf(4), inkMap = inkOf(5), inkMask = inkOf(6), inkE = inkOf(7), inkF = inkOf(8);
+        inkKind = int(inkA.w); inkLit = inkMask.z > .5; inkShiny = inkMask.w > .5; inkShaded = inkE.w > .5; inkDrawn = inkF.w > 1.5;
         uMatter = inkOf(1); uWear = inkB.x; uGold = inkB.yz; uGloss = inkB.w; uShade = inkC.rgb; uSheen = inkC.w; uGilt = inkD.rgb; uWash = inkD.w;
         diffuseColor.rgb = inkA.rgb; totalEmissiveRadiance = inkE.rgb;
         { vec3 seen = inkLayer(vInkUv*inkMap.yz, inkMap.x, inkMap.w); if (inkMap.x >= 0.) diffuseColor.rgb *= seen; }
@@ -228,8 +233,14 @@ export function inkMaterial(o) {
           inkPure = max(inkPure, g); inkRough = mix(inkRough, .42, g);
         }
         #endif
-        #ifdef INK_LINING
-          if (!gl_FrontFacing) diffuseColor.rgb = uLining * (.75 + .5*inkNoise(vInkUv*vec2(60.,6.)));
+        #if defined(INK_LINING) || defined(INK_ALL)
+          #ifdef INK_ALL
+            #define uLining inkF.rgb
+            if (!gl_FrontFacing && mod(inkF.w, 2.) > .5)
+          #else
+            if (!gl_FrontFacing)
+          #endif
+          diffuseColor.rgb = uLining * (.75 + .5*inkNoise(vInkUv*vec2(60.,6.)));
         #endif`)
       .replace("#include <lights_fragment_begin>", `
         #ifdef INK_ALL
@@ -247,49 +258,39 @@ export function inkMaterial(o) {
           vec2 fc = gl_FragCoord.xy / uPx;
           // the brush: the edge between tones wanders by a few pixels
           float brush = (inkNoise(fc*.09) - .5)*.16 + (inkNoise(fc*vec2(.5,.16)) - .5)*.08;
-          #ifdef INK_DRAWN
-            brush *= .3;                              // a face wants a clean edge to its shadow
-          #endif
+          if (inkDrawn) brush *= .3;                  // a face wants a clean edge to its shadow
           float lb = l * (1. + brush*1.4) + brush*.12;
           float half1 = smoothstep(.10, .17, lb);
-          #ifdef INK_DRAWN
-            float full = smoothstep(.26, .36, lb);    // and only one, though he stands between two lights
-          #else
-            float full = smoothstep(.62, .78, lb);
-          #endif
+          float full = inkDrawn ? smoothstep(.26, .36, lb) : smoothstep(.62, .78, lb);     // and only one, though he stands between two lights
           float hot = smoothstep(1.9, 2.3, lb);
           vec3 shadow = alb * uShade * 1.15 + uShade*.012;
           // skin keeps more of its own pallor under a coloured light
           float take = inkKind == 1 ? .30 : inkKind == 3 ? .34 : .58;
           vec3 mid = alb * mix(vec3(.40,.34,.42), hue, take) * .42;
           vec3 lit = alb * mix(vec3(1.), hue, take) * 1.05;
-          #ifdef INK_DRAWN
+          if (inkDrawn) {
             mid = alb * vec3(.86,.68,.57) * mix(vec3(1.), hue, .25);
             shadow = mid * vec3(.80,.72,.76);
             hot = 0.;
-          #endif
+          }
           vec3 c = mix(shadow, mid, half1);
           c = mix(c, lit, full);
           c = mix(c, lit*1.35, hot);
-          #ifndef INK_DRAWN
-          if (inkKind == 1) {
+          if (inkKind == 1 && !inkDrawn) {
             float edge = smoothstep(.04,.14,lb)*(1.-smoothstep(.2,.62,lb));
             c = mix(c, alb*vec3(.72,.34,.24), edge*.45);
           }
-          #endif
           // hatching, only in the band just inside the shadow
           float band = (1.-smoothstep(.12,.5,lb)) * smoothstep(-.02,.05,lb);
           float w = fc.x*.62 + fc.y*.78 + inkNoise(fc*.05)*5.;
           float hatch = smoothstep(.25,.75, abs(fract(w*.19)-.5)*2.);
-          #ifndef INK_DRAWN
-            c *= 1. - (inkKind == 1 ? .22 : .45)*band*hatch;
-          #endif
-          #ifdef INK_DRAWN
+          if (!inkDrawn) c *= 1. - (inkKind == 1 ? .22 : .45)*band*hatch;
+          else {
             // thin warm colour down one side of the nose and under the jaw, wherever you stand: the planes
             // turned from a light over the viewer's shoulder, always on the side he is looking to
             float to = mix(-.45, .45, smoothstep(-.6, -.25, (viewMatrix*vec4(uFacing, 0.)).x));
             c *= mix(vec3(1.), vec3(.93,.74,.62), full*(1. - smoothstep(.02, .20, dot(normal, vec3(to,.40,.80)) + brush*.3)));
-          #endif
+          }
 
           vec3 R = reflect(-Vw, N);
           vec3 chrome = inkChrome(R.y + (inkNoise(vInkUv*38.)-.5)*.10) * alb * (0.22 + .95*clamp(l,0.,1.5));
@@ -325,11 +326,7 @@ export function inkMaterial(o) {
 
           // the moon behind them, as a thin cold edge
           float rim = smoothstep(.52,.72, nv + brush*.4) * smoothstep(-.15,.45, dot(N, uMoonDir));
-          c += uMoonCol * rim * (.16 + alb*.85) * (inkKind == 3 ? .15 : inkKind == 0 ? .3 : 1.)
-          #ifdef INK_DRAWN
-            * .25                                     // a pale edge past the shadow would make his cheek look sunken
-          #endif
-          ;
+          c += uMoonCol * rim * (.16 + alb*.85) * (inkKind == 3 ? .15 : inkKind == 0 ? .3 : 1.) * (inkDrawn ? .25 : 1.);       // a pale edge past the shadow would make his cheek look sunken
           // a blow lights the edges and the lit side, so the drawing survives it
           outgoingLight = c + totalEmissiveRadiance + uFlash * (.12 + 2.2*nv*nv + 1.4*min(l,1.));
         }
@@ -344,14 +341,16 @@ export function inkMaterial(o) {
    like goes into a list, one row to a paint, and each point says in its
    attribute `ink` which row it goes by.
 
+   The relief in a picture (o.normalMap) is left out: it is far finer than a dot of the screen from there.
+
    paints: [material, whether it takes shadows]. layer: says which layer of
    `layers` a picture is to be found on. fine: how many dots those are across */
-const ROW = 8;
-export const joins = (m) => { const { o } = known.get(m) ?? {}; return !!o && !m.normalMap && !m.alphaTest && !m.transparent && m.side === THREE.DoubleSide && !(o.drawn || o.dye || o.orm || o.crease || o.lining !== undefined); };
+const ROW = 9;
+export const joins = (m) => { const { o } = known.get(m) ?? {}; return !!o && !m.alphaTest && !m.transparent && m.side === THREE.DoubleSide && !(o.dye || o.orm || o.crease); };
 export function inkAll(paints, { layers, layer, fine }) {
   const list = new Float32Array(paints.length * ROW * 4), held = (t) => (t && t.wrapS !== THREE.RepeatWrapping ? 1 : 0);
   paints.forEach(([m, shaded], i) => {
-    const { o, own: { inkKind, inkLit, inkShiny, uMatter, uWear, uGold, uGloss, uShade, uSheen, uGilt, uWash } } = known.get(m);
+    const { o, own: { inkKind, inkLit, inkShiny, uMatter, uWear, uGold, uGloss, uShade, uSheen, uGilt, uWash, uLining } } = known.get(m);
     list.set([
       ...m.color, inkKind.value,
       ...uMatter.value,
@@ -361,9 +360,11 @@ export function inkAll(paints, { layers, layer, fine }) {
       m.map ? layer(m.map) : -1, ...(m.map?.repeat ?? [1, 1]), held(m.map),
       o.gild ? layer(o.gild) : -1, held(o.gild), inkLit.value ? 1 : 0, inkShiny.value ? 1 : 0,
       ...m.emissive, shaded ? 1 : 0,
+      ...uLining.value, (o.lining !== undefined ? 1 : 0) + (o.drawn ? 2 : 0),
     ], i * ROW * 4);
   });
   const rows = new THREE.DataTexture(list, ROW, paints.length, THREE.RGBAFormat, THREE.FloatType);
   rows.needsUpdate = true;
-  return inkMaterial({ all: { uInkList: { value: rows }, uInkLayers: layers }, fine });
+  const facing = paints.map(([m]) => m.userData.facing).find(Boolean) ?? new THREE.Vector3(0, 0, 1);
+  return inkMaterial({ facing, all: { uInkList: { value: rows }, uInkLayers: layers }, fine });
 }

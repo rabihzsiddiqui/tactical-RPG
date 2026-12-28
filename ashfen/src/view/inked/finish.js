@@ -15,8 +15,8 @@ export const FINISH = {
 /* the way down: a level, and how much of its width */
 const STEPS = [["High", 1], ["Medium", 1], ["Low", 1], ["Low", 0.8], ["Low", 0.64], ["Low", 0.5]];
 
-const KEPT = "tactical-rpg-graphics-fit";      // the step Auto was last on
-const TRIED = "tactical-rpg-graphics-tried";   // and the size of the window measure() last found one for
+const KEPT = "tactical-rpg-graphics-fit-2";      // the step Auto was last on
+const TRIED = "tactical-rpg-graphics-tried-2";   // and the size of the window measure() last found one for
 const clamp = (i) => Math.max(0, Math.min(STEPS.length - 1, i));
 const recall = () => {
   const kept = localStorage.getItem(KEPT);

@@ -16,6 +16,7 @@ import { bearing } from "./bearing.js";
 const STEP = 1 / 90, ITER = 5, FEW = 3, DRAG = 0.962, GRAVITY = -9.8;
 const TOP = 3.2;          // the fastest a thread may travel, metres a second: heavy cloth, not silk
 const LONG = 1.5;         // how many of those steps are taken in one for someone who stands about far off
+const BETWEEN = 0.02;     // and how much further off a leg a skirt of few threads is held, or the leg would come through between them
 const MOST = 3;           // and the most there ever are in one
 
 /* how many short steps go in one, when dt has gone by since the last picture. A picture that comes late used to need more steps to catch up, which
@@ -23,6 +24,10 @@ const MOST = 3;           // and the most there ever are in one
    longer instead, and there are never more than two or three. at: how long they are at the least. once: for someone seen from far off on a phone, who
    has a single step for each picture */
 export const paced = (dt, at, once, step = STEP) => (once ? Math.round(min(MOST, max(1, dt / step)) * 4) / 4 : max(at, Math.ceil(min(dt, 0.05) / step * 2 - 1e-6) / 4));
+
+const every = (n, least) => { const by = max(1, Math.floor((n - 1) / max(least - 1, (n - 1) / 3))), out = []; for (let i = 0; i < n - 1; i += by) out.push(i); if (n - 1 - out.at(-1) < by / 2 && out.length > 2) out.pop(); return [...out, n - 1]; };
+/* and for each of all of them, between which two of those it lies and how far along */
+const between = (of) => Array.from({ length: of.at(-1) + 1 }, (_, i) => { let k = 0; while (k + 2 < of.length && of[k + 1] <= i) k++; return [k, (i - of[k]) / (of[k + 1] - of[k])]; });
 
 const turn = new THREE.Quaternion();
 const a = new THREE.Vector3(), d = new THREE.Vector3();
@@ -47,13 +52,11 @@ export class Cloth {
      about: [[bone, bone], ...] from the hips down, for a skirt long enough to
      get caught between his legs: it is kept outside both of them, whichever
      way they go, by pushing it off the line half way between each pair */
-  constructor({ rest, bones, capsules, material, back = null, quick = false, low = false, closed = false, wind = 1, scale = 1, spread = 0.03, about = null }) {
-    this.rows = rest.length; this.cols = rest[0].length;
+  constructor({ rest, bones, capsules, material, back = null, quick = false, low = false, wind = 1, scale = 1, spread = 0.03, about = null }) {
     this.capsules = capsules.map(([A, B, r, ext = 0]) => ({ A, B, r: r * scale, ext, a: new THREE.Vector3(), b: new THREE.Vector3() }));
-    this.rest = rest; this.scale = scale; this.floor = 0;   // the height of the ground it may not sink into
+    this.scale = scale; this.floor = 0;   // the height of the ground it may not sink into
     this.spread = spread;
     this.about = about?.map(([A, B]) => ({ A, B, at: new THREE.Vector3() }));
-    this.ease = false;   // for when he is seen from far off: fewer rounds of pulling the threads to length, which leaves them a little looser
     this.calm = false;   // and while he only stands there: longer steps
     this.once = false;   // and on a phone: one step a picture, see paced()
     this.pace = 1;
@@ -70,51 +73,78 @@ export class Cloth {
       this.back = back.map(([bone, gap]) => ({ bone, gap: gap * scale, fwd: new THREE.Vector3(0, 0, -1).applyQuaternion(bearing(bone, turn).invert()), n: new THREE.Vector3(), at: new THREE.Vector3() }));
       this.level = new THREE.Vector3(); this.go = new THREE.Vector3();   // straight back from him, and how he is moving, a step
     }
-    const n = this.rows * this.cols;
-    this.pos = new Float32Array(n * 3);
-    this.old = new Float32Array(n * 3);
-    this.pins = [];
-    rest.forEach((row, r) => row.forEach((v, c) => {
-      const i = (r * this.cols + c) * 3;
-      this.pos.set([v.x, v.y, v.z], i);
-      if (r === 0) this.pins.push({ holds: (Array.isArray(bones[c]) ? bones[c] : [[bones[c], 1]]).map(([bone, k]) => ({ bone, k, local: bone.worldToLocal(v.clone()) })), world: new THREE.Vector3() });
-    }));
-    this.old.set(this.pos);
-    /* the threads: which two points each joins, how long it is and how stiff */
-    const from = [], to = [], long = [], stiff = [];
-    const link = (r1, c1, r2, c2, k) => { from.push(r1 * this.cols + c1); to.push(r2 * this.cols + c2); long.push(rest[r1][c1].distanceTo(rest[r2][c2]) * scale); stiff.push(k); };
-    // how long the thread above each point is, and how far that leaves the point from its pin
-    this.hang = new Float32Array(n); this.far = new Float32Array(n);
-    for (let r = 1; r < this.rows; r++) for (let c = 0; c < this.cols; c++) {
-      const i = r * this.cols + c;
-      this.hang[i] = rest[r][c].distanceTo(rest[r - 1][c]) * scale; this.far[i] = this.far[i - this.cols] + this.hang[i];
-    }
-    const wrap = (c) => (closed ? c % this.cols : c);
-    for (let r = 0; r < this.rows; r++) for (let c = 0; c < this.cols; c++) {
-      if (r + 1 < this.rows) link(r, c, r + 1, c, 1);
-      if (closed || c + 1 < this.cols) link(r, c, r, wrap(c + 1), 0.8);
-      if (r + 1 < this.rows && (closed || c + 1 < this.cols)) { link(r, c, r + 1, wrap(c + 1), 0.35); link(r, wrap(c + 1), r + 1, c, 0.35); }
-      if (r + 2 < this.rows) link(r, c, r + 2, c, 0.25);
-      if (c + 2 < this.cols) link(r, c, r, c + 2, 0.25);
-    }
-    this.links = { from: Uint16Array.from(from), to: Uint16Array.from(to), long: Float64Array.from(long), stiff: Float64Array.from(stiff) };
-    const g = new THREE.BufferGeometry();
-    this.attr = new THREE.BufferAttribute(new Float32Array(n * 3), 3);
-    g.setAttribute("position", this.attr);
-    g.setAttribute("normal", new THREE.BufferAttribute(new Float32Array(n * 3), 3));
-    const uv = [], idx = [];
-    for (let r = 0; r < this.rows; r++) for (let c = 0; c < this.cols; c++) uv.push(c / (this.cols - 1), 1 - r / (this.rows - 1));
-    for (let r = 0; r + 1 < this.rows; r++) for (let c = 0; c + 1 < this.cols; c++) {
-      const i = r * this.cols + c;
-      idx.push(i, i + this.cols, i + 1, i + 1, i + this.cols, i + this.cols + 1);
-    }
-    g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
-    g.setIndex(idx);
-    this.mesh = new THREE.Mesh(g, material);
+    Object.assign(this, this.weave(rest, rest[0].map((v, c) => ({ holds: (Array.isArray(bones[c]) ? bones[c] : [[bones[c], 1]]).map(([bone, k]) => ({ bone, k, local: bone.worldToLocal(v.clone()) })), world: new THREE.Vector3() }))));
+    this.few = null;     // which of its threads are left while he is seen from far off, see thin()
+    this.mesh = new THREE.Mesh(this.shape, material);
     this.mesh.frustumCulled = false;
     this.mesh.castShadow = true;
     this.mesh.receiveShadow = true;
   }
+
+  /* everything about it that goes by how many threads it has. rest: where its points are in the bind pose, and pins: what holds the first row of them.
+     down, across: where each row and each column lies in the pattern on it, if they are not evenly spaced. folds: how little a thread across it holds out
+     against being pushed together, 0 to 1 */
+  weave(rest, pins, down = rest.map((_, r) => r / (rest.length - 1)), across = rest[0].map((_, c) => c / (rest[0].length - 1)), folds = 0) {
+    const rows = rest.length, cols = rest[0].length, n = rows * cols, { scale } = this, pos = new Float32Array(n * 3);
+    rest.flat().forEach((v, i) => v.toArray(pos, i * 3));
+    /* the threads: which two points each joins, how long it is and how stiff */
+    const from = [], to = [], long = [], stiff = [], push = [];
+    const link = (r1, c1, r2, c2, k) => { from.push(r1 * cols + c1); to.push(r2 * cols + c2); long.push(rest[r1][c1].distanceTo(rest[r2][c2]) * scale); stiff.push(k); push.push(c1 === c2 ? k : k * (1 - folds)); };
+    // how long the thread above each point is, and how far that leaves the point from its pin
+    const hang = new Float32Array(n), far = new Float32Array(n);
+    for (let r = 1; r < rows; r++) for (let c = 0; c < cols; c++) {
+      const i = r * cols + c;
+      hang[i] = rest[r][c].distanceTo(rest[r - 1][c]) * scale; far[i] = far[i - cols] + hang[i];
+    }
+    for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+      if (r + 1 < rows) link(r, c, r + 1, c, 1);
+      if (c + 1 < cols) link(r, c, r, c + 1, 0.8);
+      if (r + 1 < rows && c + 1 < cols) { link(r, c, r + 1, c + 1, 0.35); link(r, c + 1, r + 1, c, 0.35); }
+      if (r + 2 < rows) link(r, c, r + 2, c, 0.25);
+      if (c + 2 < cols) link(r, c, r, c + 2, 0.25);
+    }
+    const shape = new THREE.BufferGeometry(), attr = new THREE.BufferAttribute(new Float32Array(n * 3), 3), uv = [], idx = [];
+    shape.setAttribute("position", attr);
+    shape.setAttribute("normal", new THREE.BufferAttribute(new Float32Array(n * 3), 3));
+    for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) uv.push(across[c], 1 - down[r]);
+    for (let r = 0; r + 1 < rows; r++) for (let c = 0; c + 1 < cols; c++) {
+      const i = r * cols + c;
+      idx.push(i, i + cols, i + 1, i + 1, i + cols, i + cols + 1);
+    }
+    shape.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
+    shape.setIndex(idx);
+    return { rows, cols, rest, pins, pos, old: pos.slice(), hang, far, attr, shape, links: { from: Uint16Array.from(from), to: Uint16Array.from(to), long: Float64Array.from(long), stiff: Float64Array.from(stiff), push: Float64Array.from(push) } };
+  }
+
+  /* On the map he is a hand high, and a tenth of the threads will do. Those
+     are a sheet of their own, cut from the same cloth: every so many-th
+     column and row of it, on the same pins. When one takes over from the
+     other it starts out where that hangs, moving as that moved.
+     Threads so far apart can lie in no folds, so they give way instead.
+     pick() is what a sheet has for each of its threads. A kind of sheet that
+     keeps more for them than this one does adds that to it */
+  thin(on) {
+    if (on === !!this.few) return;
+    if (on) {
+      if (!this.sparse) { const { long, wide } = this.fewest, rs = every(this.rows, long), cs = every(this.cols, wide); this.sparse = { ...this.pick(rs, cs), few: { rs, cs } }; }
+      const { rs, cs } = this.sparse.few;
+      this.whole = Object.fromEntries(Object.keys(this.sparse).map((k) => [k, this[k]]));
+      for (const q of ["pos", "old"]) rs.forEach((r, i) => cs.forEach((c, j) => { for (let k = 0; k < 3; k++) this.sparse[q][(i * cs.length + j) * 3 + k] = this[q][(r * this.cols + c) * 3 + k]; }));
+      Object.assign(this, this.sparse);
+    } else {
+      const { rs, cs } = this.few, { pos, old, cols } = this, to = this.whole, R = between(rs), C = between(cs);
+      R.forEach(([r, s], i) => C.forEach(([c, t], j) => {
+        const at = (i * C.length + j) * 3, a = (r * cols + c) * 3, b = a + 3, d = a + cols * 3, e = d + 3;
+        for (let k = 0; k < 3; k++) for (const [q, o] of [[pos, to.pos], [old, to.old]]) o[at + k] = (q[a + k] * (1 - t) + q[b + k] * t) * (1 - s) + (q[d + k] * (1 - t) + q[e + k] * t) * s;
+      }));
+      Object.assign(this, to);
+    }
+    this.lying().geometry = this.shape; this.was = null;
+    if (this.fitted) this.tailor(...this.fitted);      // only the one he has on is cut over while he grows
+  }
+  pick(rs, cs) { return this.weave(rs.map((r) => cs.map((c) => this.rest[r][c])), cs.map((c) => this.pins[c]), rs.map((r) => r / rs.at(-1)), cs.map((c) => c / cs.at(-1)), this.fewest.folds); }
+  fewest = { long: 6, wide: 6, folds: 0.85 };      // how many are left along it and across, at the least. Of a sheet as wide as a skirt it is every third
+  lying() { return this.mesh; }      // what is drawn of the sheet itself, if it is
 
   /* cuts it over again for a body that has been drawn over, see anatomy.js:
      the sheet as its wearer was, but where he is slimmer or longer now, so is
@@ -126,7 +156,7 @@ export class Cloth {
     this.back?.forEach((k) => { k.gap *= A.stout(k.bone, true); k.made = undefined; });
     return () => {
       this.pins.forEach((q, c) => { for (const h of q.holds) h.local = h.bone.worldToLocal(at[0][c].clone()); });
-      this.rest = at.map((row, r) => row.map((p, c) => A.cut(p, this.pins[c].holds)));
+      this.rest = at.map((row) => row.map((p, c) => A.cut(p, this.pins[c].holds)));
       this.tailor(1, 1, 1);
       return at;
     };
@@ -136,6 +166,7 @@ export class Cloth {
      he is against the way he was made, and how thick. Can be called every
      frame while he changes. The pins are on his bones, and move by themselves */
   tailor(wide, tall, thick) {
+    this.fitted = [wide, tall, thick];
     const { cols, scale } = this, flat = this.rest.flat(), span = (i, j) => Math.hypot((flat[i].x - flat[j].x) * wide, (flat[i].y - flat[j].y) * tall, (flat[i].z - flat[j].z) * wide) * scale;
     const { from, to, long } = this.links;
     for (let l = 0; l < long.length; l++) long[l] = span(from[l], to[l]);
@@ -190,7 +221,7 @@ export class Cloth {
   }
 
   substep() {
-    const { pos, old, cols, links: { from, to, long, stiff }, pins, back, low, floor, about, pace } = this, n = pos.length, first = cols * 3, h = STEP * pace, hh = (STEP * min(pace, LONG)) ** 2, drag = pow(DRAG, pace), top = TOP * h;
+    const { pos, old, cols, links: { from, to, long, stiff, push }, pins, back, low, floor, about, pace } = this, n = pos.length, first = cols * 3, h = STEP * pace, hh = (STEP * min(pace, LONG)) ** 2, drag = pow(DRAG, pace), top = TOP * h;
     this.time += h;
     const t = this.time, g = GRAVITY * (low ? 2.5 : back ? 1.7 : 1) * hh;   // a cape is lined, and falls like it
     const gust = (0.55 + 0.45 * sin(t * 0.9) * sin(t * 0.37 + 1)) * this.wind * 1.5 * hh * this.calmer, ax = this.air.x * this.wind * 1.5 * hh, az = this.air.z * this.wind * 1.5 * hh;
@@ -211,11 +242,11 @@ export class Cloth {
       pos[i + 1] += vy + g;
       pos[i + 2] += vz + f * bz - s * bx + w * az;
     }
-    for (let it = this.ease ? ITER - FEW : 0; it < ITER; it++) {
+    for (let it = this.few ? ITER - FEW : 0; it < ITER; it++) {      // from far off fewer rounds of pulling them to length will do
       for (let c = 0; c < cols; c++) { const w = pins[c].world, i = c * 3; pos[i] = w.x; pos[i + 1] = w.y; pos[i + 2] = w.z; }
       for (let l = 0; l < from.length; l++) {
         const i = from[l] * 3, j = to[l] * 3, dx = pos[j] - pos[i], dy = pos[j + 1] - pos[i + 1], dz = pos[j + 2] - pos[i + 2];
-        const dist = sqrt(dx * dx + dy * dy + dz * dz) || 1e-6, f = ((dist - long[l]) / dist) * 0.5 * stiff[l];
+        const dist = sqrt(dx * dx + dy * dy + dz * dz) || 1e-6, f = ((dist - long[l]) / dist) * 0.5 * (dist < long[l] ? push[l] : stiff[l]);
         pos[i] += dx * f; pos[i + 1] += dy * f; pos[i + 2] += dz * f;
         pos[j] -= dx * f; pos[j + 1] -= dy * f; pos[j + 2] -= dz * f;
       }
@@ -223,8 +254,8 @@ export class Cloth {
         const over = pos[i + 1] - pins[(i / 3) % cols].world.y;
         if (over > 0) this.shove(i, 0, -over, 0);
       }
-      for (const { a: A, b: B, r } of this.capsules) {
-        const ax = A.x, ay = A.y, az = A.z, dx = B.x - ax, dy = B.y - ay, dz = B.z - az, ll = dx * dx + dy * dy + dz * dz || 1e-6;
+      for (const { a: A, b: B, r: real } of this.capsules) {
+        const r = this.few && !back ? real + BETWEEN : real, ax = A.x, ay = A.y, az = A.z, dx = B.x - ax, dy = B.y - ay, dz = B.z - az, ll = dx * dx + dy * dy + dz * dz || 1e-6;
         for (let i = first; i < n; i += 3) {
           const px = pos[i] - ax, py = pos[i + 1] - ay, pz = pos[i + 2] - az, u = min(1, max(0, (px * dx + py * dy + pz * dz) / ll));
           const x = px - dx * u, y = py - dy * u, z = pz - dz * u, m = x * x + y * y + z * z;
@@ -365,6 +396,11 @@ export class Cloth {
       face(i, below, i + 3); face(i + 3, below, below + 3);
     }
     for (let i = 0; i < out.length; i += 3) { const l = sqrt(out[i] * out[i] + out[i + 1] * out[i + 1] + out[i + 2] * out[i + 2]) || 1; out[i] /= l; out[i + 1] /= l; out[i + 2] /= l; }
+    // so few threads lie flat, and the light would show it. So each of them faces a little to one side or the other, as if there were folds between them
+    if (this.few && this.back) for (let r = 1; r < rows; r++) for (let c = 1; c + 1 < cols; c++) {
+      const i = (r * cols + c) * 3, x = at[i + 3] - at[i - 3], y = at[i + 4] - at[i - 2], z = at[i + 5] - at[i - 1], by = 0.7 * sin(c * 2.6 + 0.8 + r * 0.15) * r / (rows - 1) / (sqrt(x * x + y * y + z * z) || 1);
+      out[i] += x * by; out[i + 1] += y * by; out[i + 2] += z * by;
+    }
     N.needsUpdate = true;
   }
 }

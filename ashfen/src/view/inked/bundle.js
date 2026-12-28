@@ -5,7 +5,7 @@
    not the drawing.
 
    So for as long as he is small, all of his pieces are also kept as one: the
-   points of the lighter lists from light.js, gathered in one set, that moves
+   points of the lightest lists from light.js, gathered in one set, that moves
    with one set of bones. Three kinds of lists run over it. For the picture
    there is one for nearly all of his paints, and one more for each that is
    too different, for his lines a single one, and for his shadow another. The pieces themselves stay where they are and what they were, only
@@ -21,6 +21,7 @@ import { INK_LAYER } from "../../remake/fighter.js";
 import { inkAll, joins } from "../../remake/ink.js";
 import { tagOf } from "../../remake/paint.js";
 import { FINE, layerOf, layers } from "./layers.js";
+import { sketch } from "./light.js";
 
 const NOWHERE = new THREE.Matrix4();
 /* skin is round, and a few millimetres decide whether it shades itself where the light only just comes past. So close to, its shadow is drawn from all of its shape */
@@ -49,8 +50,10 @@ export function bundle(fighter, wear, features) {
   /* the points, only those that the lighter lists still use */
   const position = [], normal = [], uv = [], skinIndex = [], skinWeight = [], part = [], ink = [], p = new THREE.Vector3(), into = new THREE.Matrix4(), turn = new THREE.Matrix3();
   const sets = new Map(), rows = [], all = [], dark = [], near = [], copies = [], covered = [];
+  const sketched = sketch(fighter);
   for (const { o, g } of parts) {
-    const A = g.attributes, at = new Map(), first = position.length / 3, tag = tagOf(o), index = g.index?.array ?? Array.from({ length: A.position.count }, (_, i) => i), slots = [], own = o.isSkinnedMesh ? 0 : slot(o, NOWHERE);
+    const clad = o.castShadow && !bare(o), few = sketched(o, g);
+    const A = g.attributes, at = new Map(), taken = [], first = position.length / 3, tag = tagOf(o), slots = [], own = o.isSkinnedMesh ? 0 : slot(o, NOWHERE);
     if (o.isSkinnedMesh) turn.setFromMatrix4(o.bindMatrix);
     else {      // bones turn the way a surface faces without heed to how they stretch it. What was not on one before has that put right beforehand
       const n = new THREE.Matrix3().setFromMatrix4(into.copy(rig.matrixWorld).invert().multiply(o.matrixWorld)).invert();
@@ -59,12 +62,14 @@ export function bundle(fighter, wear, features) {
     const joined = joins(o.material);
     let row = joined ? rows.findIndex(([m, shaded]) => m === o.material && shaded === o.receiveShadow) : 0;
     if (row < 0) row = rows.push([o.material, o.receiveShadow]) - 1;
-    const list = Array.from(index, (i) => {
-      if (at.has(i)) return at.get(i);
+    const ways = new Map(few.corners && Array.from(few.corners, (c, k) => [c, few.turned.subarray(k * 3, k * 3 + 3)]));
+    const put = (index, ways) => Array.from(index, (i, c) => {
+      const way = ways?.get(c), k = way ? `${i} ${way.map((v) => Math.round(v * 20))}` : i;
+      if (at.has(k)) return at.get(k);
       const n = first + at.size;
-      at.set(i, n);
+      at.set(k, n); taken.push(i);
       p.fromBufferAttribute(A.position, i); if (o.isSkinnedMesh) p.applyMatrix4(o.bindMatrix); position.push(p.x, p.y, p.z);
-      p.fromBufferAttribute(A.normal, i).applyMatrix3(turn).normalize(); normal.push(p.x, p.y, p.z);
+      (way ? p.fromArray(way) : p.fromBufferAttribute(A.normal, i)).applyMatrix3(turn).normalize(); normal.push(p.x, p.y, p.z);
       uv.push(A.uv ? A.uv.getX(i) : 0, A.uv ? A.uv.getY(i) : 0);
       for (let k = 0; k < 4; k++) {
         const w = o.isSkinnedMesh ? A.skinWeight.getComponent(i, k) : k ? 0 : 1, b = o.isSkinnedMesh && w > 0 ? A.skinIndex.getComponent(i, k) : -1;
@@ -73,13 +78,13 @@ export function bundle(fighter, wear, features) {
       part.push(tag(A.part ? A.part.getX(i) : 0)); ink.push(row);
       return n;
     });
+    const list = put(few.index, ways);
     const key = joined ? "joined" : [o.material.uuid, o.receiveShadow, o.renderOrder].join();
     if (!sets.has(key)) sets.set(key, { like: o, joined, list: [] });
-    const clad = o.castShadow && !bare(o);
-    if (clad) covered.push(o);
-    for (const to of [sets.get(key).list, all, ...(o.castShadow ? [dark] : []), ...(clad ? [near] : [])]) for (const i of list) to.push(i);
+    for (const to of [sets.get(key).list, all, ...(o.castShadow ? [dark] : [])]) for (const i of list) to.push(i);
+    if (clad) { covered.push(o); for (const i of put(g.index?.array ?? few.index)) near.push(i); }
     for (const f of features) if (f.mesh === o && f.attr === A.position) {
-      const pick = (from) => { const q = new Float32Array(at.size * 3); for (const [i, n] of at) for (let c = 0; c < 3; c++) q[(n - first) * 3 + c] = from[i * 3 + c]; return q; };
+      const pick = (from) => { const q = new Float32Array(taken.length * 3); taken.forEach((i, n) => { for (let c = 0; c < 3; c++) q[n * 3 + c] = from[i * 3 + c]; }); return q; };
       copies.push({ start: first * 3, count: at.size * 3, from: pick(f.from), to: pick(f.to) });
     }
   }
