@@ -1,8 +1,8 @@
-/* the marks at the feet of those who can still act, and of whoever is picked:
-   two crescents that hold him between them, laid on the ground with a loaded
-   brush, a light tone outside a deep one and an ink line round both.
+/* the marks round those who can still act, and round whoever is picked: the
+   corners of his tile, struck on the ground with a loaded brush, a light tone
+   beside a deep one and an ink line round both.
 
-   One mesh, one call, for all of them. A crescent is a strip of paint that is
+   One mesh, one call, for all of them. A corner is a strip of paint that is
    nowhere wider than it is seen, and its shape is all in its points. They beat
    together: the beat is one number, worked out here once a frame, and nobody
    has one of his own. */
@@ -13,20 +13,28 @@ import { wash } from "./gouache.js";
 import { DRAPE, drape } from "./relief.js";
 
 const RATE = 4.5;                          // of the beat, in radians a second: once in 1.4 s
-const FAR = 0.4, WIDE = 0.118, THIN = 0.012;        // how far from him they lie, and how wide they are in the middle and at the tips. In tiles
-const FROM = 0.16, TO = 2.93;              // where one begins, in front of him, and how far round it goes, in radians
-const FINE = 20;                           // joints in one
+const OUT = 0.42, LONG = 0.25;             // how far from the middle of the tile they lie, and how far each reaches along its sides. In tiles
+const WIDE = 0.075, THIN = 0.004;          // how wide the brush is in the middle of a stroke and at its ends
+const KINK = 0.07;                         // how far the corner itself is drawn in
+const FINE = 14;                           // joints in one. So few that it comes out jagged, like a flash of lightning, and that is how it should be
 const INK = 0.014, DEEP = 0.12;            // how wide the ink line is, in tiles, and how much more than half of the rest is the deep tone
-const PICKED = 1.15;                       // how much larger the mark of whoever is picked is
-const { sin, cos, PI, max } = Math;
+const PICKED = 1.05;                       // how much larger the mark of whoever is picked is
+const { sin, abs, hypot, PI, min, max } = Math;
 
-function crescents() {
+/* where the brush is in the corner to the south-east, s from 0 to 1: in along the one side, and out again along the other */
+function corner(s) {
+  const k = s * 2 - 1, back = OUT - LONG * abs(k) ** 1.25, kink = KINK * max(0, 1 - abs(k) * 2.5);
+  return [(k < 0 ? back : OUT) - kink, (k > 0 ? back : OUT) - kink];
+}
+
+function corners() {
   const at = [], how = [], idx = [];
-  for (const side of [1, -1]) {
+  for (const [c, d] of [[1, 0], [0, 1], [-1, 0], [0, -1]]) {
     const first = at.length / 3;
     for (let i = 0; i <= FINE; i++) {
-      const s = i / FINE, a = FROM + (TO - FROM) * s, wide = THIN + (WIDE - THIN) * sin(PI * s) ** 0.8;
-      for (const out of [-1, 1]) { const r = FAR + out * wide / 2; at.push(side * sin(a) * r, 0, cos(a) * r); how.push(out, wide); }
+      const s = i / FINE, [x, y] = corner(s), a = corner(max(0, s - 0.01)), b = corner(min(1, s + 0.01));
+      const l = hypot(b[0] - a[0], b[1] - a[1]), dx = (b[0] - a[0]) / l, dy = (b[1] - a[1]) / l, wide = THIN + (WIDE - THIN) * sin(PI * s) ** 0.9;
+      for (const side of [-1, 1]) { const X = x - dy * side * wide / 2, Y = y + dx * side * wide / 2; at.push(X * c - Y * d, 0, X * d + Y * c); how.push(side, wide); }
       if (i) { const j = first + i * 2; idx.push(j - 2, j - 1, j, j, j - 1, j + 1); }
     }
   }
@@ -35,9 +43,9 @@ function crescents() {
 
 /* most: how many can be in sight at once */
 export function createMarks(most) {
-  const g = new THREE.InstancedBufferGeometry(), { at, how, idx } = crescents();
+  const g = new THREE.InstancedBufferGeometry(), { at, how, idx } = corners();
   g.setAttribute("position", new THREE.Float32BufferAttribute(at, 3));
-  g.setAttribute("aHow", new THREE.Float32BufferAttribute(how, 2));        // which edge this is, -1 the inner and 1 the outer, and how wide it is here
+  g.setAttribute("aHow", new THREE.Float32BufferAttribute(how, 2));        // which edge this is, -1 or 1, and how wide it is here
   g.setIndex(idx);
   const place = new THREE.InstancedBufferAttribute(new Float32Array(most * 4), 4);      // where the middle of it is, and its size, less than nothing for whoever is picked
   g.setAttribute("aPlace", place);

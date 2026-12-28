@@ -19,7 +19,7 @@
      ready.js        the stance a unit takes when it is selected
      proportions.js  chibi and real, and every build between
      light.js        how little of it is drawn on the map
-     marks.js        the marks at the feet of those who can still act
+     marks.js        the marks round those who can still act
      sight.js        who is in the picture at all
      exchange.js     the walk up, the camera's way down and back, the blows
      moves.js        the swordplay, and the bow, the fire and the healing

@@ -639,7 +639,9 @@ export function mountScene({ mount, menuRef, forecastRef, hudRef, g, camRef, set
     bar.quaternion.copy(camera.quaternion);
     bar.translateY(-0.34);
     u.view.hpBar.fill.scale.x = Math.max(0.001, HP_BAR_W * (u.hp / u.maxHp));
-    u.view.readyRing.position.set(root.position.x, lvlH(u.x, u.y) + 0.05 * lie, root.position.z);
+    /* a ring goes round his feet. The inked look marks the corners of his
+       tile, so it keeps to the middle of that, wherever on it he stands */
+    u.view.readyRing.position.set(look ? u.x - CX : root.position.x, lvlH(u.x, u.y) + 0.05 * lie, look ? u.y - CZ : root.position.z);
     /* the first figures' lord swells on turn 1 as well, to say "start here".
        In the inked look all marks keep one beat */
     if (!look) u.view.readyRing.scale.setScalar(g.tutorial && u.lord ? 1 + Math.sin(performance.now() / 260) * 0.22 : 1);
@@ -1827,7 +1829,8 @@ export function mountScene({ mount, menuRef, forecastRef, hudRef, g, camRef, set
     if (g.sel) {
       const u = g.units.find((z) => z.id === g.sel.id);
       if (u && ring.visible) {
-        ring.position.set(u.view.root.position.x, u.view.root.position.y + 0.05 * lie, u.view.root.position.z);
+        if (look) ring.position.copy(u.view.readyRing.position);
+        else ring.position.set(u.view.root.position.x, u.view.root.position.y + 0.05, u.view.root.position.z);
       }
       if (menuRef.current && g.sel.mode === "action") {
         const el = menuRef.current, w = el.offsetWidth, h = el.offsetHeight, E = PANEL_EDGE;
