@@ -13,6 +13,8 @@
      hand   how large; foot [how wide, how long]
      close  how much nearer together the feet are in a stance, in radians at
             each hip
+     trap   how high the slope from the neck to the shoulders stands over the
+            kit's, which is nearly level, in metres
 
    The numbers are measured, and not to be changed by hand. The shapes are
    those of a MakeHuman body of that sex, muscle and weight, whose base mesh and
@@ -22,7 +24,7 @@
    crotch at 46, knee at 67, feet a little shorter than a head. */
 export const BODIES = {
   mercenary: {
-    ankle: 0.076, knee: 0.592, hip: [0.095, 1.067], shoulder: [0.206, 1.455], elbow: 0.442, wrist: 0.657, neck: 1.52, head: 1.6,
+    ankle: 0.076, knee: 0.592, hip: [0.095, 1.067], shoulder: [0.206, 1.455], elbow: 0.442, wrist: 0.657, neck: 1.52, head: 1.582, trap: 0.034,
     hand: 0.76, foot: [0.793, 0.743],
     trunk: [
       [0.8, 0.788, 0.889, 0.601],

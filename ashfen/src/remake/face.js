@@ -514,9 +514,10 @@ export function fitted(m, at, skull) {
    the skull, in metres. His own is hidden by his hair and stops short. With a
    nape it goes on up, narrowing, so what shows is where it runs into the head
    and not where it ends. of: the head from carve(), so that the one goes over into
-   the other behind with no line between them. thick: what Fighter.thicken() makes of
+   the other behind with no line between them. trap: how far out the muscle from his nape to his
+   shoulders has gone by the foot of it, in metres. thick: what Fighter.thicken() makes of
    it afterwards */
-export function neck({ bones, foot, at, make, skin, girth = 1, nape = 0, of = null, thick = 1 }) {
+export function neck({ bones, foot, at, make, skin, girth = 1, nape = 0, trap = 0, of = null, thick = 1 }) {
   const lo = foot.y - 0.03, hi = at.y + 0.045, end = hi + (nape ? 0.04 : 0), clay = nape ? of?.userData.clay : null;
   const g = grid(nape ? 56 : 40, nape ? 30 : 16, (u, v) => {
     const th = u * PI * 2 - PI, y = mix(lo, end, v), k = min(1, (y - lo) / (hi - lo)), front = cos(th);
@@ -527,6 +528,7 @@ export function neck({ bones, foot, at, make, skin, girth = 1, nape = 0, of = nu
       r += 0.0022 * bell(abs(th) - mix(0.3, 1.55, k), 0.2) - 0.0016 * bell(abs(th) - mix(0.6, 1.9, k), 0.2);      // the cords stand out more on a bare one
       r += 0.012 * clamp(1 - k / 0.34) ** 2 * clamp(0.55 - front) - 0.0025 * bell(k - 0.62, 0.2);                  // it is slimmest under the jaw, and spreads out to the shoulders below
     }
+    if (trap) r += trap / girth * min(0.5, clamp(1 - k / 0.66) ** 1.6) * (bell(abs(th) - 1.7, 0.6) + 0.25 * clamp(-front));      // from half way up behind it slopes down and out on either side, and leaves the throat alone
     const up = y - at.y, full = r * girth;
     r *= girth * (nape ? 1 - 0.75 * pow(clamp((up - 0.034) / 0.056), 1.6) : 1);
     const set = front < 0 ? front * nape * clamp(k * 1.6 - 0.1) * (1 - 0.12 * bell(th - PI * Math.sign(th), 0.2)) : 0;      // hollowed down the middle, between the two cords
