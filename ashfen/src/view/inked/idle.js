@@ -86,7 +86,7 @@ const MAP = {
       spine_01: [0.02 + 0.02 * dip(s, 2), 0, -0.06 * wave(s)], spine_02: [-0.03 * wave(s, 2, 0.18), 0, 0.02 * wave(s)], spine_03: [-0.03 - 0.05 * wave(s, 2, 0.2), 0.05 * wave(s, 1, 0.1), 0.04 * wave(s)],
       upperarm_l: [0.05 * wave(s, 2, 0.28), 0, 0], upperarm_r: [0.03 * wave(s, 2, 0.28), 0, 0],
       neck_01: [0.04 * wave(s, 2, 0.35), 0.1 * wave(s, 1, 0.22), 0.02 * wave(s)],
-      thigh_l: [0, 0, -0.13], foot_l: [0, 0, 0.13], thigh_r: [0, 0, 0.13], foot_r: [0, 0, -0.13],
+      thigh_l: [0, -0.26, -0.11], foot_l: [0, 0, 0.11], thigh_r: [0, 0, 0.13], foot_r: [0, 0, -0.13],
     }),
     arm: {
       upperarm_r: [0.151, 0.4505, -0.6076, -0.6365], lowerarm_r: [0.4915, 0.068, 0.0385, 0.8674], hand_r: [0.3142, 0.2027, 0.3887, 0.8421],
@@ -217,7 +217,7 @@ const MAP = {
 };
 
 /* what each of them does in his guard in a fight, laid over it the same way as above. Kaelen is calm, and has nothing here. feet: where a foot
-   goes instead of where the guard has it, [across, back, turned], in metres and radians. knees: how far each knee goes out over the toes of its foot, from
+   goes instead of where the guard has it, [across, back, turned], in metres and radians, and in a walk also how much higher and how much further up with its toes. knees: how far each knee goes out over the toes of its foot, from
    0, where the guard has it, to 1. Feet that are moved need that, or his knees fall in between them */
 const FIGHT = {
   // the whole suit heaves
@@ -262,7 +262,7 @@ const FIGHT = {
   },
   // sat back on his hind leg with the head of the axe between him and the other, easy in the knees, as if there were a tree before him. His front hand is never long in one place
   doran: {
-    feet: { l: [0.06, -0.1, 0.1], r: [-0.08, 0.14, -0.25] },
+    feet: { l: [0.06, -0.1, 0.1], r: [-0.08, 0.14, -0.05] }, knees: 0.8,
     hips: (s) => [-0.02 + 0.018 * wave(s, 2), 0.05 - 0.02 * slide(s), -0.12 - 0.014 * dip(s, 3)],
     add: (s) => ({
       pelvis: [0.06, 0, -0.03 + 0.02 * wave(s, 2)], spine_01: [0.15 + 0.02 * dip(s, 3), 0, 0.03 - 0.04 * wave(s, 2)], spine_02: [0.08, 0, 0],
@@ -285,16 +285,19 @@ const FIGHT = {
 /* and what each makes of the stock walk. s goes from 0 to 1 over two steps. RIGHT is when he has all his weight on that foot:
    on() is 1 then, and -1 half a round later on the other, and drop() how far he is down into the step, twice a round */
 const RIGHT = 0.65, on = (s, late = 0) => Math.cos((s - RIGHT - late) * Math.PI * 2), drop = (s, late = 0) => (1 + Math.cos((s - RIGHT + 0.12 - late) * Math.PI * 4)) / 2;
+/* how one of his feet goes in that, s from when the other one comes down: out to the side, and on its way through lower and flatter than most lift theirs */
+const plod = (s, side) => { const t = ((s % 1) + 1) % 1, through = smoothstep(t, 0.06, 0.24) * (1 - smoothstep(t, 0.3, 0.46)); return [0.035 * side, 0, 0.13 * side, -0.055 * through, 0.3 * through]; };
 const GAIT = {
   // every step comes down like a gate
   garrick: {
     hips: (s) => [-0.035 * on(s), 0, -0.02 - 0.03 * drop(s)],
     add: (s) => ({ pelvis: [0, 0, 0.05 * on(s)], spine_01: [0.12 + 0.04 * drop(s, 0.05), -0.05 * on(s, 0.05), -0.02 * on(s)], spine_03: [0.06 - 0.04 * drop(s, 0.1), -0.12 * on(s, 0.1), -0.09 * on(s, 0.06)], upperarm_l: [0.1 * on(s, 0.1), 0, 0.08], neck_01: [-0.13, 0.12 * on(s, 0.1), 0.08 * on(s, 0.1)] }),
   },
-  // upright, in step, and the shield does not move
+  // in step under a hundredweight of plate: his feet wide apart and turned out, never far off the ground, all of him over the one before the other leaves it, and his knees give under it. The shield does not move
   bram: {
-    hips: (s) => [-0.012 * on(s), 0, -0.012 * drop(s)],
-    add: (s) => ({ pelvis: [0, 0, 0.025 * on(s)], spine_01: [-0.03, 0, -0.03 * on(s)], spine_03: [-0.04 + 0.02 * drop(s, 0.08), 0.03 * on(s), 0], neck_01: [0.05 - 0.02 * drop(s, 0.1), 0, 0] }),
+    feet: { l: (s) => plod(s - 0.5, 1), r: (s) => plod(s, -1) }, knees: 0.8,
+    hips: (s) => [-0.036 * on(s, 0.06), 0, -0.032 - 0.014 * drop(s, 0.03)],
+    add: (s) => ({ pelvis: [0.02, 0.05 * on(s, 0.2), 0.045 * on(s, 0.04)], spine_01: [0.01, -0.05 * on(s, 0.2), -0.035 * on(s)], spine_03: [-0.03 + 0.03 * drop(s, 0.08), 0.02 * on(s), -0.025 * on(s, 0.05)], neck_01: [0.03 - 0.025 * drop(s, 0.1), 0, 0.015 * on(s)] }),
   },
   // as if the ground were giving a little
   nessa: {
@@ -394,14 +397,19 @@ function overlay(bones, read, times, M, at) {
       const h0 = thigh.off.clone().applyQuaternion(q0).add(p0), qt = q0.clone().multiply(thigh.q), k0 = calf.off.clone().applyQuaternion(qt).add(h0), qc = qt.clone().multiply(calf.q), f0 = foot.off.clone().applyQuaternion(qc).add(k0), qf = qc.clone().multiply(foot.q), knee0 = b.subVectors(k0, h0).normalize().clone(), shin0 = b.subVectors(f0, k0).normalize().clone();
       const was = M.knees && plane(h0, k0, f0);
       // or where he puts it instead
-      const own = M.feet?.[side];
-      if (own) { f0.x += own[0]; f0.y += own[1]; qf.premultiply(by.setFromAxisAngle(UPRIGHT, own[2])); }
+      const own = typeof M.feet?.[side] === "function" ? M.feet[side](s) : M.feet?.[side];
+      if (own) {
+        const [across, back, turned, up = 0, tip = 0] = own;
+        f0.x += across; f0.y += back; f0.z += up;
+        if (tip) qf.premultiply(by.setFromAxisAngle(a.set(-1, 0, 0).applyQuaternion(qf), tip));
+        qf.premultiply(by.setFromAxisAngle(UPRIGHT, turned));
+      }
       // and where it goes for the foot to be there still, from other hips. The knee looks the way it did, or out over his toes
       const h1 = thigh.off.clone().applyQuaternion(q1).add(p1), up = calf.off.length(), low = foot.off.length();
       dir.subVectors(f0, h1); const far = Math.min(dir.length(), (up + low) * 0.9995); dir.normalize();
       pole.subVectors(k0, h1).addScaledVector(dir, -a.subVectors(k0, h1).dot(dir)).normalize();
       if (M.knees) {
-        a.copy(bones[`ball_${side}`].position).applyQuaternion(qf).setZ(0);
+        a.set(1, 0, 0).applyQuaternion(qf).cross(UPRIGHT);      // which way his toes point, also when he is right up on them
         pole.lerp(a.addScaledVector(dir, -a.dot(dir)).normalize(), M.knees).normalize();
         // the whole leg goes round with it, or his kneecap would stay where it was
         by.setFromRotationMatrix(was.transpose().premultiply(facing(dir, pole)));

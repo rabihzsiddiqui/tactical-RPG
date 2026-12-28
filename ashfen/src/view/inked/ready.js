@@ -102,6 +102,8 @@ READY.nessa = {
   ring: 0.1, round: 3,
 };
 READY.soldier = READY.bram;
+/* but his front foot is not turned in, for he stands wider */
+READY.bram = { ...READY.bram, body: { ...READY.bram.body, add: (s) => ({ ...READY.soldier.body.add(s), thigh_l: [0, -0.3, -0.15], foot_l: [0, 0, 0.15] }) } };
 READY.sniper = { ...READY.nessa, ...bowUp(ARCHER) };
 
 /* her branch goes up over her head and comes down before her, its coal to the front, and her free hand opens beside it */

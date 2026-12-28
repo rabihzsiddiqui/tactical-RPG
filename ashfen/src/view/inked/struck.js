@@ -40,7 +40,7 @@ const WAYS = {
   kaelen: { stock: true, give: 0.36, sink: 0.12 },
   // it stops against him. Only his shoulders give, and then he rolls his neck
   garrick: { feet: "slide", give: 0.2, sink: 0.16, ms: 1000, back: 0.75, turn: 0.9, head: 0.95, fold: 0.85, arms: [0.4, 0.8], wary: 0.7, after: ["neck_01", 2, 0.2, 1, 0.5, 1] },
-  bram: { feet: "slide", give: 0.27, sink: 0.16, ms: 960, back: 0.65, turn: 0.75, head: 0.85, fold: 0.9, arms: [0.35, 0.3], wary: 1 },
+  bram: { feet: "slide", give: 0.27, sink: 0.16, ms: 960, back: 0.65, turn: 0.75, head: 0.85, fold: 0.9, arms: [0.35, 0.3], clear: 0.2, wary: 1 },
   nessa: { feet: "skip", give: 0.46, sink: 0.12, ms: 940, back: 0.95, turn: 1.1, head: 1, fold: 0.85, arms: [0.8, 0.5], wary: 1 },
   // she is thrown round by it, and it takes her a while
   ilya: { feet: "step", give: 0.44, sink: 0.13, ms: 1080, back: 1, turn: 1.4, head: 1.15, fold: 1, arms: [0.95, 0.4], wary: 0.9 },
