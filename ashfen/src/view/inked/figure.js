@@ -9,8 +9,9 @@
 import * as THREE from "three";
 import { mend } from "../../remake/ash.js";
 import { Fighter } from "../../remake/fighter.js";
+import { LEAN } from "../../remake/lean.js";
 import { gust } from "../../remake/wind.js";
-import { bundle } from "./bundle.js";
+import { bare, bundle } from "./bundle.js";
 import { lighten } from "./light.js";
 import { Proportions } from "./proportions.js";
 import { Ready } from "./ready.js";
@@ -52,8 +53,9 @@ const corners = (o) => {
   o.traverse((c) => { if (c.isMesh) { c.geometry.computeBoundingBox(); all.union(c.geometry.boundingBox.clone().applyMatrix4(new THREE.Matrix4().multiplyMatrices(back, c.matrixWorld))); } });
   return [0, 1, 2, 3, 4, 5, 6, 7].map((i) => new THREE.Vector3(i & 1 ? all.max.x : all.min.x, i & 2 ? all.max.y : all.min.y, i & 4 ? all.max.z : all.min.z));
 };
-const SETTLED = 0.8;        // seconds he has to have stood still before he takes it easy
-export const TICK = 0.031;           // and then this many go by between one move and the next, or as many as a frame takes. He sways by less than a dot in that time
+const SETTLED = LEAN ? 0.3 : 0.8;        // seconds he has to have stood still before he takes it easy
+export const TICK = LEAN ? 0.062 : 0.031;      // and then this many go by between one move and the next, or as many as a frame takes. He sways by less than a dot in that time, or two on a phone
+const TURNS = LEAN ? 4 : 2;                    // in how many groups they take turns, so that they do not all move in the same frame
 const FLESH = 0.42;         // metres that he may be thick about one of his joints. That is his head on the map, which is far larger than it should be
 const hem = new THREE.Box3();
 
@@ -94,6 +96,9 @@ export class Figure {
     this.fighter.group.traverse((o) => { if (o.isMesh) o.renderOrder -= 5; });     // painted before what is behind him, which then need not be painted there
     this.one = bundle(this.fighter, this.wear, this.build.features);
     share(this.fighter.rig);
+    /* three.js puts things in order by the middle of each, and for that would go through every point of all his clothes, once, a tenth of a second for some.
+       Among what covers what is behind it the order does not show, so a rough guess will do */
+    this.fighter.rig.traverse((o) => { if (o.isSkinnedMesh && !o.material.transparent) o.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 1, 0), 2); });
     this.root = new THREE.Group(); // the marker, in tiles
     this.group = this.fighter.group;
     this.shift = new THREE.Vector3();
@@ -116,12 +121,13 @@ export class Figure {
        moved and not stepped */
     this.stale = false;
     this.quiet = this.owed = this.tick = 0;      // how long he has stood still, and once that is long enough, how long it is since he last moved
-    this.turn = made++ % 2 * TICK / 2;           // half of them move in one frame and half in the next
+    this.turn = made++ % TURNS * TICK / TURNS;
     this.calm = false;
     this.moved = true;             // whether he has, since he was last drawn
     const { root } = this.fighter, through = root.updateMatrixWorld, all = this.screen.updateMatrixWorld;
     root.updateMatrixWorld = (force) => { if (force || this.stale) through.call(root, force); };
     this.screen.updateMatrixWorld = (force) => { if (!this.dozing) all.call(this.screen, force); };
+    this.off = false; this.odd = made % 2 > 0;   // whether he has only been taken along, and whether he was moved last, see drift()
     this.adrift = false;           // whether the land is spreading under him while two others go to fight
     this.thrown = 0;               // how far from where he stood he is to lie on the map, if a blow has thrown him further than that. See struck.js
     this.led = 0;                  // his pace in metres a second while exchange.js walks him, instead of scene.js
@@ -151,11 +157,12 @@ export class Figure {
   detail(all) {
     this.one.on = !all; this.whole = all; this.rough = false;
     for (const [mesh, light, whole] of this.wear) mesh.geometry = all ? whole : light;
-    for (const c of this.fighter.cloths) if (c.thin) c.thin(!all); else c.ease = !all;
+    for (const c of this.fighter.cloths) { if (c.thin) c.thin(!all); else c.ease = !all; c.once = LEAN && !all; }
   }
 
   place() {
     const { root } = this.fighter;
+    if (this.off) { this.off = false; this.group.position.set(0, 0, 0); this.group.updateMatrix(); this.group.matrixWorld.copy(this.group.matrix); }
     land.place(this.root.position, root.position).add(this.shift);
     root.position.y -= lowered(this.root.position.x, this.root.position.z) * TILE;
     root.rotation.y = this.root.rotation.y;
@@ -196,11 +203,11 @@ export class Figure {
   shown(on) { this.screen.visible = on; this.one.dark = false; this.plainly(false); }
   shaded(on) { this.screen.visible = this.one.dark = on; if (on) this.plainly(true); }
   /* close to he has all of his detail, but his shadow does not show it: it is drawn from the lists for the map, a few millimetres off at most.
-     Not so bare skin, for that is round, and a few millimetres decide whether it shades itself where the light only just comes past */
+     Most of him is drawn as one there, see bundle.js, and this is for what is not, but for his bare skin */
   plainly(is) {
     if (is === this.rough || (is && !this.whole)) return;
     this.rough = is;
-    for (const [mesh, light, whole] of this.wear) mesh.geometry = (is && !mesh.material.defines?.INK_DRAWN) || !this.whole ? light : whole;
+    for (const [mesh, light, whole] of this.wear) mesh.geometry = (is && !bare(mesh)) || !this.whole ? light : whole;
   }
 
   /* out of the picture he stops where he is, hair and cape and all. When he is wanted again they come along from there to wherever
@@ -223,10 +230,20 @@ export class Figure {
     this.rest(this.quiet > SETTLED);
     if (!this.calm) return dt;
     this.owed += dt;
-    if ((this.tick += dt) < TICK) return 0;
+    if ((this.tick += dt) < (LEAN && this.build.k > CLOSE ? TICK / 2 : TICK)) return 0;
     const all = this.owed;
     this.owed = this.tick = 0;
     return all;
+  }
+  /* the same for someone who only stands there while the land carries him off under the camera, on a phone. That is all in a blur, so he moves in every
+     other frame, and in between he is taken along as he is, with his hair and his cape and all */
+  drift(dt) {
+    this.owed += dt;
+    if ((this.odd = !this.odd)) { const all = this.owed; this.owed = 0; return all; }
+    const { root } = this.fighter;
+    this.group.position.subVectors(root.position, this.last); root.position.copy(this.last);
+    this.off = this.stale = true;
+    return 0;
   }
   rest(calm) {
     if (calm === this.calm) return;

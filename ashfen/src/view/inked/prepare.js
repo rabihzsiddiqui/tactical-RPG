@@ -36,12 +36,15 @@ const kindOf = (m) => {
   kinds.set(m, { version: m.version, n: numbers.get(key) });
   return numbers.get(key);
 };
-function byPaint(a, b) {
+export function byPaint(a, b) {
   if (a.groupOrder !== b.groupOrder) return a.groupOrder - b.groupOrder;
   if (a.renderOrder !== b.renderOrder) return a.renderOrder - b.renderOrder;
   if (a.material !== b.material) return kindOf(a.material) - kindOf(b.material) || a.material.id - b.material.id;
   return a.z - b.z || a.id - b.id;
 }
+/* and while all of them are drawn with one paint, for the lines, what matters is only what kind of thing they are, for each kind has a program of its own */
+const kindred = (o) => (o.isSkinnedMesh ? 0 : o.isInstancedMesh ? (o.instanceColor ? 1 : 2) : 3);
+export const byKind = (a, b) => a.groupOrder - b.groupOrder || kindred(a.object) - kindred(b.object) || a.renderOrder - b.renderOrder || a.z - b.z || a.id - b.id;
 
 /* until the graphics card has done all it was asked for. The page goes on meanwhile */
 export async function drained(r = renderer) {

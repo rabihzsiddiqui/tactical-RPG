@@ -25,6 +25,7 @@ import { inkShared } from "../../remake/ink.js";
 import { VEILED, faintU } from "../../remake/ash.js";
 import { BLUR, BRIGHT, BRUSHED, pieces } from "../../remake/paint.js";
 import { NO_OUTLINE_LAYER } from "../meshes.js";
+import { byKind, byPaint } from "./prepare.js";
 import { TILE, land } from "./figure.js";
 
 export const BAR_LAYER = 3;
@@ -271,9 +272,9 @@ export function createPaper(renderer) {
       renderer.setRenderTarget(rtFig);
       if (lines) {
         camera.layers.set(INK_LAYER);
-        scene.overrideMaterial = shapes;
+        scene.overrideMaterial = shapes; renderer.setOpaqueSort(byKind);
         renderer.render(scene, camera);
-        scene.overrideMaterial = null;
+        scene.overrideMaterial = null; renderer.setOpaqueSort(byPaint);
       } else renderer.clear();
       if (near > 0.02) draw(brush, rtBrushed);
       draw(ink, rtInk);

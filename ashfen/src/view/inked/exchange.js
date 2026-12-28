@@ -239,6 +239,7 @@ export function createExchange({ fx, cast, isEnabled, onHit }) {
   const director = {
     get enabled() { return isEnabled(); },
     get active() { return mix > 0; },
+    fights: (v) => !!pair?.both.includes(v),
     get mix() { return mix; },
     get swift() { return swift; },        // whether the camera goes so fast that it smears
     target,

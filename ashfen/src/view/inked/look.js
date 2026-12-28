@@ -134,6 +134,9 @@ export function createLook({ renderer, scene, isEnabled }) {
   scene.add(board, table);
   scene.remove(...scene.children.filter((o) => o.isLight));
   const night = createNight(scene, hall);
+  /* the lines and the bars are drawn as layers of their own. A light that is not in those as well is gone for three.js in the meantime, and coming back
+     to it, it would ask after the program of every paint again, in every frame */
+  scene.traverse((o) => { if (o.isLight) o.layers.enableAll(); });
 
   const paper = createPaper(renderer), finish = new Finish();
   const fx = createFx(paper.depth, hall.flames, { gone: wash.uGone });
@@ -257,8 +260,10 @@ export function createLook({ renderer, scene, isEnabled }) {
         v.walk(v.led); v.place();
         if (!sight.wants(v)) { v.doze(); continue; }
         v.rouse();
-        const by = dt > 0 ? v.due(dt, mix === 0 && !v.led && !v.picked && !v.busy && !v.fallen) : 0;
+        // whoever looks on while two others fight only stands about too, but on a computer that may show
+        const idle = !v.led && !v.picked && !v.busy && !v.fallen;
         v.stale = dt <= 0;
+        const by = dt <= 0 ? 0 : LEAN && idle && v.adrift ? v.drift(dt) : v.due(dt, idle && (mix === 0 || (LEAN && mix === 1 && !director.fights(v))));
         if (by) v.step(by);
       }
       sight.sort();
@@ -266,7 +271,7 @@ export function createLook({ renderer, scene, isEnabled }) {
       paper.sheet.uHit.value = Math.max(0, paper.sheet.uHit.value - Math.max(dtMs, 0) / 1000 * 2.6);
       director.between(wash.uGone.value);
       // while nobody does more than stand about, their shadows can do with half as many drawings as they have themselves, and on a phone a quarter
-      const hold = mix === 0 && dt > 0 && cast.every((v) => v.calm || v.dozing || !v.group.visible) && (dark += dt) < (LEAN ? 2 : 1) * TICK;
+      const hold = mix === 0 && dt > 0 && cast.every((v) => v.calm || v.dozing || !v.group.visible) && (dark += dt) < TICK;
       if (!hold) dark = 0;
       light(near, director.scene(middle), Math.exp(lerp(Math.log(26), Math.log(11), near)), hold);
       for (const f of cast) if (f.group.visible && f.seen && f.moved) { f.moved = false; f.fighter.hair?.draw(2 * camera.position.distanceTo(f.fighter.point("Head", head)) * Math.tan(camera.fov * Math.PI / 360) / view.dh); }

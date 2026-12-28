@@ -5,7 +5,7 @@
    fit. Limbs push it out as capsules.
 
    Runs on a fixed step whatever the frame rate, or a slow machine would
-   get softer cloth than a fast one. That is a few hundred thousand threads a
+   get softer cloth than a fast one, as long as it is not too slow: see paced(). That is a few hundred thousand threads a
    second for every sheet, so what runs for each thread or point is written out
    in plain numbers, without a vector or an array made for it. */
 
@@ -16,6 +16,13 @@ import { bearing } from "./bearing.js";
 const STEP = 1 / 90, ITER = 5, FEW = 3, DRAG = 0.962, GRAVITY = -9.8;
 const TOP = 3.2;          // the fastest a thread may travel, metres a second: heavy cloth, not silk
 const LONG = 1.5;         // how many of those steps are taken in one for someone who stands about far off
+const MOST = 3;           // and the most there ever are in one
+
+/* how many short steps go in one, when dt has gone by since the last picture. A picture that comes late used to need more steps to catch up, which
+   made the next one later still, and so a phone that was only a little too slow went down to half its speed. So when it is late the steps are made
+   longer instead, and there are never more than two or three. at: how long they are at the least. once: for someone seen from far off on a phone, who
+   has a single step for each picture */
+export const paced = (dt, at, once, step = STEP) => (once ? Math.round(min(MOST, max(1, dt / step)) * 4) / 4 : max(at, Math.ceil(min(dt, 0.05) / step * 2 - 1e-6) / 4));
 
 const turn = new THREE.Quaternion();
 const a = new THREE.Vector3(), d = new THREE.Vector3();
@@ -48,6 +55,7 @@ export class Cloth {
     this.about = about?.map(([A, B]) => ({ A, B, at: new THREE.Vector3() }));
     this.ease = false;   // for when he is seen from far off: fewer rounds of pulling the threads to length, which leaves them a little looser
     this.calm = false;   // and while he only stands there: longer steps
+    this.once = false;   // and on a phone: one step a picture, see paced()
     this.pace = 1;
     this.flare = 0;      // how much further off him a cape hangs for each metre below his hips, to clear a skirt that stands out from them
     this.wind = wind; this.quick = quick; this.low = low; this.carried = quick ? 0.98 : back ? 0.62 : 0.9; this.time = 0; this.left = 0;
@@ -182,7 +190,7 @@ export class Cloth {
   }
 
   substep() {
-    const { pos, old, cols, links: { from, to, long, stiff }, pins, back, low, floor, about, pace } = this, n = pos.length, first = cols * 3, h = STEP * pace, hh = h * h, drag = pow(DRAG, pace), top = TOP * h;
+    const { pos, old, cols, links: { from, to, long, stiff }, pins, back, low, floor, about, pace } = this, n = pos.length, first = cols * 3, h = STEP * pace, hh = (STEP * min(pace, LONG)) ** 2, drag = pow(DRAG, pace), top = TOP * h;
     this.time += h;
     const t = this.time, g = GRAVITY * (low ? 2.5 : back ? 1.7 : 1) * hh;   // a cape is lined, and falls like it
     const gust = (0.55 + 0.45 * sin(t * 0.9) * sin(t * 0.37 + 1)) * this.wind * 1.5 * hh * this.calmer, ax = this.air.x * this.wind * 1.5 * hh, az = this.air.z * this.wind * 1.5 * hh;
@@ -301,7 +309,7 @@ export class Cloth {
   }
 
   step(dt) {
-    const pace = this.calm ? LONG : 1, ratio = pace / this.pace, { pos, old } = this;
+    const pace = paced(dt, this.calm ? LONG : 1, this.once), ratio = pace / this.pace, { pos, old } = this;
     if (ratio !== 1) { for (let i = 0; i < old.length; i++) old[i] = pos[i] + (old[i] - pos[i]) * ratio; this.pace = pace; }      // how fast each point goes is counted in steps
     const h = STEP * pace;
     this.readBones();
@@ -323,7 +331,7 @@ export class Cloth {
     } else this.was = new THREE.Vector3();
     this.was.copy(this.centre);
     this.left = Math.min(this.left + dt, 0.05);
-    while (this.left >= h) { this.substep(); this.left -= h; }
+    if (this.once) { this.substep(); this.left = 0; } else while (this.left >= h) { this.substep(); this.left -= h; }
     this.write();
   }
 
