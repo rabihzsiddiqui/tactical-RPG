@@ -1198,14 +1198,7 @@ export function mountScene({ mount, menuRef, forecastRef, hudRef, g, camRef, set
     /* in the inked look the walk belongs to the attack: the forecast opens
        on the tile he would strike from, and he sets out once it is
        confirmed, so that the walk runs straight into the camera's fall */
-    if (look) {
-      g.sel.mode = "target";
-      g.sel.targets = [target.id];
-      g.forecast = { attackerId: u.id, targetId: target.id, from: tile };
-      paintSel();
-      tick();
-      return;
-    }
+    if (look) return foresee(u, tile, target, false);
     const nu = await moveUnitTo(u, tile.x, tile.y);
     setReady(nu);
     g.sel.mode = "target";
@@ -1215,10 +1208,21 @@ export function mountScene({ mount, menuRef, forecastRef, hudRef, g, camRef, set
     tick();
   }
 
+  /* the forecast of what `u` would do from `tile`, opened before a step is taken */
+  function foresee(u, tile, target, heal) {
+    g.sel.mode = heal ? "targetHeal" : "target";
+    g.sel.targets = [target.id];
+    g.forecast = { attackerId: u.id, targetId: target.id, from: tile, heal };
+    paintSel();
+    tick();
+  }
+
   /* the heal's click-to-engage: walk into reach, then open the heal
-     forecast, as engageAttack opens the battle one */
+     forecast, as engageAttack opens the battle one. In the inked look the
+     walk comes after the forecast here too */
   async function engageHeal(u, tile, target) {
     playActionSelect();
+    if (look) return foresee(u, tile, target, true);
     const nu = await moveUnitTo(u, tile.x, tile.y);
     setReady(nu);
     g.sel.mode = "targetHeal";
@@ -1256,26 +1260,32 @@ export function mountScene({ mount, menuRef, forecastRef, hudRef, g, camRef, set
     ring.visible = false;
     busy = true;
     tick();
-    if (from) { // see engageAttack
-      const u = g.units.find((z) => z.id === attackerId);
-      if (u.x !== from.x || u.y !== from.y) {
-        if (director.enabled) leave = look.leave(from, g.units.find((z) => z.id === targetId));
-        await moveUnitTo(u, from.x, from.y);
-        busy = true;
-      }
-    }
+    if (from) await goUpTo(attackerId, from, targetId);
     await applyResolve(resolveAttack(coreState(), attackerId, targetId, Math.random));
     busy = false;
     finishGlue();
   }
 
+  /* the walk that was put off until the forecast was confirmed, see
+     engageAttack. The camera's fall takes over its last step */
+  async function goUpTo(id, from, targetId) {
+    const u = g.units.find((z) => z.id === id);
+    if (u.x === from.x && u.y === from.y) return;
+    g.sel.mode = "going";
+    if (director.enabled) leave = look.leave(from, g.units.find((z) => z.id === targetId));
+    await moveUnitTo(u, from.x, from.y);
+    busy = true;
+  }
+
   async function doHeal(targetId) {
     playActionSelect();
-    const healerId = g.sel.id;
+    const healerId = g.sel.id, from = g.forecast?.from;
+    if (look) { setReady(null); releaseAll(); ring.visible = false; }      // as in doAttack
     g.forecast = null;
     g.inspect = null;
     busy = true;
     tick();
+    if (from) await goUpTo(healerId, from, targetId);
     await applyResolve(resolveHeal(coreState(), healerId, targetId));
     busy = false;
     finishGlue();
@@ -1381,7 +1391,7 @@ export function mountScene({ mount, menuRef, forecastRef, hudRef, g, camRef, set
     if (plan.x !== u.x || plan.y !== u.y) {
       const path = routeTo(moveField(u, g.units), u.x, u.y, plan.x, plan.y);
       if (path.length) {
-        if (look && director.enabled && plan.kind === "attack") leave = look.leave(plan, g.units.find((z) => z.id === plan.target)); // as in doAttack
+        if (look && director.enabled && (plan.kind === "attack" || plan.kind === "heal")) leave = look.leave(plan, g.units.find((z) => z.id === plan.target)); // as in doAttack
         await applyResolve(resolveMove(coreState(), u.id, path));
       }
     }
@@ -1584,9 +1594,11 @@ export function mountScene({ mount, menuRef, forecastRef, hudRef, g, camRef, set
 
     if (s.mode === "move") {
       if ((here && here.id === u.id) || s.stand.has(K(x, y))) return void commitMove(u, x, y);
-      if (here && here.team === "player" && !here.acted) return void select(here);
+      const eng = here && findEngageTile(u, s, here);
+      /* a tap on one of your own picks them instead, but in the inked look
+         not if they are hurt and the one picked can heal them */
+      if (here && here.team === "player" && !here.acted && !(look && eng)) return void select(here);
       if (here) {
-        const eng = findEngageTile(u, s, here);
         if (eng) return void (wep(u).staff ? engageHeal(u, eng, here) : engageAttack(u, eng, here));
         g.inspect = here.id;
         tick();
