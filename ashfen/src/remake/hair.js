@@ -16,6 +16,7 @@
    All of it is modelled in the head's bind space and lives in the world. */
 
 import * as THREE from "three";
+import { settled } from "./tape.js";
 import { seeded } from "./ornament.js";
 import { flare, moulded } from "./armour.js";
 
@@ -416,7 +417,7 @@ export class Hair {
     through(this.body.elements, own, at);
   }
 
-  settle() { this.gust = this.gustTo; this.readBones(); this.pos.set(this.to); this.old.set(this.to); this.was = null; for (let i = 0; i < 40; i++) this.substep(); this.draw(); }
+  settle() { this.gust = this.gustTo; this.readBones(); this.pos.set(this.to); this.old.set(this.to); this.was = null; settled(this, () => { for (let i = 0; i < 40; i++) this.substep(); }); this.draw(); }
 
   substep() {
     const { pos, old, to, locks, bend, late, long, posed, size, pace } = this, bx = this.blow.x, bz = this.blow.z, { air: { x: ax, z: az }, calmer } = this;

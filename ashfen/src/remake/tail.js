@@ -6,6 +6,7 @@
    It works like a Cloth: step(), settle(), blow, and a mesh for the scene. */
 
 import * as THREE from "three";
+import { settled } from "./tape.js";
 import { bearing } from "./bearing.js";
 
 const STEP = 1 / 90, ITER = 6, KEEP = 0.93, GRAVITY = -9.8, ROUND = 12, FINE = 4;
@@ -55,7 +56,7 @@ export class Tail {
   settle(steps = 200) {
     this.readBones();
     this.pos.set(this.to); this.old.set(this.to);
-    for (let i = 0; i < steps; i++) this.substep();
+    settled(this, () => { for (let i = 0; i < steps; i++) this.substep(); });
     this.write();
   }
 

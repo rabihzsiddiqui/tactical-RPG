@@ -135,10 +135,13 @@ export function newGame({ duel = false } = {}) {
    `createLook` is the inked look's, from inked/look.js, or nothing for the
    voxel look this file draws itself. With it, `look` stands in for the
    terrain, the units' bodies, the camera's cut-in, the blows, the sky and
-   the post pass; what the game does is the same either way. */
-export function mountScene({ mount, menuRef, forecastRef, hudRef, g, camRef, setCam, setFloats, tick, apiRef, createLook }) {
+   the post pass; what the game does is the same either way. It takes a
+   while to be ready to be drawn: `onReady` hears how far along that is, 0
+   to 1, and until it is 1 the board is dark and takes no orders. `easel` is
+   the look's own renderer, which outlives this scene. */
+export function mountScene({ mount, menuRef, forecastRef, hudRef, g, camRef, setCam, setFloats, tick, apiRef, createLook, easel, onReady = () => {} }) {
   /* ---- renderer ---- */
-  const renderer = new THREE.WebGLRenderer({ antialias: false });
+  const renderer = easel ? easel() : new THREE.WebGLRenderer({ antialias: false });
   renderer.setPixelRatio(1);
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = LIGHTS.shadowType;
@@ -1638,11 +1641,13 @@ export function mountScene({ mount, menuRef, forecastRef, hudRef, g, camRef, set
     zoomRange,
     /* "Optimize first", see rehearse() in inked/look.js. The board takes no
        orders meanwhile, and if something is going on there it waits for that.
-       size: how large the map is going to be, if that is not what it is now */
-    optimize: look && (async (size) => {
+       size: how large the map is going to be, if that is not what it is now.
+       onProgress: how far along it is, 0 to 1. again: even if this has been
+       found out for that size on an earlier visit */
+    optimize: look && (async (size, onProgress, again) => {
       while (busy || director.active) { if (!cv.isConnected) return; await sleep(200); }
       busy = away = true;
-      try { await look.rehearse(camera, orbit, g.units, camRef.current, size); }
+      try { await look.rehearse(camera, orbit, g.units, camRef.current, { size, onProgress, again }); }
       finally { resize(); busy = away = false; prevT = performance.now(); runAuto(); }
     }),
   };
@@ -1738,7 +1743,7 @@ export function mountScene({ mount, menuRef, forecastRef, hudRef, g, camRef, set
 
   function frame(now) {
     raf = requestAnimationFrame(frame);
-    if (away) return;
+    if (away || (look && now - prevT < look.least)) return;
     const dt = Math.min(0.05, (now - prevT) / 1000);
     prevT = now;
     const o = camRef.current;
@@ -1886,11 +1891,19 @@ export function mountScene({ mount, menuRef, forecastRef, hudRef, g, camRef, set
   }
   syncUnitVisuals();
   /* last, for the same seeded-draw reason as the sky: see portrait.js */
-  if (look) { look.portraits(g.units); look.warm(camera); }
-  else renderPortraits(renderer, g.units);
+  let gone = false;
+  if (look) {
+    busy = away = true;
+    look.prepare(g.units, (k) => { if (!gone && k < 1) onReady(k); }, () => gone).catch((e) => console.error(e)).then(() => {
+      if (gone) return;
+      busy = away = false; prevT = performance.now();
+      onReady(1); runAuto();
+    });
+  } else renderPortraits(renderer, g.units);
   raf = requestAnimationFrame(frame);
 
   return () => {
+    gone = true;
     cancelAnimationFrame(raf);
     phaseToken++;
     resetTweens();
@@ -1903,7 +1916,7 @@ export function mountScene({ mount, menuRef, forecastRef, hudRef, g, camRef, set
     rt.dispose();
     normalRT.dispose();
     look?.dispose();
-    renderer.dispose();
+    if (!easel) renderer.dispose();
     if (cv.parentNode) cv.parentNode.removeChild(cv);
   };
 }

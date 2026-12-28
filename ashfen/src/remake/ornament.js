@@ -5,6 +5,7 @@
    and no occult marks. */
 
 import * as THREE from "three";
+import { kept } from "./tape.js";
 
 /* a seeded random, so a texture is the same on every load */
 export function seeded(seed) {
@@ -130,12 +131,17 @@ export function briar(x, px, py, ang, len, wide, dir = 1, hooks = true) {
   barb(ex, ey, Math.atan2(ey - fy, ex - fx) + 0.35, wide * 0.5, wide * 0.05);
 }
 
+/* a painting. In a worker there is no page to make a canvas on, and from a tape it comes as a finished picture: see tape.js */
 export function canvas(w, h, draw) {
-  const c = document.createElement("canvas");
-  c.width = w; c.height = h;
-  draw(c.getContext("2d"), w, h);
-  return c;
+  return kept(`canvas ${w} ${h}`, () => {
+    const c = typeof document === "undefined" ? new OffscreenCanvas(w, h) : document.createElement("canvas");
+    c.width = w; c.height = h;
+    draw(c.getContext("2d"), w, h);
+    return c;
+  });
 }
+/* paints more on one that is done already. On one from a tape it is there */
+export function over(c, draw) { if (c.getContext) draw(c.getContext("2d"), c.width, c.height); }
 
 export function texture(c, { srgb = true, repeat = false } = {}) {
   const t = new THREE.CanvasTexture(c);

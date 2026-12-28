@@ -130,8 +130,8 @@ export class Figure {
     this.parts = Object.fromEntries(["legL", "legR", "armL", "armR", "weapon", "body"].map((n) => [n, new THREE.Object3D()]));
   }
 
-  /* back to a living unit on its tile, for a new battle */
-  reset() {
+  /* back to a living unit on its tile, for a new battle. settle: whether his hair and all he wears has to come to rest there */
+  reset(settle = true) {
     const { fighter: f } = this;
     mend(f); this.group.visible = true;
     f.feet.push = null; f.flex = f.planted = null; f.pose = { on: 0 }; f.pitch = 0; f.flash(0, 0, 0); f.archery?.gather(); f.breeze = null;
@@ -141,7 +141,7 @@ export class Figure {
     this.grow(0);
     f.idle(0); f.mixer.update(0.4);
     this.place(); this.last.copy(f.root.position); this.dozing = false; this.quiet = 0; this.rest(false);
-    f.settle();
+    if (settle) f.settle();
   }
 
   /* 0 is the chibi, 1 the real build */

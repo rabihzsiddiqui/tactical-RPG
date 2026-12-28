@@ -210,6 +210,14 @@ export function createPaper(renderer) {
   return {
     away: false,             // draws where nobody sees it, and waits until it is done
     sheet: sheet.uniforms,
+    sheets: { scene: rtScene, ink: rtInk },
+    /* asks for the programs of all passes at once, and gives back what is made with them. They are ready when forged() in prepare.js says so */
+    make() {
+      const all = [ink, brush, smear, bright, blur, sheet, sheet], to = [rtInk, rtBrushed, rtSmear, rtInk, rtInk, rtAway, null];
+      all.forEach((m, i) => { quad.material = m; renderer.setRenderTarget(to[i]); renderer.compile(quadScene, quadCam); });
+      renderer.setRenderTarget(null);
+      return all;
+    },
     depth: { tDepth: U(rtScene.depthTexture), uRes: U(new THREE.Vector2()), uNear: U(0.1), uFar: U(100) },
     /* how finely it is all drawn, a row of FINISH. A brush that has not been
        used yet takes a while to make, so the old one goes on until it is

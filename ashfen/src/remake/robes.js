@@ -7,6 +7,7 @@
    added to it here: to be sewn into a tube, and to stay round an arm. */
 
 import * as THREE from "three";
+import { settled } from "./tape.js";
 import { bearing } from "./bearing.js";
 import { Cloth } from "./cloth.js";
 import { lift } from "./nessa.js";
@@ -180,7 +181,7 @@ class Bell extends Sewn {
     this.readBones();
     this.cut.forEach((p, i) => a.copy(p).applyMatrix4(this.A.matrixWorld).toArray(this.pos, i * 3));
     this.old.set(this.pos);
-    for (let i = 0; i < steps; i++) this.substep();
+    settled(this, () => { for (let i = 0; i < steps; i++) this.substep(); });
     this.write();
   }
   substep() {

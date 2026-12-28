@@ -10,6 +10,7 @@
    in plain numbers, without a vector or an array made for it. */
 
 import * as THREE from "three";
+import { settled } from "./tape.js";
 import { bearing } from "./bearing.js";
 
 const STEP = 1 / 90, ITER = 5, FEW = 3, DRAG = 0.962, GRAVITY = -9.8;
@@ -150,7 +151,7 @@ export class Cloth {
       }
     }
     this.old.set(this.pos);
-    for (let i = 0; i < steps; i++) this.substep();
+    settled(this, () => { for (let i = 0; i < steps; i++) this.substep(); });
     this.write();
   }
 

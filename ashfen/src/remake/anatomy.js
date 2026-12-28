@@ -14,6 +14,7 @@
    and plain numbers wherever it runs for every point there is. */
 
 import * as THREE from "three";
+import { kept } from "./tape.js";
 
 const { abs, min, max, hypot } = Math;
 const V = (x, y, z) => new THREE.Vector3(x, y, z), ease = (a, b, x) => { const t = min(1, max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -119,9 +120,11 @@ export function reshape(f, B, was) {
   // every point, by the bones it is on. How the surface is turned is found by moving two points beside it as well
   const drawn = new Map();
   for (const [skeleton, meshes] of skins) for (const o of meshes) {
-    const g = o.geometry, { skinIndex: I, skinWeight: W, normal } = g.attributes, count = I.count, at = new Float32Array(count * 3), up = new Float32Array(count * 3), kinds = skeleton.bones.map(kindOf), done = drawn.get(g), seats = o.userData.seats ?? [];
+    const g = o.geometry, { skinIndex: I, skinWeight: W, normal } = g.attributes, count = I.count, kinds = skeleton.bones.map(kindOf), done = drawn.get(g), seats = o.userData.seats ?? [];
     if (done) { o.geometry = done; continue; }
     m.getNormalMatrix(o.bindMatrix);
+    const { at, up } = kept(`reshape ${count}`, () => {
+    const at = new Float32Array(count * 3), up = new Float32Array(count * 3);
     for (let i = 0, q = 0; i < count; i++) {
       o.getVertexPosition(i, p).applyMatrix4(o.matrixWorld);
       // what he only carries is moved to its new place on him, and keeps its shape
@@ -148,6 +151,8 @@ export function reshape(f, B, was) {
       const cx = Y1 * Z2 - Z1 * Y2, cy = Z1 * X2 - X1 * Z2, cz = X1 * Y2 - Y1 * X2, c = hypot(cx, cy, cz) || 1, side = cx * nx + cy * ny + cz * nz < 0 ? -1 : 1;
       up[i * 3] = cx / c * side; up[i * 3 + 1] = cy / c * side; up[i * 3 + 2] = cz / c * side;
     }
+    return { at, up };
+    });
     const own = new THREE.BufferGeometry();      // the kit's meshes are everyone's
     for (const k in g.attributes) own.setAttribute(k, g.attributes[k]);
     own.setIndex(g.index); own.groups = g.groups; own.userData = g.userData;

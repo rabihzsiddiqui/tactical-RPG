@@ -2,19 +2,21 @@
    Options, or the game ("Auto"), which starts on what this machine was last
    seen to keep up with and goes down a step when it misses frames. */
 
-/* widest: the most pixels across. samples: how many to a pixel's edge. moon,
+/* widest: the most pixels across, and most: how many in all, which is what
+   counts in a window that is nearly square, like an unfolded phone. samples: how many to a pixel's edge. moon,
    lamp: how wide their shadow maps are. hairs: how many the brush over the
    backdrop has to a side. taps: how many times the picture is laid over
    itself for the smear of the camera's fall. turf: how much of the grass there is at their feet */
 export const FINISH = {
-  High: { widest: 2048, samples: 4, moon: 2048, lamp: 2048, hairs: 3, taps: 22, turf: 1 },
-  Medium: { widest: 1600, samples: 2, moon: 2048, lamp: 1024, hairs: 2, taps: 16, turf: 0.85 },
-  Low: { widest: 1200, samples: 0, moon: 1536, lamp: 1024, hairs: 1, taps: 12, turf: 0.55 },
+  High: { widest: 2048, most: 2.6e6, samples: 4, moon: 2048, lamp: 2048, hairs: 3, taps: 22, turf: 1 },
+  Medium: { widest: 1600, most: 1.45e6, samples: 2, moon: 2048, lamp: 1024, hairs: 2, taps: 16, turf: 0.85 },
+  Low: { widest: 1200, most: 0.82e6, samples: 0, moon: 1536, lamp: 1024, hairs: 1, taps: 12, turf: 0.55 },
 };
 /* the way down: a level, and how much of its width */
 const STEPS = [["High", 1], ["Medium", 1], ["Low", 1], ["Low", 0.8], ["Low", 0.64], ["Low", 0.5]];
 
 const KEPT = "tactical-rpg-graphics-fit";      // the step Auto was last on
+const TRIED = "tactical-rpg-graphics-tried";   // and the size of the window measure() last found one for
 const clamp = (i) => Math.max(0, Math.min(STEPS.length - 1, i));
 const recall = () => {
   const kept = localStorage.getItem(KEPT);
@@ -64,11 +66,14 @@ export class Finish {
 
   /* tries the levels on a fight, from the finest down, and stays with the
      first that is quick enough. ms: draws one at { level, scale } and says
-     how long it took */
-  async measure(ms) {
-    let i = 0, took = 0;
+     how long it took. from: which of the levels is the finest worth a try */
+  async measure(ms, from = 0) {
+    let i = from, took = 0;
     for (; i < 3; i++) { took = await ms({ ...FINISH[STEPS[i][0]], level: STEPS[i][0], scale: 1 }); if (took <= AIM_MS) break; }
     if (i === 3) { i = 2; while (i < STEPS.length - 1 && took * STEPS[i][1] ** 2 > AIM_MS) i++; }      // what is left to save is in the number of pixels
     this.step(i); this.top = i; this.stuck = false; this.clear(REST);
   }
+  /* whether that has been done for a window of this size, on this visit or an earlier one */
+  tried(w, h) { return localStorage.getItem(TRIED) === `${w}x${h}`; }
+  note(w, h) { localStorage.setItem(TRIED, `${w}x${h}`); }
 }
