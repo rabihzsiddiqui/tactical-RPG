@@ -8,7 +8,7 @@
    Allies wear tulips and scrolls. He wears thorns, as every enemy is to. */
 
 import * as THREE from "three";
-import { collar, cut, moulded, plate, sheet } from "./armour.js";
+import { cut, moulded, plate, sheet } from "./armour.js";
 import { Cloth } from "./cloth.js";
 import { girt, hanging, seam } from "./drapery.js";
 import { MOODS, carve, fitted, heightOn, neck, own, through } from "./face.js";
@@ -25,7 +25,7 @@ const ease = (a, b, x) => { const t = min(1, max(0, (x - a) / (b - a))); return 
 const SKIN = "#c08d66", BARE = 0xc08d66, SHADE = 0x6b3f48;
 const CRIMSON = 0x5f111b, LINING = 0x2a1319, LEATHER = 0x33262a, BOOTS = 0x3a2c2c, TROUSERS = 0x2b252d, IRON = 0x474750, SILVER = 0x9b988f, STEEL = 0xc6c8cb, GRIP = 0x7a1a20, HAIR = 0x1f1b21;
 /* the coat's own collar: where it stands and how high. His hair has to know */
-const COLLAR = { y: 1.482, z: -0.008, h: 0.092 };
+const COLLAR = { y: 1.476, z: -0.008, h: 0.066 };
 
 /* ------------------------------------------------------------------ face */
 
@@ -191,10 +191,20 @@ const shoulder = (s, { size, from, to, point }) => {
   const LEAN = 0.5, c = cos(LEAN), n = sin(LEAN);
   return (u, v) => {
     const a = u * 2 * PI - PI, ph = mix(from, to, v), beak = pow(max(0, cos(a)), 7) * pow(v, 2.2) * point, inner = max(0, -cos(a));
-    const x = (sin(ph) * cos(a) * 0.118 * (1 - 0.22 * inner) + beak) * size, y = (cos(ph) * 0.1 + beak * 0.95 + 0.012 * inner * v) * size, z = -s * sin(ph) * sin(a) * 0.128 * size;
+    const x = (sin(ph) * cos(a) * 0.118 * (1 - 0.22 * inner) + beak) * size, y = (cos(ph) * 0.084 + beak * 0.95 + 0.012 * inner * v) * size, z = -s * sin(ph) * sin(a) * 0.128 * size;
     return V(s * (0.178 + x * c + y * n), 1.456 + y * c - x * n, -0.054 + z);
   };
 };
+/* a plate whose sides meet, as if it were beaten out of one piece: without the crease where they do, and the pit at the top of it */
+function round(plate, nu, nv) {
+  const N = plate.children[0].geometry.attributes.normal, w = nu + 1, n = V(0, 0, 0), sum = V(0, 0, 0);
+  for (const from of [0, w * (nv + 1)]) {
+    for (let j = 0; j <= nv; j++) { const row = from + j * w; sum.fromBufferAttribute(N, row + 1).add(n.fromBufferAttribute(N, row + nu - 1)).normalize(); for (const i of [0, nu]) N.setXYZ(row + i, sum.x, sum.y, sum.z); }
+    sum.set(0, 0, 0); for (let i = 0; i <= nu; i++) sum.add(n.fromBufferAttribute(N, from + (nv - 1) * w + i));
+    sum.normalize(); for (let i = 0; i <= nu; i++) N.setXYZ(from + nv * w + i, sum.x, sum.y, sum.z);
+  }
+  return plate;
+}
 /* thorns round the lower edge of it, and a second ring of them higher up */
 const thorned = () => texture(canvas(2048, 512, (x, w, h) => {
   x.fillStyle = "#000"; x.fillRect(0, 0, w, h);
@@ -280,7 +290,7 @@ export const mercenary = {
       f.bolt("spine_03", plate(lapel, { mat: m.facing, trim: m.silver, nu: 14, nv: 20, bead: 0.0036, thick: 0.005 }));
 
       f.bolt(`clavicle_${S}`, plate(shoulder(s, { size: 1.0, from: 1.2, to: 1.86, point: 0.022 }), { mat: m.iron, trim: m.silver, edge: "foot", nu: 52, nv: 9, bead: 0.0056 }));
-      f.bolt(`clavicle_${S}`, plate(shoulder(s, { size: 1.08, from: 0.04, to: 1.42, point: 0.056 }), { mat: m.cap, trim: m.silver, edge: "foot", nu: 60, nv: 20, bead: 0.0066 }));
+      f.bolt(`clavicle_${S}`, round(plate(shoulder(s, { size: 1.08, from: 0.002, to: 1.42, point: 0.056 }), { mat: m.cap, trim: m.silver, edge: "foot", nu: 60, nv: 20, bead: 0.0066 }), 60, 20));
 
       /* the arm lies along x in the bind pose. ring() is a band round it: from and to are how far out from the middle of him, r how thick there */
       const ring = (from, to, r) => (u, v) => { const a = u * 2 * PI * s, x = mix(from, to, v), R = r(v); return V(s * x, 1.455 + sin(a) * R, -0.071 + cos(a) * R); };
@@ -293,12 +303,20 @@ export const mercenary = {
     // its back, cut in two with a yoke across the shoulders
     const behind = moulded(body, { from: 1.5, to: 2 * PI - 1.5, z: -0.01, smooth: 30, nu: 40, top: () => 1.46, bottom: () => 1.05, lift: () => 0.012 });
     tailor(f, bones).wear(behind, (u, v) => upright(mix(1.46, 1.05, v)), cloth(0xffffff, { map: upper(6, true) }), { nu: 44, nv: 26, thick: 0.004 });
-    cut(body, (v) => v.z < -0.015 && v.y > 1.4);      // the coat and the leather have all of his front
+    body.visible = false;      // the coat and the leather have all of him
+
+    // over his shoulders, from the foot of the collar out under the plates, it lies on the slope of his neck
+    const yoke = (u, v) => { const th = mix(0.7, 2 * PI - 0.7, u), c = cos(th), side = abs(sin(th)); return V(sin(th) * mix(0.098, 0.196, v), 1.504 - 0.026 * side * ease(0.25, 0.7, v) - 0.075 * pow(v, 7), c * mix(0.082, c < 0 ? 0.134 : 0.105, v) - 0.03); };
+    f.bolt("spine_03", plate(yoke, { mat: m.coat, trim: m.coat, edge: "none", nu: 56, nv: 14, thick: 0.004 }));
 
     // the collar, and a black scarf that fills the throat of it
-    const up = collar({ mat: m.coat, trim: m.silver, h: COLLAR.h, open: 0.72 });
-    f.bolt("neck_01", up, 0, COLLAR.y, COLLAR.z);
-    f.bolt("neck_01", plate((u, v) => { const th = (u - 0.5) * 2 * PI, R = 0.068 + 0.022 * pow(v, 1.3) + 0.022 * pow(v, 6) + 0.011 * ((v * 2.999) % 1); return V(sin(th) * R * 1.02, mix(1.538 - 0.012 * cos(th), 1.436, v) + 0.012 * sin(th - 0.7) * (1 - v), cos(th) * R * 1.02 - 0.03 + 0.03 * v); }, { mat: m.scarf, trim: m.scarf, edge: "none", nu: 60, nv: 27, thick: 0.004 }));
+    const stand = (u, v) => {
+      const th = mix(0.66, 2 * PI - 0.66, u), back = 0.5 - 0.5 * cos(th), out = 0.004 + 0.014 * back;
+      return V(sin(th) * (0.106 + out * v), COLLAR.y + v * COLLAR.h * mix(0.62, 1.1, back), cos(th) * (0.084 + 0.008 * back + out * v) - 0.03);
+    };
+    f.bolt("neck_01", plate(stand, { mat: m.coat, trim: m.coat, edge: "none", nu: 48, nv: 6, thick: 0.006 }));
+    f.bolt("neck_01", tubeOn((t) => (t < 0.12 ? stand(0, t / 0.12) : t > 0.88 ? stand(1, (1 - t) / 0.12) : stand((t - 0.12) / 0.76, 1)), 0.0034, m.silver));
+    f.bolt("neck_01", plate((u, v) => { const th = (u - 0.5) * 2 * PI, R = 0.076 + 0.018 * pow(v, 1.3) + 0.02 * pow(v, 6) + 0.011 * ((v * 2.999) % 1); return V(sin(th) * (R * 1.02 + 0.022), mix(1.524 - 0.014 * cos(th), 1.424, v) + 0.012 * sin(th - 0.7) * (1 - v), cos(th) * R * 1.02 - 0.03 + 0.03 * v); }, { mat: m.scarf, trim: m.scarf, edge: "none", nu: 60, nv: 27, thick: 0.004 }));
 
     // two belts: one for the coat, and the sword's, slung low on his left
     const belt = moulded(body, { from: -PI, to: PI, z: -0.01, nu: 44, smooth: 12, top: () => 1.092, bottom: () => 1.052, lift: () => 0.03 });
@@ -313,7 +331,7 @@ export const mercenary = {
     /* his head */
     const at = bones.Head.getWorldPosition(V(0, 0, 0)), pale = (o) => ink({ kind: "skin", drawn: true, facing: f.facing, ...o });
     const fit = fitted(moods.calm, at, SKULL), { head, face } = carve({ at, skin: SKIN, ink: "#17100f", moods, make: (map, crease) => pale({ map, crease }) });
-    f.rig.add(neck({ bones: [bones.neck_01, bones.Head], foot: bones.neck_01.getWorldPosition(V(0, 0, 0)), at, make: (map) => pale({ map }), skin: "#bb8860", nape: 0.016, girth: 0.84, of: head, thick: f.thick.neck }));
+    f.rig.add(neck({ bones: [bones.neck_01, bones.Head], foot: bones.neck_01.getWorldPosition(V(0, 0, 0)), at, make: (map) => pale({ map }), skin: "#bb8860", nape: 0.016, girth: 1.24, trap: 0.055, of: head, thick: f.thick.neck }));
     f.bolt("Head", head);
     const black = ink({ kind: "hair", loose: true, color: HAIR, shade: 0x302c46 }), stubble = ink({ kind: "hair", loose: true, color: 0x2a2125, shade: 0x302c46 });
     f.bolt("Head", cap(black, fit));
@@ -345,7 +363,7 @@ function tubeOn(at, r, mat, n = 40) { return new THREE.Mesh(new THREE.TubeGeomet
 /* his left shoulder plate, with nobody in it */
 function shoulderAlone(m) {
   const g = new THREE.Group();
-  for (const [o, mat, bead, nv] of [[{ size: 1.0, from: 1.2, to: 1.86, point: 0.022 }, m.iron, 0.0056, 9], [{ size: 1.08, from: 0.04, to: 1.42, point: 0.056 }, m.cap, 0.0066, 20]]) g.add(plate(shoulder(1, o), { mat, trim: m.silver, edge: "foot", nu: 60, nv, bead }));
+  for (const [o, mat, bead, nv] of [[{ size: 1.0, from: 1.2, to: 1.86, point: 0.022 }, m.iron, 0.0056, 9], [{ size: 1.08, from: 0.002, to: 1.42, point: 0.056 }, m.cap, 0.0066, 20]]) g.add(plate(shoulder(1, o), { mat, trim: m.silver, edge: "foot", nu: 60, nv, bead }));
   g.children.forEach((c) => c.position.set(-0.19, -1.46, 0.054));
   return g;
 }
