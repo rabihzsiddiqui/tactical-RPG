@@ -29,6 +29,7 @@ import { playCritCharge } from "../audio.js";
 import { CX, CZ } from "../../core/map.js";
 import { LIFE, TILE, land } from "./figure.js";
 import { mend, strike } from "./moves.js";
+import { Framing } from "./framing.js";
 import { climb, foothold, lowered, paved, rise } from "./relief.js";
 
 const FALL_MS = 1400, RISE_MS = 1300;
@@ -38,31 +39,39 @@ const STEP = 1.2, SLOW = 0.55;             // how quick his steps are over the r
 const LEFT = 1.4;                          // metres he has still to go when the camera is down
 const SETTLE_MS = 380;                     // from his last step to the first blow
 const HUD_ROOM = 0.075;                    // the battle panel lies over the foot of the picture, so the picture moves up by this much of its height
+const PANEL = { tall: 118, flat: 68, wide: 700, off: 8, w: 900, h: 560 };      // how high that panel is, how high from which width on, how far from the edge, and the size of the window it is drawn for, in px: see ui/BattleHud.jsx and ui/HudLayer.jsx
+const BROAD = 1.5, LEVEL = 0.1;             // in a tall window both of them are seen through a lens that much broader, and from this angle over the ground
 const NEAREST = 0.5;                       // metres the lens keeps from the ground
 
 /* the shots of duel.js. x runs along the pair, toward whoever is struck, z
    toward the camera, from the ground halfway between them. In meet he is
-   still on his way, and there is more of the place to see */
+   still on his way.
+   both: both of them are to be in the picture, with so many metres on either side. Then only the side it is looked at from
+   counts, and framing.js finds out how near that can be. turn: how far round behind whoever strikes the camera goes in a
+   tall window, in radians. There the two of them would be small side by side, and one behind the other they fill it.
+   legs: how much of their legs may be lost behind the panel, in metres, so that a blow is seen from nearer
+   wide: for one that keeps its place, how many metres there have to be on either side of the middle in such a window */
 const SHOTS = {
-  meet: { pos: [-1.5, 1.05, 8.4], at: [-0.75, 1.42, 0], fov: 33 },
-  wide: { pos: [0.1, 1.42, 7.3], at: [0.03, 1.12, 0], fov: 27 },
-  mend: { pos: [0.75, 1.3, 4.7], at: [-1.12, 1.5, 0], fov: 28 },      // someone who heals, and then whoever is healed
-  mended: { pos: [-0.35, 1.25, 5.3], at: [1.2, 1.2, 0], fov: 29 },
-  close: { pos: [-2.7, 1.5, 4.9], at: [0, 1.12, 0], fov: 30 },
-  low: { pos: [-2.1, 0.5, 4.1], at: [0.1, 1.3, 0], fov: 34 },
-  leap: { pos: [-1.2, 0.62, 6.6], at: [-0.45, 1.62, 0], fov: 35 },      // room over the two of them for someone who jumps. It closes in to low as he comes down
-  fall: { pos: [-1.9, 1, 5.4], at: [0.4, 0.75, 0], fov: 29 },
-  flung: { pos: [-1.5, 0.85, 6.2], at: [0.85, 0.85, 0], fov: 29 },     // the same, for someone who comes down a good way off
+  meet: { pos: [-1.5, 1.05, 8.4], at: [-0.75, 1.42, 0], fov: 33, both: 0.7, turn: 1 },
+  wide: { pos: [-0.9, 1.3, 7.3], at: [0.03, 1.12, 0], fov: 27, both: 0.6, turn: 1 },
+  mend: { pos: [0.75, 1.3, 4.7], at: [-1.12, 1.5, 0], fov: 28, wide: 0.95 },      // someone who heals, and then whoever is healed
+  mended: { pos: [-0.35, 1.25, 5.3], at: [1.2, 1.2, 0], fov: 29, wide: 0.95 },
+  close: { pos: [-2.9, 1.5, 4.7], at: [0, 1.12, 0], fov: 32, both: 0.55, turn: 0.86, legs: 0.42 },
+  low: { pos: [-2.1, 0.5, 4.1], at: [0.1, 1.3, 0], fov: 36, both: 0.55, turn: 0.7, legs: 0.42 },
+  leap: { pos: [-1.7, 0.35, 4.4], at: [0, 1.4, 0], fov: 37, both: 0.62, turn: 0.7 },       // from below, for someone who jumps
+  fall: { pos: [-1.9, 1, 5.4], at: [0.4, 0.75, 0], fov: 31, both: 1.15, turn: 0.6 },
+  flung: { pos: [-1.5, 0.75, 5.4], at: [0.4, 0.75, 0], fov: 32, both: 1.25, turn: 0.6 },     // the same, for someone who comes down a good way off
 };
 /* and those of a fight from afar. on: whether x is counted from the one who strikes, -1, or from the one who is struck, 1.
-   z runs partly away from the line between them, if that does not lie straight across the picture */
+   z runs partly away from the line between them, if that does not lie straight across the picture. tall: what both is in a
+   tall window, for one that shows both of them only there. trail: how far the picture goes along with whoever is thrown back */
 const FAR_SHOTS = {
-  wide: { pos: [0.1, 2.1, 1], at: [0, 1.25, 0], fov: 27, fit: 1.35 },      // as far off as it takes to have both in it, with so many metres to spare on either side
-  aim: { on: -1, pos: [2.0, 1.32, 4.1], at: [0.32, 1.28, 0], fov: 31 },
-  behind: { on: -1, pos: [-1.75, 1.72, 1.05], at: [3.4, 1.3, 0], fov: 36 },
-  struck: { on: 1, pos: [-2.5, 1.35, 4.4], at: [-0.12, 1.15, 0], fov: 31 },
-  fall: { on: 1, pos: [-2.1, 1, 5.2], at: [0.15, 0.75, 0], fov: 30 },
-  flung: { on: 1, pos: [-1.8, 0.85, 6], at: [0.6, 0.85, 0], fov: 30 },
+  wide: { pos: [-1.25, 0.3, 1], at: [0, 0, 0], fov: 29, both: 0.8, turn: 1.32 },
+  aim: { on: -1, pos: [2.0, 1.32, 4.1], at: [0.32, 1.28, 0], fov: 31, wide: 0.95 },
+  behind: { on: -1, pos: [-1.75, 1.72, 1.05], at: [3.4, 1.3, 0], fov: 36, tall: 0.62, turn: 1.4 },
+  struck: { on: 1, pos: [-2.5, 1.35, 4.4], at: [-0.12, 1.15, 0], fov: 31, wide: 1, trail: 0.7 },
+  fall: { on: 1, pos: [-2.1, 1, 5.2], at: [0.15, 0.75, 0], fov: 30, wide: 1.3, trail: 0.9 },
+  flung: { on: 1, pos: [-1.8, 0.85, 6], at: [0.6, 0.85, 0], fov: 30, wide: 1.4, trail: 0.9 },
 };
 const CLEAR = 2.6;                         // and how far anyone else keeps back from the line between them
 const FADE = [0.06, 0.55];                 // from when until when on the way down whoever is on the camera's side fades away. On the way up it is the same backwards
@@ -78,6 +87,8 @@ const plunge = (k) => { const e = k * k * k * (k * (k * 6 - 15) + 10); return le
 
 /* a view as a point looked at and where the camera is round it */
 const polar = (pos, at) => { const d = pos.clone().sub(at), dist = d.length(); return { at: at.clone(), dist, yaw: Math.atan2(d.x, d.z), pitch: Math.asin(clamp(d.y / dist, -1, 1)) }; };
+const ray = (yaw, pitch, out) => out.set(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch));
+const round = (by) => THREE.MathUtils.euclideanModulo(by + Math.PI, Math.PI * 2) - Math.PI;       // the short way
 
 /* the way he walks: from where he is on the map, through the middle of his
    own tile if that still lies ahead, to end, which is GAP from the enemy. It is drawn in
@@ -115,26 +126,47 @@ function approach(from, via, end, begin, stride, togo) {
   };
 }
 
-export function createExchange({ fx, cast, isEnabled, onHit }) {
-  const shot = { pos: V(0, 5, 10), at: V(0, 0, 0), fov: 30, roll: 0 };
-  let mix = 0, up = 0, shake = 0, time = 0, cutId = 0, pair = null, struck = new Set(), coming = [], straight = new Set(), swift = false, odd = false, back = 1;      // back: how many times further off the camera is than it would be in a wide window
-  const target = V(0, 0, 0), jolt = V(0, 0, 0), beam = V(0, 0, 0), spot = V(0, 0, 0), home = V(0, 0, 0);
+export function createExchange({ fx, cast, isEnabled, onHit, onStrike }) {
+  const shot = { pos: V(0, 5, 10), at: V(0, 0, 0), fov: 30, roll: 0, both: 0, room: 0.7, wide: 0, legs: 0, turn: 0, trail: 0, whom: 1 }, framing = new Framing(), gone = V(0, 0, 0);      // both: 1 if framing.js says how far off it is, 0 if it is as it was written down
+  let mix = 0, up = 0, shake = 0, time = 0, cutId = 0, pair = null, struck = new Set(), coming = [], straight = new Set(), swift = false, odd = false, narrow = 0, live = 0;      // narrow: 0 in a wide window and 1 in a tall one. live: how far the camera goes by where the two of them are, and not by where they are to stand. gone: how far the one who is looked at has been thrown from his place, a little late
+  const target = V(0, 0, 0), jolt = V(0, 0, 0), beam = V(0, 0, 0), spot = V(0, 0, 0), home = V(0, 0, 0), from = V(0, 0, 0), who = [0, 1].map(() => ({ hips: V(0, 0, 0), floor: 0 }));
 
   const move = (s, ms, ease = easeInOutQuad) => {
-    const id = ++cutId, p0 = shot.pos.clone(), a0 = shot.at.clone(), f0 = shot.fov, r0 = shot.roll;
-    return tween(ms, (k) => {
+    const id = ++cutId, a = polar(shot.pos, shot.at), b = polar(s.pos, s.at), was = { ...shot }, turn = round(b.yaw - a.yaw);
+    // how far off one of both of them is, and what is in the middle of it, is not in the shot itself
+    if (was.both === 1) { a.at.copy(framing.at); a.dist = framing.dist; }
+    if (s.both) { b.at.copy(a.at); b.dist = a.dist; }
+    // two who are far apart are a long way round, too, and it takes its time over that
+    return tween(pair.half ? Math.max(ms, Math.abs(turn + ((s.turn ?? 0) - was.turn) * narrow) * 520) : ms, (k) => {
       if (id !== cutId) return;
-      const e = ease(k);
-      shot.pos.lerpVectors(p0, s.pos, e); shot.at.lerpVectors(a0, s.at, e); shot.fov = lerp(f0, s.fov, e); shot.roll = lerp(r0, s.roll ?? 0, e);
+      const e = ease(k), on = (n, to = 0) => lerp(was[n], s[n] ?? to, e);
+      // to one of them it turns first, and only then goes round him, and from one of them to both it is the other way about, so there is always somebody to be seen
+      const first = ease(Math.min(1, k * 1.9)), last = ease(Math.max(0, k * 1.9 - 0.9)), near = s.both < was.both, by = near ? first : s.both > was.both ? last : e, go = near ? last : s.both > was.both ? first : e;
+      shot.at.lerpVectors(a.at, b.at, by); shot.pos.copy(ray(a.yaw + turn * go, lerp(a.pitch, b.pitch, e), from)).multiplyScalar(Math.exp(lerp(Math.log(a.dist), Math.log(b.dist), e))).add(shot.at);
+      Object.assign(shot, { fov: on("fov"), roll: on("roll"), both: lerp(was.both, s.both ?? 0, by), room: on("room", was.room), wide: on("wide"), legs: on("legs"), turn: lerp(was.turn, s.turn ?? 0, go), trail: on("trail"), whom: s.whom ?? 1 });
     });
   };
-  const cut = (s) => { cutId++; shot.pos.copy(s.pos); shot.at.copy(s.at); shot.fov = s.fov; shot.roll = s.roll ?? 0; };
+  const cut = (s) => { cutId++; shot.pos.copy(s.pos); shot.at.copy(s.at); framing.cut = true; Object.assign(shot, { fov: s.fov, roll: s.roll ?? 0, both: s.both ?? 0, room: s.room ?? shot.room, wide: s.wide ?? 0, legs: s.legs ?? 0, turn: s.turn ?? 0, trail: s.trail ?? 0, whom: s.whom ?? 1 }); };
   /* one of SHOTS, for whoever comes along dir */
   const framed = (name, dir) => {
-    const s = (pair.half && FAR_SHOTS[name]) || SHOTS[name], from = s.on ? pair.mid.clone().addScaledVector(dir, s.on * pair.half).setY(standing(s.on * dir.dot(pair.way))) : pair.mid;
-    const back = s.fit ? (pair.half + s.fit) / (Math.tan(s.fov * Math.PI / 360) * 1.62) : 1, side = s.on ? pair.beside : pair.toward;
-    const out = ([x, y, z]) => from.clone().addScaledVector(dir, x).addScaledVector(side, z * back).add(V(0, y, 0));
-    return { pos: out(s.pos), at: out(s.at), fov: s.fov, roll: 0 };
+    const s = (pair.half && FAR_SHOTS[name]) || SHOTS[name], mid = s.on ? pair.mid.clone().addScaledVector(dir, s.on * pair.half).setY(standing(s.on * dir.dot(pair.way))) : pair.mid;
+    const side = s.on ? pair.beside : pair.toward, out = ([x, y, z]) => mid.clone().addScaledVector(dir, x).addScaledVector(side, z).add(V(0, y, 0));
+    const pos = out(s.pos), at = out(s.at), front = Math.atan2(side.x, side.z);
+    const far = s.turn * (pair.half || dir.dot(pair.x) > 0 ? 1 : 0.6);      // between blows it is behind the one on the left. It need not go all the way round for the other
+    return { pos, at, fov: s.fov, roll: 0, both: s.both ? 1 : s.tall ? narrow : 0, room: s.both ?? s.tall, trail: s.trail ?? 0, whom: s.on * dir.dot(pair.way) < 0 ? 0 : 1, wide: s.wide ?? 0, legs: s.legs ?? 0,
+      turn: s.turn ? round(front + clamp(round(Math.atan2(-dir.x, -dir.z) - front), -far, far) - polar(pos, at).yaw) : 0 };
+  };
+  /* where the two of them are, for framing.js: on their places while the camera is on its way, and from then on wherever they have got to */
+  const whereabouts = () => {
+    pair.both.forEach((v, i) => {
+      const w = who[i], floor = standing(i ? 1 : -1);
+      w.floor = floor;
+      if (pair.half) w.hips.copy(pair.mid).addScaledVector(pair.way, (i ? 1 : -1) * pair.half);
+      else w.hips.copy(pair.at).multiplyScalar(TILE).addScaledVector(pair.way, i ? pair.far : pair.near);
+      w.hips.y = floor + 0.95;
+      if (live > 0) w.hips.lerp(v.fighter.point("pelvis", spot), smoothstep(live, 0, 1));
+    });
+    return who;
   };
   /* how high the ground is under the one who stands that way along the line, in metres */
   const standing = (way) => pair.both[way < 0 ? 0 : 1].root.position.y * TILE;
@@ -156,10 +188,14 @@ export function createExchange({ fx, cast, isEnabled, onHit }) {
       if (now) cut(s); else move(s, ms);
     },
     home(ms) { if (pair) move(framed("wide", pair.x), ms); },
+    /* the picture jumps in on a blow that has landed. k: how hard it was */
+    punch(k) { if (pair) framing.punch(k); },
     /* over to whoever is being shot at along dir, together with the arrow */
     follow(dir, ms) { if (!pair) return; move(framed("struck", dir), ms * 1.06, (k) => { swift = k < 0.85; return smoothstep(k, 0.12, 1); }); },
     shake(v) { if (isEnabled()) shake = Math.max(shake, pair ? v : v * 0.5); },
     hit: onHit,
+    /* lines that run in on the blow, k of them as strong as they can be. great: the frame it lands in goes to flat ink */
+    strike(k, great) { if (cam.live) onStrike(k, great); },
   };
 
   /* k: from chibi to real. way: how much of the time on the way down has gone by, or is left on the way up.
@@ -277,7 +313,7 @@ export function createExchange({ fx, cast, isEnabled, onHit }) {
     get field() {
       if (!pair) return null;
       const { mid, at, half, way, toward, slope } = pair;
-      return { mid: spot.copy(mid).addScaledVector(at, -TILE).divideScalar(TILE * LIFE).add(at), half: half || (slope ? WIDER : GAP) / 2, way, toward, reach: 0.72 * back * (half ? (half + FAR_SHOTS.wide.fit) / 0.39 : SHOTS.meet.pos[2]) };
+      return { mid: spot.copy(mid).addScaledVector(at, -TILE).divideScalar(TILE * LIFE).add(at), half: half || (slope ? WIDER : GAP) / 2, way, toward, reach: half ? half * 1.7 + 2.5 : lerp(6, 8, narrow) };
     },
     /* what the light and the backdrop go by: the middle of the fight, which
        way round it the camera looks, and whether the player's man is on the right */
@@ -286,8 +322,8 @@ export function createExchange({ fx, cast, isEnabled, onHit }) {
       /* the lamp by the camera is too near to shine on two who are far apart, so it turns to whoever is looked at, and is further off and brighter while both are in the picture */
       let lamp = null, off = 1;
       if (pair.half) {
-        off = clamp(shot.pos.distanceTo(shot.at) / 9, 1, 1.7);
-        lamp = beam.copy(shot.at).sub(pair.mid); const x = clamp(lamp.dot(pair.way), -pair.half, pair.half);
+        off = lerp(clamp(shot.pos.distanceTo(shot.at) / 9, 1, 1.7), 1.7, shot.both);
+        lamp = beam.copy(shot.at).sub(pair.mid).multiplyScalar(1 - shot.both); const x = clamp(lamp.dot(pair.way), -pair.half, pair.half);
         lamp.copy(pair.mid).addScaledVector(pair.way, x);
       }
       return { mid: out.copy(pair.mid), yaw: Math.atan2(pair.toward.x, pair.toward.z), flip: pair.way.dot(pair.x) > 0 !== (pair.src.team === "player"), lamp, off };
@@ -363,20 +399,29 @@ export function createExchange({ fx, cast, isEnabled, onHit }) {
       shake = Math.max(0, shake - dt * 3.2);
       const A = polar(orbit.pos.clone().multiplyScalar(TILE), orbit.target.clone().multiplyScalar(TILE));
       let roll = 0;
-      back = Math.max(1, 1.62 / camera.aspect);
+      narrow = 1 - smoothstep(camera.aspect, 0.62, 1.4);
+      up = mix * HUD_ROOM;
       if (mix > 0) {
-        /* on a narrow screen, step back until both of them fit, but not from a face */
-        const B = polar(shot.pos.clone().sub(shot.at).multiplyScalar(lerp(1, back, smoothstep(shot.at.distanceTo(shot.pos), 1.5, 3))).add(shot.at), shot.at);
-        const turn = THREE.MathUtils.euclideanModulo(B.yaw - A.yaw + Math.PI, Math.PI * 2) - Math.PI;
+        const B = polar(shot.pos, shot.at), lens = shot.fov * lerp(1, BROAD, narrow * shot.both), fov = Math.tan(lens * Math.PI / 360);
+        B.yaw += shot.turn * narrow; if (shot.both) B.pitch = lerp(B.pitch, LEVEL, narrow * shot.both);
+        live = mix === 1 ? Math.min(1, live + dt / 0.6) : 0;
+        if (shot.wide) B.dist = Math.max(B.dist, shot.wide / (fov * camera.aspect));      // in a narrow window it steps back until all of him is in it
+        if (shot.both > 0) {
+          const big = Math.max(1, Math.min(h.w / PANEL.w, h.h / PANEL.h)), foot = 1 - big * ((h.w / big < PANEL.wide ? PANEL.tall : PANEL.flat) + PANEL.off) / h.h;
+          const dist = framing.aim(whereabouts(), ray(B.yaw, B.pitch, from), { fov: lens, aspect: camera.aspect, room: shot.room, legs: shot.legs, foot, up, dt });
+          B.at.lerp(framing.at, shot.both); B.dist = lerp(B.dist, dist, shot.both);
+        }
+        if (shot.trail) { const { hips } = whereabouts()[shot.whom]; spot.copy(pair.mid).addScaledVector(pair.way, (shot.whom ? 1 : -1) * pair.half).sub(hips).setY(0).negate(); } else spot.set(0, 0, 0);
+        B.at.addScaledVector(gone.lerp(spot, 1 - Math.exp(-dt / 0.12)), shot.trail);
+        const turn = round(B.yaw - A.yaw);
         A.at.lerp(B.at, mix); A.dist = Math.exp(lerp(Math.log(A.dist), Math.log(B.dist), mix));
         // nose down for most of the way, and level only at the last
         A.yaw += turn * mix; A.pitch = lerp(A.pitch, B.pitch, mix ** 1.7) + 0.22 * Math.sin(Math.PI * mix) * (1 - mix);
-        camera.fov = lerp(orbit.fov, shot.fov, mix) + 9 * Math.sin(Math.PI * mix);
+        camera.fov = lerp(orbit.fov, lens, mix) + 9 * Math.sin(Math.PI * mix);
         roll = shot.roll * mix;
       } else camera.fov = orbit.fov;
-      up = mix * HUD_ROOM;
       target.copy(A.at);
-      camera.position.set(Math.sin(A.yaw) * Math.cos(A.pitch), Math.sin(A.pitch), Math.cos(A.yaw) * Math.cos(A.pitch)).multiplyScalar(A.dist).add(A.at);
+      ray(A.yaw, A.pitch, camera.position).multiplyScalar(A.dist).add(A.at);
       if (mix > 0) {
         land.find(camera.position, spot);
         camera.position.y = Math.max(camera.position.y, Math.max(0, rise(spot.x, spot.z) - lowered(spot.x, spot.z)) * TILE + NEAREST);
