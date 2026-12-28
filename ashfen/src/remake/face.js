@@ -11,7 +11,8 @@
    is colour and not form is painted: brows, lashes, eyes, a tint on the lips.
 
    He has three faces, after the three busts on the sheet: calm, eyes
-   lowered, and the snarl he strikes a critical blow with. See MOODS.
+   lowered, and the snarl he strikes a critical blow with. A fourth, glad, is for whoever
+   has just been healed. See MOODS.
 
    Millimetres from the head bone: x to his left, y up, z forward. The lash
    line is at y 99, the point of the chin at -19, the crown at 199. */
@@ -185,7 +186,8 @@ export const WOMAN = {
    strongly, and parting and mouth, where the lips meet and how far out to
    the side they do. raise is how much higher all that is painted round the
    mouth is, for one whose lips are, and corner stands in for CORNER. nose stands in for RIDGE, and rouge is how much colour
-   there is on the lips and blush how much on the cheeks. */
+   there is on the lips and blush how much on the cheeks. smile is how far the corners of the mouth are drawn up.
+   A mood with a smile is only another painting on the clay of the lowered one, and a small one, so it costs next to nothing. */
 const CORNER = 25;
 export const MOODS = {
   calm: {
@@ -211,6 +213,12 @@ export const MOODS = {
     brow: [[6, 97.6, 0.3], [8.5, 98.9, 2.8], [17, 101.6, 4.5], [29, 105.4, 4.7], [43, 109.9, 3.9], [57, 113.8, 2.4], [70, 116.2, 0.3]],
     lips: [[[0, 37, 99.4], [25, 27.4, 80], 2.8, 0.8], [[0, 15.4, 95.5], [24, 23.8, 79], 3.2, 0.8]],
     gape: [through([[0, 34.2], [7, 35.4], [15, 33.6], [21, 30.4], [CORNER, 26]]), through([[0, 18.4], [9, 18], [18, 19.8], [CORNER, 25.2]])],
+  },
+  glad: {
+    smile: 0.8, shut: true, lid: LID, under: UNDER,
+    lash: [[19, 95.6, 0.3], [27, 94.4, 1.3], [38, 93.4, 2], [51, 93.6, 2.2], [61, 95, 1.6], [69, 96.4, 0.2]],
+    crease: [[22, 99, 0.2], [34, 99.6, 0.5], [48, 99.8, 0.6], [64, 99.2, 0.2]],
+    brow: [[11, 105.2, 0.2], [13, 106, 1.9], [18, 107.4, 3.2], [29, 110, 3.8], [43, 112, 3.3], [57, 112.4, 2.1], [68, 111.4, 0.3]],
   },
 };
 
@@ -390,6 +398,12 @@ function paint({ skin, ink }, mood, PX) {
     if (mood.rouge) for (const [y, w] of [[31.4, 2.4], [25.4, 3.2]]) wash(mouth([[-16, y - 1.6, 0.4], [-7, y, w], [0, y - 0.6, w], [7, y, w], [16, y - 1.6, 0.4]]), "#a83c34", mood.rouge);
     wash(mouth([[-14, 25.5, 1], [0, 24.6, 3], [14, 25.5, 1]]), "#a8664a", 0.22);
     wash(mouth([[-10, 18.5, 0.5], [0, 17.6, 2], [10, 18.5, 0.5]]), rust, 0.5);
+    if (mood.smile) for (const s of [1, -1]) {
+      // the corners of the mouth, drawn on from where the line between the lips thins out, and the small fold beyond them
+      const m = sideOf(mood, s), C = (m.mouth ?? 27) * 0.8, y = (x) => (m.parting ?? PARTING)(x), k = mood.smile;
+      stroke([[C * 0.42, y(C * 0.42), 0.15], [C * 0.72, y(C * 0.72) + 0.5 * k, 0.75], [C * 0.96, y(C * 0.72) + 2.2 * k, 0.85], [C * 1.14, y(C * 0.72) + 4.8 * k, 0.2]].map(([x, h, w]) => [x * s, h, w]), line, 0.9);
+      wash([[C * 1.16, y(C * 0.72) + 7.4 * k, 0.3], [C * 1.28, y(C * 0.72) + 4.2 * k, 1], [C * 1.24, y(C * 0.72) + 1, 0.3]].map(([x, h, w]) => [x * s, h, w]), rust, 0.5);
+    }
     if (mood.notch) stroke(mouth([[-5, 18.4, 0.1], [-1.5, 17.5, 0.8], [1.5, 17.4, 0.9], [5, 18.4, 0.1]]), line, mood.notch);      // the short dark mark under a mouth
   }));
 }
@@ -461,8 +475,9 @@ export function carve({ at, make, skin, ink, moods = MOODS }) {
     };
     return grid(NU, NV, (u, v) => { const [p, n] = point(turnAt(u), tiltAt(v)); return [place(p), uvOf(own(m, ...p)), n]; });
   };
-  const faces = Object.entries(moods).map(([mood, m]) => {
-    const face = new THREE.Mesh(sculpt(m), make(paint({ skin, ink }, m, mood === "calm" ? 2048 : 1024), folds(m)));
+  const made = {}, faces = Object.entries(moods).map(([mood, m]) => {
+    const [clay, crease] = made[mood] = m.smile ? made.lowered : [sculpt(m), folds(m)];
+    const face = new THREE.Mesh(clay, make(paint({ skin, ink }, m, mood === "calm" ? 2048 : m.smile ? 512 : 1024), crease));
     face.userData.mood = mood;
     head.add(face);
     return face;

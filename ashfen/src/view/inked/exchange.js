@@ -54,12 +54,16 @@ const NEAREST = 0.5;                       // metres the lens keeps from the gro
    round behind whoever strikes the camera goes in a tall window, in radians. There the two of them would be small side by side,
    and one behind the other they fill it. right: how much of that is left for whoever stands on the right, if it is not the usual
    legs: how much of their legs may be lost behind the panel, in metres, so that a blow is seen from nearer
-   wide: for one that keeps its place, how many metres there have to be on either side of the middle in such a window */
+   wide: for one that keeps its place, how many metres there have to be on either side of the middle in such a window.
+   by: whose ground its heights are counted from, -1 for the one who strikes or heals and 1 for the other, where one of them stands higher */
 const SHOTS = {
   meet: { pos: [-1.5, 1.05, 8.4], at: [-0.75, 1.42, 0], fov: 33, both: 0.95, slim: 0.6, turn: 1, right: 0.8 },
   wide: { pos: [-0.9, 1.3, 7.3], at: [0.03, 1.12, 0], fov: 27, both: 0.6, turn: 1 },
-  mend: { pos: [0.75, 1.3, 4.7], at: [-1.12, 1.5, 0], fov: 28, wide: 0.95 },      // someone who heals, and then whoever is healed
-  mended: { pos: [-0.35, 1.25, 5.3], at: [1.2, 1.2, 0], fov: 29, wide: 0.95 },
+  mend: { by: -1, pos: [1.32, 1.2, 3.2], at: [-1.05, 1.54, 0], fov: 29, wide: 0.95 },      // someone who heals, from before her, and then whoever is healed
+  mended: { by: 1, pos: [-0.35, 1.25, 5.3], at: [1.2, 1.07, 0], fov: 29, wide: 0.95 },      // low enough for the ground at their feet to show over the strip with their health
+  thanks: { by: 1, pos: [-1.62, 1.5, 2.15], at: [1.4, 1.26, 0], fov: 30, wide: 0.72 },       // and from before them, past her, while they thank her
+  attention: { by: 1, pos: [-2.35, 1.3, 3.6], at: [1.3, 1.12, 0], fov: 30, wide: 0.79 },      // the same for one whose feet have to be seen as well
+  hearty: { by: 1, pos: [-2.2, 1.25, 3.25], at: [1.36, 1.1, 0], fov: 30.5, wide: 0.76 },      // and for one who gets up out of a crouch, down to his feet, which stay clear of the strip with their health, and up to the fist over his head
   close: { pos: [-2.9, 1.5, 4.7], at: [0, 1.12, 0], fov: 32, both: 0.55, turn: 0.86, legs: 0.42 },
   low: { pos: [-2.1, 0.5, 4.1], at: [0.1, 1.3, 0], fov: 36, both: 0.55, turn: 0.7, legs: 0.42 },
   leap: { pos: [-1.7, 0.35, 4.4], at: [0, 1.4, 0], fov: 37, both: 0.62, turn: 0.7 },       // from below, for someone who jumps
@@ -176,13 +180,13 @@ export function createExchange({ fx, cast, isEnabled, onHit, onStrike }) {
       // to one of them it turns first, and only then goes round him, and from one of them to both it is the other way about, so there is always somebody to be seen
       const first = ease(Math.min(1, k * 1.9)), last = ease(Math.max(0, k * 1.9 - 0.9)), near = s.both < was.both, by = near ? first : s.both > was.both ? last : e, go = near ? last : s.both > was.both ? first : e;
       shot.at.lerpVectors(a.at, b.at, by); shot.pos.copy(ray(a.yaw + turn * go, lerp(a.pitch, b.pitch, e), from)).multiplyScalar(Math.exp(lerp(Math.log(a.dist), Math.log(b.dist), e))).add(shot.at);
-      Object.assign(shot, { fov: on("fov"), roll: on("roll"), both: lerp(was.both, s.both ?? 0, by), room: on("room", was.room), wide: on("wide"), legs: on("legs"), turn: lerp(was.turn, s.turn ?? 0, go), trail: on("trail"), whom: s.whom ?? 1 });
+      Object.assign(shot, { fov: on("fov"), roll: on("roll"), both: lerp(was.both, s.both ?? 0, by), room: on("room", was.room), wide: lerp(was.wide, s.wide ?? 0, s.both > was.both ? by : e), legs: on("legs"), turn: lerp(was.turn, s.turn ?? 0, go), trail: on("trail"), whom: s.whom ?? 1 });
     });
   };
   const cut = (s) => { cutId++; shot.pos.copy(s.pos); shot.at.copy(s.at); framing.cut = true; Object.assign(shot, { fov: s.fov, roll: s.roll ?? 0, both: s.both ?? 0, room: s.room ?? shot.room, wide: s.wide ?? 0, legs: s.legs ?? 0, turn: s.turn ?? 0, trail: s.trail ?? 0, whom: s.whom ?? 1 }); };
   /* one of SHOTS, for whoever comes along dir */
   const framed = (name, dir) => {
-    const s = (pair.half && FAR_SHOTS[name]) || SHOTS[name], mid = s.on ? pair.mid.clone().addScaledVector(dir, s.on * pair.half).setY(standing(s.on * dir.dot(pair.way))) : pair.mid;
+    const s = (pair.half && FAR_SHOTS[name]) || SHOTS[name], mid = s.on ? pair.mid.clone().addScaledVector(dir, s.on * pair.half).setY(standing(s.on * dir.dot(pair.way))) : s.by ? pair.mid.clone().setY(standing(s.by * dir.dot(pair.way))) : pair.mid;
     const side = s.on ? pair.beside : pair.toward, out = ([x, y, z]) => mid.clone().addScaledVector(dir, x).addScaledVector(side, z).add(V(0, y, 0));
     const pos = out(s.pos), at = out(s.at), front = Math.atan2(side.x, side.z);
     const far = s.turn * (pair.half || dir.dot(pair.x) > 0 ? 1 : s.right ?? 0.6);      // between blows it is behind the one on the left. It need not go all the way round for the other

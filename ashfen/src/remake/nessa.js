@@ -33,10 +33,11 @@ export const COLLARED = [GOLD, 0xffffff].map((c) => new THREE.Color(c).getHexStr
 
 /* a keen face, like a fox's: high cheekbones, a narrow jaw, a straight fine nose, and long green eyes
    that run up to their outer corners under brows with an angle in them */
-const { calm: keen, lowered: closed, fierce: aiming } = eyes({
+const { calm: keen, lowered: closed, fierce: aiming, glad } = eyes({
   inner: [16.5, 92.6], outer: [68, 101.4], top: 8.8, low: 4, peak: 0.6, sag: 0.4, square: 0.62, ink: [0.9, 3.3, 4.2], wing: [10, 4], fold: 3.8, iris: 12, tall: 1.2, veil: 2.4,
   brow: [[12, 106.4, 0.2], [15, 107.6, 1.7], [30, 114, 2.4], [47, 120, 2.1], [59, 120.6, 1.3], [74, 116, 0.2]],
   /* taking aim: brows down, eyes narrowed on the mark, lips parted on a held breath */
+  beam: 1, glad: { brow: [[13, 111.4, 0.2], [16, 112.6, 1.6], [30, 117.6, 2.3], [46, 120.8, 2], [59, 119.8, 1.2], [74, 114.4, 0.2]] },
   fierce: { top: 7.4, low: 3.6, iris: 11, veil: 1, ink: [0.8, 2.8, 3.8] },
 });
 const shape = {
@@ -48,6 +49,7 @@ const shape = {
 const moods = {
   calm: { ...MOODS.calm, ...shape, ...keen },
   lowered: { ...MOODS.lowered, ...shape, ...closed },
+  glad: { ...MOODS.lowered, ...shape, ...glad, smile: 1.1 },
   fierce: {
     ...MOODS.fierce, ...shape, ...aiming, wide: breadth({ chin: 1.18, jaw: 1.05, cheek: 1.01, temple: 0.99 }, WOMAN.wide), ridge: [13, 106, 85], jaw: 7, cry: 3.4,
     lips: [[[0, 36.2, 97.4], [14, 31.6, 84.6], 2.8, 0.6], [[0, 17.2, 94.8], [13, 23, 83.6], 3.2, 0.6]], corner: 15.5,
