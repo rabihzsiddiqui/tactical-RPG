@@ -187,6 +187,9 @@ export function gouache(kind = "prop", o = {}) {
         uniform float uClose, uTime, uGlow, uDoused; uniform vec3 uGone;
         uniform sampler2D uTiles, uShore;
         ${BRUSH}
+        #if WASH_KIND == 2
+          ${WINDY}
+        #endif
         const vec2 gHalf = vec2(${(CX + 0.5).toFixed(1)}, ${(CZ + 0.5).toFixed(1)});
         int gTile(vec2 c){ if (c.x < 0. || c.y < 0. || c.x >= ${MW}. || c.y >= ${MH}.) return c.y < 4. ? 1 : 0;
           return int(texelFetch(uTiles, ivec2(c), 0).r*255./30. + .5); }
@@ -224,6 +227,11 @@ export function gouache(kind = "prop", o = {}) {
             f.x += f.y*(gHash(i+5.)-.5)*1.4;
             float s = step(.52, h)*gCut(len*up - abs(f.y), 0.)*gCut(.05*(1.-abs(f.y)/(len*up+1e-3)) - abs(f.x)*(up<1. ? .25 : 1.), 0.);
             gWash = mix(gWash, h > .78 ? c : b*.86, s*fine*.8);
+          }
+          if (t == 0 || t == 1 || t == 3 || t == 4) {
+            // the wind in the grass: where a gust lays it over it shows its lighter side, in patches that run along with it
+            float gust = gustAt(vT.xz, uTime), r = gNoise(vec2(dot(vT.xz, WAY)*1.5 - uTime*1.05, dot(vT.zx, vec2(WAY.x, -WAY.y))*3.1))*.62 + gNoise(vec2(dot(vT.xz, WAY)*4.1 - uTime*2.5, dot(vT.zx, vec2(WAY.x, -WAY.y))*6.7 + 5.))*.38;
+            gWash = mix(gWash, c, gCut(r, .74 - .20*gust)*(t == 1 ? .28 : .42));
           }
           if (t >= 5) {
             // flagstones and cracks

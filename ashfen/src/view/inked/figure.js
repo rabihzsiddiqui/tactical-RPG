@@ -9,6 +9,7 @@
 import * as THREE from "three";
 import { mend } from "../../remake/ash.js";
 import { Fighter } from "../../remake/fighter.js";
+import { gust } from "../../remake/wind.js";
 import { bundle } from "./bundle.js";
 import { lighten } from "./light.js";
 import { Proportions } from "./proportions.js";
@@ -133,7 +134,7 @@ export class Figure {
   reset() {
     const { fighter: f } = this;
     mend(f); this.group.visible = true;
-    f.feet.push = null; f.flex = f.planted = null; f.pose = { on: 0 }; f.pitch = 0; f.flash(0, 0, 0); f.archery?.gather();
+    f.feet.push = null; f.flex = f.planted = null; f.pose = { on: 0 }; f.pitch = 0; f.flash(0, 0, 0); f.archery?.gather(); f.breeze = null;
     f.mixer.stopAllAction(); f.now = null; f.restless = "Stance";
     this.gait = "idle"; this.busy = this.fallen = this.picked = false; this.led = this.thrown = 0; this.shift.set(0, 0, 0);
     this.ready.reset();
@@ -232,6 +233,7 @@ export class Figure {
     this.carry(dt); this.faced = this.root.rotation.y;
     if (this.fallen) this.build.lie(); else this.build.regard(this.root.rotation.y);
     this.ready.step(dt, this.picked && this.gait === "idle" && !this.busy, this.busy, this.root.rotation.y);
+    this.fighter.breeze = 0.25 + 0.75 * gust(this.root.position.x, this.root.position.z);
     this.fighter.step(dt);
   }
 

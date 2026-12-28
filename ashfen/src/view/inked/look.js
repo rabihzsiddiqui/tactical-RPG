@@ -21,6 +21,7 @@
      exchange.js     the walk up, the camera's way down and back, the blows
      moves.js        the swordplay, and the bow, the fire and the healing
      magic.js        what the arms do for those last two
+     gale.js         the wind, as lines in the air. What stirs in it goes by remake/wind.js
      struck.js       what a blow does to whoever it is meant for
      rooted.js       hips and feet moved by hand, for that and for shots and spells
      idle.js         how each of them stands, on the map and in a fight, and walks
@@ -44,6 +45,7 @@ import { Figure, LIFE, TICK, TILE, land } from "./figure.js";
 import { keepPortrait } from "../portrait.js";
 import { preloadBow, preloadCritical } from "../audio.js";
 import { Finish } from "./finish.js";
+import { createGale } from "./gale.js";
 import { wash } from "./gouache.js";
 import { ready } from "./light.js";
 import { buildHall, createNight } from "./night.js";
@@ -112,7 +114,8 @@ export function createLook({ renderer, scene, isEnabled }) {
   const paper = createPaper(renderer), finish = new Finish();
   const fx = createFx(paper.depth, hall.flames, { gone: wash.uGone });
   const ash = createAsh(paper.depth);
-  fx.scene.add(ash.flakes);
+  const gale = createGale(paper.depth);
+  fx.scene.add(ash.flakes, gale.strokes);
   const cast = [];                                  // everyone on the board
   const sight = createSight(scene, night.lights, cast);
   const { director, attacks } = createExchange({ fx, cast, isEnabled, onHit: (v) => { paper.sheet.uHit.value = v; } });
@@ -222,7 +225,7 @@ export function createLook({ renderer, scene, isEnabled }) {
         if (by) v.step(by);
       }
       sight.sort();
-      if (dt > 0) { fx.step(dt, time); ash.step(dt); }
+      if (dt > 0) { fx.step(dt, time); ash.step(dt); gale.step(dt, camera, mix, director.scene(middle), director.target); }
       paper.sheet.uHit.value = Math.max(0, paper.sheet.uHit.value - Math.max(dtMs, 0) / 1000 * 2.6);
       director.between(wash.uGone.value);
       // while nobody does more than stand about, their shadows can do with half as many drawings as they have themselves
@@ -245,7 +248,7 @@ export function createLook({ renderer, scene, isEnabled }) {
       for (const u of units) {
         const v = u.view, f = v.fighter, side = u.team === "player" ? 1 : -1, P = PORTRAIT[keyOf(u)];
         for (const o of cast) o.group.visible = o === v;
-        v.grow(1); f.root.position.set(0, 0, 0); f.root.rotation.y = P.turn * side; f.lift = 1;
+        v.grow(1); f.breeze = null; f.root.position.set(0, 0, 0); f.root.rotation.y = P.turn * side; f.lift = 1;
         if (P.look) { f.look = P.look * side; f.chin = P.chin; if (f.hair) f.hair.posed = true; }
         f.settle(); for (let i = 0; i < 40; i++) f.step(1 / 60);      // until he has turned his head and his hair has come to rest
         f.point("Head", head); f.weapon.visible = !P.bare;

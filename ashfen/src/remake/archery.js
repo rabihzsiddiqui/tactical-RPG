@@ -59,7 +59,7 @@ export class Archery {
     fighter.rig.updateMatrixWorld(true);
     this.back = Object.fromEntries(["spine_02", "spine_03", "neck_01", "Head", "upperarm_r"].map((n) => [n, fighter.bones[n].matrixWorld.clone().invert()]));
     this.pos = this.old = new Float32Array(0);      // nothing for a gust to move
-    this.blow = V(0, 0, 0); this.floor = 0;
+    this.blow = V(0, 0, 0); this.air = V(0, 0, 0); this.floor = 0;
     this.middle = V(0, 0, nock.z); this.held = 0; this.since = 9; this.empty = false; this.far = 0; this.bent = [0, 0];
     this.arrows = Array.from({ length: many }, () => { const g = arrow(); g.visible = false; return g; });
     this.next = 0;                 // which of them she takes next

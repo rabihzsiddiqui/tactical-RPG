@@ -16,6 +16,7 @@ import { fullPlate, circlet, COLLAR } from "./fullplate.js";
 import { Hair, cap } from "./hair.js";
 import { Feet } from "./feet.js";
 import { bearing } from "./bearing.js";
+import { WAY } from "./wind.js";
 import { carve, neck } from "./face.js";
 import { cut, shamshir } from "./armour.js";
 import { garrick } from "./garrick.js";
@@ -179,6 +180,7 @@ export class Fighter {
     this.chin = W.chin ?? 0;
     this.look = null;                // a way to look other than where he is turned, radians
     this.bow = this.bowTo = 0;       // and how much lower than usual he then holds it
+    this.breeze = null;              // the wind, see windward()
     this.pitch = 0;                  // how far he bends forward out of the clip, for a blow at someone who stands lower. Back, if it is below 0
     this.pose = { on: 0 };           // where his arms go instead of where the clip has them; see hold()
     this.flex = null;                // how far some of his bones are bent out of wherever all of that has them; see sway()
@@ -429,7 +431,11 @@ export class Fighter {
     if (this.now.getClip() !== this.clips[this.restless]) this.swing(dt);
     for (const c of this.cloths) { this.windward(c); c.floor = this.root.position.y; c.step(dt); }
   }
-  windward(c) { c.blow.set(-Math.sin(this.root.rotation.y), 0, -Math.cos(this.root.rotation.y)).applyAxisAngle(UP, 0.35 * Math.sign(this.root.rotation.y)); }
+  /* breeze: how hard the wind blows where he stands, 0 to 1, or null for the still air of the hall and of a portrait */
+  windward(c) {
+    c.calmer = this.breeze === null ? 1 : 0.45; c.air.copy(WAY).multiplyScalar(this.breeze ?? 0);
+    c.blow.set(-Math.sin(this.root.rotation.y), 0, -Math.cos(this.root.rotation.y)).applyAxisAngle(UP, 0.35 * Math.sign(this.root.rotation.y));
+  }
 
   /* the rig is stretched taller and thinner than it was made. A head must
      not be: it would shear whenever it nods. So its place in the world is
