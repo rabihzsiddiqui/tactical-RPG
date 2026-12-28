@@ -40,6 +40,7 @@ const LEFT = 1.4;                          // metres he has still to go when the
 const SETTLE_MS = 380;                     // from his last step to the first blow
 const HUD_ROOM = 0.075;                    // the battle panel lies over the foot of the picture, so the picture moves up by this much of its height
 const PANEL = { tall: 118, flat: 68, wide: 700, off: 8, w: 900, h: 560 };      // how high that panel is, how high from which width on, how far from the edge, and the size of the window it is drawn for, in px: see ui/BattleHud.jsx and ui/HudLayer.jsx
+const MORE = { garrick: 0.22 };              // how much further up than other heads his horns go, in metres
 const BROAD = 1.5, LEVEL = 0.1;             // in a tall window both of them are seen through a lens that much broader, and from this angle over the ground
 const NEAREST = 0.5;                       // metres the lens keeps from the ground
 
@@ -160,7 +161,7 @@ export function createExchange({ fx, cast, isEnabled, onHit, onStrike }) {
   const whereabouts = () => {
     pair.both.forEach((v, i) => {
       const w = who[i], floor = standing(i ? 1 : -1);
-      w.floor = floor; w.lies = !!v.fallen;
+      w.floor = floor; w.lies = !!v.fallen; w.more = MORE[v.key] ?? 0;
       if (pair.half) w.hips.copy(pair.mid).addScaledVector(pair.way, (i ? 1 : -1) * pair.half);
       else w.hips.copy(pair.at).multiplyScalar(TILE).addScaledVector(pair.way, i ? pair.far : pair.near);
       w.hips.y = floor + 0.95;
