@@ -1,6 +1,6 @@
 import { LEVEL_NAME } from "../core/map.js";
 import { GAME_TITLE, TAGLINE } from "./meta.js";
-import { C, SERIF } from "./theme.js";
+import { C, SERIF, rgba } from "./theme.js";
 import { Btn } from "./primitives.jsx";
 
 /* the very first thing a visitor sees, and also the deliberate user gesture
@@ -14,9 +14,33 @@ import { Btn } from "./primitives.jsx";
    wait for it, below 0 if it could not be loaded, and null otherwise. Only
    the inked test battle, /?duel, has anything to wait for.
 
-   `optimize` is there with it too: `state` is "no", "busy" or "done", and
-   `on` does it. It is not offered to someone who has it done every time
-   (`always`): then Begin sees to it first. */
+   `optimize` is there with it too: `state` is "no", "busy" or "done", `at` is
+   how far along it is, 0 to 1, and `on` does it. It is not offered to someone
+   who has it done every time (`always`): then Begin sees to it first. */
+
+/* how far along something is. The light that runs over it is moved by the
+   browser itself, away from the page's own work, so it goes on even while
+   the page is too busy to do anything else */
+function Bar({ label, at }) {
+  return (
+    <div className="tbar" role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(at * 100)}>
+      <div style={{ fontFamily: SERIF, fontSize: 13, color: C.parchDim, marginBottom: 7 }}>{label} {Math.round(at * 100)}%</div>
+      <div className="tbar-way"><div className="tbar-done" style={{ transform: `scaleX(${Math.max(0.02, at)})` }} /><div className="tbar-run" /></div>
+    </div>
+  );
+}
+/* goes into App's style block. A button gives way under the finger at once, whatever the page is doing */
+export const TITLE_CSS = `
+  .tbtns button { transition: transform 90ms, filter 90ms; }
+  .tbtns button:active { transform: scale(0.95); filter: brightness(1.35); }
+  .tbar { width: 230px; padding: 2px 0; }
+  .tbar-way { position: relative; height: 5px; overflow: hidden; border-radius: 3px; background: ${rgba(C.rule, 0.35)}; }
+  .tbar-done { position: absolute; inset: 0; background: ${C.gold}; transform-origin: 0 50%; transition: transform 0.4s ease-out; will-change: transform; }
+  .tbar-run { position: absolute; inset: 0; width: 30%; will-change: transform; animation: tbarRun 1.3s linear infinite;
+    background: linear-gradient(90deg, transparent, ${rgba(C.parch, 0.75)}, transparent); }
+  @keyframes tbarRun { from { transform: translateX(-100%); } to { transform: translateX(340%); } }
+`;
+
 export default function TitleCard({ onBegin, onHelp, loading = null, optimize = null }) {
   const offer = optimize && loading === null && !optimize.always, busy = optimize?.state === "busy";
   return (
@@ -35,12 +59,12 @@ export default function TitleCard({ onBegin, onHelp, loading = null, optimize = 
         <div style={{ fontFamily: SERIF, fontSize: 11, letterSpacing: "0.18em", color: C.rule, marginTop: 18, marginBottom: 26 }}>
           LEVEL &middot; {LEVEL_NAME.toUpperCase()}
         </div>
-        <div className="flex flex-wrap items-center justify-center gap-2">
+        <div className="tbtns flex flex-wrap items-center justify-center gap-2" style={{ minHeight: 40 }}>
           {loading === null && !busy
             ? <Btn strong on={onBegin}>Begin</Btn>
-            : <span role="status" style={{ fontFamily: SERIF, fontSize: 13, color: C.parchDim, padding: "6px 12px" }}>
-                {busy ? "Optimizing" : loading < 0 ? "Could not load the battle. Reload to try again." : `Preparing ${Math.round(loading * 100)}%`}
-              </span>}
+            : loading < 0
+              ? <span role="status" style={{ fontFamily: SERIF, fontSize: 13, color: C.parchDim, padding: "6px 12px" }}>Could not load the battle. Reload to try again.</span>
+              : <Bar label={busy ? "Optimizing" : "Preparing"} at={busy ? optimize.at : loading} />}
           {offer && optimize.state === "no" && <Btn on={optimize.on}>Optimize first</Btn>}
           {/* offered before the first click on purpose: someone who has never
               played a grid tactics game should be able to read the rules
@@ -50,7 +74,7 @@ export default function TitleCard({ onBegin, onHelp, loading = null, optimize = 
         {/* holds its line from the start, so the buttons stay where they are */}
         {optimize && !optimize.always && (
           <div role="status" style={{ fontFamily: SERIF, fontSize: 12, color: C.parchDim, marginTop: 14, minHeight: 18 }}>
-            {loading !== null ? "" : optimize.state === "done" ? "Ready and optimized" : "Optimizing takes a few seconds and helps prevent stutters."}
+            {loading !== null ? "" : busy ? "Trying out a fight to see how finely it can be drawn." : optimize.state === "done" ? "Ready and optimized" : "Optimizing takes a few seconds and helps prevent stutters."}
           </div>
         )}
       </div>

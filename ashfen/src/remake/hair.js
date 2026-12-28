@@ -16,6 +16,8 @@
    All of it is modelled in the head's bind space and lives in the world. */
 
 import * as THREE from "three";
+import { settled } from "./tape.js";
+import { paced } from "./cloth.js";
 import { seeded } from "./ornament.js";
 import { flare, moulded } from "./armour.js";
 
@@ -280,7 +282,7 @@ export class Hair {
     this.air = new THREE.Vector3(); this.calmer = 1;      // the wind out of doors, as a Cloth has it
     this.gust = 0; this.gustTo = 0;   // 0 the air of the ruin, 1 a gale from below, as a critical blow gathers
     this.time = 0; this.left = 0;
-    this.calm = false; this.pace = 1;      // whether he stands about far off
+    this.calm = this.once = false; this.pace = 1;      // whether he stands about far off, and whether that is on a phone, see paced() in cloth.js
     this.posed = 0;       // for his portrait, 1 if he looks right in it and -1 if left: out of the wind, and the hair over the ear on our side put away behind it
     this.locks = locks;
     const M = N + 1, count = this.locks.length * M;
@@ -300,7 +302,7 @@ export class Hair {
         if (u > 0) { this.bend[j] = pow(u, 1.6); this.late[j] = u * 2.6; this.pull[j] = mix(0.42, 0.05, pow(u, 0.7)); }
       }
     });
-    this.fast = this.pull.map((by) => (by < 0 ? by : 1 - pow(1 - by, LONG)));
+    this.fast = new Float64Array(count); this.fastAt = 0;      // the same for longer steps, and for how long ones
     // how wide a lock is along its length: soon full, then running out to a long point
     this.taper = Array.from({ length: M }, (_, i) => { const u = i / N; return max(0.05, mix(0.5, 1, eased(0, 0.2, u)) * (1 - pow(max(0, u - 0.3) / 0.7, 1.5))); });
     this.whole = this.head = this.cut(1, 1, 1, 1);
@@ -416,10 +418,11 @@ export class Hair {
     through(this.body.elements, own, at);
   }
 
-  settle() { this.gust = this.gustTo; this.readBones(); this.pos.set(this.to); this.old.set(this.to); this.was = null; for (let i = 0; i < 40; i++) this.substep(); this.draw(); }
+  settle() { this.gust = this.gustTo; this.readBones(); this.pos.set(this.to); this.old.set(this.to); this.was = null; settled(this, () => { for (let i = 0; i < 40; i++) this.substep(); }); this.draw(); }
 
   substep() {
     const { pos, old, to, locks, bend, late, long, posed, size, pace } = this, bx = this.blow.x, bz = this.blow.z, { air: { x: ax, z: az }, calmer } = this;
+    if (pace > 1 && pace !== this.fastAt) { this.fastAt = pace; for (let i = 0; i < this.fast.length; i++) { const by = this.pull[i]; this.fast[i] = by < 0 ? by : 1 - pow(1 - by, pace); } }
     const pull = pace > 1 ? this.fast : this.pull, keep = pow(KEEP, pace), even = 1 - pow(0.4, pace);
     this.time += STEP * pace;
     const t = this.time, breath = 0.5 + 0.5 * sin(t * 0.9) * sin(t * 0.37 + 1), wild = this.gust, tame = 1 - wild;
@@ -454,7 +457,7 @@ export class Hair {
   }
 
   step(dt) {
-    const pace = this.calm ? LONG : 1, ratio = pace / this.pace, { pos, old } = this, h = STEP * pace;
+    const pace = paced(dt, this.calm ? LONG : 1, this.once, STEP), ratio = pace / this.pace, { pos, old } = this, h = STEP * pace;
     if (ratio !== 1) { for (let i = 0; i < old.length; i++) old[i] = pos[i] + (old[i] - pos[i]) * ratio; this.pace = pace; }      // how fast each point goes is counted in steps
     this.readBones();
     const jump = hypot(this.pos[0] - this.to[0], this.pos[1] - this.to[1], this.pos[2] - this.to[2]);
@@ -469,7 +472,7 @@ export class Hair {
     this.was.copy(out);
     this.gust += (this.gustTo - this.gust) * min(1, dt * (this.gustTo > this.gust ? 11 : 4));
     this.left = min(this.left + dt, 0.05);
-    while (this.left >= h) { this.substep(); this.left -= h; }
+    if (this.once) { this.substep(); this.left = 0; } else while (this.left >= h) { this.substep(); this.left -= h; }
   }
 
   /* each lock is a flat blade that swells and runs out to a point, the shape

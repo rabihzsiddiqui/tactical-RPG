@@ -18,6 +18,7 @@
 
 import * as THREE from "three";
 import { canvas, seeded, texture } from "./ornament.js";
+import { kept } from "./tape.js";
 
 const { abs, max, min, hypot, pow, exp, sqrt, cos, sin, PI } = Math;
 const mix = (a, b, t) => a + (b - a) * t;
@@ -394,14 +395,17 @@ function paint({ skin, ink }, mood, PX) {
 
 /* a grid of points as a mesh: at(i, j) gives [position, uv, normal] */
 function grid(nu, nv, at) {
-  const pos = [], uv = [], nor = [], idx = [];
-  for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) { const [p, t, n] = at(i / nu, j / nv); pos.push(...p); uv.push(...t); if (n) nor.push(...n); }
+  const { pos, uv, nor } = kept(`grid ${nu} ${nv}`, () => {
+    const pos = [], uv = [], nor = [];
+    for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) { const [p, t, n] = at(i / nu, j / nv); pos.push(...p); uv.push(...t); if (n) nor.push(...n); }
+    return { pos: new Float32Array(pos), uv: new Float32Array(uv), nor: new Float32Array(nor) };
+  }), idx = [];
   for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const a = j * (nu + 1) + i; idx.push(a, a + 1, a + nu + 1, a + 1, a + nu + 2, a + nu + 1); }
   const g = new THREE.BufferGeometry();
-  g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
-  g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
+  g.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+  g.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
   g.setIndex(idx);
-  if (nor.length) g.setAttribute("normal", new THREE.Float32BufferAttribute(nor, 3)); else g.computeVertexNormals();
+  if (nor.length) g.setAttribute("normal", new THREE.BufferAttribute(nor, 3)); else g.computeVertexNormals();
   return g;
 }
 

@@ -15,7 +15,7 @@
    fantasy of the 1990s was made, and it is most of the look. */
 
 import * as THREE from "three";
-import { ASH, ashU } from "./ash.js";
+import { ASH, ashU, faintU } from "./ash.js";
 import { INK_LAYER } from "./fighter.js";
 import { inkShared } from "./ink.js";
 import { WINDY, air } from "./wind.js";
@@ -180,7 +180,7 @@ const GRADE = `
 
 /* the number a piece of a figure goes by in pass 2, or the one it shares with another it is not to be told apart from. Hair has a part more, to be
    told from the rest, and loose hair another */
-const numberOf = (o) => 1 + ((o.userData.as ?? o.id) % 500), hairy = ({ defines, userData }) => (defines?.INK_KIND !== 3 ? 0 : userData.loose ? 0.75 : 0.5);
+const numberOf = (o) => 1 + ((o.userData.as ?? o.id) % 500), hairy = ({ userData }) => (!userData.hair ? 0 : userData.loose ? 0.75 : 0.5);
 /* and what the shader makes of that, for each part of the piece. For pieces that have been put together into one: see view/inked/bundle.js */
 export const tagOf = (o) => (part) => 1 + ((numberOf(o) * 37 + part * 11) % 509) + hairy(o.material);
 
@@ -210,7 +210,7 @@ export function pieces() {
         vZ = -mvPosition.z;
         vAt = (inverse(viewMatrix)*mvPosition).xyz;
         vSide = dot(whole.z > .5 ? (modelMatrix*vec4(whole.x, 0., whole.y, 1.)).xz : vAt.xz, uGone.xy) - uGone.z; }`,
-    fragmentShader: `varying vec3 vN, vAt; varying float vZ, vSide; varying vec2 vU; flat varying float vPart; uniform vec3 uFacing; uniform sampler2D uCut, uCrease; uniform float uHasCut, uHasCrease, uId, uFocus, uHair, uBurns; ${ASH}
+    fragmentShader: `varying vec3 vN, vAt; varying float vZ, vSide; varying vec2 vU; flat varying float vPart; uniform vec3 uFacing; uniform sampler2D uCut, uCrease; uniform float uHasCut, uHasCrease, uId, uFocus, uHair, uBurns, uFades; ${ASH}
       void main(){ if (vSide > 0. || (uBurns > .5 && ashLeft(vAt) < 0.)) discard;
         if (uHasCut > .5 && texture2D(uCut, vU).a < .5) discard;
         vec3 n = normalize(vN) * (gl_FrontFacing ? 1. : -1.);
@@ -222,8 +222,8 @@ export function pieces() {
           vec2 across = vec2(dFdx(vU.x), dFdy(vU.x)), up = vec2(dFdx(vU.y), dFdy(vU.y));      // which way the map lies on the screen
           n = normalize(n + vec3(across/max(length(across), 1e-9)*fold.x + up/max(length(up), 1e-9)*fold.y, 0.)*2.);
         }
-        gl_FragColor = vec4(n.xy, vZ - uFocus, uId > 0. ? 1. + mod(uId*37. + vPart*11., 509.) + uHair : uId < 0. ? uId : vPart); }`,
-    uniforms: { uCut: U(null), uHasCut: U(0), uCrease: U(null), uHasCrease: U(0), uFacing: U(new THREE.Vector3()), uId: U(0), uFocus: U(5), uHair: U(0), uGone: U(new THREE.Vector3(0, 0, 1)), uBurns: U(0), ...ashU, ...air }, side: THREE.DoubleSide,
+        gl_FragColor = vec4(n.x + 4.*uFades, n.y, vZ - uFocus, uId > 0. ? 1. + mod(uId*37. + vPart*11., 509.) + uHair : uId < 0. ? uId : vPart); }`,
+    uniforms: { uCut: U(null), uHasCut: U(0), uCrease: U(null), uHasCrease: U(0), uFacing: U(new THREE.Vector3()), uId: U(0), uFocus: U(5), uHair: U(0), uGone: U(new THREE.Vector3(0, 0, 1)), uBurns: U(0), uFades: U(0), ...ashU, ...air }, side: THREE.DoubleSide,
   });
   Object.assign(figMat.defaultAttributeValues, { stir: [0, 0, 0, 0], whole: [0, 0, 0] });      // what a mesh without them has there
   // torn cloth keeps its tears in this pass too, and every mesh its own number: above zero for a figure's, below for the rest, and none for one that has it written on its points
@@ -238,7 +238,9 @@ export function pieces() {
     figMat.uniforms.uId.value = obj.userData.bundle ? 0 : obj.userData.figure ? numberOf(obj) : -1 - (obj.id % 1000);
     figMat.uniforms.uHair.value = hairy(obj.material);
     figMat.uniforms.uGone.value = obj.material.userData.gone?.value ?? here;   // what has been lifted out of the picture has no lines either: see uGone in view/inked/gouache.js
-    figMat.uniforms.uBurns.value = obj.material.defines?.ASH ? 1 : 0;       // nor has what has fallen to ash
+    const going = obj.material.defines?.ASH ? 1 : 0, faint = faintU.uFaint.value < 1;
+    figMat.uniforms.uBurns.value = faint ? 0 : going;       // nor has what has fallen to ash
+    figMat.uniforms.uFades.value = faint ? going : 0;       // whoever fades is drawn whole here, and marked: the pen presses less hard on him, see faint() in view/inked/paper.js
     figMat.uniformsNeedUpdate = true;
   };
   return figMat;

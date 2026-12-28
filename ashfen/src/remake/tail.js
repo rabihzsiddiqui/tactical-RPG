@@ -6,7 +6,9 @@
    It works like a Cloth: step(), settle(), blow, and a mesh for the scene. */
 
 import * as THREE from "three";
+import { settled } from "./tape.js";
 import { bearing } from "./bearing.js";
+import { paced } from "./cloth.js";
 
 const STEP = 1 / 90, ITER = 6, KEEP = 0.93, GRAVITY = -9.8, ROUND = 12, FINE = 4;
 const { cos, sin, max, min, pow, sqrt, PI } = Math;
@@ -19,7 +21,7 @@ export class Tail {
      aside: how far to his left it is drawn on its way down, so that it clears what he carries there */
   constructor({ bone, path, radius, flat = 0.6, back, aside = 0, material, wind = 1 }) {
     const N = (this.N = path.length - 1);
-    Object.assign(this, { bone, radius, flat, aside, wind, time: 0, left: 0, floor: 0, flare: 0, short: 1, onHead: true });
+    Object.assign(this, { bone, radius, flat, aside, wind, time: 0, left: 0, pace: 1, once: false, floor: 0, flare: 0, short: 1, onHead: true });
     this.blow = V(0, 0, -1); this.air = V(0, 0, 0); this.calmer = 1;      // as a Cloth has them
     this.bind = bone.matrixWorld.clone().invert(); this.now = new THREE.Matrix4();
     this.path = path;
@@ -55,23 +57,23 @@ export class Tail {
   settle(steps = 200) {
     this.readBones();
     this.pos.set(this.to); this.old.set(this.to);
-    for (let i = 0; i < steps; i++) this.substep();
+    settled(this, () => { for (let i = 0; i < steps; i++) this.substep(); });
     this.write();
   }
 
   substep() {
-    const { pos, old, to, N, path, back, size, floor } = this, drop = GRAVITY * 1.4 * STEP * STEP;
-    this.time += STEP;
-    const gust = (0.5 + 0.5 * sin(this.time * 0.9) * sin(this.time * 0.37 + 1)) * this.wind * STEP * STEP * this.calmer, push = 2 * this.wind * STEP * STEP;
+    const { pos, old, to, N, path, back, size, floor, pace } = this, h = STEP * min(pace, 1.5), drop = GRAVITY * 1.4 * h * h, keep = pow(KEEP, pace);
+    this.time += STEP * pace;
+    const gust = (0.5 + 0.5 * sin(this.time * 0.9) * sin(this.time * 0.37 + 1)) * this.wind * h * h * this.calmer, push = 2 * this.wind * h * h;
     for (let i = 2; i <= N; i++) {
       const j = i * 3, wob = sin(this.time * 2.1 + i * 0.5);
       for (let c = 0; c < 3; c++) {
-        const v = (pos[j + c] - old[j + c]) * KEEP;
+        const v = (pos[j + c] - old[j + c]) * keep;
         old[j + c] = pos[j + c];
         pos[j + c] += v + (c === 1 ? drop : gust * (1.2 + wob) * (c ? this.blow.z : this.blow.x) + push * (1.1 + 0.6 * wob) * (c ? this.air.z : this.air.x));
       }
       // sewn on at the root, so there it keeps the way it was made
-      const hold = 0.35 * pow(max(0, 1 - i / (N * 0.45)), 2);
+      const hold = 1 - pow(1 - 0.35 * pow(max(0, 1 - i / (N * 0.45)), 2), pace);
       for (let c = 0; c < 3; c++) pos[j + c] += (to[j + c] - pos[j + c]) * hold;
     }
     for (let it = 0; it < ITER; it++) {
@@ -109,7 +111,8 @@ export class Tail {
 
   step(dt) {
     this.readBones();
-    const { pos, old, to, was } = this;
+    const pace = paced(dt, 1, this.once, STEP), ratio = pace / this.pace, h = STEP * pace, { pos, old, to, was } = this;
+    if (ratio !== 1) { for (let i = 0; i < old.length; i++) old[i] = pos[i] + (old[i] - pos[i]) * ratio; this.pace = pace; }
     // carried along with him for the most part, or every stride would crack it like a whip
     if (was) {
       a.fromArray(to).sub(was);
@@ -119,7 +122,7 @@ export class Tail {
     } else this.was = V(0, 0, 0);
     this.was.fromArray(to);
     this.left = min(this.left + dt, 0.05);
-    while (this.left >= STEP) { this.substep(); this.left -= STEP; }
+    if (this.once) { this.substep(); this.left = 0; } else while (this.left >= h) { this.substep(); this.left -= h; }
     this.write();
   }
 

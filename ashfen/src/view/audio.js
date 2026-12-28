@@ -361,9 +361,18 @@ export function preloadAudio() {
   loadMusicBuffer(c, musicTrack).catch(() => {});
 }
 
+/* a press on the title card that is not Begin, but has to be heard all the
+   same: until the context has been resumed inside a gesture nothing is, and
+   it used to be Begin alone that did it. The music waits for Begin as ever. */
+export function wakeAudio() {
+  const c = getContext();
+  loadSfx(c);
+  c.resume().catch(() => {});
+}
+
 /* browsers won't run audio before a user gesture, so this is called from
-   the title card's Begin button (App.jsx), the page's first and only click
-   before that point, so this always runs inside a real user gesture. That
+   the title card's Begin button (App.jsx), so this always runs inside a
+   real user gesture (see wakeAudio for the other button there). That
    same click also sets the first "Player Phase" banner, so the stinger
    here is timed to land right as it appears (sfxReady is awaited first
    since decoding is async, but these are small local files so the wait is

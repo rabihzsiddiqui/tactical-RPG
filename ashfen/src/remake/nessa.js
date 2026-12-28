@@ -17,6 +17,7 @@ import { Hair, SKULL, cap } from "./hair.js";
 import { border, canvas, crest, gilding, scroll, seeded, texture } from "./ornament.js";
 import { Ponytail } from "./ponytail.js";
 import { skirt } from "./robes.js";
+import { kept } from "./tape.js";
 
 const { PI, abs, cos, hypot, max, min, pow, sign, sin, sqrt } = Math;
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -139,11 +140,15 @@ export const upright = (y) => { let left = 1; return SPINE.map(([b, from, to]) =
 export function tailor(f, bones) {
   const names = Object.keys(bones), skeleton = new THREE.Skeleton(Object.values(bones)), at = (n) => bones[n].getWorldPosition(V(0, 0, 0));
   const bind = (g, share, mat) => {
-    const n = g.attributes.position.count, idx = new Uint16Array(n * 4), w = new Float32Array(n * 4);
+    const n = g.attributes.position.count;
+    const { idx, w } = kept(`bind ${n}`, () => {
+    const idx = new Uint16Array(n * 4), w = new Float32Array(n * 4);
     for (let i = 0; i < n; i++) {
       const best = share(i).filter(([, k]) => k > 1e-3).sort((a, b) => b[1] - a[1]).slice(0, 4), sum = best.reduce((a, [, k]) => a + k, 0);
       best.forEach(([b, k], j) => { idx[i * 4 + j] = names.indexOf(b); w[i * 4 + j] = k / sum; });
     }
+    return { idx, w };
+    });
     g.setAttribute("skinIndex", new THREE.BufferAttribute(idx, 4)); g.setAttribute("skinWeight", new THREE.BufferAttribute(w, 4));
     const m = new THREE.SkinnedMesh(g, mat);
     f.rig.add(m); m.bind(skeleton, new THREE.Matrix4());

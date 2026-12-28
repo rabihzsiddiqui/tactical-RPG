@@ -11,6 +11,7 @@
 
 import * as THREE from "three";
 import { MeshoptSimplifier } from "meshoptimizer/simplifier";
+import { kept } from "../../remake/tape.js";
 
 /* how far a piece may stray from its shape, in metres as it was made. A dot
    of the screen is one or two centimetres there. The head is three times its
@@ -48,6 +49,12 @@ function measure(o, plain) {
    would come through one another, and from up there the inner one is not seen. loose: whether the paint may slip a little where
    two faces meet, as it may on stone, which has a seam along every edge */
 export function lighter(geometry, stray, outer, loose = false) {
+  const { position } = geometry.attributes, index = kept(`lighter ${geometry.index.count} ${stray}`, () => shorten(geometry, stray, outer, loose));
+  const g = new THREE.BufferGeometry();
+  for (const k in geometry.attributes) g.setAttribute(k, geometry.attributes[k]);
+  return g.setIndex(new THREE.BufferAttribute(index, 1));
+}
+function shorten(geometry, stray, outer, loose) {
   const { position, normal, uv } = geometry.attributes, all = geometry.index.array, out = outer ? all.filter((_, i) => all[i - (i % 3)] < outer && all[i - (i % 3) + 1] < outer && all[i - (i % 3) + 2] < outer) : all;
   // only the points that are left, or the simplifier would take the ones that are not for the other side of a seam
   const list = single(out, geometry.attributes), used = [...new Set(list)], at = new Map(used.map((i, k) => [i, k])), n = used.length, points = new Float32Array(n * 3), extra = new Float32Array(n * 5);
@@ -57,9 +64,7 @@ export function lighter(geometry, stray, outer, loose = false) {
   });
   const [few] = MeshoptSimplifier.simplifyWithAttributes(Uint32Array.from(list, (i) => at.get(i)), points, 3, extra, 5, [0.002, 0.002, 0.002, 0.02, 0.02], null, 0, stray, ["ErrorAbsolute", "Prune", ...(loose ? ["Permissive"] : [])]);
   const index = few.map((k) => used[k]);
-  const g = new THREE.BufferGeometry();
-  for (const k in geometry.attributes) g.setAttribute(k, geometry.attributes[k]);
-  return g.setIndex(new THREE.BufferAttribute(position.count < 65536 ? new Uint16Array(index) : index, 1));
+  return position.count < 65536 ? new Uint16Array(index) : index;
 }
 
 /* both sets of shapes for all a fighter wears: [mesh, on the map, close to].

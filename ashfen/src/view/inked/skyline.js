@@ -13,6 +13,7 @@
 import * as THREE from "three";
 import { MW, MH } from "../../core/map.js";
 import { seeded } from "../../remake/ornament.js";
+import { grains } from "../../remake/grain.js";
 import { BRUSH, wash } from "./gouache.js";
 import { dye, join, place } from "./shapes.js";
 
@@ -132,7 +133,7 @@ function shade(geo) {
    on the move. It is palest under the moon, and has the fire in it on the
    other side */
 const mist = () => new THREE.ShaderMaterial({
-  uniforms: { uTime: wash.uTime },
+  uniforms: { uTime: wash.uTime, ...grains("chalk") },
   vertexShader: "varying vec3 vAt; void main(){ vAt = position; gl_Position = projectionMatrix*modelViewMatrix*vec4(position, 1.); }",
   fragmentShader: `precision highp float; varying vec3 vAt; uniform float uTime;
     ${BRUSH}

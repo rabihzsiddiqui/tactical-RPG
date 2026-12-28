@@ -3,14 +3,13 @@
    three flat cards, and paint.js brushes it with the rest. */
 
 import * as THREE from "three";
+import { grain, grains } from "./grain.js";
 import { seeded, canvas, texture } from "./ornament.js";
 
 const SKY_VERT = `varying vec3 vD; void main(){ vD = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }`;
 const SKY_FRAG = `
   precision highp float; varying vec3 vD; uniform float uTime; uniform vec3 uMoon; uniform vec2 uFire;
-  float hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898,78.233)))*43758.5453); }
-  float noise(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f);
-    return mix(mix(hash(i),hash(i+vec2(1,0)),f.x), mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x), f.y); }
+  ${grain("sky")}
   float fbm(vec2 p){ float a=.5, s=0.; for(int i=0;i<6;i++){ s+=a*noise(p); p=mat2(1.6,1.2,-1.2,1.6)*p; a*=.5; } return s; }
   void main(){
     vec3 d = normalize(vD);
@@ -139,7 +138,7 @@ function volcano() {
 const MOON = new THREE.Vector3(Math.sin(-0.2), 0.135, -Math.cos(0.2)).normalize();
 
 export function createBackdrop(scene) {
-  const uniforms = { uTime: { value: 0 }, uMoon: { value: MOON }, uFire: { value: new THREE.Vector2(0.42, 0.16) } };
+  const uniforms = { ...grains("sky"), uTime: { value: 0 }, uMoon: { value: MOON }, uFire: { value: new THREE.Vector2(0.42, 0.16) } };
   const dome = new THREE.Mesh(new THREE.SphereGeometry(90, 48, 32), new THREE.ShaderMaterial({ vertexShader: SKY_VERT, fragmentShader: SKY_FRAG, uniforms, side: THREE.BackSide, depthWrite: false }));
   dome.renderOrder = -10;
   scene.add(dome);

@@ -5,7 +5,7 @@ import { mountScene, newGame, RES } from "../view/scene.js";
 import {
   unlockAudio, preloadAudio, setMusicEnabled, setMusicTrack, restartAudio, playHelpOpen, playHelp,
   setMusicVolume, setSfxVolume, setRemakeMusic, DEFAULT_MUSIC_VOLUME, DEFAULT_SFX_VOLUME, DEFAULT_MUSIC_TRACK,
-  playActionSelect, playMenu, playDrag,
+  playActionSelect, playMenu, playDrag, wakeAudio,
 } from "../view/audio.js";
 import { forecastOf, healAmount } from "../core/combat.js";
 import { LEVEL_NAME } from "../core/map.js";
@@ -20,7 +20,7 @@ import Floaters, { FLOATER_CSS } from "./Floaters.jsx";
 import LevelUp, { LEVEL_UP_CSS } from "./LevelUp.jsx";
 import EndScreen, { END_CSS } from "./EndScreen.jsx";
 import OnboardingCard from "./OnboardingCard.jsx";
-import TitleCard from "./TitleCard.jsx";
+import TitleCard, { TITLE_CSS } from "./TitleCard.jsx";
 import PhaseBanner from "./PhaseBanner.jsx";
 import PauseMenu, { MenuButton, MENU_CSS } from "./PauseMenu.jsx";
 import HelpOverlay from "./HelpOverlay.jsx";
@@ -48,6 +48,7 @@ const HUD_SIZE_KEY = "tactical-rpg-hud-size";
 const GRAPHICS_KEY = "tactical-rpg-graphics";
 const GRAPHICS = ["Auto", "High", "Medium", "Low"];
 const OPTIMIZE_KEY = "tactical-rpg-optimize";
+const SPEED_KEY = "tactical-rpg-speed";      // whether the line of view/speed.js is shown
 /* whether the full window's game takes the whole screen on Begin. It does unless that was switched off */
 const FULLSCREEN_KEY = "tactical-rpg-fullscreen";
 /* /?duel is the test battle for the inked look: whoever has been made for it, on the
@@ -59,6 +60,10 @@ if (DUEL) setRemakeMusic();
    place of the header, the cards and the row of buttons. The original game
    keeps its frame. */
 const FULL = DUEL;
+/* how much of the wait on the title card goes to making the figures, the rest being for getting ready to draw them */
+const FIGURES = 0.65;
+/* until what was last rendered has been on the screen for a moment */
+const shown = () => new Promise((r) => { requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(r, 60))); setTimeout(r, 400); });
 /* the camera a fresh board opens on. Pitch and yaw never change now; a
    drag pans instead (see the pan section in scene.js). The dev
    reference-pose key snaps back to it. */
@@ -87,6 +92,7 @@ export default function App() {
     cinematics: typeof localStorage === "undefined" || localStorage.getItem(CINEMATICS_KEY) !== "0",
     outlines: typeof localStorage === "undefined" || localStorage.getItem(OUTLINES_KEY) !== "0",
     graphics: GRAPHICS.find((name) => typeof localStorage !== "undefined" && name === localStorage.getItem(GRAPHICS_KEY)) ?? GRAPHICS[0],
+    speed: typeof localStorage !== "undefined" && localStorage.getItem(SPEED_KEY) === "1",
   }));
   const camRef = useRef(cam);
   camRef.current = cam;
@@ -98,6 +104,7 @@ export default function App() {
   /* whether to optimize first every time, and how far along it is today */
   const [optimizeOn, setOptimizeOn] = useState(() => typeof localStorage !== "undefined" && localStorage.getItem(OPTIMIZE_KEY) === "1");
   const [optimized, setOptimized] = useState("no");     // or "busy", or "done"
+  const [tuned, setTuned] = useState(0);                // while it is "busy", how far along it is, 0 to 1
   const filled = useFilled();
   const starting = useRef(false);
   const [asked, setAsked] = useState(false);            // by the button on the title card, which then says how it went
@@ -131,15 +138,17 @@ export default function App() {
      can start the track the instant it's pressed */
   useEffect(() => { preloadAudio(); }, []);
 
-  /* the inked look, once its figures are made; `loaded` is how far along
-     that is, for the title card. False while it is not wanted. */
+  /* the inked look, once its figures are made. False while it is not wanted.
+     `loaded` is how far along all of it is, for the title card, and null once
+     there is nothing left to wait for: after the figures the scene still has
+     a good deal to make ready before it can be drawn without a hitch. */
   const [look, setLook] = useState(DUEL ? null : false);
-  const [loaded, setLoaded] = useState(0);
+  const [loaded, setLoaded] = useState(DUEL ? 0 : null);
   useEffect(() => {
     if (!DUEL) return;
     let gone = false;
     import("../view/inked/look.js")
-      .then(async (m) => { await m.loadLook(gs.current.units, (k) => !gone && setLoaded(k)); if (!gone) setLook(m); })
+      .then(async (m) => { await m.loadLook(gs.current.units, (k) => !gone && setLoaded(k * FIGURES)); if (!gone) setLook(m); })
       .catch((e) => { console.error(e); if (!gone) setLoaded(-1); });
     return () => { gone = true; };
   }, []);
@@ -147,7 +156,10 @@ export default function App() {
   useEffect(() => {
     const mount = mountRef.current;
     if (!mount || look === null) return;
-    return mountScene({ mount, menuRef, forecastRef, hudRef, g, camRef, setCam, setFloats, tick, apiRef, createLook: look ? look.createLook : undefined });
+    const unmount = mountScene({ mount, menuRef, forecastRef, hudRef, g, camRef, setCam, setFloats, tick, apiRef, createLook: look ? look.createLook : undefined, easel: look ? look.easel : undefined,
+      onReady: (k) => setLoaded((was) => (was === null || k === 1 ? null : FIGURES + (1 - FIGURES) * k)) });
+    tick();      // apiRef is another one now, and after a restart the buttons still hold the last one
+    return unmount;
   }, [resetKey, look]);
 
   /* every way into and out of the manual routes through these two, so the
@@ -273,12 +285,19 @@ export default function App() {
     localStorage.setItem(GRAPHICS_KEY, name);
     setCam((c) => ({ ...c, graphics: name }));
   }
-  async function optimize() {
+  function toggleSpeed() {
+    const on = !cam.speed;
+    localStorage.setItem(SPEED_KEY, on ? "1" : "0");
+    setCam((c) => ({ ...c, speed: on }));
+  }
+  async function optimize(again = false) {
     if (optimized !== "no") return;
+    setTuned(0);
     setOptimized("busy");
+    await shown();            // the press has to show before the work begins, for that leaves the page little time
     // for the size it will be played at
     const size = !began && fills() ? screenSize() : undefined;
-    try { await apiRef.current.optimize(size); } catch (e) { console.error(e); }
+    try { await apiRef.current.optimize(size, setTuned, again); } catch (e) { console.error(e); }
     setOptimized("done");
   }
   const fills = () => FULL && CAN_FILL && localStorage.getItem(FULLSCREEN_KEY) !== "0";
@@ -291,7 +310,7 @@ export default function App() {
   function setOptimizing(on) {
     localStorage.setItem(OPTIMIZE_KEY, on ? "1" : "0");
     setOptimizeOn(on);
-    if (on) optimize();
+    if (on) optimize(true);
   }
   function nextHudSize() {
     const i = (hudSize + 1) % HUD_SIZES.length;
@@ -411,13 +430,14 @@ export default function App() {
         ${FLOATER_CSS}
         ${LEVEL_UP_CSS}
         ${END_CSS}
+        ${TITLE_CSS}
         ${ZOOM_CSS}
         ${FULL ? HUD_LAYER_CSS + TRIANGLE_CSS + FIELD_HUD_CSS : ""}
       `}</style>
 
       <HudLayer on={FULL} scale={hud} above>
-        {!began && <TitleCard onBegin={onBegin} onHelp={() => openHelp()} loading={look === null ? loaded : null}
-          optimize={FULL ? { state: optimized, always: optimizeOn && !asked, on: () => { playActionSelect(); setAsked(true); setOptimizing(true); } } : null} />}
+        {!began && <TitleCard onBegin={onBegin} onHelp={() => openHelp()} loading={loaded}
+          optimize={FULL ? { state: optimized, at: tuned, always: optimizeOn && !asked, on: () => { wakeAudio(); playActionSelect(); setAsked(true); setOptimizing(true); } } : null} />}
         {help && <HelpOverlay startTab={help} onClose={closeHelp} full={FULL} />}
       </HudLayer>
 
@@ -527,7 +547,7 @@ export default function App() {
                   full={FULL} triangle={triangle} onToggleTriangle={toggleTriangle}
                   hudSize={HUD_SIZES[hudSize][0]} hudScale={hud} onHudSize={nextHudSize}
                   canFill={CAN_FILL} filled={filled} onFullscreen={toggleFullscreen}
-                  onGraphics={nextGraphics} optimizeOn={optimizeOn} optimizing={optimized === "busy"} onOptimize={() => setOptimizing(!optimizeOn)}
+                  onGraphics={nextGraphics} onSpeed={toggleSpeed} optimizeOn={optimizeOn} optimizing={optimized === "busy"} onOptimize={() => setOptimizing(!optimizeOn)}
                   musicOn={musicOn} onToggleMusic={toggleMusic}
                   track={track} onSetTrack={chooseTrack}
                   onHelp={() => openHelp()}

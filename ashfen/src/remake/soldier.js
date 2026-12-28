@@ -16,7 +16,7 @@ import { MIDDLE, MOODS, carve, cast, fitted, neck, through } from "./face.js";
 import { NAPE, breadth, eyes, jawline, profile, ridge } from "./features.js";
 import { CAP, SKULL, cap, crop } from "./hair.js";
 import { tailor, upright } from "./nessa.js";
-import { briar, canvas, seeded, texture } from "./ornament.js";
+import { briar, canvas, over, seeded, texture } from "./ornament.js";
 
 const { PI, abs, acos, cos, floor, hypot, max, min, pow, sign, sin, sqrt } = Math;
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -57,7 +57,8 @@ const moods = {
 
 /* two days of beard, painted on the skin: a flat shade with a clear edge, and short strokes in it */
 function stubble(map) {
-  const c = map.image, x = c.getContext("2d"), P = c.width, rnd = seeded(8), px = (a, b) => [(a + 80) / 160 * P, (130 - b) / 160 * P];
+  over(map.image, (x, P) => {
+  const rnd = seeded(8), px = (a, b) => [(a + 80) / 160 * P, (130 - b) / 160 * P];
   const upper = through([[0, 12], [9, 14], [17, 22], [25, 27], [33, 24], [44, 27], [56, 40], [64, 62], [72, 88], [80, 96]]);
   const inside = (a, y) => y < upper(abs(a)) || (y > 33.5 && y < 41 - 0.12 * abs(a) && abs(a) < 27);
   x.save();
@@ -69,6 +70,7 @@ function stubble(map) {
   x.restore();
   // the edges of the picture are what the rest of his head is painted with
   x.fillStyle = SKIN; x.fillRect(0, 0, P * 0.012, P * 0.96); x.fillRect(P * 0.988, 0, P * 0.012, P);
+  });
   return map;
 }
 

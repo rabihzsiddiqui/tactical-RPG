@@ -30,6 +30,7 @@
      idle.js         how each of them stands, on the map and in a fight, and walks
      paper.js        ink lines, motion blur, paper grain, the passes of a frame
      finish.js       how finely all of it is drawn
+     prepare.js      getting all of it ready without holding up the page
 
    scene.js counts in tiles and the figures are made in metres. The board
    and all scene.js puts on it hang in groups scaled up as `land` says, by
@@ -40,10 +41,11 @@ import * as THREE from "three";
 import { loadWardrobe } from "../../remake/fighter.js";
 import { createAsh } from "../../remake/ash.js";
 import { createFx } from "../../remake/fx.js";
+import { LEAN } from "../../remake/lean.js";
 import { buildBoard } from "./board.js";
 import { createClearing } from "./clearing.js";
 import { afar, createExchange } from "./exchange.js";
-import { Figure, LIFE, TICK, TILE, land } from "./figure.js";
+import { LIFE, TICK, TILE, land } from "./figure.js";
 import { keepPortrait } from "../portrait.js";
 import { preloadBow, preloadCritical } from "../audio.js";
 import { Finish } from "./finish.js";
@@ -52,13 +54,17 @@ import { wash } from "./gouache.js";
 import { ready } from "./light.js";
 import { buildHall, createNight } from "./night.js";
 import { createPaper, BAR_LAYER } from "./paper.js";
+import { press } from "./layers.js";
+import { drained, forged, hung, painted } from "./prepare.js";
 import { DRAPE, aside, climb, drape, flat, foothold, rise } from "./relief.js";
 import { createSight } from "./sight.js";
+import { sew, tailors } from "./tailors.js";
 import { createTurf } from "./turf.js";
 
 /* what takes long to make is made once, and used again after a restart */
 let kit = null, board = null, hall = null, clear = null, turf = null;
-const figures = {};
+const figures = {}, posed = new Set();                // posed: whose portraits are done
+export { easel } from "./prepare.js";
 const { lerp, smoothstep } = THREE.MathUtils;
 /* whose body a unit has: the one made for his name. There are two Brigands, and the second has a body of his own */
 const BODY = { u10: "brigand2" };
@@ -71,15 +77,25 @@ let last = Promise.resolve();
 export const loadLook = (...how) => (last = last.catch(() => {}).then(() => load(...how)));
 async function load(units, onProgress = () => {}) {
   preloadCritical(); preloadBow();
-  kit ??= await loadWardrobe((p) => onProgress(p * 0.5));
-  await ready;
-  const breathe = () => new Promise((r) => setTimeout(r));      // let the loading line be drawn between one long job and the next
-  let done = 0;
-  for (const u of units) { await breathe(); figures[keyOf(u)] ??= new Figure(kit, keyOf(u)); onProgress(0.5 + 0.4 * (++done / units.length)); }
-  await breathe();
-  hall ??= await buildHall();
-  await breathe();
-  if (!board) { board = buildBoard(); board.add(hall.group); clear = createClearing(board, [...board.userData.ground, { mesh: hall.floor, block: 4 }]); turf = createTurf(board); }
+  /* the figures that are not made yet are worked on by several workers at once, see tailors.js. The land is made here meanwhile */
+  const without = [...new Set(units.map(keyOf))].filter((k) => !figures[k]), at = tailors(without, { small: LEAN });
+  let far = 0;
+  const step = (k) => onProgress(Math.min(1, far += k));
+  try {
+    kit ??= await loadWardrobe();
+    await ready;
+    step(0.1);
+    await painted();
+    hall ??= await buildHall();
+    step(0.08);
+    await painted();
+    if (!board) { board = buildBoard(); board.add(hall.group); clear = createClearing(board, [...board.userData.ground, { mesh: hall.floor, block: 4 }]); }
+    await painted();
+    turf ??= createTurf(board);
+    step(0.07);
+    // in this order, whoever is done first: they take turns to move, and that goes by who was made when
+    for (const k of without) { const tape = await at.tape(k); await painted(); figures[k] = sew(kit, k, tape); step(0.75 / without.length); }
+  } finally { at.close(); }
   onProgress(1);
 }
 
@@ -109,6 +125,7 @@ const PORTRAIT = {
   brigand2: { turn: 1.1, look: 0.8, chin: -0.05, from: [0, 0.034, 1.66], at: [0, 0.039] },
 };
 const PACE = 2.9;             // tiles a second over the map. His steps do not keep up with that, see walk() in figure.js
+const LEAST_MS = 9.5;         // on a phone, the least there is from one picture to the next. Its screen may show 120 a second, and to draw as many only makes it hot, and then slow
 const SHUTTER_MS = 80;        // how long the shutter is open while the camera falls
 
 export function createLook({ renderer, scene, isEnabled }) {
@@ -116,6 +133,9 @@ export function createLook({ renderer, scene, isEnabled }) {
   scene.add(board, table);
   scene.remove(...scene.children.filter((o) => o.isLight));
   const night = createNight(scene, hall);
+  /* the lines and the bars are drawn as layers of their own. A light that is not in those as well is gone for three.js in the meantime, and coming back
+     to it, it would ask after the program of every paint again, in every frame */
+  scene.traverse((o) => { if (o.isLight) o.layers.enableAll(); });
 
   const paper = createPaper(renderer), finish = new Finish();
   const fx = createFx(paper.depth, hall.flames, { gone: wash.uGone });
@@ -172,10 +192,23 @@ export function createLook({ renderer, scene, isEnabled }) {
     if (on) fx.ready(cast.map((f) => f.fighter)); else fx.calm();
     for (const { fighter: f } of cast) if (on) for (const o of f.faces) o.visible = true; else f.mood("calm");
   };
-  const breathe = () => new Promise((r) => setTimeout(r)), onto = new THREE.Vector3();
+  /* the portraits' own lens and wall, and whether the canvas is being used for them, or for anything else that is not the game */
+  const PX = 224, lens = new THREE.PerspectiveCamera(16, 1, 0.1, 60), wall = new THREE.Mesh(new THREE.SphereGeometry(30), new THREE.MeshBasicMaterial({ side: THREE.BackSide }));
+  let posing = false;
+  const small = () => { renderer.setSize(PX, PX, false); paper.size(PX, PX); };
+  /* shows nobody but him, or nobody at all, and gives back how to undo it */
+  const alone = (who, land = false) => {
+    const was = [board, table, ...cast.map((o) => o.group)].map((o) => [o, o.visible]);
+    for (const o of cast) o.group.visible = o === who;
+    board.visible = table.visible = land;
+    return () => { for (const [o, v] of was) o.visible = v; };
+  };
+  const onto = new THREE.Vector3();
 
   const look = {
     table, director, attacks, barLayer: BAR_LAYER, pace: PACE,
+    least: LEAN ? LEAST_MS : 0,
+    how: () => `${view.dw} x ${view.dh}, ${row.level}`,
     /* how far along the last step to a fight the camera's fall begins. at is the tile he steps onto; if it is lower or higher
        than the enemy's he has less far to go from there. Whoever strikes from afar is there once he has stopped */
     leave: (at, foe) => (afar(at, foe) ? Infinity : climb(at, foe) ? 0.08 : 0.35),
@@ -195,7 +228,7 @@ export function createLook({ renderer, scene, isEnabled }) {
       f.team = u.team;
       f.root.removeFromParent();
       foothold(u.x, u.y, f.root.position); f.root.rotation.set(0, 0, 0);
-      f.reset();
+      f.reset(posed.has(u.id));      // if his portraits are still to be done he comes to rest after that
       cast.push(f); scene.add(f.screen);
       return f;
     },
@@ -204,8 +237,9 @@ export function createLook({ renderer, scene, isEnabled }) {
     crumble: (v) => ash.take(v.fighter),
 
     size(w, h) {
-      const dpr = Math.min(window.devicePixelRatio || 1, 2, row.widest / w) * row.scale;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2, row.widest / w, Math.sqrt(row.most / (w * h))) * row.scale;
       Object.assign(view, { w, h, dw: Math.round(w * dpr), dh: Math.round(h * dpr) });
+      if (posing) return;
       if (!paper.away) renderer.setSize(view.dw, view.dh, false);      // that wipes the canvas, and what is on it may be in sight
       paper.size(view.dw, view.dh);
     },
@@ -227,15 +261,17 @@ export function createLook({ renderer, scene, isEnabled }) {
         v.walk(v.led); v.place();
         if (!sight.wants(v)) { v.doze(); continue; }
         v.rouse();
-        const by = dt > 0 ? v.due(dt, mix === 0 && !v.led && !v.picked && !v.busy && !v.fallen) : 0;
+        // whoever looks on while two others fight only stands about too, but on a computer that may show
+        const idle = !v.led && !v.picked && !v.busy && !v.fallen;
         v.stale = dt <= 0;
+        const by = dt <= 0 ? 0 : LEAN && idle && v.adrift ? v.drift(dt) : v.due(dt, idle && (mix === 0 || (LEAN && mix === 1 && !director.fights(v))));
         if (by) v.step(by);
       }
       sight.sort();
       if (dt > 0) { fx.step(dt, time); ash.step(dt); gale.step(dt, camera, mix, director.scene(middle), director.target); }
       paper.sheet.uHit.value = Math.max(0, paper.sheet.uHit.value - Math.max(dtMs, 0) / 1000 * 2.6);
       director.between(wash.uGone.value);
-      // while nobody does more than stand about, their shadows can do with half as many drawings as they have themselves
+      // while nobody does more than stand about, their shadows can do with half as many drawings as they have themselves, and on a phone a quarter
       const hold = mix === 0 && dt > 0 && cast.every((v) => v.calm || v.dozing || !v.group.visible) && (dark += dt) < TICK;
       if (!hold) dark = 0;
       light(near, director.scene(middle), Math.exp(lerp(Math.log(26), Math.log(11), near)), hold);
@@ -247,90 +283,141 @@ export function createLook({ renderer, scene, isEnabled }) {
        alone on plain colour, through the same passes. Everyone is drawn twice,
        looking right and looking left, since the two on the panel of a fight look at
        each other whichever side they stand on. He turns round for it: turned over,
-       the picture would have his parting, his scars and his plate on the wrong side */
-    portraits(units) {
-      sight.on = false;
-      const px = 224, lens = new THREE.PerspectiveCamera(16, 1, 0.1, 60), wall = new THREE.Mesh(new THREE.SphereGeometry(30), new THREE.MeshBasicMaterial({ side: THREE.BackSide }));
-      board.visible = table.visible = false;
+       the picture would have his parting, his scars and his plate on the wrong side.
+       own: the way his side looks, or the other */
+    portrait(u, own) {
+      const v = u.view, f = v.fighter, carried = [f.weapon, f.shield, f.archery?.string].filter(Boolean), side = (u.team === "player") === own ? 1 : -1, P = { ...PORTRAIT[keyOf(u)] };
+      if (!own) Object.assign(P, { turn: P.turn - 2 * side * f.turned, bare: true }, P.other);      // he stands with one side forward, and has to turn less, or more, to be seen the same from the other
+      const back = alone(v);
       scene.add(wall);
-      paper.finish({ ...row, samples: 4 }); renderer.setSize(px, px, false); paper.size(px, px);
-      for (const u of units) for (const own of [true, false]) {
-        const v = u.view, f = v.fighter, carried = [f.weapon, f.shield, f.archery?.string].filter(Boolean), side = (u.team === "player") === own ? 1 : -1, P = { ...PORTRAIT[keyOf(u)] };
-        if (!own) Object.assign(P, { turn: P.turn - 2 * side * f.turned, bare: true }, P.other);      // he stands with one side forward, and has to turn less, or more, to be seen the same from the other
-        for (const o of cast) o.group.visible = o === v;
-        v.grow(1); f.breeze = null; f.root.position.set(0, 0, 0); f.root.rotation.y = P.turn * side; f.lift = 1;
-        if (P.look) { f.look = P.look * side; f.chin = P.chin; if (f.hair) f.hair.posed = side; }
-        f.settle(); for (let i = 0; i < 40; i++) f.step(1 / 60);      // until he has turned his head and his hair has come to rest
-        f.point("Head", head);
-        for (const o of carried) o.visible = !P.bare;
-        lens.position.set(head.x + P.from[0] * side, head.y + P.from[1], head.z + P.from[2]); lens.lookAt(head.x + P.at[0] * side, head.y + P.at[1], head.z); lens.updateMatrixWorld();
-        wall.material.color.set(u.team === "player" ? 0x1c2436 : 0x361a20); wall.position.copy(head);
-        light(1, { mid: head.clone().setY(head.y - 1.5), yaw: 0, glow: 1 }, 3);
-        f.hair?.draw(2 * lens.position.distanceTo(head) * Math.tan(lens.fov * Math.PI / 360) / px);
-        paper.render(scene, null, lens, { dist: lens.position.distanceTo(head), near: 1, plain: true });
-        keepPortrait(u, side > 0, renderer.domElement.toDataURL("image/jpeg", 0.92));
-        f.look = null; for (const o of carried) o.visible = true; if (f.hair) f.hair.posed = 0;
-        if (!own) v.reset();
-      }
-      wall.removeFromParent(); wall.geometry.dispose(); wall.material.dispose();
-      for (const o of cast) o.group.visible = true;
-      board.visible = table.visible = true;
-      refine();
+      v.grow(1); f.breeze = null; f.root.position.set(0, 0, 0); f.root.rotation.y = P.turn * side; f.lift = 1;
+      if (P.look) { f.look = P.look * side; f.chin = P.chin; if (f.hair) f.hair.posed = side; }
+      f.settle(); for (let i = 0; i < 40; i++) f.step(1 / 60);      // until he has turned his head and his hair has come to rest
+      f.point("Head", head);
+      for (const o of carried) o.visible = !P.bare;
+      lens.position.set(head.x + P.from[0] * side, head.y + P.from[1], head.z + P.from[2]); lens.lookAt(head.x + P.at[0] * side, head.y + P.at[1], head.z); lens.updateMatrixWorld();
+      wall.material.color.set(u.team === "player" ? 0x1c2436 : 0x361a20); wall.position.copy(head);
+      light(1, { mid: head.clone().setY(head.y - 1.5), yaw: 0, glow: 1 }, 3);
+      f.hair?.draw(2 * lens.position.distanceTo(head) * Math.tan(lens.fov * Math.PI / 360) / PX);
+      paper.render(scene, null, lens, { dist: lens.position.distanceTo(head), near: 1, plain: true });
+      keepPortrait(u, side > 0, renderer.domElement.toDataURL("image/jpeg", 0.92));
+      f.look = null; for (const o of carried) o.visible = true; if (f.hair) f.hair.posed = 0;
+      if (!own) v.reset();      // the second is taken from where he stood for the first
+      wall.removeFromParent(); back();
+    },
+    /* those of everyone who has none yet. between: waited for after each, and an answer of true stops it there */
+    async portraits(units, between = painted) {
+      const without = units.filter((u) => !posed.has(u.id)).flatMap((u) => [[u, true], [u, false]]);
+      if (!without.length) return;
+      sight.on = false; posing = true;
+      paper.finish({ ...row, samples: 4 }); small();
+      try { for (const [i, [u, own]] of without.entries()) { look.portrait(u, own); if (!own) posed.add(u.id); if (await between((i + 1) / without.length)) return; } }
+      finally { posing = false; refine(); }
     },
 
-    /* everything there is, drawn once out of sight, or the game would stand still for a moment when it is first needed:
-       what only shows in a fight, the smear of the camera's fall, and the washes over the tiles */
-    warm(camera) {
+    /* everything there is, made ready and drawn once out of sight, or the game would stand still for a moment when it is first needed: the
+       programs, the pictures, what only shows in a fight, the smear of the camera's fall, and the washes over the tiles. All of it in short
+       steps, so that the page goes on. onProgress: how far along it is, 0 to 1. gone: whether it is still wanted */
+    async prepare(units, onProgress = () => {}, gone = () => false) {
+      const part = (from, to) => (k) => onProgress(lerp(from, to, k)), made = new Set(), eye = new THREE.PerspectiveCamera(40, 1, 0.5, 200);
+      eye.position.set(0, 42, 42); eye.lookAt(0, 0, 0); eye.updateMatrixWorld();
+      const take = (what, target) => { renderer.setRenderTarget(target); for (const m of renderer.compile(what, eye, what === fx.scene ? null : scene)) made.add(m); renderer.setRenderTarget(null); };
+      const all = cast.map((f) => f.fighter);
       sight.on = false;
-      const hidden = [];
-      table.traverse((o) => { if (!o.visible) hidden.push(o); });
-      for (const o of hidden) o.visible = true;
+      light(1, { mid: middle.set(0, 0, 0), yaw: 0, glow: 1 }, 26);
+
+      // the programs are asked for all at once, for they can be made side by side
+      take(board, paper.sheets.scene); take(table, paper.sheets.scene); take(scene, paper.sheets.scene);
+      await painted();
+      ash.show(all, true); take(scene, paper.sheets.scene); ash.show(all, false);
+      await painted();
+      // the images a dash leaves behind are made here, and are as detailed as he is at that moment
       for (const f of cast) f.detail(true);
-      bare(true);
-      for (let i = 0; i < 2; i++) paper.render(scene, fx.scene, camera, { dist: 30, near: 1, shut: 1, bars: true });      // it takes two for a smear
-      bare(false);
-      // and the way they are up on the map, which is also how they fall to ash
-      const all = cast.map((f) => f.fighter), small = () => paper.render(scene, fx.scene, camera, { dist: 30, near: 1 });
+      bare(true); take(fx.scene, paper.sheets.ink); bare(false);
       for (const f of cast) f.detail(false);
-      small();
-      ash.show(all, true);
-      small();
-      ash.show(all, false);
-      for (const o of hidden) o.visible = false;
+      for (const m of paper.make()) made.add(m);
+      if (gone()) return;
+      await forged(renderer, made, part(0, 0.35));
+      if (gone()) return;
+      await hung(renderer, made, part(0.35, 0.6));
+      press(renderer);
+      if (gone()) return;
+
+      await look.portraits(units, async (k) => { part(0.6, 0.85)(k); await drained(renderer); return gone(); });
+      if (gone()) return;
+
+      /* then the way each of them is up on the map, which is also how he falls to ash, and what only shows on him in a fight */
+      const draw = (near, shut = 0) => { lay(0); light(near, { mid: middle.set(0, 0, 0), yaw: 0, glow: near }, 26); paper.render(scene, fx.scene, eye, { dist: 30, near, shut, bars: true }); };
+      const steps = cast.map((f) => () => {
+        const back = alone(f);
+        f.detail(true);
+        fx.ready([f.fighter]); for (const o of f.fighter.faces) o.visible = true;
+        draw(1);
+        fx.calm(); f.fighter.mood("calm");
+        f.detail(false); draw(0);
+        ash.show([f.fighter], true); draw(0); ash.show([f.fighter], false);
+        back();
+      });
+      steps.push(() => {
+        const back = alone(null, true), hidden = [];
+        for (const g of [board, table]) g.traverse((o) => { if (!o.visible) hidden.push(o); });
+        for (const o of hidden) o.visible = true;
+        draw(0); for (let i = 0; i < 2; i++) draw(1, 1);      // it takes two for a smear
+        for (const o of hidden) o.visible = false;
+        back();
+      });
+      posing = true; small();
+      try {
+        for (const [i, step] of steps.entries()) {
+          step();
+          part(0.85, 1)((i + 1) / steps.length);
+          await drained(renderer);
+          if (gone()) return;
+        }
+      } finally { posing = false; refine(); }
+      lay(0);
     },
 
     /* "Optimize first". Goes down to a fight from each side before there is one, where nobody sees it, so that the
-       machine has been through all of it once, and then tries how fine a picture it can keep up with */
-    async rehearse(camera, orbit, units, options, size = view) {
+       machine has been through all of it once, and then tries how fine a picture it can keep up with. That second
+       part is left out if it has been done for a window of this size, unless it is asked for again */
+    async rehearse(camera, orbit, units, options, { size = view, onProgress = () => {}, again = true } = {}) {
       const [a, b] = ["player", "enemy"].map((team) => units.find((u) => u.team === team && u.hp > 0));
       if (!a || !b) return;
       const was = [a, b].map((u) => [u, u.view.root.position.clone(), u.view.root.rotation.y, u.anim.state]);
       const picture = () => { look.aim(camera, orbit, 0); look.frame(camera, units, 1 / 60, 17, options); };
+      const SIDES = [[0, 1], [0, -1], [-1, 0]], WAY = [0.2, 0.5, 0.8, 1], share = again || !finish.tried(size.w, size.h) ? 0.55 : 1;
+      let done = 0;
       paper.away = true;
       look.size(size.w, size.h);
       try {
-        for (const [x, y] of [[0, 1], [0, -1], [-1, 0]]) {
+        for (const [x, y] of SIDES) {
           const src = { ...a, x: b.x + x, y: b.y + y };
-          for (const k of [0.2, 0.5, 0.8, 1]) {
+          for (const k of WAY) {
             director.pose(src, b, k);
             if (k < 0.5) for (const v of [a.view, b.view]) { v.place(); v.fighter.settle(); }
             if (k === 1) bare(true);
             picture();
-            await breathe();
+            onProgress(share * (++done / (SIDES.length * WAY.length)));
+            await painted();
           }
           bare(false);
         }
-        await finish.measure(async (to) => {
-          await refine(to);
-          const took = [], begin = performance.now();
-          while (took.length < 5 || (took.length < 12 && performance.now() - begin < 500)) {
-            const t = performance.now();
-            picture();
-            took.push(performance.now() - t);
-            await breathe();
-          }
-          return took.slice(2).sort((p, q) => p - q)[(took.length - 2) >> 1];      // the first two are still getting ready
-        });
+        if (share < 1) {
+          await finish.measure(async (to) => {
+            await refine(to);
+            const took = [], begin = performance.now();
+            while (took.length < 5 || (took.length < 12 && performance.now() - begin < 500)) {
+              const t = performance.now();
+              picture();
+              took.push(performance.now() - t);
+              onProgress(done = lerp(done > 1 ? share : done, 1, 0.06));
+              await painted();
+            }
+            return took.slice(2).sort((p, q) => p - q)[(took.length - 2) >> 1];      // the first two are still getting ready
+          }, LEAN ? 1 : 0);
+          finish.note(size.w, size.h);
+        }
       } finally {
         paper.away = false;
         director.pose();

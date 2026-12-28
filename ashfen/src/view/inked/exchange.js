@@ -23,6 +23,8 @@
 import * as THREE from "three";
 import { RISE } from "../../remake/fighter.js";
 import { tween, easeInOutQuad, AFTER_BLOW_MS, AFTER_CRIT_MS } from "../anim.js";
+import { fade } from "../../remake/ash.js";
+import { LEAN } from "../../remake/lean.js";
 import { playCritCharge } from "../audio.js";
 import { CX, CZ } from "../../core/map.js";
 import { LIFE, TILE, land } from "./figure.js";
@@ -63,7 +65,7 @@ const FAR_SHOTS = {
   flung: { on: 1, pos: [-1.8, 0.85, 6], at: [0.6, 0.85, 0], fov: 30 },
 };
 const CLEAR = 2.6;                         // and how far anyone else keeps back from the line between them
-const PAST = 14, FAR_PAST = 34, GONE = 0.7;  // how many metres further than the land does whoever is on the camera's side goes on the way down, in either kind of fight, and how far along that is when he is out of the picture
+const FADE = [0.06, 0.55];                 // from when until when on the way down whoever is on the camera's side fades away. On the way up it is the same backwards
 const OWN = 4.6;                           // metres from the middle of such a fight to either of them, at the least
 
 export const afar = (a, b) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y) > 1;
@@ -114,7 +116,7 @@ function approach(from, via, end, begin, stride, togo) {
 
 export function createExchange({ fx, cast, isEnabled, onHit }) {
   const shot = { pos: V(0, 5, 10), at: V(0, 0, 0), fov: 30, roll: 0 };
-  let mix = 0, up = 0, shake = 0, time = 0, cutId = 0, pair = null, struck = new Set(), coming = [], swift = false, back = 1;      // back: how many times further off the camera is than it would be in a wide window
+  let mix = 0, up = 0, shake = 0, time = 0, cutId = 0, pair = null, struck = new Set(), coming = [], swift = false, odd = false, back = 1;      // back: how many times further off the camera is than it would be in a wide window
   const target = V(0, 0, 0), jolt = V(0, 0, 0), beam = V(0, 0, 0), spot = V(0, 0, 0), home = V(0, 0, 0);
 
   const move = (s, ms, ease = easeInOutQuad) => {
@@ -153,15 +155,17 @@ export function createExchange({ fx, cast, isEnabled, onHit }) {
     hit: onHit,
   };
 
-  /* whoever has fallen turns back into a chibi with the rest of them, and is one by the time he falls to ash */
-  const build = (k) => {
+  /* k: from chibi to real. way: how much of the time on the way down has gone by, or is left on the way up.
+     Whoever has fallen turns back into a chibi with the rest of them, and is one by the time he falls to ash */
+  const build = (k, way = k) => {
     for (const v of pair.both) v.grow(k);
-    for (const v of pair.behind) v.build.to(k);
+    odd = !odd;      // on a phone half of those at the back in one frame and half in the next, for as long as it is all a blur
+    pair.behind.forEach((v, i) => { if (!LEAN || k <= 0 || k >= 1 || i % 2 === +odd) v.build.to(k); });
     for (const [v, z] of pair.between) {
       v.shift.copy(pair.beside).multiplyScalar(z * k);
       const p = v.root.position; land.find(land.place(p, spot).add(v.shift), spot); v.shift.y = (rise(spot.x, spot.z) - p.y) * TILE;      // there may be steps where he stands back to
     }
-    for (const v of pair.before) { v.shift.copy(pair.beside).multiplyScalar((pair.half ? FAR_PAST : PAST) * k); v.group.visible = k < GONE; }
+    fade(pair.before.map((v) => v.fighter), 1 - smoothstep(way, ...FADE));
     for (const v of cast) v.adrift = k > 0 && k < 1 && !pair.both.includes(v);
   };
   /* the others stay on their tiles, and by the time the camera is down those
@@ -169,8 +173,8 @@ export function createExchange({ fx, cast, isEnabled, onHit }) {
      it. Whoever is at the back changes build along with the two who fight.
      Whoever is on the camera's side of them is left out of it, for in a
      narrow window the camera is further off than the next tile, and he would
-     stand right before it. The land carries him off under the camera as it
-     spreads, so that nobody is seen to vanish */
+     stand right before it. He keeps to his tile and fades on the way down,
+     and is there again on the way up */
   const around = () => {
     const { both, at, mid, toward, x } = pair;
     for (const v of cast) {
@@ -243,6 +247,7 @@ export function createExchange({ fx, cast, isEnabled, onHit }) {
   const director = {
     get enabled() { return isEnabled(); },
     get active() { return mix > 0; },
+    fights: (v) => !!pair?.both.includes(v),
     get mix() { return mix; },
     get swift() { return swift; },        // whether the camera goes so fast that it smears
     target,
@@ -294,7 +299,7 @@ export function createExchange({ fx, cast, isEnabled, onHit }) {
       if (pair.half || (!A.led && from.distanceTo(foothold(src.x, src.y, home)) < 0.02)) {
         src.anim.targetYaw = Math.atan2(way.x, way.z);
         cut(framed("wide", way));
-        await tween(FALL_MS, (k) => { mix = plunge(k); land.spread(LIFE ** mix); build(smoothstep(k, 0.18, 0.95)); stand(); });
+        await tween(FALL_MS, (k) => { mix = plunge(k); land.spread(LIFE ** mix); build(smoothstep(k, 0.18, 0.95), k); stand(); });
         shake = Math.max(shake, 0.45);
         await breath();
         return;
@@ -307,7 +312,7 @@ export function createExchange({ fx, cast, isEnabled, onHit }) {
         const t = k * walk.ms, f = Math.min(1, t / FALL_MS);
         mix = plunge(f);
         land.spread(LIFE ** mix);
-        build(smoothstep(f, 0.18, 0.95));
+        build(smoothstep(f, 0.18, 0.95), f);
         const p = A.root.position.copy(walk.at(t)); p.y = rise(p.x, p.z); A.led = walk.pace(t);
         stand(2);
         src.anim.targetYaw = walk.yaw(t);
@@ -323,7 +328,7 @@ export function createExchange({ fx, cast, isEnabled, onHit }) {
         for (const [v, was] of flung) v.shift.copy(was).multiplyScalar(lerp(v.thrown / was.length(), 1, mix));      // whoever was thrown off his tile lies on it again
         if (mix < 0.4) for (const { fighter: f } of [A, D]) f.archery?.gather();
         land.spread(LIFE ** mix);
-        build(1 - smoothstep(k, 0.05, 0.82));
+        build(1 - smoothstep(k, 0.05, 0.82), 1 - k);
         stand();
       });
       part();

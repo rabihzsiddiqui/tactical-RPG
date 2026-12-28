@@ -6,6 +6,7 @@
    bone, so a pauldron can be placed by looking at a T-pose. */
 
 import * as THREE from "three";
+import { kept } from "./tape.js";
 
 /* a plate beaten to fit. Rays are cast at the body from outside, toward an
    upright axis through the torso or a thigh, and where they land is
@@ -17,10 +18,12 @@ import * as THREE from "three";
    the bones' bind matrices, so the raw numbers mean nothing here. The
    points are read through the skin, in the bind pose. */
 export function moulded(src, { x = 0, z = 0, from, to, top, bottom, lift, reach = 0.26, nu = 22, nv = 14, smooth = 5 }) {
+  const w = nu + 1, yAt = (u, v) => top(u) + (bottom(u) - top(u)) * v;
+  const r = kept(`moulded ${nu} ${nv}`, () => {
   src.updateMatrixWorld(true);
   const n = src.geometry.attributes.position.count, I = src.geometry.index, pts = [];
   for (let i = 0; i < n; i++) pts.push(src.getVertexPosition(i, new THREE.Vector3()));
-  const ray = new THREE.Ray(), hit = new THREE.Vector3(), w = nu + 1;
+  const ray = new THREE.Ray(), hit = new THREE.Vector3();
   // only the triangles near enough to be hit, or a boot takes a second to read
   let lo = Infinity, hi = -Infinity;
   for (let i = 0; i <= nu; i++) { lo = Math.min(lo, bottom(i / nu), top(i / nu)); hi = Math.max(hi, bottom(i / nu), top(i / nu)); }
@@ -32,7 +35,6 @@ export function moulded(src, { x = 0, z = 0, from, to, top, bottom, lift, reach 
     near.push({ a, b, c, foot, head });
   }
   let r = new Float64Array(w * (nv + 1));
-  const yAt = (u, v) => top(u) + (bottom(u) - top(u)) * v;
   const side = (p, s, c) => (p.x - x) * c - (p.z - z) * s;      // which side of the ray a point is on, seen from above, and how far
   for (let i = 0; i <= nu; i++) {
     // of those, the ones this column of rays can meet at all
@@ -67,6 +69,8 @@ export function moulded(src, { x = 0, z = 0, from, to, top, bottom, lift, reach 
     }
     r = q;
   }
+  return r;
+  });
   const at = (u, v) => {
     const a = Math.min(nu - 1e-6, u * nu), b = Math.min(nv - 1e-6, v * nv), i = Math.floor(a), j = Math.floor(b), s = a - i, t = b - j;
     return (r[j * w + i] * (1 - s) + r[j * w + i + 1] * s) * (1 - t) + (r[(j + 1) * w + i] * (1 - s) + r[(j + 1) * w + i + 1] * s) * t;
@@ -100,6 +104,13 @@ export function plate(f, { mat, trim, nu = 34, nv = 20, thick = 0.007, bead = 0.
 /* a surface from a grid function f(u, v) -> Vector3, given thickness by
    repeating it slightly smaller underneath */
 export function sheet(f, nu, nv, thick = 0.006) {
+  const { pos, uv, nor, idx } = kept(`sheet ${nu} ${nv}`, () => hammer(f, nu, nv, thick)), g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+  g.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
+  g.setAttribute("normal", new THREE.BufferAttribute(nor, 3));
+  return g.setIndex(new THREE.BufferAttribute(idx, 1));
+}
+function hammer(f, nu, nv, thick) {
   const g = new THREE.BufferGeometry(), pos = [], uv = [], idx = [], e = 1e-3;
   const at = (u, v) => f(Math.min(1, Math.max(0, u)), Math.min(1, Math.max(0, v)));
   for (const side of [0, 1]) for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) {
@@ -120,10 +131,9 @@ export function sheet(f, nu, nv, thick = 0.006) {
   for (let i = 0; i < nu; i++) { rim(i + 1, i); rim(nv * w + i, nv * w + i + 1); }
   for (let j = 0; j < nv; j++) { rim(j * w, (j + 1) * w); rim((j + 1) * w + nu, j * w + nu); }
   g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
-  g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
   g.setIndex(idx);
   g.computeVertexNormals();
-  return g;
+  return { pos: g.attributes.position.array, uv: new Float32Array(uv), nor: g.attributes.normal.array, idx: g.index.array };
 }
 
 /* keeps only the part of a mesh where keep(point) holds, in the bind pose */
