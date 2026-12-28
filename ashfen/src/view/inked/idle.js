@@ -217,18 +217,19 @@ const MAP = {
 };
 
 /* what each of them does in his guard in a fight, laid over it the same way as above. Kaelen is calm, and has nothing here. feet: where a foot
-   goes instead of where the guard has it, [across, back, turned], in metres and radians */
+   goes instead of where the guard has it, [across, back, turned], in metres and radians. knees: how far each knee goes out over the toes of its foot, from
+   0, where the guard has it, to 1. Feet that are moved need that, or his knees fall in between them */
 const FIGHT = {
   // the whole suit heaves
   garrick: {
     hips: (s) => [0.02 * wave(s), 0, -0.03 * dip(s, 2)],
     add: (s) => ({ spine_01: [0.03 * dip(s, 2), 0, -0.035 * wave(s)], spine_02: [-0.03 * wave(s, 2, 0.18), 0, 0], spine_03: [-0.05 * wave(s, 2, 0.24), 0.06 * wave(s, 1, 0.1), 0.02 * wave(s)], upperarm_l: [0.09 * wave(s, 2, 0.32), 0, 0], neck_01: [0.05 * wave(s, 2, 0.4), 0, 0.04 * wave(s, 1, 0.2)] }),
   },
-  // from the one foot to the other behind his shield, on wide legs
+  // low behind his shield on wide legs, the front foot at the enemy and the hind one turned out, with his knees over his toes. His weight goes from the one to the other
   bram: {
-    feet: { l: [0.07, -0.11, 0.08], r: [-0.09, 0.13, -0.2] },
-    hips: (s) => [0.035 * wave(s), 0.008 * wave(s, 2), -0.05 - 0.024 * dip(s, 2)],
-    add: (s) => ({ pelvis: [0, 0, 0.03 * wave(s)], spine_01: [0.03 * dip(s, 2), 0, -0.07 * wave(s)], spine_03: [-0.035 * wave(s, 2, 0.2), 0.05 * wave(s, 1, 0.12), 0.03 * wave(s)], upperarm_l: [0.05 * wave(s, 2, 0.3), 0.04 * wave(s, 1, 0.2), 0], neck_01: [0.03 * wave(s, 2, 0.35), 0, 0.03 * wave(s)] }),
+    feet: { l: [0.03, -0.1, 0.34], r: [-0.08, 0.12, 0.22] }, knees: 1,
+    hips: (s) => [0.012 * wave(s), -0.026 * wave(s), -0.13 - 0.02 * dip(s, 2)],
+    add: (s) => ({ pelvis: [0, 0.15, 0.015 * wave(s)], spine_01: [0.06 + 0.03 * dip(s, 2), -0.15, -0.03 * wave(s)], spine_03: [-0.035 * wave(s, 2, 0.2), 0.04 * wave(s, 1, 0.12), 0.015 * wave(s)], upperarm_l: [0.05 * wave(s, 2, 0.3), 0.04 * wave(s, 1, 0.2), 0], neck_01: [-0.03 + 0.03 * wave(s, 2, 0.35), 0, 0.02 * wave(s)] }),
   },
   // on the balls of her feet
   nessa: {
@@ -378,6 +379,9 @@ function draw(fighter, M, long, times) {
    then. read is the clip, see reader(). Gives back what each of the bones it touches comes to, by the name of the track. It works in the
    space of the bone everything hangs from, with the joints as far apart as they were made */
 const UPRIGHT = new THREE.Vector3(0, 0, 1), LEG = ["thigh", "calf", "foot"], from = new THREE.Vector3(), dir = new THREE.Vector3(), pole = new THREE.Vector3(), knee = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3(), by = new THREE.Quaternion();
+const facing = (down, out) => new THREE.Matrix4().makeBasis(down, out, a.crossVectors(down, out));
+/* how a leg lies: along it from the hip to the ankle, and the way its knee goes out from there */
+const plane = (hip, knee, ankle) => { const down = ankle.clone().sub(hip).normalize(), out = knee.clone().sub(hip); return facing(down, out.addScaledVector(down, -out.dot(down)).normalize()); };
 function overlay(bones, read, times, M, at) {
   const out = {}, put = (name, q) => { const v = q.toArray(), o = (out[name] ??= []), n = o.length - 4; if (n >= 0 && v[0] * o[n] + v[1] * o[n + 1] + v[2] * o[n + 2] + v[3] * o[n + 3] < 0) v.forEach((x, i) => { v[i] = -x; }); o.push(...v); };
   for (const t of times) {
@@ -388,13 +392,22 @@ function overlay(bones, read, times, M, at) {
       const [thigh, calf, foot] = LEG.map((n) => ({ off: bones[`${n}_${side}`].position, q: Q().fromArray(read(`${n}_${side}.quaternion`, t)) }));
       // where the clip has the leg
       const h0 = thigh.off.clone().applyQuaternion(q0).add(p0), qt = q0.clone().multiply(thigh.q), k0 = calf.off.clone().applyQuaternion(qt).add(h0), qc = qt.clone().multiply(calf.q), f0 = foot.off.clone().applyQuaternion(qc).add(k0), qf = qc.clone().multiply(foot.q), knee0 = b.subVectors(k0, h0).normalize().clone(), shin0 = b.subVectors(f0, k0).normalize().clone();
+      const was = M.knees && plane(h0, k0, f0);
       // or where he puts it instead
       const own = M.feet?.[side];
       if (own) { f0.x += own[0]; f0.y += own[1]; qf.premultiply(by.setFromAxisAngle(UPRIGHT, own[2])); }
-      // and where it goes for the foot to be there still, from other hips. The knee looks the way it did
+      // and where it goes for the foot to be there still, from other hips. The knee looks the way it did, or out over his toes
       const h1 = thigh.off.clone().applyQuaternion(q1).add(p1), up = calf.off.length(), low = foot.off.length();
       dir.subVectors(f0, h1); const far = Math.min(dir.length(), (up + low) * 0.9995); dir.normalize();
       pole.subVectors(k0, h1).addScaledVector(dir, -a.subVectors(k0, h1).dot(dir)).normalize();
+      if (M.knees) {
+        a.copy(bones[`ball_${side}`].position).applyQuaternion(qf).setZ(0);
+        pole.lerp(a.addScaledVector(dir, -a.dot(dir)).normalize(), M.knees).normalize();
+        // the whole leg goes round with it, or his kneecap would stay where it was
+        by.setFromRotationMatrix(was.transpose().premultiply(facing(dir, pole)));
+        for (const q of [qt, qc]) q.premultiply(by);
+        for (const v of [knee0, shin0]) v.applyQuaternion(by);
+      }
       const on = (up * up + far * far - low * low) / (2 * far);
       knee.copy(h1).addScaledVector(dir, on).addScaledVector(pole, Math.sqrt(Math.max(0, up * up - on * on)));
       qt.premultiply(by.setFromUnitVectors(knee0, b.subVectors(knee, h1).normalize()));
@@ -410,6 +423,12 @@ function gait(fighter) {
   if (!M) { fighter.clips.Walk = stock; return; }
   const times = ticks(stock.duration), own = overlay(fighter.bones, reader(stock), times, M, (t) => t / stock.duration);
   fighter.clips.Walk = new THREE.AnimationClip("Walk", stock.duration, stock.tracks.map((was) => (own[was.name] ? new was.constructor(was.name, times, own[was.name]) : was)));
+}
+/* and before a critical blow he gathers himself on the legs he has in his guard, or his feet would come together under him first */
+function braced(fighter, F) {
+  const was = fighter.clips.Brace, times = ticks(was.duration), low = Object.entries(F.add(AT)).filter(([bone]) => /^(pelvis|spine)/.test(bone));
+  const own = overlay(fighter.bones, reader(was), times, { ...F, hips: () => F.hips(AT), add: () => Object.fromEntries(low) }, () => AT);
+  fighter.clips.Brace = new THREE.AnimationClip("Brace", was.duration, was.tracks.map((t) => (own[t.name] ? new t.constructor(t.name, times, own[t.name]) : t)));
 }
 const ticks = (long) => { const n = Math.round(long * FPS); return Array.from({ length: n + 1 }, (_, i) => (i / n) * long); };
 
@@ -428,6 +447,7 @@ export class Idle {
     const F = FIGHT[fighter.key];
     if (M.haft) fighter.second = (time) => { const s = ((time - AT) / long + 1) % 1; return THREE.MathUtils.lerp(M.haft(s), F.haft(s), this.k); };
     gait(fighter);
+    if (F?.knees) braced(fighter, F);
     const tracks = fight.tracks.map((was) => {
       const what = was.name.split(".")[1], one = own[was.name] ?? times.flatMap((t) => again(was.name, t)), other = map(was);
       // the shorter way round from the one to the other
