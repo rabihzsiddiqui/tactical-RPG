@@ -176,7 +176,7 @@ const MAP = {
     hips: (s) => [-0.03 + 0.012 * wave(s), 0, -0.022 - 0.014 * dip(s, 3)],
     add: (s) => ({
       pelvis: [0, 0, -0.05], spine_01: [0.05 + 0.015 * dip(s, 3), 0, 0.06 - 0.02 * wave(s)], spine_03: [0.02 - 0.045 * wave(s, 3, 0.2), 0.05 * wave(s, 1, 0.1), 0.02 * wave(s)],
-      upperarm_r: [0.03 * wave(s, 3, 0.25), 0, 0], hand_r: [0.05 * wave(s, 3, 0.35) - 0.12 * settle(s), 0.5 * roll(s), 0],
+      upperarm_r: [0.05 + 0.03 * wave(s, 3, 0.25), 0, 0], hand_r: [0.05 * wave(s, 3, 0.35) - 0.12 * settle(s), 0.5 * roll(s), 0],
       neck_01: [0.03 + 0.03 * wave(s, 3, 0.3) + 0.12 * judge(s), 0.1 * wave(s, 1, 0.35) * (1 - judge(s)) + 0.16 * judge(s), 0.02 * wave(s) - 0.06 * roll(s)],
       thigh_l: [0, 0, -0.07], foot_l: [0, 0, 0.07], thigh_r: [0, 0, 0.07], foot_r: [0, 0, -0.07],
     }),
