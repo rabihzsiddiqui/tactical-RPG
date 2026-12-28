@@ -15,7 +15,7 @@ import { bare, bundle } from "./bundle.js";
 import { lighten } from "./light.js";
 import { Proportions } from "./proportions.js";
 import { Ready } from "./ready.js";
-import { lowered, tread } from "./relief.js";
+import { clearing, even, lowered, rise, tread } from "./relief.js";
 import { fuse } from "./shapes.js";
 
 const { clamp } = THREE.MathUtils;
@@ -43,8 +43,9 @@ const BRISK = 1.9;                                // and how much quicker than t
 const WIND = 3;                                   // the most wind walking may blow through his cape and hair, in metres a second
 const CLOSE = 0.3;                                // how far along from chibi to real he is when he takes on all his detail: halfway down, in the thick of the blur
 const go = new THREE.Vector3(), sole = new THREE.Vector3(), spot = new THREE.Vector3();
-/* how high the ground is under a point of a boot, in metres */
-const under = (x, z) => { land.find(sole.set(x, 0, z), sole); return (tread(sole.x, sole.z) - lowered(sole.x, sole.z)) * TILE; };
+/* how high the ground is under a point of a boot, in metres, and how high it would be there without its steps */
+const lies = (how) => (x, z) => { land.find(sole.set(x, 0, z), sole); return (how(sole.x, sole.z) - lowered(sole.x, sole.z)) * TILE; };
+const under = lies(tread), slope = lies(rise);
 
 /* the corners of a box round everything that hangs from o, in its own space */
 const corners = (o) => {
@@ -86,7 +87,8 @@ export class Figure {
     this.build = new Proportions(this.fighter);
     this.build.to(0);
     this.ready = new Ready(this.fighter);
-    this.fighter.feet.under = under;
+    this.fighter.feet.slope = slope;
+    this.spot = new THREE.Vector3(Infinity, 0, 0); this.even = false;      // where he was when it was last looked whether the ground is level round him, and whether it is
     this.picked = false;           // whether he is the one the player has selected
     // his weapon is made of twenty pieces that never move against each other
     const { blade } = this.fighter, still = (of, but) => { const out = []; const look = (o) => { if (o === but || o.userData.moves) return; if (o.isMesh && !o.isSkinnedMesh) out.push(o); o.children.forEach(look); }; look(of); return out; };
@@ -166,6 +168,10 @@ export class Figure {
     land.place(this.root.position, root.position).add(this.shift);
     root.position.y -= lowered(this.root.position.x, this.root.position.z) * TILE;
     root.rotation.y = this.root.rotation.y;
+    // where it is level round him his feet need not ask about every point of a boot. In a blow they go further than that
+    const { x, z } = this.root.position;
+    if (x !== this.spot.x || z !== this.spot.z) { this.spot.set(x, 0, z); this.even = even(x, z); }
+    this.fighter.feet.under = this.even && !this.busy && !clearing.k && !this.shift.x && !this.shift.z ? null : under;
   }
 
   /* walking, at so many metres a second over the ground, or standing. On the

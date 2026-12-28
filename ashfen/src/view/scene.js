@@ -359,9 +359,12 @@ export function mountScene({ mount, menuRef, forecastRef, hudRef, g, camRef, set
   const POP_EMISSIVE = 0x1c1a16;
 
   /* ---- unit views ---- */
+  /* where a unit stands on its tile: the middle, or in the inked look a
+     little off it beside steps, see foothold() in inked/relief.js */
+  const inPlace = (u, out) => (look ? look.stand(u, out) : out.set(u.x - CX, lvlH(u.x, u.y), u.y - CZ));
   for (const u of g.units) {
     const v = look ? look.figure(u) : buildUnitMesh(u.pal, u.weaponKey, u.cls);
-    v.root.position.set(u.x - CX, lvlH(u.x, u.y), u.y - CZ);
+    inPlace(u, v.root.position);
     /* everyone starts facing south, toward the camera. Yaw 0 is south and
        Math.PI is north, the same mapping the "face" event uses below.
        Enemies used to spawn at Math.PI, which pointed them off the top of
@@ -616,7 +619,7 @@ export function mountScene({ mount, menuRef, forecastRef, hudRef, g, camRef, set
     }
 
     if (a.state !== "walk" && a.state !== "led") {
-      root.position.set(u.x - CX, lvlH(u.x, u.y), u.y - CZ);
+      inPlace(u, root.position);
     }
     root.position.add(a.offset);
 
@@ -724,7 +727,7 @@ export function mountScene({ mount, menuRef, forecastRef, hudRef, g, camRef, set
       }
     }
     ring.visible = true;
-    ring.position.set(u.x - CX, lvlH(u.x, u.y) + 0.05 * lie, u.y - CZ);
+    inPlace(u, ring.position).y += 0.05 * lie;
   }
 
   function validTargets(u) {
@@ -1154,7 +1157,7 @@ export function mountScene({ mount, menuRef, forecastRef, hudRef, g, camRef, set
     playBack();
     const u = g.units.find((z) => z.id === g.sel.id);
     u.x = g.sel.ox; u.y = g.sel.oy;
-    u.view.root.position.set(u.x - CX, lvlH(u.x, u.y), u.y - CZ);
+    inPlace(u, u.view.root.position);
     g.sel.mode = "move";
     g.forecast = null;
     paintSel();
@@ -1361,7 +1364,7 @@ export function mountScene({ mount, menuRef, forecastRef, hudRef, g, camRef, set
       const s = g.units.find((z) => z.id === g.sel.id);
       if (s && (s.x !== g.sel.ox || s.y !== g.sel.oy)) {
         s.x = g.sel.ox; s.y = g.sel.oy;
-        s.view.root.position.set(s.x - CX, lvlH(s.x, s.y), s.y - CZ);
+        inPlace(s, s.view.root.position);
       }
     }
     g.tutorial = false;

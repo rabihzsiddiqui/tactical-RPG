@@ -76,6 +76,29 @@ export function climb(from, to) {
   return 0.5 + (paved(from.x, from.y) || paved(to.x, to.y) ? FEET / 2 + LEDGE / 2 : 0);
 }
 
+/* whether the ground is level for so many tiles all round a point */
+const ROUND = Array.from({ length: 8 }, (_, i) => [Math.sin(i * Math.PI / 4), Math.cos(i * Math.PI / 4)]);
+const unlevel = (X, Z, far) => { const h = rise(X, Z); let sum = 0; for (const [x, z] of ROUND) sum += Math.min(0.1, Math.abs(rise(X + x * far, Z + z * far) - h)); return sum; };
+export const STANCE = 0.45;      // as far from him as any of them puts a foot on the map
+export const even = (X, Z, far = STANCE) => unlevel(X, Z, far) < 0.004 && unlevel(X, Z, far / 2) < 0.004;
+
+/* Where on a tile to stand. That is its middle, unless there are steps or a slope so near it that a foot would come down on them: then he
+   keeps up to ASIDE tiles away from those, wherever there is the most level ground */
+const ASIDE = 0.2, spots = new Map();
+export function foothold(x, y, out = new THREE.Vector3()) {
+  const key = x + y * 64, X = x - CX, Z = y - CZ;
+  if (!spots.has(key)) {
+    const h = rise(X, Z);
+    let best = [X, Z], least = Infinity;
+    if (!even(X, Z)) for (let i = -4; i <= 4; i++) for (let j = -4; j <= 4; j++) {
+      const a = X + i / 4 * ASIDE, b = Z + j / 4 * ASIDE, bad = unlevel(a, b, STANCE) + unlevel(a, b, STANCE * 0.7) + 8 * Math.abs(rise(a, b) - h) + 0.5 * ((a - X) ** 2 + (b - Z) ** 2);
+      if (bad < least - 1e-6) { least = bad; best = [a, b]; }
+    }
+    spots.set(key, new THREE.Vector3(best[0], rise(...best), best[1]));
+  }
+  return out.copy(spots.get(key));
+}
+
 /* the ruin stands on the north edge of the paving, and its piers do not
    stand where the tiles would like them to. Whoever goes through there keeps
    to an opening: so many tiles to the right of the straight way */

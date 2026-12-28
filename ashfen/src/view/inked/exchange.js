@@ -26,9 +26,10 @@ import { tween, easeInOutQuad, AFTER_BLOW_MS, AFTER_CRIT_MS } from "../anim.js";
 import { fade } from "../../remake/ash.js";
 import { LEAN } from "../../remake/lean.js";
 import { playCritCharge } from "../audio.js";
+import { CX, CZ } from "../../core/map.js";
 import { LIFE, TILE, land } from "./figure.js";
 import { mend, strike } from "./moves.js";
-import { climb, lowered, paved, rise } from "./relief.js";
+import { climb, foothold, lowered, paved, rise } from "./relief.js";
 
 const FALL_MS = 1400, RISE_MS = 1300;
 const GAP = 2.95;                          // metres between them when they fight, as in the first duel
@@ -69,6 +70,8 @@ const OWN = 4.6;                           // metres from the middle of such a f
 
 export const afar = (a, b) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y) > 1;
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
+const middle = (u) => { const p = V(u.x - CX, 0, u.y - CZ); return p.setY(rise(p.x, p.z)); };       // of the tile a unit is on
+const tiled = ({ root: { position: p } }) => V(Math.round(p.x + CX) - CX, p.y, Math.round(p.z + CZ) - CZ);       // and the same from where he stands
 const { lerp, smoothstep, clamp } = THREE.MathUtils;
 const plunge = (k) => { const e = k * k * k * (k * (k * 6 - 15) + 10); return lerp(e, easeInOutQuad(k), 0.25); };   // off gently, then all at once
 
@@ -114,7 +117,7 @@ function approach(from, via, end, begin, stride, togo) {
 export function createExchange({ fx, cast, isEnabled, onHit }) {
   const shot = { pos: V(0, 5, 10), at: V(0, 0, 0), fov: 30, roll: 0 };
   let mix = 0, up = 0, shake = 0, time = 0, cutId = 0, pair = null, struck = new Set(), coming = [], swift = false, odd = false, back = 1;      // back: how many times further off the camera is than it would be in a wide window
-  const target = V(0, 0, 0), jolt = V(0, 0, 0), beam = V(0, 0, 0), spot = V(0, 0, 0);
+  const target = V(0, 0, 0), jolt = V(0, 0, 0), beam = V(0, 0, 0), spot = V(0, 0, 0), home = V(0, 0, 0);
 
   const move = (s, ms, ease = easeInOutQuad) => {
     const id = ++cutId, p0 = shot.pos.clone(), a0 = shot.at.clone(), f0 = shot.fov, r0 = shot.roll;
@@ -158,7 +161,10 @@ export function createExchange({ fx, cast, isEnabled, onHit }) {
     for (const v of pair.both) v.grow(k);
     odd = !odd;      // on a phone half of those at the back in one frame and half in the next, for as long as it is all a blur
     pair.behind.forEach((v, i) => { if (!LEAN || k <= 0 || k >= 1 || i % 2 === +odd) v.build.to(k); });
-    for (const [v, z] of pair.between) v.shift.copy(pair.beside).multiplyScalar(z * k);
+    for (const [v, z] of pair.between) {
+      v.shift.copy(pair.beside).multiplyScalar(z * k);
+      const p = v.root.position; land.find(land.place(p, spot).add(v.shift), spot); v.shift.y = (rise(spot.x, spot.z) - p.y) * TILE;      // there may be steps where he stands back to
+    }
     fade(pair.before.map((v) => v.fighter), 1 - smoothstep(way, ...FADE));
     for (const v of cast) v.adrift = k > 0 && k < 1 && !pair.both.includes(v);
   };
@@ -173,7 +179,7 @@ export function createExchange({ fx, cast, isEnabled, onHit }) {
     const { both, at, mid, toward, x } = pair;
     for (const v of cast) {
       if (both.includes(v) || v.fallen) continue;
-      const go = v.root.position.clone().sub(at).multiplyScalar(TILE * LIFE).addScaledVector(at, TILE).sub(mid), off = -go.dot(toward);
+      const go = tiled(v).sub(at).multiplyScalar(TILE * LIFE).addScaledVector(at, TILE).sub(mid), off = -go.dot(toward);
       if (off < -1) pair.before.push(v); else if (off > 1 && Math.abs(go.dot(x)) < 8 + off) pair.behind.push(v);
     }
   };
@@ -182,17 +188,18 @@ export function createExchange({ fx, cast, isEnabled, onHit }) {
      them: a tile apart on the board, and as far as a fight needs in one. Only
      the point it spreads from stays where it is. If they are level that is
      the enemy, and if not it is the middle of the climb between them */
-  const set = (v, from, metres) => { const p = v.root.position; p.copy(pair.at).addScaledVector(pair.way, lerp(from, metres, mix) / (TILE * land.s)); p.y = rise(p.x, p.z); };
+  const set = (v, from, metres, aside) => { const p = v.root.position; p.copy(pair.at).addScaledVector(pair.way, lerp(from, metres, mix) / (TILE * land.s)).addScaledVector(aside, 1 - mix); p.y = rise(p.x, p.z); };
   const stand = (who = 3) => {
-    const { both: [A, D], at, foe, via, way, near, far } = pair, off = (p) => (p.x - at.x) * way.x + (p.z - at.z) * way.z;
-    if (who & 1) set(A, off(via) * TILE, near);
-    if (who & 2) set(D, off(foe) * TILE, far);
+    const { both: [A, D], src, tgt, at, foe, via, way, near, far } = pair, off = (p) => (p.x - at.x) * way.x + (p.z - at.z) * way.z;
+    // on the map either of them may stand a little beside the middle of his tile
+    if (who & 1) set(A, off(via) * TILE, near, foothold(src.x, src.y, home).sub(via));
+    if (who & 2) set(D, off(foe) * TILE, far, foothold(tgt.x, tgt.y, home).sub(foe));
   };
 
   /* two who fight from afar. Each stands as near the middle as his own tile goes, where that is level. Whoever
      is on the line between them stands back from it, and whoever is in front of it is left out of the picture */
   const apart = (src, tgt) => {
-    const A = src.view, D = tgt.view, foe = D.root.position.clone(), { toward } = director.side(src, tgt), via = V(src.x - tgt.x, 0, src.y - tgt.y).add(foe); via.y = rise(via.x, via.z);
+    const A = src.view, D = tgt.view, foe = middle(tgt), via = middle(src), { toward } = director.side(src, tgt);
     const at = via.clone().lerp(foe, 0.5), way = foe.clone().sub(via).setY(0).normalize(), most = foe.clone().sub(via).setY(0).length() / 2 * TILE * LIFE;
     const own = (s, home) => { let m = Math.min(OWN, most); while (m < most && Math.abs(rise(at.x + way.x * s * m / (TILE * LIFE), at.z + way.z * s * m / (TILE * LIFE)) - home.y) > 0.012) m += 0.1; return m; };
     const near = own(-1, via), far = own(1, foe), beside = toward.clone().addScaledVector(way, -toward.dot(way)).normalize();
@@ -201,9 +208,9 @@ export function createExchange({ fx, cast, isEnabled, onHit }) {
     A.build.tilt = (foe.y - via.y) * TILE / (near + far) * 0.6; D.build.tilt = -A.build.tilt;
     for (const v of cast) {
       if (v === A || v === D || v.fallen) continue;
-      const go = v.root.position.clone().sub(at).multiplyScalar(TILE * LIFE).addScaledVector(way, (near - far) / 2), off = -go.dot(beside), along = Math.abs(go.dot(way));
+      const home = tiled(v), go = home.clone().sub(at).multiplyScalar(TILE * LIFE).addScaledVector(way, (near - far) / 2), off = -go.dot(beside), along = Math.abs(go.dot(way));
       if (off < -1.5) { pair.before.push(v); continue; }
-      if (off < CLEAR) { if (along < pair.half + 1) pair.between.push([v, off - CLEAR]); }
+      if (off < CLEAR) { if (along < pair.half + 1) pair.between.push([v, off - CLEAR + home.sub(v.root.position).dot(beside) * TILE * LIFE]); }
       else if (along > pair.half + 5 + off * 1.2) continue;
       pair.behind.push(v);
     }
@@ -212,8 +219,7 @@ export function createExchange({ fx, cast, isEnabled, onHit }) {
   /* the two who fight, where each of them is to stand, and which way the camera looks. src has yet to come up */
   const meet = (src, tgt) => {
     if (afar(src, tgt)) { apart(src, tgt); struck = new Set(); land.spread(1, pair.at); src.anim.state = tgt.anim.state = "led"; return pair; }
-    const A = src.view, D = tgt.view, foe = D.root.position.clone(), { toward } = director.side(src, tgt);
-    const via = V(src.x - tgt.x, 0, src.y - tgt.y).add(foe); via.y = rise(via.x, via.z);
+    const A = src.view, D = tgt.view, foe = middle(tgt), via = middle(src), { toward } = director.side(src, tgt);
     const way = foe.clone().sub(via).setY(0).normalize(), slope = climb(src, tgt), above = foe.y > via.y;
     const at = slope ? (above ? foe : via).clone().addScaledVector(way, above ? -slope : slope) : foe;
     pair = { both: [A, D], src, tgt, foe, via, way, at, slope, near: slope ? -WIDER / 2 : -GAP, far: slope ? WIDER / 2 : 0, x: V(toward.z, 0, -toward.x), toward, mid: at.clone().multiplyScalar(TILE).addScaledVector(way, slope ? 0 : -GAP / 2).setY((foe.y + (slope ? via.y : foe.y)) / 2 * TILE) };
@@ -228,9 +234,9 @@ export function createExchange({ fx, cast, isEnabled, onHit }) {
 
   /* it is over, and everyone is as he was before it. Those at the back have grown as well, so no fight may be dropped for another without this */
   const part = () => {
-    const { src, tgt, via, foe, both: [A, D] } = pair;
+    const { src, tgt, both: [A, D] } = pair;
     build(0);
-    A.root.position.copy(via); D.root.position.copy(foe); src.anim.state = tgt.anim.state = "idle";
+    foothold(src.x, src.y, A.root.position); foothold(tgt.x, tgt.y, D.root.position); src.anim.state = tgt.anim.state = "idle";
     A.build.tilt = D.build.tilt = 0;
     mix = 0; pair = null; land.spread(1);
   };
@@ -290,7 +296,7 @@ export function createExchange({ fx, cast, isEnabled, onHit }) {
        If he has come to stand beside him before this, he stays where he is */
     async flyIn(src, tgt) {
       const A = src.view, from = A.root.position.clone(), { way, via, at, slope } = meet(src, tgt);
-      if (pair.half || (!A.led && from.distanceTo(via) < 0.02)) {
+      if (pair.half || (!A.led && from.distanceTo(foothold(src.x, src.y, home)) < 0.02)) {
         src.anim.targetYaw = Math.atan2(way.x, way.z);
         cut(framed("wide", way));
         await tween(FALL_MS, (k) => { mix = plunge(k); land.spread(LIFE ** mix); build(smoothstep(k, 0.18, 0.95), k); stand(); });
