@@ -449,7 +449,7 @@ export class Fighter {
     this.hold();
     this.sway(LIMBS);
     if (this.second || this.braced || this.pose.l?.haft) this.clasp();
-    this.poise();
+    this.poise(dt);
     if (this.now.getClip() !== this.clips[this.restless]) this.swing(dt);
     for (const c of this.cloths) { this.windward(c); c.floor = this.root.position.y; c.step(dt); }
   }
@@ -462,9 +462,9 @@ export class Fighter {
   /* the rig is stretched taller and thinner than it was made. A head must
      not be: it would shear whenever it nods. So its place in the world is
      worked out here, at one size all round. */
-  poise() {
+  poise(dt) {
     const h = this.bones.Head;
-    this.feet.plant();
+    this.feet.plant(dt);
     h.matrixWorld.multiplyMatrices(h.parent.matrixWorld, h.matrix.compose(h.position, h.quaternion, ONE));
     h.matrixWorld.compose(spot.setFromMatrixPosition(h.matrixWorld), bearing(h, qh), size.setScalar(this.head));
     this.facing.set(0, 0, 1).applyQuaternion(qh);
