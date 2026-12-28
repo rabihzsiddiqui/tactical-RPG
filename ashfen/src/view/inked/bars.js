@@ -12,10 +12,9 @@
 import * as THREE from "three";
 import { HP_BAR_W } from "../meshes.js";
 import { BAR_LAYER } from "./paper.js";
-import { LIFE } from "../../ui/theme.js";
+import { LIFE, DRAIN } from "../../ui/theme.js";
 
 const WIDE = 0.6, HIGH = 0.15;                 // of the strip and the line round it, in tiles
-const STAYS = 0.35, RUNS = 1.6;                // how long what is lost can be seen before it runs out, seconds, and how fast it does, whole strips a second
 const plane = new THREE.PlaneGeometry(WIDE, HIGH);
 
 export function createBar(team) {
@@ -35,12 +34,17 @@ export function createBar(team) {
         gl_FragColor = vec4(mix(vec3(.008,.006,.012), col, on), line*mix(.8, 1., on)); }`,
   }));
   m.renderOrder = 10; m.layers.set(BAR_LAYER);
-  let since = 0;
+  let since = 0, from = 1;       // ms since the last blow, and how far the pale part reached then
   return {
     group: m,
     /* scene.js gives the width of what is left */
-    fill: { scale: { set x(v) { const hp = v / HP_BAR_W; if (hp < uHp.value - 1e-4) since = 0; uHp.value = hp; if (hp > uWas.value) uWas.value = hp; }, get x() { return uHp.value * HP_BAR_W; } } },
+    fill: { scale: { set x(v) { const hp = v / HP_BAR_W; if (hp < uHp.value - 1e-4) { since = 0; from = uWas.value; } uHp.value = hp; if (hp > uWas.value) uWas.value = hp; }, get x() { return uHp.value * HP_BAR_W; } } },
     /* while the map is to be seen, dt in seconds */
-    step(dt) { if (uWas.value > uHp.value && (since += dt) > STAYS) uWas.value = Math.max(uHp.value, uWas.value - RUNS * dt * (0.15 + uWas.value - uHp.value)); },
+    step(dt) {
+      if (uWas.value <= uHp.value) return;
+      since += dt * 1000;
+      const k = Math.min(1, Math.max(0, since - DRAIN.stays) / DRAIN.runs);
+      uWas.value = k < 1 ? from + (uHp.value - from) * k * k : uHp.value;
+    },
   };
 }

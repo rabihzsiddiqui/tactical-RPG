@@ -37,6 +37,10 @@ const NIGHT = {
 export const C = INKED ? NIGHT : DAY;
 /* a health bar's two tones by night, light above and deep below, on the panels and under the figures on the map (view/inked/bars.js) */
 export const LIFE = { player: ["#9cc6f6", "#3f74c4"], enemy: ["#f08a72", "#a82a30"], mend: ["#a5e0a8", "#3f8a58"], lost: "#dbccaa", none: "#08070c" };
+/* and how they run down after a blow, in ms: the life itself drops, what it
+   lost stays there pale, and then runs out, however much it was. A blow has
+   to be over with before the next one lands, so all of it is 0.3 s. */
+export const DRAIN = { falls: 90, stays: 120, runs: 180 };
 
 /* a theme colour at some alpha, so every tint on a dark panel is one of C's */
 export const rgba = (hex, a) =>
