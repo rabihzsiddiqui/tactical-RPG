@@ -195,11 +195,12 @@ export class Figure {
   /* whether he is drawn, and whether what is drawn now is his shadow */
   shown(on) { this.screen.visible = on; this.one.dark = false; this.plainly(false); }
   shaded(on) { this.screen.visible = this.one.dark = on; if (on) this.plainly(true); }
-  /* close to he has all of his detail, but his shadow does not show it: it is drawn from the lists for the map, a few millimetres off at most */
+  /* close to he has all of his detail, but his shadow does not show it: it is drawn from the lists for the map, a few millimetres off at most.
+     Not so bare skin, for that is round, and a few millimetres decide whether it shades itself where the light only just comes past */
   plainly(is) {
     if (is === this.rough || (is && !this.whole)) return;
     this.rough = is;
-    for (const [mesh, light, whole] of this.wear) mesh.geometry = is || !this.whole ? light : whole;
+    for (const [mesh, light, whole] of this.wear) mesh.geometry = (is && !mesh.material.defines?.INK_DRAWN) || !this.whole ? light : whole;
   }
 
   /* out of the picture he stops where he is, hair and cape and all. When he is wanted again they come along from there to wherever

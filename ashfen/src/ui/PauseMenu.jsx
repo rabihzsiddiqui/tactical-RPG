@@ -251,7 +251,7 @@ export default function PauseMenu({
   onClosed, keysRef, helpOpen, api, g, cam, setCam, RES,
   onToggleCinematics, onToggleOutlines, musicOn, onToggleMusic, track, onSetTrack, onHelp,
   musicVol, onSetMusicVol, sfxVol, onSetSfxVol, full, triangle, onToggleTriangle, hudSize, hudScale, onHudSize,
-  canFill, filled, onFullscreen, onGraphics, optimizeOn, optimizing, onOptimize,
+  canFill, filled, onFullscreen, onGraphics, onSpeed, optimizeOn, optimizing, onOptimize,
 }) {
   const rootRef = useRef(null);
   const [view, setView] = useState("main");     // "main" shows status, "options" and "log" swap it out
@@ -442,8 +442,13 @@ export default function PauseMenu({
             </div>
             {full && <Opt id="hud" lit={lit("opts", "hud")} label="HUD size" value={hudSize} valueOn
               on={() => { playActionSelect(); onHudSize(); }} />}
-            {full && <Opt id="gfx" lit={lit("opts", "gfx")} label="Graphics" value={cam.graphics} valueOn
-              on={() => { playActionSelect(); onGraphics(); }} />}
+            {full && <div className="flex">
+              <Opt id="gfx" half lit={lit("opts", "gfx")} label="Graphics" value={cam.graphics} valueOn
+                on={() => { playActionSelect(); onGraphics(); }} />
+              {/* how fast it runs, in a line over the map. See view/speed.js */}
+              <Opt id="speed" half lit={lit("opts", "speed")} label="Show speed" value={onOff(cam.speed)} valueOn={cam.speed}
+                on={() => { playActionSelect(); onSpeed(); }} />
+            </div>}
             {/* before the battle, every time, and now if it has not been done yet */}
             {full && <Opt id="tune" lit={lit("opts", "tune")} label="Optimize first" value={optimizing ? "Optimizing" : onOff(optimizeOn)} valueOn={optimizeOn}
               on={optimizing ? undefined : () => { playActionSelect(); onOptimize(); }} />}

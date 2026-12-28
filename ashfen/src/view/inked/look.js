@@ -205,6 +205,7 @@ export function createLook({ renderer, scene, isEnabled }) {
   const look = {
     table, director, attacks, barLayer: BAR_LAYER, pace: PACE,
     least: LEAN ? LEAST_MS : 0,
+    how: () => `${view.dw} x ${view.dh}, ${row.level}`,
     /* how far along the last step to a fight the camera's fall begins. at is the tile he steps onto; if it is lower or higher
        than the enemy's he has less far to go from there. Whoever strikes from afar is there once he has stopped */
     leave: (at, foe) => (afar(at, foe) ? Infinity : climb(at, foe) ? 0.08 : 0.35),

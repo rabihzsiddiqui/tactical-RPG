@@ -82,20 +82,20 @@ export function inkMaterial(o) {
   m.userData.crease = o.crease || null;
   m.userData.facing = o.facing || null;
   m.userData.loose = !!o.loose;
+  m.userData.hair = o.kind === "hair";
   const col = (c) => ({ value: new THREE.Color(c ?? 0xffffff) });
   m.defines = {
     ...m.defines,
-    INK_KIND: KIND[o.kind || "cloth"],
     ...(o.dye ? { INK_DYE: 1 } : {}),
     ...(o.orm ? { INK_ORM: 1 } : {}),
     ...(o.gild ? { INK_GILD: 1 } : {}),
     ...(o.lining !== undefined ? { INK_LINING: 1 } : {}),
-    INK_LIT: o.lit ? 1 : 0,
     ...(o.drawn ? { INK_DRAWN: 1 } : {}),
     ...(o.all ? { INK_ALL: 1, INK_RIM: (0.5 / o.fine).toFixed(6) } : {}),
-    INK_SHINY: shiny ? 1 : 0,
   };
+  /* what sort of thing it is goes to the shader in numbers as well. As defines they would make for twice as many programs, and the game loads as long as those take */
   const own = {
+    inkKind: { value: KIND[o.kind || "cloth"] }, inkLit: { value: !!o.lit }, inkShiny: { value: shiny },
     uMatter: { value: new THREE.Vector4(rough, metal, f0, nap) }, uWear: { value: wear }, uGold: { value: new THREE.Vector2(o.leaf ? 1 : 0, o.thread ? 1 : 0) },
     uFlash: flash,
     uOrm: { value: o.orm || null },
@@ -138,8 +138,7 @@ export function inkMaterial(o) {
           vec4 inkOf(int i){ return texelFetch(uInkList, ivec2(i, int(vInkOf + .5)), 0); }
           vec3 inkLayer(vec2 uv, float layer, float held){ return texture(uInkLayers, vec3(mix(uv, clamp(uv, INK_RIM, 1. - INK_RIM), held), max(layer, 0.))).rgb; }
         #else
-          const int inkKind = INK_KIND;
-          const bool inkLit = INK_LIT == 1, inkShiny = INK_SHINY == 1;
+          uniform int inkKind; uniform bool inkLit, inkShiny;
           uniform vec3 uGilt, uShade; uniform float uGloss, uSheen, uWash, uWear; uniform vec4 uMatter; uniform vec2 uGold;
         #endif
         ${grain("ink", "inkHash", "inkNoise")}
@@ -352,15 +351,15 @@ export const joins = (m) => { const { o } = known.get(m) ?? {}; return !!o && !m
 export function inkAll(paints, { layers, layer, fine }) {
   const list = new Float32Array(paints.length * ROW * 4), held = (t) => (t && t.wrapS !== THREE.RepeatWrapping ? 1 : 0);
   paints.forEach(([m, shaded], i) => {
-    const { o, own: { uMatter, uWear, uGold, uGloss, uShade, uSheen, uGilt, uWash } } = known.get(m);
+    const { o, own: { inkKind, inkLit, inkShiny, uMatter, uWear, uGold, uGloss, uShade, uSheen, uGilt, uWash } } = known.get(m);
     list.set([
-      ...m.color, m.defines.INK_KIND,
+      ...m.color, inkKind.value,
       ...uMatter.value,
       uWear.value, ...uGold.value, uGloss.value,
       ...uShade.value, uSheen.value,
       ...uGilt.value, uWash.value,
       m.map ? layer(m.map) : -1, ...(m.map?.repeat ?? [1, 1]), held(m.map),
-      o.gild ? layer(o.gild) : -1, held(o.gild), m.defines.INK_LIT, m.defines.INK_SHINY,
+      o.gild ? layer(o.gild) : -1, held(o.gild), inkLit.value ? 1 : 0, inkShiny.value ? 1 : 0,
       ...m.emissive, shaded ? 1 : 0,
     ], i * ROW * 4);
   });

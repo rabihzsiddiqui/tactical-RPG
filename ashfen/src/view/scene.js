@@ -31,6 +31,7 @@ import { createEffects } from "./effects.js";
 import { createTileFog, updateTileFog, tileFog, tileFogProp } from "./tilefog.js";
 import { createWind } from "./wind.js";
 import { createSky, SKY_HORIZON } from "./sky.js";
+import { createSpeed } from "./speed.js";
 import { renderPortraits } from "./portrait.js";
 import {
   playUnitSelect, playActionSelect, playBack, playCritHit, playMiss, playNoDamage, playDeath,
@@ -146,6 +147,8 @@ export function mountScene({ mount, menuRef, forecastRef, hudRef, g, camRef, set
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = LIGHTS.shadowType;
   mount.appendChild(renderer.domElement);
+  const speed = createSpeed(mount, renderer);
+  let last = 0;                // when the frame before this one began, for that
   const cv = renderer.domElement;
   Object.assign(cv.style, {
     width: "100%", height: "100%", display: "block",
@@ -1756,6 +1759,7 @@ export function mountScene({ mount, menuRef, forecastRef, hudRef, g, camRef, set
   function frame(now) {
     raf = requestAnimationFrame(frame);
     if (away || (look && now - prevT < look.least)) return;
+    const begun = performance.now();
     const dt = Math.min(0.05, (now - prevT) / 1000);
     prevT = now;
     const o = camRef.current;
@@ -1858,6 +1862,7 @@ export function mountScene({ mount, menuRef, forecastRef, hudRef, g, camRef, set
 
     if (look) {
       if (g.banner.n >= 0 || idle++ < 3) look.frame(camera, g.units, animDt, dt * 1000, o);      // behind the title card there is nothing to see
+      speed.show(o.speed && g.banner.n >= 0, begun, begun - last, look.how); last = begun;
       return;
     }
 
@@ -1927,7 +1932,7 @@ export function mountScene({ mount, menuRef, forecastRef, hudRef, g, camRef, set
     cv.removeEventListener("wheel", onWheel);
     rt.dispose();
     normalRT.dispose();
-    look?.dispose();
+    look?.dispose(); speed.dispose();
     if (!easel) renderer.dispose();
     if (cv.parentNode) cv.parentNode.removeChild(cv);
   };

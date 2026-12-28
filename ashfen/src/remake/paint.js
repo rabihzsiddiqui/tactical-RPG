@@ -180,7 +180,7 @@ const GRADE = `
 
 /* the number a piece of a figure goes by in pass 2, or the one it shares with another it is not to be told apart from. Hair has a part more, to be
    told from the rest, and loose hair another */
-const numberOf = (o) => 1 + ((o.userData.as ?? o.id) % 500), hairy = ({ defines, userData }) => (defines?.INK_KIND !== 3 ? 0 : userData.loose ? 0.75 : 0.5);
+const numberOf = (o) => 1 + ((o.userData.as ?? o.id) % 500), hairy = ({ userData }) => (!userData.hair ? 0 : userData.loose ? 0.75 : 0.5);
 /* and what the shader makes of that, for each part of the piece. For pieces that have been put together into one: see view/inked/bundle.js */
 export const tagOf = (o) => (part) => 1 + ((numberOf(o) * 37 + part * 11) % 509) + hairy(o.material);
 

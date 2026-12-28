@@ -62,10 +62,12 @@ kindle(shade);
 
 const meshes = (fighter) => { const out = []; fighter.group.traverseVisible((o) => { if (o.isMesh && !o.userData.bundle) out.push(o); }); return out; };
 
-/* sets him alight, or puts him back as he was */
+/* sets him alight, or puts him back as he was. Only what there is to be seen of him: every paint that burns is one more program to be made */
 function alight(fighter, on) {
+  const seen = new Set();
+  if (on) fighter.group.traverseVisible((o) => { if (o.isMesh && o.layers.mask) seen.add(o.material); });
   for (const m of fighter.mats) {
-    if (on === !!m.defines.ASH) continue;
+    if (on === !!m.defines.ASH || (on && !seen.has(m))) continue;
     kindle(m);
     if (on) m.defines.ASH = 1; else delete m.defines.ASH;
     m.needsUpdate = true;

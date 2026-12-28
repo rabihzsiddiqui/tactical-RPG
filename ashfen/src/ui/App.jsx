@@ -48,6 +48,7 @@ const HUD_SIZE_KEY = "tactical-rpg-hud-size";
 const GRAPHICS_KEY = "tactical-rpg-graphics";
 const GRAPHICS = ["Auto", "High", "Medium", "Low"];
 const OPTIMIZE_KEY = "tactical-rpg-optimize";
+const SPEED_KEY = "tactical-rpg-speed";      // whether the line of view/speed.js is shown
 /* whether the full window's game takes the whole screen on Begin. It does unless that was switched off */
 const FULLSCREEN_KEY = "tactical-rpg-fullscreen";
 /* /?duel is the test battle for the inked look: whoever has been made for it, on the
@@ -91,6 +92,7 @@ export default function App() {
     cinematics: typeof localStorage === "undefined" || localStorage.getItem(CINEMATICS_KEY) !== "0",
     outlines: typeof localStorage === "undefined" || localStorage.getItem(OUTLINES_KEY) !== "0",
     graphics: GRAPHICS.find((name) => typeof localStorage !== "undefined" && name === localStorage.getItem(GRAPHICS_KEY)) ?? GRAPHICS[0],
+    speed: typeof localStorage !== "undefined" && localStorage.getItem(SPEED_KEY) === "1",
   }));
   const camRef = useRef(cam);
   camRef.current = cam;
@@ -280,6 +282,11 @@ export default function App() {
     const name = GRAPHICS[(GRAPHICS.indexOf(cam.graphics) + 1) % GRAPHICS.length];
     localStorage.setItem(GRAPHICS_KEY, name);
     setCam((c) => ({ ...c, graphics: name }));
+  }
+  function toggleSpeed() {
+    const on = !cam.speed;
+    localStorage.setItem(SPEED_KEY, on ? "1" : "0");
+    setCam((c) => ({ ...c, speed: on }));
   }
   async function optimize(again = false) {
     if (optimized !== "no") return;
@@ -538,7 +545,7 @@ export default function App() {
                   full={FULL} triangle={triangle} onToggleTriangle={toggleTriangle}
                   hudSize={HUD_SIZES[hudSize][0]} hudScale={hud} onHudSize={nextHudSize}
                   canFill={CAN_FILL} filled={filled} onFullscreen={toggleFullscreen}
-                  onGraphics={nextGraphics} optimizeOn={optimizeOn} optimizing={optimized === "busy"} onOptimize={() => setOptimizing(!optimizeOn)}
+                  onGraphics={nextGraphics} onSpeed={toggleSpeed} optimizeOn={optimizeOn} optimizing={optimized === "busy"} onOptimize={() => setOptimizing(!optimizeOn)}
                   musicOn={musicOn} onToggleMusic={toggleMusic}
                   track={track} onSetTrack={chooseTrack}
                   onHelp={() => openHelp()}
