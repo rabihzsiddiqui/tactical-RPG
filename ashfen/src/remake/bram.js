@@ -291,7 +291,7 @@ export const bram = {
 
     const at = bones.Head.getWorldPosition(V(0, 0, 0)), pale = (o) => ink({ kind: "skin", drawn: true, facing: f.facing, ...o });
     const fit = fitted(moods.calm, at, SKULL), { head, face } = carve({ at, skin: "#c4966f", ink: "#1a0f0d", moods, make: (map, crease) => pale({ map, crease }) });
-    f.rig.add(neck({ bones: [bones.neck_01, bones.Head], foot: bones.neck_01.getWorldPosition(V(0, 0, 0)), at, make: (map) => pale({ map }), skin: "#c08f69", nape: 0.02, girth: 1.08, of: head }));
+    f.rig.add(neck({ bones: [bones.neck_01, bones.Head], foot: bones.neck_01.getWorldPosition(V(0, 0, 0)), at, make: (map) => pale({ map }), skin: "#c08f69", nape: 0.02, girth: 1.08, of: head, thick: f.thick.neck }));
     f.bolt("Head", head);
     const under = ink({ kind: "hair", loose: true, color: 0x211c22, shade: 0x352f48 }), hair = ink({ kind: "hair", loose: true, map: twoTone("#2b262b", "#7b7980"), shade: 0x352f48 });
     f.bolt("Head", cap(under, fit)).userData.grown = true;

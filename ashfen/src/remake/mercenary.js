@@ -313,7 +313,7 @@ export const mercenary = {
     /* his head */
     const at = bones.Head.getWorldPosition(V(0, 0, 0)), pale = (o) => ink({ kind: "skin", drawn: true, facing: f.facing, ...o });
     const fit = fitted(moods.calm, at, SKULL), { head, face } = carve({ at, skin: SKIN, ink: "#17100f", moods, make: (map, crease) => pale({ map, crease }) });
-    f.rig.add(neck({ bones: [bones.neck_01, bones.Head], foot: bones.neck_01.getWorldPosition(V(0, 0, 0)), at, make: (map) => pale({ map }), skin: "#bb8860", nape: 0.016, girth: 0.84, of: head }));
+    f.rig.add(neck({ bones: [bones.neck_01, bones.Head], foot: bones.neck_01.getWorldPosition(V(0, 0, 0)), at, make: (map) => pale({ map }), skin: "#bb8860", nape: 0.016, girth: 0.84, of: head, thick: f.thick.neck }));
     f.bolt("Head", head);
     const black = ink({ kind: "hair", loose: true, color: HAIR, shade: 0x302c46 }), stubble = ink({ kind: "hair", loose: true, color: 0x2a2125, shade: 0x302c46 });
     f.bolt("Head", cap(black, fit));

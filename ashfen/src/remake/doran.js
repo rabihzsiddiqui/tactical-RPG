@@ -199,7 +199,7 @@ export const doran = {
     /* his head */
     const spot = at("Head");
     const fit = fitted(moods.calm, spot, SKULL), { head, face } = carve({ at: spot, skin: SKIN, ink: "#24100a", moods, make: (map, crease) => pale({ map, crease }) });
-    f.rig.add(rooted(neck({ bones: [bones.neck_01, bones.Head], foot: at("neck_01"), at: spot, make: (map) => pale({ map }), skin: "#ad7857", nape: 0.02, girth: 1.12, of: head }), at("neck_01")));
+    f.rig.add(rooted(neck({ bones: [bones.neck_01, bones.Head], foot: at("neck_01"), at: spot, make: (map) => pale({ map }), skin: "#ad7857", nape: 0.02, girth: 1.12, of: head, thick: f.thick.neck }), at("neck_01")));
     f.bolt("Head", head);
     const red = ink({ kind: "hair", loose: true, color: HAIR, shade: 0x3a2434 }), under = ink({ kind: "hair", loose: true, color: 0x35180f, shade: 0x3a2434 });
     f.bolt("Head", cap(under, fit)).userData.grown = true;

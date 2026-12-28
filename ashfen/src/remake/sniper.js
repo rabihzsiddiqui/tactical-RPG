@@ -236,7 +236,7 @@ export const sniper = {
     /* his head, the cloth over his mouth and the hood */
     const head = at("Head"), pale = (o) => ink({ kind: "skin", drawn: true, facing: f.facing, ...o });
     const fit = fitted(moods.calm, head, SKULL), { head: skull } = carve({ at: head, skin: SKIN, ink: "#130d10", moods, make: (map, crease) => pale({ map, crease }) });
-    f.rig.add(neck({ bones: [bones.neck_01, bones.Head], foot: at("neck_01"), at: head, make: (map) => pale({ map }), skin: "#ad8a72", nape: 0.02, of: skull }));
+    f.rig.add(neck({ bones: [bones.neck_01, bones.Head], foot: at("neck_01"), at: head, make: (map) => pale({ map }), skin: "#ad8a72", nape: 0.02, of: skull, thick: f.thick.neck }));
     // his jaw is so narrow that the ears would hang in the air beside it, so they are shorter and lie closer
     for (const [i, ear] of skull.children.filter((o) => o.userData.light).entries()) { ear.scale.y = 0.72; ear.position.set(i ? 0.006 : -0.006, (head.y + 0.088) * 0.28, 0); }
     f.bolt("Head", skull);

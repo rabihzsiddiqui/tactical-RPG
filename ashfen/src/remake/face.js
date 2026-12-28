@@ -462,6 +462,7 @@ export function carve({ at, make, skin, ink, moods = MOODS }) {
     head.add(face);
     return face;
   });
+  head.userData.clay = moods.calm;
   const { calm: plain } = moods, lobe = plain.size || plain.wide || plain.skull ? { out: aside(plain, 77, -17) - aside(MOODS.calm, 77, -17), ...plain.ear } : plain.ear;
   for (const s of [1, -1]) {
     const e = new THREE.Mesh(ear(s, place, lobe), faces[0].material);
@@ -508,11 +509,12 @@ export function fitted(m, at, skull) {
    times as thick as Kaelen's, and nape, how much further back it goes up into
    the skull, in metres. His own is hidden by his hair and stops short. With a
    nape it goes on up, narrowing, so what shows is where it runs into the head
-   and not where it ends. of: the head from carve(), so that no line is drawn where
-   the one goes over into the other behind */
-export function neck({ bones, foot, at, make, skin, girth = 1, nape = 0, of = null }) {
-  const lo = foot.y - 0.03, hi = at.y + 0.045, end = hi + (nape ? 0.04 : 0);
-  const g = grid(40, nape ? 24 : 16, (u, v) => {
+   and not where it ends. of: the head from carve(), so that the one goes over into
+   the other behind with no line between them. thick: what Fighter.thicken() makes of
+   it afterwards */
+export function neck({ bones, foot, at, make, skin, girth = 1, nape = 0, of = null, thick = 1 }) {
+  const lo = foot.y - 0.03, hi = at.y + 0.045, end = hi + (nape ? 0.04 : 0), clay = nape ? of?.userData.clay : null;
+  const g = grid(nape ? 56 : 40, nape ? 30 : 16, (u, v) => {
     const th = u * PI * 2 - PI, y = mix(lo, end, v), k = min(1, (y - lo) / (hi - lo)), front = cos(th);
     let r = mix(0.05, 0.045, k) + 0.016 * bell(k, 0.3);
     r += 0.0028 * bell(abs(th) - mix(0.32, 1.5, k), 0.26) - 0.0015 * bell(abs(th) - mix(0.72, 1.9, k), 0.25);      // the cords, from behind the ear to the pit of the throat
@@ -521,9 +523,18 @@ export function neck({ bones, foot, at, make, skin, girth = 1, nape = 0, of = nu
       r += 0.0022 * bell(abs(th) - mix(0.3, 1.55, k), 0.2) - 0.0016 * bell(abs(th) - mix(0.6, 1.9, k), 0.2);      // the cords stand out more on a bare one
       r += 0.012 * clamp(1 - k / 0.34) ** 2 * clamp(0.55 - front) - 0.0025 * bell(k - 0.62, 0.2);                  // it is slimmest under the jaw, and spreads out to the shoulders below
     }
-    r *= girth * (nape ? 1 - 0.75 * pow(clamp((y - at.y - 0.034) / 0.056), 1.6) : 1);
+    const up = y - at.y, full = r * girth;
+    r *= girth * (nape ? 1 - 0.75 * pow(clamp((up - 0.034) / 0.056), 1.6) : 1);
     const set = front < 0 ? front * nape * clamp(k * 1.6 - 0.1) * (1 - 0.12 * bell(th - PI * Math.sign(th), 0.2)) : 0;      // hollowed down the middle, between the two cords
-    return [[sin(th) * r + mix(foot.x, at.x, k), y, cos(th) * r * 1.08 + mix(foot.z + 0.004, at.z + 0.012, k) + set], [u, k]];
+    const spot = (r) => [sin(th) * r + mix(foot.x, at.x, k), y, cos(th) * r * 1.08 + mix(foot.z + 0.004, at.z + 0.012, k) + set];
+    // behind it runs out to meet the skull, as clay would, and on up just under the skin of it: nothing overhangs, so there is no line across his nape
+    const behind = clay ? clamp(0.1 - front * 1.6) * clamp(up / 0.012) : 0;
+    if (behind) {
+      let a = 0, b = 0.11;
+      for (let i = 0; i < 14; i++) { const q = (a + b) / 2, [X, , Z] = spot(q); if (join((q - full) * thick * 1000, form((X - at.x) * thick * 1000, up * 1000, (Z - at.z) * thick * 1000, clay) + 1.6, 20) < 0) a = q; else b = q; }
+      r = mix(r, a, behind);
+    }
+    return [spot(r), [u, k]];
   });
   const P = g.attributes.position, idx = [], w = [];
   for (let i = 0; i < P.count; i++) { const t = clamp((P.getY(i) - foot.y - 0.01) / (at.y - foot.y + 0.005)), s = t * t * (3 - 2 * t); idx.push(0, 1, 0, 0); w.push(1 - s, s, 0, 0); }

@@ -171,7 +171,7 @@ export const brigand = {
 
     /* his head */
     const spot = at("Head"), { head, face } = carve({ at: spot, skin: SKIN, ink: "#120d10", moods: glower, make: (map, crease) => pale({ map, crease }) });
-    f.rig.add(rooted(neck({ bones: [bones.neck_01, bones.Head], foot: at("neck_01"), at: spot, make: (map) => pale({ map }), skin: "#a16c53", nape: 0.026, girth: 1.18, of: head }), at("neck_01")));
+    f.rig.add(rooted(neck({ bones: [bones.neck_01, bones.Head], foot: at("neck_01"), at: spot, make: (map) => pale({ map }), skin: "#a16c53", nape: 0.026, girth: 1.18, of: head, thick: f.thick.neck }), at("neck_01")));
     head.add(stubble(spot, glower.calm, pale({ map: shaved("#7a5748") })));
     for (const o of head.children) if (o.userData.mood || o.userData.grown) o.userData.as = face.id;      // no line between the two
     f.bolt("Head", head);
@@ -325,7 +325,7 @@ export const brigand2 = {
 
     /* his head, with the one ear */
     const spot = at("Head"), fit = fitted(leer.calm, spot, SKULL), { head, face } = carve({ at: spot, skin: SALLOW, ink: "#120f12", moods: leer, make: (map, crease) => pale({ map, crease }) });
-    f.rig.add(rooted(neck({ bones: [bones.neck_01, bones.Head], foot: at("neck_01"), at: spot, make: (map) => pale({ map }), skin: "#a37d5a", nape: 0.02, of: head }), at("neck_01")));
+    f.rig.add(rooted(neck({ bones: [bones.neck_01, bones.Head], foot: at("neck_01"), at: spot, make: (map) => pale({ map }), skin: "#a37d5a", nape: 0.02, of: head, thick: f.thick.neck }), at("neck_01")));
     const [ear] = head.children.filter((o) => o.userData.light); ear.removeFromParent();
     const scar = new THREE.Mesh(sheet((u, v) => { const th = u * 2 * PI, r = 1 - v, rim = 0.8 + 0.2 * sin(th * 3 + 1); return fit(V(spot.x + 0.0745 + 0.0042 * sin(v * PI) - 0.002 * (1 - v), spot.y + 0.077 + sin(th) * r * 0.019 * rim, spot.z - 0.015 + cos(th) * r * 0.0105 * rim)); }, 24, 8, 0.0002), pale({ color: 0x9a6048 }));
     scar.userData.light = true; head.add(scar);

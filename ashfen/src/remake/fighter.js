@@ -161,6 +161,7 @@ export class Fighter {
     const body = Object.entries(parts).find(([n]) => /_Body$/.test(n))[1];
     const legs = Object.entries(parts).find(([n]) => /_Legs$/.test(n))[1];
 
+    this.thick = W.thick ?? {};
     W.dress(this, { ink, body, legs, parts, bones: this.bones });
     this.weld();
     if (W.thick) this.thicken(W.thick);

@@ -276,7 +276,7 @@ export const soldier = {
     /* head, hair and hat */
     const head = at("Head"), pale = (o) => ink({ kind: "skin", drawn: true, facing: f.facing, ...o });
     const fit = fitted(moods.calm, head, SKULL), { head: skull } = carve({ at: head, skin: SKIN, ink: "#170e0d", moods, make: (map, crease) => pale({ map: stubble(map), crease }) });
-    f.rig.add(neck({ bones: [bones.neck_01, bones.Head], foot: at("neck_01"), at: head, make: (map) => pale({ map }), skin: "#b08059", nape: 0.02, of: skull }));
+    f.rig.add(neck({ bones: [bones.neck_01, bones.Head], foot: at("neck_01"), at: head, make: (map) => pale({ map }), skin: "#b08059", nape: 0.014, of: skull, thick: f.thick.neck }));
     f.bolt("Head", skull);
     const black = ink({ kind: "hair", loose: true, color: 0x211d22, shade: 0x352f48 });
     f.bolt("Head", cap(black, fit)).userData.grown = true;
