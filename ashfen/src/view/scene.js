@@ -334,24 +334,27 @@ export function mountScene({ mount, menuRef, forecastRef, hudRef, g, camRef, set
     poolUsed = 0;
   };
 
-  const ringMat = new THREE.ShaderMaterial({
+  /* the inked look paints marks of its own, all of them in one go, and
+     gives out something to place and to show for each. See inked/marks.js */
+  const ringMat = look ? null : new THREE.ShaderMaterial({
     vertexShader: TILE_VERT, fragmentShader: RING_FRAG,
     uniforms: { uTime: { value: 0 }, uColor: { value: new THREE.Color(0xffe073) } }, transparent: true, depthWrite: false,
   });
-  look?.laid(ringMat);
-  const ring = new THREE.Mesh(new THREE.PlaneGeometry(1.25, 1.25, cut, cut), ringMat);
-  ring.rotation.x = -Math.PI / 2;
-  ring.visible = false;
-  world.add(noOutline(ring));
+  const flatRing = (size, mat) => {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(size, size), mat);
+    m.rotation.x = -Math.PI / 2;
+    m.visible = false;
+    world.add(noOutline(m));
+    return m;
+  };
+  const ring = look ? look.mark(true) : flatRing(1.25, ringMat);
 
   /* blue "hasn't acted yet" ring, one per unit, shown/hidden by
      syncUnitVisuals, distinct from the single reused gold selection ring */
-  const readyRingMat = new THREE.ShaderMaterial({
+  const readyRingMat = look ? null : new THREE.ShaderMaterial({
     vertexShader: TILE_VERT, fragmentShader: RING_FRAG,
     uniforms: { uTime: { value: 0 }, uColor: { value: new THREE.Color(0x5ea8ff) } }, transparent: true, depthWrite: false,
   });
-
-  look?.laid(readyRingMat);
 
   /* a small self-illumination so units read distinctly against the terrain
      regardless of light angle. The map stays unlit-by-this, only characters
@@ -403,11 +406,7 @@ export function mountScene({ mount, menuRef, forecastRef, hudRef, g, camRef, set
     world.add(hpBar.group);
     u.view.hpBar = hpBar;
 
-    const readyRing = new THREE.Mesh(new THREE.PlaneGeometry(1.05, 1.05, cut, cut), readyRingMat);
-    readyRing.rotation.x = -Math.PI / 2;
-    readyRing.visible = false;
-    world.add(noOutline(readyRing));
-    u.view.readyRing = readyRing;
+    u.view.readyRing = look ? look.mark() : flatRing(1.05, readyRingMat);
   }
 
   /* ---- wind ----
@@ -642,13 +641,8 @@ export function mountScene({ mount, menuRef, forecastRef, hudRef, g, camRef, set
     u.view.hpBar.fill.scale.x = Math.max(0.001, HP_BAR_W * (u.hp / u.maxHp));
     u.view.readyRing.position.set(root.position.x, lvlH(u.x, u.y) + 0.05 * lie, root.position.z);
     /* the first figures' lord swells on turn 1 as well, to say "start here".
-       In the inked look every ring keeps the one beat RING_FRAG gives it */
-    if (!look && g.tutorial && u.lord) {
-      const pulse = 1 + Math.sin(performance.now() / 260) * 0.22;
-      u.view.readyRing.scale.setScalar(pulse);
-    } else {
-      u.view.readyRing.scale.setScalar(1);
-    }
+       In the inked look all marks keep one beat */
+    if (!look) u.view.readyRing.scale.setScalar(g.tutorial && u.lord ? 1 + Math.sin(performance.now() / 260) * 0.22 : 1);
   }
 
   /* turns `u` to look straight at `t`. Straight, not the nearest of the
@@ -1811,8 +1805,7 @@ export function mountScene({ mount, menuRef, forecastRef, hudRef, g, camRef, set
     matAtk.uniforms.uTime.value = t;
     matHeal.uniforms.uTime.value = t;
     matThreat.uniforms.uTime.value = t;
-    ringMat.uniforms.uTime.value = t;
-    readyRingMat.uniforms.uTime.value = t;
+    if (!look) ringMat.uniforms.uTime.value = readyRingMat.uniforms.uTime.value = t;
     waterMat.uniforms.uTime.value = t;
     wind?.update(t);
     /* posterisation eases off during a cut-in. POST_FRAG quantises the

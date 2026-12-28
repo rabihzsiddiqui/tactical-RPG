@@ -19,6 +19,7 @@
      ready.js        the stance a unit takes when it is selected
      proportions.js  chibi and real, and every build between
      light.js        how little of it is drawn on the map
+     marks.js        the marks at the feet of those who can still act
      sight.js        who is in the picture at all
      exchange.js     the walk up, the camera's way down and back, the blows
      moves.js        the swordplay, and the bow, the fire and the healing
@@ -46,12 +47,14 @@ import { buildBoard } from "./board.js";
 import { createClearing } from "./clearing.js";
 import { afar, createExchange } from "./exchange.js";
 import { LIFE, TICK, TILE, land } from "./figure.js";
+import { NO_OUTLINE_LAYER } from "../meshes.js";
 import { keepPortrait } from "../portrait.js";
 import { preloadBow, preloadCritical } from "../audio.js";
 import { Finish } from "./finish.js";
 import { createGale } from "./gale.js";
 import { wash } from "./gouache.js";
 import { ready } from "./light.js";
+import { createMarks } from "./marks.js";
 import { buildHall, createNight } from "./night.js";
 import { createPaper, BAR_LAYER } from "./paper.js";
 import { press } from "./layers.js";
@@ -124,6 +127,7 @@ const PORTRAIT = {
   brigand: { turn: 0.9, look: 0.7, chin: -0.05, from: [0, 0.035, 1.69], at: [0, 0.023] },
   brigand2: { turn: 1.1, look: 0.8, chin: -0.05, from: [0, 0.034, 1.66], at: [0, 0.039] },
 };
+const MOST = 16;              // marks on the map at once: one for each of the company, and one for whoever is picked
 const PACE = 2.9;             // tiles a second over the map. His steps do not keep up with that, see walk() in figure.js
 const LEAST_MS = 9.5;         // on a phone, the least there is from one picture to the next. Its screen may show 120 a second, and to draw as many only makes it hot, and then slow
 const SHUTTER_MS = 80;        // how long the shutter is open while the camera falls
@@ -140,6 +144,8 @@ export function createLook({ renderer, scene, isEnabled }) {
   const paper = createPaper(renderer), finish = new Finish();
   const fx = createFx(paper.depth, hall.flames, { gone: wash.uGone });
   const ash = createAsh(paper.depth);
+  const marks = createMarks(MOST);
+  marks.mesh.layers.set(NO_OUTLINE_LAYER); table.add(marks.mesh);
   const gale = createGale(paper.depth);
   fx.scene.add(ash.flakes, gale.strokes);
   const cast = [];                                  // everyone on the board
@@ -214,7 +220,7 @@ export function createLook({ renderer, scene, isEnabled }) {
     leave: (at, foe) => (afar(at, foe) ? Infinity : climb(at, foe) ? 0.08 : 0.35),
     over: (v, lift, out) => { land.place(v.root.position, out).y += lift * TILE; },    // a point so many tiles above a unit's feet, in the scene
     tint: (name) => wetMat(TINT[name]),
-    laid, flat,
+    flat, mark: marks.mark,
     /* where he is on his way over the edge between two tiles, k from 0 to 1: how high, and how far to the right of the straight line */
     way(from, to, k, out) {
       foothold(from.x, from.y, out).lerp(foothold(to.x, to.y, onto), k).x += aside(from, to) * Math.sin(Math.PI * k);
@@ -251,7 +257,8 @@ export function createLook({ renderer, scene, isEnabled }) {
       time += dtMs / 1000;
       const { mix } = director, near = smoothstep(mix, 0.1, 0.95), dist = camera.position.distanceTo(director.target);
       lay(near);
-      table.visible = mix < 0.15;                // rings, bars and washes belong to the map, and would grow with it
+      table.visible = mix < 0.15;                // marks, bars and washes belong to the map, and would grow with it
+      if (table.visible) marks.draw(time);
       sight.on = true; sight.aim(camera);
       for (const u of units) {
         const v = u.view, { state } = u.anim;
