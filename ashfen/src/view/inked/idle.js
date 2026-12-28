@@ -86,7 +86,7 @@ const MAP = {
       spine_01: [0.02 + 0.02 * dip(s, 2), 0, -0.06 * wave(s)], spine_02: [-0.03 * wave(s, 2, 0.18), 0, 0.02 * wave(s)], spine_03: [-0.03 - 0.05 * wave(s, 2, 0.2), 0.05 * wave(s, 1, 0.1), 0.04 * wave(s)],
       upperarm_l: [0.05 * wave(s, 2, 0.28), 0, 0], upperarm_r: [0.03 * wave(s, 2, 0.28), 0, 0],
       neck_01: [0.04 * wave(s, 2, 0.35), 0.1 * wave(s, 1, 0.22), 0.02 * wave(s)],
-      thigh_l: [0, 0, -0.06], foot_l: [0, 0, 0.06], thigh_r: [0, 0, 0.06], foot_r: [0, 0, -0.06],
+      thigh_l: [0, 0, -0.13], foot_l: [0, 0, 0.13], thigh_r: [0, 0, 0.13], foot_r: [0, 0, -0.13],
     }),
     arm: {
       upperarm_r: [0.151, 0.4505, -0.6076, -0.6365], lowerarm_r: [0.4915, 0.068, 0.0385, 0.8674], hand_r: [0.3142, 0.2027, 0.3887, 0.8421],
@@ -224,9 +224,10 @@ const FIGHT = {
     hips: (s) => [0.02 * wave(s), 0, -0.03 * dip(s, 2)],
     add: (s) => ({ spine_01: [0.03 * dip(s, 2), 0, -0.035 * wave(s)], spine_02: [-0.03 * wave(s, 2, 0.18), 0, 0], spine_03: [-0.05 * wave(s, 2, 0.24), 0.06 * wave(s, 1, 0.1), 0.02 * wave(s)], upperarm_l: [0.09 * wave(s, 2, 0.32), 0, 0], neck_01: [0.05 * wave(s, 2, 0.4), 0, 0.04 * wave(s, 1, 0.2)] }),
   },
-  // from the one foot to the other behind his shield
+  // from the one foot to the other behind his shield, on wide legs
   bram: {
-    hips: (s) => [0.035 * wave(s), 0.008 * wave(s, 2), -0.024 * dip(s, 2)],
+    feet: { l: [0.07, -0.11, 0.08], r: [-0.09, 0.13, -0.2] },
+    hips: (s) => [0.035 * wave(s), 0.008 * wave(s, 2), -0.05 - 0.024 * dip(s, 2)],
     add: (s) => ({ pelvis: [0, 0, 0.03 * wave(s)], spine_01: [0.03 * dip(s, 2), 0, -0.07 * wave(s)], spine_03: [-0.035 * wave(s, 2, 0.2), 0.05 * wave(s, 1, 0.12), 0.03 * wave(s)], upperarm_l: [0.05 * wave(s, 2, 0.3), 0.04 * wave(s, 1, 0.2), 0], neck_01: [0.03 * wave(s, 2, 0.35), 0, 0.03 * wave(s)] }),
   },
   // on the balls of her feet

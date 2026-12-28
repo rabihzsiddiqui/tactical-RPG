@@ -154,10 +154,10 @@ export const doran = {
     /* the tunic, and his chest in the opening of it */
     tunic(kit, TRUNK, { cloth: cloth(0xffffff, { map: coarse({ field: RUSSET, foot: 0.9, seed: 6, folds: (x, w, h) => girt(x, w, h, { seed: 3 }) }) }), edge: m.edge, slit: 1.385, bare: pale({ map: chest({ skin: SKIN, hair: "#5a2c18" }), color: 0xfefefe }) });
     for (const s of [1, -1]) armhole(kit, arm, s, { cloth: m.russet, edge: m.edge, from: -0.035, off: 0.002, lifts: 1 });
-    skirt(f, bones, TRUNK, { ink, lining: 0x33180c, map: coarse({ field: RUSSET, foot: 0.7, seed: 4, folds: (x, w, h) => hanging(x, w, h, { n: 13, seed: 8 }), draw: (x, w, h) => {
+    skirt(f, bones, TRUNK, { ink, lining: 0x33180c, legs: [0.195, 0.125], map: coarse({ field: RUSSET, foot: 0.7, seed: 4, folds: (x, w, h) => hanging(x, w, h, { n: 13, seed: 8 }), draw: (x, w, h) => {
       x.fillStyle = "#2e1409"; x.fillRect(0, h - 74, w, 74); x.fillStyle = x.strokeStyle = "#a8794a"; x.fillRect(0, h - 78, w, 5); x.fillRect(0, h - 10, w, 10); x.scale(0.5, 1); vine(x, 0, h - 41, w * 2, 58);
     } }) });
-    trousers(legs, kit, cloth(TROUSERS, { normalMap: legs.material.normalMap, normalScale: 1.2 }));
+    trousers(legs, kit, cloth(TROUSERS, { normalMap: legs.material.normalMap, normalScale: 1.2 }), { full: [1, 2.2, 1.7, 1.7] });
 
     /* his belt, wide and dark */
     const wide = belt(kit, TRUNK, 1.128, 1.03, m.leather, { off: 0.02, edge: m.strap });
