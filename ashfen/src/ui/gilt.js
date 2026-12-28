@@ -136,6 +136,6 @@ export const CLOTH = [64, 96];
 export function brocade(thread) {
   const [W, H] = CLOTH, x = W / 2;
   const net = `M${x} 0C${x} 20 0 28 0 48S${x} 76 ${x} 96M${x} 0C${x} 20 ${W} 28 ${W} 48S${x} 76 ${x} 96`;
-  const bud = (cx, cy) => facets([cx, cy - 15], [cx, cy + 9], 4.6, 0.62).join("") + [1, -1].map((s) => curl({ at: [cx + s * 2, cy + 13], turn: s > 0 ? -28 : 208, run: 5, winds: 1.2, wide: 11, hand: -s, thick: [0.8, 2.2, 0.8] }, 1.2)).join("");
-  return sheet(W, H, `<path d="${net}" fill="none" stroke="${thread}" stroke-width="1.4"/><path d="${bud(x, 47)}${bud(0, -1)}${bud(W, -1)}${bud(0, 95)}${bud(W, 95)}" fill="${thread}"/>`);
+  const bud = facets([0, -15], [0, 9], 4.6, 0.62).join("") + [1, -1].map((s) => curl({ at: [s * 2, 13], turn: s > 0 ? -28 : 208, run: 5, winds: 1.2, wide: 11, hand: -s, thick: [0.8, 2.2, 0.8] }, 1.2)).join("");
+  return sheet(W, H, `<path d="${net}" fill="none" stroke="${thread}" stroke-width="1.4"/><g fill="${thread}">${[[x, 47], [0, -1], [W, -1], [0, 95], [W, 95]].map(([u, v]) => `<use href="#b" x="${u}" y="${v}"/>`).join("")}</g>`, `<path id="b" d="${bud}"/>`);
 }
