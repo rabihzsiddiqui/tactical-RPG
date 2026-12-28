@@ -153,6 +153,23 @@ class Line {
   put(fig, x, y, z = 0) { fig.shift.copy(this.world(x, y, z)).sub(land.place(fig.root.position)); }
 }
 
+/* whether he goes at the enemy for it, and does not stand still to shoot, to throw or to heal */
+export const charges = (key) => { const { shot, cast, mend } = SWING[key]; return !shot && !cast && !mend; };
+const STRIDE = 1.5;       // how much quicker he gets out of a swing's first moment, his body gathered for it, if he is walking already
+
+/* Someone who has walked right into his blow started from wherever he was by then, but he goes home to his place in front of the enemy.
+   Gives back the line from there. For the moment nothing moves by it */
+function homeward({ fx }, line, A, D) {
+  if (!A.home) return line;
+  const at = line.world(0, 0).add(A.shift), low = line.low + line.up;
+  A.root.position.copy(A.home); A.home = null;
+  const back = new Line(A, D);
+  back.up = low - back.low;
+  back.tipped(fx.frame);
+  A.shift.copy(at).sub(land.place(A.root.position));
+  return back;
+}
+
 /* leaves afterimages behind while something moves */
 const haunt = (fx, f, ms, n, col, bright) => { let next = 0; return tween(ms, (k) => { if (k * n >= next && next < n) { next++; fx.ghost(f, col, 0.3, bright); } }); };
 const puff = (fx, p, way, n) => fx.puff(p.x, p.z, way, n);
@@ -351,14 +368,17 @@ export async function strike(stage, A, D, how) {
   const pitch = (to, ms) => tip(a, to, ms);
   line.tipped(fx.frame);
   A.busy = D.busy = true;
+  const pace = near ? 0 : A.led;      // he is still walking, at so many metres a second
+  A.led = 0; A.gait = "idle";
   const foe = new Struck(stage, line, D);
   if (near) await closeUp(stage, line, A);
-  const spear = sw.lunge && new Lunge(line, A, sw.lunge, { to: d.point("spine_03", V(0, 0, 0)).addScaledVector(line.x, (ends === "block" ? -0.22 : -0.14) - barred), stop: ends === "block", near: cam.toward.dot(line.z) > 0 });
+  const spear = sw.lunge && new Lunge(line, A, sw.lunge, { pace, to: d.point("spine_03", V(0, 0, 0)).addScaledVector(line.x, (ends === "block" ? -0.22 : -0.14) - barred), stop: ends === "block", near: cam.toward.dot(line.z) > 0 });
   const spot = spear ? spear.spot : line.len - sw.close - barred, hold = spear ? sw.lunge.hold : sw.hold, over = spear ? 0 : SLIP;
   line.up = line.rise(Math.max(0, spot + over));      // how high he is when he strikes, against where he came from
   const bow = spear ? 0 : Math.atan2(line.up - step, sw.close) * AIM;
 
-  const due = (spear ? spear.at : sw.leap ? sw.leap.crouch + sw.leap.air : sw.go ? sw.go / sw.coil + sw.at - sw.go : sw.at) * 1000;      // until it lands
+  const coil = sw.coil * (pace ? STRIDE : 1), gathers = sw.go / coil, run = pace * gathers * 2;      // how long he gathers himself for a swing, seconds, and how far that takes him if he is walking
+  const due = (spear ? spear.at : sw.leap ? sw.leap.crouch + sw.leap.air : sw.go ? gathers + sw.at - sw.go : sw.at) * 1000;      // until it lands
   if (near) { const jumps = sw.leap || spear; cam.shot(jumps ? "leap" : "low", line.x, true); if (jumps) cam.shot("low", line.x, false, due); } else cam.shot(again ? "low" : "close", line.x);
   ready(stage, line, foe, ends, due);
   if (S.loud && !near) a.mood("fierce");
@@ -376,16 +396,16 @@ export async function strike(stage, A, D, how) {
     haunt(fx, a, 200, 4, S.ghost, 0.6);
     await wait(lead * 1000);
   } else {
-    a.play(sw.clip, { fade: sw.fade ?? 0.14, speed: sw.coil });
-    await wait((sw.go / sw.coil) * 1000);
+    a.play(sw.clip, { fade: pace ? 0.1 : sw.fade ?? 0.14, speed: coil });
+    await tween(gathers * 1000, (k) => { if (!pace) return; const x = run * lerp(k, k * k, 0.5); line.put(A, x, line.rise(x)); });      // quicker and quicker
     a.now.timeScale = 1;
     const ms = (sw.at - sw.go) * 1000;
     pitch(bow, ms);
-    fx.puff(0, 0, -1, 12);
-    fx.streak(-0.3, spot + 0.5, S.trail);
+    fx.puff(run, 0, -1, 12);
+    fx.streak(run - 0.3, spot + 0.5, S.trail);
     fx.trail(a, S.trail, 0.6);
     haunt(fx, a, ms, 3, S.ghost, 1);
-    await tween(ms, (k) => { const e = easeOutQuad(k); line.put(A, spot * e, line.rise(spot * e)); });
+    await tween(ms, (k) => { const x = lerp(run, spot, easeOutQuad(k)); line.put(A, x, line.rise(x)); });
   }
   await lands(stage, line, A, foe, sw, how, { ends, spot, hold, over, barred, spear });
 }
@@ -408,7 +428,7 @@ async function lands(stage, line, A, foe, sw, { dmg, crit, dead, next, then, onI
   await wait(hold * 1000 - 80);
   if (dead) await wait(220); else foe.recover();
   if (!spear) tip(a, 0, 260);
-  await (S.back.light ? dashBack : springBack)(stage, line, A, sw, spear);
+  await (S.back.light ? dashBack : springBack)(stage, homeward(stage, line, A, foe.D), A, sw, spear);
   A.shift.set(0, 0, 0);
   await foe.over;
   if (next != null && cam.live) playCritCharge(0.15 + next + RISE);
@@ -430,7 +450,7 @@ async function flow(stage, line, A, foe, { crit, then, next, spot }) {
     fx.endTrail();
     await wait(READS);
     playCritCharge(next + RISE);
-    A.flow = (how) => { foe.forget(); A.shift.set(0, 0, 0); a.pitch = 0; a.flex = null; A.place(); D.place(); return strike(stage, A, D, how); };
+    A.flow = (how) => { foe.forget(); homeward(stage, line, A, D); A.shift.set(0, 0, 0); a.pitch = 0; a.flex = null; A.place(); D.place(); return strike(stage, A, D, how); };
     return;
   }
   let tell;

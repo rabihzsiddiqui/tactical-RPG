@@ -48,7 +48,7 @@ import { createFx } from "../../remake/fx.js";
 import { LEAN } from "../../remake/lean.js";
 import { buildBoard } from "./board.js";
 import { createClearing } from "./clearing.js";
-import { afar, createExchange } from "./exchange.js";
+import { createExchange } from "./exchange.js";
 import { LIFE, TICK, TILE, land } from "./figure.js";
 import { NO_OUTLINE_LAYER } from "../meshes.js";
 import { keepPortrait } from "../portrait.js";
@@ -206,8 +206,8 @@ export function createLook({ renderer, scene, isEnabled }) {
     least: LEAN ? LEAST_MS : 0,
     how: () => `${view.dw} x ${view.dh}, ${row.level}`,
     /* how far along the last step to a fight the camera's fall begins. at is the tile he steps onto; if it is lower or higher
-       than the enemy's he has less far to go from there. Whoever strikes from afar is there once he has stopped */
-    leave: (at, foe) => (afar(at, foe) ? Infinity : climb(at, foe) ? 0.08 : 0.35),
+       than the enemy's he has less far to go from there */
+    leave: (at, foe) => (climb(at, foe) ? 0.08 : 0.35),
     over: (v, lift, out) => { land.place(v.root.position, out).y += lift * TILE; },    // a point so many tiles above a unit's feet, in the scene
     reach, mark: marks.mark,
     /* where he is on his way over the edge between two tiles, k from 0 to 1: how high, and how far to the right of the straight line */

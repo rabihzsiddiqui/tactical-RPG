@@ -41,13 +41,16 @@ export const LUNGE = {
 
 /* how long the arm is that these places are meant for, metres. A shorter one does not go back as far */
 const USUAL = 0.53;
+/* how much of the time he needs to draw back is left if he comes walking into it */
+const STRIDE = 0.62;
 /* how far behind him his hind foot is before he pushes himself off it, metres */
 const BRACE = -0.44;
 
 export class Lunge extends Rooted {
-  /* to: the place it is meant for, in the world. stop: whether it is stopped there, by a shield or a blade. near: whether we are on the side of his spear. long: from his fist to the point, metres */
-  constructor(line, A, kind, { to, stop, near }) {
+  /* to: the place it is meant for, in the world. stop: whether it is stopped there, by a shield or a blade. near: whether we are on the side of his spear. pace: how fast he comes walking into it, metres a second. long: from his fist to the point, metres */
+  constructor(line, A, kind, { to, stop, near, pace = 0 }) {
     super(line, A, -1);
+    if (pace) kind = { ...kind, draw: kind.draw * STRIDE };
     Object.assign(this, { A, kind, steep: Infinity });
     this.hold();
     const { f, hips, prints, hind } = this, fore = 1 - hind, { draw, drive, out, hold, from, elbow, deep, turn, bow, sink, reach, start = 0, high = 0 } = kind;
@@ -65,7 +68,10 @@ export class Lunge extends Rooted {
     this.spot = went;
     /* how far along it his fist is: hardly on at first, for his arm stays back until his body has got going */
     this.s = track([[0, 0.4], [draw * 0.6, 0.12], [draw * 0.97, 0], [draw + drive * 0.5, far * (high ? 0.41 : 0.3)], [at, far], [at + 0.05, far + more * 0.85], [at + out, far + more], [at + out + 0.13, far - 0.62], [all, far - 0.7]]);
-    this.x = track([[0, start], [draw * 0.6, start - 0.11], [draw * 0.95, start - 0.18], [draw + drive * 0.5, lerp(start, went, 0.52)], [at, went], [at + 0.06, went + more * 0.85], [at + out, went + more], [all, went - 0.06]]);
+    /* whoever comes walking goes on at that pace while his arm draws back, and by the end of the drive it is all one */
+    const on = (t) => (t < draw ? pace * t : pace * draw * (1 - smoothstep(t, draw, at))), sway = pace ? 0 : 1;
+    const x = track([[0, start], [draw * 0.6, start - 0.11 * sway], [draw * 0.95, start - 0.18 * sway], [draw + drive * 0.5, lerp(start, went, 0.52)], [at, went], [at + 0.06, went + more * 0.85], [at + out, went + more], [all, went - 0.06]]);
+    this.x = (t) => x(t) + on(t);
     this.y = track([[0, 0], [draw * 0.6, -sink * 0.5], [draw * 0.97, -sink * 0.72], [draw + drive * 0.5, high ? 0 : -sink * 0.5], [at, -sink * 0.85], [at + 0.08, -sink], [at + out, -sink], [all, -sink * 0.7]]);
     this.jump = (t) => { const u = (t - draw) / (at - draw); return high && u > 0 && u < 1 ? high * 4 * u * (1 - u) : 0; };
     this.turns = track([[0, 0], [draw * 0.6, turn[0] * 0.7], [draw, turn[0]], [draw + drive * 0.25, turn[0] * 0.95], [at, turn[1] * 0.75], [at + 0.06, turn[1]], [at + out, turn[1]], [all, -0.12]]);
