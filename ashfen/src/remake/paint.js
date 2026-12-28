@@ -191,6 +191,7 @@ export function pieces() {
     vertexShader: `#include <common>
       #include <skinning_pars_vertex>
       attribute float part;
+      attribute vec3 whole;      // see whole in view/inked/shapes.js. Nothing, on whatever does not have it
       uniform vec3 uGone;
       varying vec3 vN, vAt; varying float vZ, vSide; varying vec2 vU; flat varying float vPart;
       void main(){ vU = uv; vPart = part;
@@ -204,7 +205,7 @@ export function pieces() {
         #include <project_vertex>
         vZ = -mvPosition.z;
         vAt = (inverse(viewMatrix)*mvPosition).xyz;
-        vSide = dot(vAt.xz, uGone.xy) - uGone.z; }`,
+        vSide = dot(whole.z > .5 ? (modelMatrix*vec4(whole.x, 0., whole.y, 1.)).xz : vAt.xz, uGone.xy) - uGone.z; }`,
     fragmentShader: `varying vec3 vN, vAt; varying float vZ, vSide; varying vec2 vU; flat varying float vPart; uniform vec3 uFacing; uniform sampler2D uCut, uCrease; uniform float uHasCut, uHasCrease, uId, uFocus, uHair, uBurns; ${ASH}
       void main(){ if (vSide > 0. || (uBurns > .5 && ashLeft(vAt) < 0.)) discard;
         if (uHasCut > .5 && texture2D(uCut, vU).a < .5) discard;

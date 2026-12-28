@@ -26,7 +26,7 @@ import { tween, easeInOutQuad, AFTER_BLOW_MS, AFTER_CRIT_MS } from "../anim.js";
 import { playCritCharge } from "../audio.js";
 import { LIFE, TILE, land } from "./figure.js";
 import { mend, strike } from "./moves.js";
-import { climb, rise } from "./relief.js";
+import { climb, lowered, paved, rise } from "./relief.js";
 
 const FALL_MS = 1400, RISE_MS = 1300;
 const GAP = 2.95;                          // metres between them when they fight, as in the first duel
@@ -239,6 +239,8 @@ export function createExchange({ fx, cast, isEnabled, onHit }) {
       const { beside, mid, half } = pair;
       return out.set(beside.x, beside.z, mid.x * beside.x + mid.z * beside.z + lerp(60, half ? -CLEAR * 0.7 : 0.9, smoothstep(mix, 0.1, 0.8)));
     },
+    /* which land is between the camera and the two of them, for clearing.js to take down. Not on the floor of the keep, nor on the steps up to it */
+    get front() { return pair && !paved(pair.src.x, pair.src.y) && !paved(pair.tgt.x, pair.tgt.y) ? { at: pair.at, toward: pair.beside } : null; },
     /* what the light and the backdrop go by: the middle of the fight, which
        way round it the camera looks, and whether the player's man is on the right */
     scene(out) {
@@ -340,7 +342,7 @@ export function createExchange({ fx, cast, isEnabled, onHit }) {
       camera.position.set(Math.sin(A.yaw) * Math.cos(A.pitch), Math.sin(A.pitch), Math.cos(A.yaw) * Math.cos(A.pitch)).multiplyScalar(A.dist).add(A.at);
       if (mix > 0) {
         land.find(camera.position, spot);
-        camera.position.y = Math.max(camera.position.y, Math.max(0, rise(spot.x, spot.z)) * TILE + NEAREST);
+        camera.position.y = Math.max(camera.position.y, Math.max(0, rise(spot.x, spot.z) - lowered(spot.x, spot.z)) * TILE + NEAREST);
         camera.position.x += Math.sin(time * 0.31) * 0.05 * mix; camera.position.y += Math.sin(time * 0.43 + 1) * 0.025 * mix;     // a hand holds it
       }
       if (shake > 0) camera.position.add(jolt.set(Math.sin(time * 91), Math.sin(time * 113 + 2), 0).multiplyScalar(shake * shake * 0.007 * A.dist));

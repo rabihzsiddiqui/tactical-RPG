@@ -142,7 +142,8 @@ export async function buildHall() {
     if (o !== paved) for (const m of [o.material].flat()) steps(m);
     if (!o.material.transparent) o.layers.enable(INK_LAYER);
     o.renderOrder = -3;            // after the figures and before the ground, so that little is painted that will be painted over
-    // all but the banners, which stir in the wind each in its own way
+    // all but the banners, which stir in the wind each in its own way, and the floor, which has a paint of its own and is let down now and then: see clearing.js
+    if (o === paved) return;
     if (o.material === thorns.material) thicket.push(o); else if (!o.isInstancedMesh && !(o.material.alphaTest > 0)) masses.push(o);
   });
   /* the thorns are finer than a dot of the screen on the map, so they are only drawn in a fight */
@@ -172,7 +173,7 @@ export async function buildHall() {
     const inside = Math.max(...PAVED.map(([i, j]) => half - Math.max(Math.abs(x - HOME - (i - KEEP.x) * REAL), Math.abs(z - (j - KEEP.y) * REAL))));
     return Math.max(1 - smoothstep(flame, 4, 10), smoothstep(inside, -1.5, 0));
   };
-  return { group, fine, near, flames, glow, step: keep.step };
+  return { group, floor: paved, fine, near, flames, glow, step: keep.step };
 }
 
 /* where the light of the candles comes from, in the hall, how strong it is,
