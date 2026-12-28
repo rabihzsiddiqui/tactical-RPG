@@ -12,6 +12,13 @@
    makes the panel about 20px taller than the old HUD. From WIDE up there
    is room for each weapon beside its name.
 
+   That is for a tall window, where the foot of the picture is free. In a
+   wide one there is not enough height to give away: the panel came up to
+   the fighters' knees. So from FLAT up it lies flat along the edge instead,
+   a little over half as high, each side with a face, and beside it the name, the
+   bar and the numbers in a line each. exchange.js leaves room for either,
+   see PANEL there.
+
    The numbers come from `cut.f`, the forecast scene.js took the moment the
    cut-in began, so they do not move while strikes land. The HP comes from
    the live unit: each strike writes hpAfter to the target at the frame of
@@ -35,13 +42,16 @@ import { wep } from "../core/combat.js";
 import { C, SERIF, DISPLAY, rgba } from "./theme.js";
 import WeaponIcon from "./WeaponIcon.jsx";
 import { Face } from "./UnitHud.jsx";
-import { Numbers, Tri, Hp } from "./Forecast.jsx";
+import { Numbers, Line, Tri, Hp } from "./Forecast.jsx";
 import { takeOver } from "./morph.js";
 
 const MORPH_MS = 240;   // the frame's flight from the forecast's box to its own
 const BODY_DELAY = 150; // ms into that flight before the contents start to fade in
 const BODY_MS = 160;    // the contents' fade
 const WIDE = 420;       // px of content width from which each name carries its weapon
+
+const FLAT = 700;       // px of the sheet (HudLayer.jsx) from which it lies flat
+const FLAT_FACE = 48;   // px, a portrait's side there
 
 const SMALL = { fontFamily: SERIF, fontSize: 9, letterSpacing: "0.14em", textTransform: "uppercase", color: C.rule };
 
@@ -64,6 +74,12 @@ export const BATTLE_HUD_CSS = `
   .bhud-fill { height: 100%; transition: width .22s ease-out; }
   .bhud-wep { display: none; }
   @container (min-width: ${WIDE}px) { .bhud-wep { display: flex; } }
+  .bhud-flat { display: none; }
+  @container hud (min-width: ${FLAT}px) {
+    .bhud { width: min(100% - 16px, 860px); padding: 8px 9px; }
+    .bhud-flat { display: flex; }
+    .bhud-tall { display: none; }
+  }
   @media (prefers-reduced-motion: reduce) {
     .bhud, .bhud.morph .bhud-body { animation: none; }
     .bhud, .bhud-fill { transition: none; }
@@ -87,6 +103,20 @@ function Side({ u, tri, right }) {
           fontFamily: SERIF, fontSize: 10, letterSpacing: "0.08em", textTransform: "uppercase", color: C.parchDim,
         }}>{w.name}</span>
         <Tri t={tri} />
+      </div>
+    </div>
+  );
+}
+
+/* one half of the panel when it lies flat, face outward. idle: for someone who is healed, and has no numbers */
+function Half({ u, tri, stat, heal, idle, right }) {
+  return (
+    <div className="flex flex-1 items-center min-w-0" style={{ gap: 10, flexDirection: right ? "row-reverse" : "row" }}>
+      <Face u={u} looks={right ? "left" : "right"} size={FLAT_FACE} />
+      <div className="flex-1 min-w-0">
+        <Side u={u} tri={tri} right={right} />
+        <Hp u={u} right={right} drain />
+        {idle ? <div style={{ height: 15 }} /> : <Line s={stat} heal={heal} right={right} />}
       </div>
     </div>
   );
@@ -134,7 +164,11 @@ export default function BattleHud({ cut, units }) {
   return (
     <div className={"bhud" + (from ? " morph" : "") + (cut.closing ? " closing" : "")}>
       <div ref={frameRef} className="bhud-frame" />
-      <div className="bhud-body">
+      <div className="bhud-body bhud-flat" style={{ gap: 22 }}>
+        <Half u={left} tri={triFor(left)} stat={statFor(left)} heal={heal} idle={heal > 0 && left.id !== src.id} />
+        <Half u={right} tri={triFor(right)} stat={statFor(right)} heal={heal} idle={heal > 0 && right.id !== src.id} right />
+      </div>
+      <div className="bhud-body bhud-tall">
         <div className="flex" style={{ gap: 10 }}>
           <Side u={left} tri={triFor(left)} />
           <Side u={right} tri={triFor(right)} right />
