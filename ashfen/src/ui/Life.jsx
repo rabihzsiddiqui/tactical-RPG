@@ -6,10 +6,12 @@
    Every part of it is as long as the strip and slides along it, so that a
    blow moves it without anything being painted again. */
 
-import { LIFE, DRAIN } from "./theme.js";
+import { LIFE } from "./theme.js";
 
 const HIGH = 9;       // px, the gilt line round it included
 const TIP = 5;        // px each end takes to run to its point
+const FALLS = 90;     // ms the life takes to drop to where a blow leaves it
+const STAYS = 120, RUNS = 180;   // ms what is lost can be seen for, and takes to run out, however much it is
 
 const POINTED = `polygon(0 50%, ${TIP}px 0, calc(100% - ${TIP}px) 0, 100% 50%, calc(100% - ${TIP}px) 100%, ${TIP}px 100%)`;
 
@@ -18,8 +20,8 @@ export const LIFE_CSS = `
   .life { position: relative; flex: 1 1 0; min-width: 0; height: ${HIGH}px; clip-path: ${POINTED}; background: linear-gradient(#b99a62, #5d4424); }
   .life.right { transform: scaleX(-1); }
   .life-way { position: absolute; inset: 1px; overflow: hidden; clip-path: ${POINTED}; background: ${LIFE.none}; }
-  .life-way i { position: absolute; inset: 0; clip-path: polygon(0 0, 100% 0, calc(100% - 4px) 100%, 0 100%); transition: transform ${DRAIN.falls}ms ease-out; }
-  .life-way .was { background: ${LIFE.lost}; transition: transform ${DRAIN.runs}ms ease-in ${DRAIN.stays}ms; }
+  .life-way i { position: absolute; inset: 0; clip-path: polygon(0 0, 100% 0, calc(100% - 4px) 100%, 0 100%); transition: transform ${FALLS}ms ease-out; }
+  .life-way .was { background: ${LIFE.lost}; transition: transform ${RUNS}ms ease-in ${STAYS}ms; }
   @media (prefers-reduced-motion: reduce) { .life-way i, .life-way .was { transition: none; } }
 `;
 

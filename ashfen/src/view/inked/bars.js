@@ -12,9 +12,10 @@
 import * as THREE from "three";
 import { HP_BAR_W } from "../meshes.js";
 import { BAR_LAYER } from "./paper.js";
-import { LIFE, DRAIN } from "../../ui/theme.js";
+import { LIFE } from "../../ui/theme.js";
 
 const WIDE = 0.6, HIGH = 0.15;                 // of the strip and the line round it, in tiles
+const STAYS = 40, RUNS = 120;                  // ms what is lost can be seen for, and takes to run out, however much it is. Half of what it takes on the panels (Life.jsx), where it has been seen by the time he is back
 const plane = new THREE.PlaneGeometry(WIDE, HIGH);
 
 export function createBar(team) {
@@ -43,7 +44,7 @@ export function createBar(team) {
     step(dt) {
       if (uWas.value <= uHp.value) return;
       since += dt * 1000;
-      const k = Math.min(1, Math.max(0, since - DRAIN.stays) / DRAIN.runs);
+      const k = Math.min(1, Math.max(0, since - STAYS) / RUNS);
       uWas.value = k < 1 ? from + (uHp.value - from) * k * k : uHp.value;
     },
   };

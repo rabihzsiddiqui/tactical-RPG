@@ -12,16 +12,16 @@ const drains = (from, to) => {
 };
 
 describe("the health bars on the map", () => {
-  it("have run down within a third of a second, however much a blow took", () => {
+  it("have run down within a sixth of a second or so, however much a blow took", () => {
     for (const [from, to] of [[1, 0.95], [1, 0.4], [0.6, 0.001]]) {
       const { ms, was, hp } = drains(from, to);
-      expect(ms).toBeLessThan(334); expect(ms).toBeGreaterThan(200); expect(was).toBe(hp);
+      expect(ms).toBeLessThan(184); expect(ms).toBeGreaterThan(100); expect(was).toBe(hp);
     }
   });
   it("show a second blow on top of the first", () => {
     const bar = createBar("player"), { uWas } = bar.group.material.uniforms;
-    bar.fill.scale.x = HP_BAR_W * 0.7; bar.step(0.1); expect(uWas.value).toBe(1);
-    bar.fill.scale.x = HP_BAR_W * 0.4; bar.step(0.1); expect(uWas.value).toBe(1);
+    bar.fill.scale.x = HP_BAR_W * 0.7; bar.step(0.03); expect(uWas.value).toBe(1);
+    bar.fill.scale.x = HP_BAR_W * 0.4; bar.step(0.03); expect(uWas.value).toBe(1);
     bar.step(0.3); expect(uWas.value).toBeCloseTo(0.4);
   });
 });
