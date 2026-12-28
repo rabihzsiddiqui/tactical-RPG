@@ -13,6 +13,8 @@
      night.js        the keep on it, the moon, the candles, the far towers
      horizon.js      what is painted to the west and the east of them
      gouache.js      the paint it is made of
+     dabs.js         the brush dabs on the ground, seen from close by
+     turf.js         grass, flowers and stones at the feet of two who fight
      figure.js       a unit, one of the bodies from src/remake
      ready.js        the stance a unit takes when it is selected
      proportions.js  chibi and real, and every build between
@@ -50,9 +52,10 @@ import { buildHall, createNight } from "./night.js";
 import { createPaper, BAR_LAYER } from "./paper.js";
 import { DRAPE, aside, climb, drape, flat, rise } from "./relief.js";
 import { createSight } from "./sight.js";
+import { createTurf } from "./turf.js";
 
 /* what takes long to make is made once, and used again after a restart */
-let kit = null, board = null, hall = null, clear = null;
+let kit = null, board = null, hall = null, clear = null, turf = null;
 const figures = {};
 const { lerp, smoothstep } = THREE.MathUtils;
 /* whose body a unit has: the one made for his name. There are two Brigands, and the second has a body of his own */
@@ -74,7 +77,7 @@ async function load(units, onProgress = () => {}) {
   await breathe();
   hall ??= await buildHall();
   await breathe();
-  if (!board) { board = buildBoard(); board.add(hall.group); clear = createClearing(board, [...board.userData.ground, { mesh: hall.floor, block: 4 }]); }
+  if (!board) { board = buildBoard(); board.add(hall.group); clear = createClearing(board, [...board.userData.ground, { mesh: hall.floor, block: 4 }]); turf = createTurf(board); }
   onProgress(1);
 }
 
@@ -124,7 +127,7 @@ export function createLook({ renderer, scene, isEnabled }) {
     clear(director.front, near);
     const at = land.lay(wash.uLand.value);
     for (const g of [board, table]) { g.position.set(at.x, at.y, at.z); g.scale.setScalar(at.w); }
-    table.scale.y = TILE; board.userData.level(land.s);
+    table.scale.y = TILE; board.userData.level(land.s); turf.lay(director.field, near, land.s);
     board.updateMatrixWorld();
   };
   /* and the light on it. near: 0 over the map, 1 in a fight. wide: how many metres of it need shadows */

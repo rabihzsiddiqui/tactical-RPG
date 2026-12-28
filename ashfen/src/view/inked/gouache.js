@@ -23,6 +23,7 @@
 
 import * as THREE from "three";
 import { MW, MH, CX, CZ, cell, inB } from "../../core/map.js";
+import { DABS, dabs } from "./dabs.js";
 import { TILE as METRES, land } from "./figure.js";
 import { inkShared } from "../../remake/ink.js";
 import { WINDY, air } from "../../remake/wind.js";
@@ -64,14 +65,15 @@ export const wash = {
   uLand: { value: land.lay(new THREE.Vector4()) },
 };
 
-/* which paint each tile takes, one texel a tile */
+/* which paint a tile takes, the country round the map included */
+export function paintOf(x, y) {
+  const t = inB(x, y) ? cell(x, y) : { h: 0 };
+  return t.keep ? "flags" : t.h >= 0.6 ? "stone" : t.h > 0 ? "hill" : t.tree ? "wood" : t.name === "Path" ? "path" : y < 4 ? "burnt" : "grass";
+}
+/* the same for the shaders, one texel a tile */
 function tileMap() {
   const data = new Uint8Array(MW * MH);
-  for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) {
-    const t = cell(x, y);
-    const k = t.keep ? "flags" : t.h >= 0.6 ? "stone" : t.h > 0 ? "hill" : t.tree ? "wood" : t.name === "Path" ? "path" : y < 4 ? "burnt" : "grass";
-    data[y * MW + x] = TILES.indexOf(k) * 30;
-  }
+  for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) data[y * MW + x] = TILES.indexOf(paintOf(x, y)) * 30;
   const tex = new THREE.DataTexture(data, MW, MH, THREE.RedFormat);
   tex.minFilter = tex.magFilter = THREE.NearestFilter;
   tex.needsUpdate = true;
@@ -142,6 +144,7 @@ export function gouache(kind = "prop", o = {}) {
       uTiles: { value: (tiles ??= tileMap()) },
       uTones: { value: TILES.flatMap((n) => INKS[n].map(lin)) },
       uWater: tones("water"), uFoam: { value: lin(INKS.foam) },
+      uDabs: { value: kind === "ground" ? dabs() : null },
       uShore: { value: kind === "water" ? shore() : null },
     });
     sh.vertexShader = sh.vertexShader
@@ -185,7 +188,7 @@ export function gouache(kind = "prop", o = {}) {
         vec3 gMoon = vec3(0.), gFire = vec3(0.);
         uniform vec3 uShade, uMoonlit, uEmber, uHaze, uFoam, uTones[${TILES.length * 3}], uWater[3];
         uniform float uClose, uTime, uGlow, uDoused; uniform vec3 uGone;
-        uniform sampler2D uTiles, uShore;
+        uniform sampler2D uTiles, uShore, uDabs;
         ${BRUSH}
         const vec2 gHalf = vec2(${(CX + 0.5).toFixed(1)}, ${(CZ + 0.5).toFixed(1)});
         int gTile(vec2 c){ if (c.x < 0. || c.y < 0. || c.x >= ${MW}. || c.y >= ${MH}.) return c.y < 4. ? 1 : 0;
@@ -215,15 +218,19 @@ export function gouache(kind = "prop", o = {}) {
           gWash = mix(a, mix(a,b,.62), gCut(.43, n));
           gWash = mix(gWash, mix(a,c,.62), gCut(n, .60));
           gWash = mix(gWash, mix(gWash,b,.55), gCut(.34, n2));
-          float fine = 1. - smoothstep(.004, .014, fwidth(gP.x));
+          float fine = max(uClose, .5 - .5*smoothstep(.004, .014, fwidth(gP.x)));
+          vec2 dab = gP*${DABS.toFixed(2)}, dabX = dFdx(dab), dabY = dFdy(dab);
           if (fine > 0.) {
-            // short strokes of a dry brush, seen only from close by
-            vec2 q = gP*vec2(9.,13.); q.x += q.y*.35; vec2 i = floor(q), f = fract(q) - .5;
-            float h = gHash(i), len = .16 + .30*gHash(i+3.1), up = t == 0 || t == 3 || t == 4 ? 1. : .25;
-            f += (vec2(gHash(i+7.), gHash(i+9.))-.5)*.4;
-            f.x += f.y*(gHash(i+5.)-.5)*1.4;
-            float s = step(.52, h)*gCut(len*up - abs(f.y), 0.)*gCut(.05*(1.-abs(f.y)/(len*up+1e-3)) - abs(f.x)*(up<1. ? .25 : 1.), 0.);
-            gWash = mix(gWash, h > .78 ? c : b*.86, s*fine*.8);
+            // the dabs of dabs.js, seen only from close by: earth where the turf is worn through, the dark under the grass, its blades, and small stones
+            vec4 d = textureGrad(uDabs, dab, dabX, dabY);
+            float turf = t == 2 ? .55 : t < 5 ? 1. : .2, bare = t == 2 || t >= 5 ? 0. : gCut(d.a + (n2 - .45)*1.3, .56)*uClose;
+            gWash = mix(gWash, mix(vec3(.21,.145,.075), b, t == 0 || t == 3 ? .3 : .6), bare*.62);
+            turf *= 1. - .7*bare;
+            gWash = mix(gWash, b*.72, gCut(d.g, .42)*fine*.62*turf);
+            gWash = mix(gWash, c*1.08, gCut(d.r, .36)*fine*.72*turf);
+            float grit = max(bare, t == 2 || t >= 5 ? 1. : gCut(n2, .52)*.8)*uClose;
+            gWash = mix(gWash, b*.58, gCut(.36, d.b)*grit*.8);
+            gWash = mix(gWash, mix(b, c, .85), gCut(d.b, .72)*grit*.8);
           }
           if (t >= 5) {
             // flagstones and cracks

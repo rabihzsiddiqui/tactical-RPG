@@ -111,7 +111,7 @@ function approach(from, via, end, begin, stride, togo) {
 
 export function createExchange({ fx, cast, isEnabled, onHit }) {
   const shot = { pos: V(0, 5, 10), at: V(0, 0, 0), fov: 30, roll: 0 };
-  let mix = 0, up = 0, shake = 0, time = 0, cutId = 0, pair = null, struck = new Set(), coming = [], swift = false;
+  let mix = 0, up = 0, shake = 0, time = 0, cutId = 0, pair = null, struck = new Set(), coming = [], swift = false, back = 1;      // back: how many times further off the camera is than it would be in a wide window
   const target = V(0, 0, 0), jolt = V(0, 0, 0), beam = V(0, 0, 0), spot = V(0, 0, 0);
 
   const move = (s, ms, ease = easeInOutQuad) => {
@@ -241,6 +241,12 @@ export function createExchange({ fx, cast, isEnabled, onHit }) {
     },
     /* which land is between the camera and the two of them, for clearing.js to take down. Not on the floor of the keep, nor on the steps up to it */
     get front() { return pair && !paved(pair.src.x, pair.src.y) && !paved(pair.tgt.x, pair.tgt.y) ? { at: pair.at, toward: pair.beside } : null; },
+    /* the ground they fight on, in tiles, for turf.js to sow. reach: how much of it there is between them and the foot of the picture, in metres */
+    get field() {
+      if (!pair) return null;
+      const { mid, at, half, way, toward, slope } = pair;
+      return { mid: spot.copy(mid).addScaledVector(at, -TILE).divideScalar(TILE * LIFE).add(at), half: half || (slope ? WIDER : GAP) / 2, way, toward, reach: 0.72 * back * (half ? (half + FAR_SHOTS.wide.fit) / 0.39 : SHOTS.meet.pos[2]) };
+    },
     /* what the light and the backdrop go by: the middle of the fight, which
        way round it the camera looks, and whether the player's man is on the right */
     scene(out) {
@@ -327,9 +333,10 @@ export function createExchange({ fx, cast, isEnabled, onHit }) {
       shake = Math.max(0, shake - dt * 3.2);
       const A = polar(orbit.pos.clone().multiplyScalar(TILE), orbit.target.clone().multiplyScalar(TILE));
       let roll = 0;
+      back = Math.max(1, 1.62 / camera.aspect);
       if (mix > 0) {
         /* on a narrow screen, step back until both of them fit, but not from a face */
-        const back = Math.max(1, 1.62 / camera.aspect), B = polar(shot.pos.clone().sub(shot.at).multiplyScalar(lerp(1, back, smoothstep(shot.at.distanceTo(shot.pos), 1.5, 3))).add(shot.at), shot.at);
+        const B = polar(shot.pos.clone().sub(shot.at).multiplyScalar(lerp(1, back, smoothstep(shot.at.distanceTo(shot.pos), 1.5, 3))).add(shot.at), shot.at);
         const turn = THREE.MathUtils.euclideanModulo(B.yaw - A.yaw + Math.PI, Math.PI * 2) - Math.PI;
         A.at.lerp(B.at, mix); A.dist = Math.exp(lerp(Math.log(A.dist), Math.log(B.dist), mix));
         // nose down for most of the way, and level only at the last
