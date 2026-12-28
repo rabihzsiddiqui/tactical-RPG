@@ -347,7 +347,7 @@ export function mountScene({ mount, menuRef, forecastRef, hudRef, g, camRef, set
     world.add(noOutline(m));
     return m;
   };
-  const ring = look ? look.mark(true) : flatRing(1.25, ringMat);
+  const ring = look ? look.mark("picked") : flatRing(1.25, ringMat);
 
   /* blue "hasn't acted yet" ring, one per unit, shown/hidden by
      syncUnitVisuals, distinct from the single reused gold selection ring */
@@ -406,7 +406,7 @@ export function mountScene({ mount, menuRef, forecastRef, hudRef, g, camRef, set
     world.add(hpBar.group);
     u.view.hpBar = hpBar;
 
-    u.view.readyRing = look ? look.mark() : flatRing(1.05, readyRingMat);
+    u.view.readyRing = look ? look.mark(u.lord ? "lord" : "ready") : flatRing(1.05, readyRingMat);
   }
 
   /* ---- wind ----

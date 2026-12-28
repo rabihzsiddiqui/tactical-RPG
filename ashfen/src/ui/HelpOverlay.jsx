@@ -138,7 +138,7 @@ function Basics({ full }) {
 
       <Section title="Your first turn, step by step">
         <Steps items={[
-          full ? "Tap one of your units, the ones with blue corners round them. Kaelen is a good start."
+          full ? "Tap one of your units, the ones with blue corners round them. Kaelen, whose corners are the brightest, is a good start."
             : "Tap one of your blue units. Kaelen, the one with the pulsing ring, is a good start.",
           "The blue tiles are everywhere he can walk this turn. The red tiles are everywhere he could strike from those positions.",
           "Tap a blue tile to walk there. Tapping the unit's own tile keeps him where he is.",

@@ -18,7 +18,9 @@ const WIDE = 0.075, THIN = 0.004;          // how wide the brush is in the middl
 const KINK = 0.07;                         // how far the corner itself is drawn in
 const FINE = 14;                           // joints in one. So few that it comes out jagged, like a flash of lightning, and that is how it should be
 const INK = 0.014, DEEP = 0.12;            // how wide the ink line is, in tiles, and how much more than half of the rest is the deep tone
-const PICKED = 1.05;                       // how much larger the mark of whoever is picked is
+/* the tones, light and deep, and how large the mark is: for one of the company, for their lord, who is told from the rest by a brighter blue, and for whoever is picked */
+const KINDS = { ready: [0x8ab6ee, 0x2a59b8, 1], lord: [0xb4e4ff, 0x2f8cff, 1], picked: [0xecd08a, 0xa8722c, 1.05] };
+const ORDER = Object.keys(KINDS);
 const { sin, abs, hypot, PI, min, max } = Math;
 
 /* where the brush is in the corner to the south-east, s from 0 to 1: in along the one side, and out again along the other */
@@ -47,17 +49,17 @@ export function createMarks(most) {
   g.setAttribute("position", new THREE.Float32BufferAttribute(at, 3));
   g.setAttribute("aHow", new THREE.Float32BufferAttribute(how, 2));        // which edge this is, -1 or 1, and how wide it is here
   g.setIndex(idx);
-  const place = new THREE.InstancedBufferAttribute(new Float32Array(most * 4), 4);      // where the middle of it is, and its size, less than nothing for whoever is picked
+  const place = new THREE.InstancedBufferAttribute(new Float32Array(most * 4), 4);      // where the middle of it is, and which of KINDS it is
   g.setAttribute("aPlace", place);
   g.instanceCount = 1;
-  const beat = { value: 0 }, blue = [0x8ab6ee, 0x2a59b8], gold = [0xecd08a, 0xa8722c], tones = (i) => ({ value: [blue, gold].map((c) => new THREE.Color(c[i])) });
+  const beat = { value: 0 }, tones = (i) => ({ value: ORDER.map((k) => new THREE.Color(KINDS[k][i])) });
   const mesh = new THREE.Mesh(g, drape(new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4,
-    uniforms: { uLand: wash.uLand, uBeat: beat, uLit: tones(0), uDeep: tones(1) },
-    vertexShader: `${DRAPE} attribute vec2 aHow; attribute vec4 aPlace; uniform float uBeat; uniform vec3 uLit[2], uDeep[2]; varying vec2 vHow; varying vec3 vLit, vDeep;
-      void main(){ vHow = aHow; bool picked = aPlace.w < 0.; float glow = .9 + .22*uBeat;
-        vLit = (picked ? uLit[1] : uLit[0])*glow; vDeep = (picked ? uDeep[1] : uDeep[0])*glow;
-        vec4 c = modelMatrix*vec4(aPlace.xyz, 1.), w = modelMatrix*vec4(aPlace.xyz + position*abs(aPlace.w)*(1. + .05*uBeat), 1.);
+    uniforms: { uLand: wash.uLand, uBeat: beat, uLit: tones(0), uDeep: tones(1), uSize: { value: ORDER.map((k) => KINDS[k][2]) } },
+    vertexShader: `${DRAPE} attribute vec2 aHow; attribute vec4 aPlace; uniform float uBeat; uniform vec3 uLit[${ORDER.length}], uDeep[${ORDER.length}]; uniform float uSize[${ORDER.length}]; varying vec2 vHow; varying vec3 vLit, vDeep;
+      void main(){ vHow = aHow; int kind = int(aPlace.w + .5); float glow = .9 + .22*uBeat;
+        vLit = uLit[kind]*glow; vDeep = uDeep[kind]*glow;
+        vec4 c = modelMatrix*vec4(aPlace.xyz, 1.), w = modelMatrix*vec4(aPlace.xyz + position*uSize[kind]*(1. + .05*uBeat), 1.);
         w.y += (gLie(w.xz) - gLie(c.xz))*${TILE.toFixed(2)}; gl_Position = projectionMatrix*viewMatrix*w; }`,
     fragmentShader: `precision highp float; varying vec2 vHow; varying vec3 vLit, vDeep;
       void main(){ float in1 = (1. - abs(vHow.x))*vHow.y*.5, dot1 = max(fwidth(in1), 1e-5);      // how far it is to the edge, and how large a dot of the screen is
@@ -70,13 +72,13 @@ export function createMarks(most) {
   const marks = [];
   return {
     mesh,
-    /* a new one, to be put somewhere and shown or hidden like any other object. picked: in gold, for the one whose turn it is */
-    mark(picked = false) { const m = { position: new THREE.Vector3(), visible: false, size: picked ? -PICKED : 1 }; marks.push(m); return m; },
+    /* a new one, to be put somewhere and shown or hidden like any other object. kind: one of KINDS */
+    mark(kind = "ready") { const m = { position: new THREE.Vector3(), visible: false, kind: ORDER.indexOf(kind) }; marks.push(m); return m; },
     /* before a frame of the map */
     draw(time) {
       let n = 0, news = false;
       const now = place.array, put = (i, v) => { if (now[i] !== Math.fround(v)) { now[i] = v; news = true; } };
-      for (const { visible, position: p, size } of marks) if (visible && n < most) { const i = n++ * 4; put(i, p.x); put(i + 1, p.y); put(i + 2, p.z); put(i + 3, size); }
+      for (const { visible, position: p, kind } of marks) if (visible && n < most) { const i = n++ * 4; put(i, p.x); put(i + 1, p.y); put(i + 2, p.z); put(i + 3, kind); }
       if (news) place.needsUpdate = true;
       mesh.visible = n > 0; g.instanceCount = max(n, 1);
       beat.value = sin(time * RATE);
