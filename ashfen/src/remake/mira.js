@@ -43,9 +43,9 @@ const moods = {
   calm: { ...MOODS.calm, ...shape, ...kind },
   lowered: { ...MOODS.lowered, ...shape, ...closed },
   fierce: {
-    ...MOODS.fierce, ...shape, ...alarmed, ridge: [16, 111, 81], jaw: 2,
-    lips: [[[0, 36, 97.4], [11.5, 32, 86.4], 3, 0.7], [[0, 25.2, 95.6], [10.5, 28.2, 86.4], 3.5, 0.7]], corner: 13,
-    gape: [through([[0, 33.6], [5, 33.8], [9, 32.4], [13, 30]]), through([[0, 27], [5, 27.2], [9, 28.2], [13, 29.6]])],
+    ...MOODS.fierce, ...shape, ...alarmed, ridge: [16, 111, 81], jaw: 6, cry: 2.6,
+    lips: [[[0, 36.2, 97.4], [10, 32, 86.4], 3, 0.7], [[0, 18.6, 95], [9.5, 23.6, 85.6], 3.4, 0.7]], corner: 11,
+    gape: [through([[0, 33.8], [4, 34], [8, 32], [11, 28.4]]), through([[0, 21], [4, 21.4], [8, 23.8], [11, 27.8]])],
   },
 };
 
@@ -158,7 +158,7 @@ const trunk = trunkOf(BODY);
 export const mira = {
   skin: 0xb58863, skinShade: 0x6b3f48,
   dye: { cloth: 0x79573a, leather: BOOT, metal: 0x8a8a80 },
-  build: [0.86, 0.97, 0.9], head: 0.93,
+  build: [0.86, 0.97, 0.9], head: 1.07,
   thick: { hand: 0.82, neck: 0.8, upperarm: 0.94, lowerarm: 0.94, calf: 0.9 },
   // the staff upright beside her
   stance: { from: "Idle_Loop", turn: -0.5, arm: {

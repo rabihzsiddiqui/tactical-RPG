@@ -84,7 +84,7 @@ function veil(at) {
 
 /* the hood, as in nessa.js: rings one behind the other from the opening back, each with how far forward it lies,
    half its width, and its top and bottom, in millimetres from the head bone. It comes to a peak that keeps the sun out of his eyes, and hangs slack behind */
-const ROWS = [[0, 58, 95, 186, -50], [0.1, 46, 102, 200, -56], [0.3, 6, 109, 221, -64], [0.52, -50, 107, 221, -74], [0.7, -102, 95, 198, -84], [0.85, -150, 72, 142, -92], [0.95, -188, 40, 62, -86], [1, -206, 3, -8, -44]];
+const ROWS = [[0, 58, 95, 186, -50], [0.1, 46, 102, 200, -56], [0.3, 6, 109, 221, -64], [0.52, -50, 107, 221, -74], [0.7, -102, 95, 198, -84], [0.85, -150, 72, 142, -92], [0.95, -188, 40, 62, -86], [1, -206, 0.2, -25, -27]];
 const [Z, WIDE, TOP, FOOT] = [1, 2, 3, 4].map((k) => through(ROWS.map((r) => [r[0], r[k]])));
 const hood = (at) => (u, v) => {
   const a = (u - 0.5) * 2 * PI, c = cos(a), s = sin(a), open = 1 - ease(0, 0.42, v), top = TOP(v), foot = FOOT(v), mid = mix(foot, top, 0.5), high = (top - foot) / 2;
@@ -195,7 +195,7 @@ const wing = (u, v) => {
 export const sniper = {
   skin: BARE, skinShade: SHADE,
   dye: { cloth: LEATHER, leather: LEATHER, metal: IRON },
-  build: [0.9, 1.12, 0.9], head: 0.9,
+  build: [0.9, 1.12, 0.9], head: 1.07,
   thick: { hand: 0.98, thigh: 0.93, calf: 0.94, neck: 0.95 },
   stance: { from: "Idle_Loop", turn: -0.5, arm: {
     upperarm_l: [-0.2809, 0.4785, -0.4063, 0.726], lowerarm_l: [0.3574, -0.1444, -0.056, 0.921], hand_l: [0.046, -0.157, -0.0756, 0.9836],

@@ -225,7 +225,7 @@ function helmet(m) {
 export const bram = {
   skin: 0xc4966f, skinShade: 0x6b3f48, gloves: 0x241f24,
   dye: { cloth: PADDING, leather: PADDING, metal: STEEL },
-  build: [1.16, 1.08, 1.16], head: 0.99,
+  build: [1.16, 1.08, 1.16], head: 1.2,
   // thicker in the limbs than the body he is made from
   thick: { upperarm: 1.08, lowerarm: 1.12, hand: 1.14, thigh: 1.12, calf: 1.17, foot: 1.1, ball: 1.1, neck: 1.22 },
   // behind his shield, the lance level at his hip
