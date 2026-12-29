@@ -18,6 +18,7 @@
    line is at y 99, the point of the chin at -19, the crown at 199. */
 
 import * as THREE from "three";
+import { ear } from "./ear.js";
 import { canvas, seeded, texture } from "./ornament.js";
 import { kept } from "./tape.js";
 
@@ -367,7 +368,7 @@ function paint({ skin, ink }, mood, PX) {
     if (mood.scar) { stroke(mood.scar.map(([x, y, w]) => [x + 0.5, y - 0.6, w * 1.7]), rust, 0.35); stroke(mood.scar, "#f0c9a4"); }
     // the shade inside the ears
     const shade = g.createLinearGradient(0, 0, INNER[0] * PX, 0);
-    shade.addColorStop(0, skin); shade.addColorStop(1, "#b06a3c");
+    shade.addColorStop(0, skin); shade.addColorStop(1, "#" + new THREE.Color(skin).lerp(new THREE.Color("#8a4426"), 0.62).getHexString());
     g.fillStyle = shade; g.fillRect(0, (1 - INNER[1] * 2) * PX, INNER[0] * PX * 1.2, INNER[1] * 2 * PX);
     if (mood.gape) {
       // clenched teeth, dark at the corners and where the two rows meet
@@ -424,26 +425,6 @@ function grid(nu, nv, at) {
   return g;
 }
 
-/* an ear: a tilted dish with a rolled rim, narrowing to the lobe. Inside the
-   rim there is a groove, then a ridge, then the hollow, which is painted
-   darker (see INNER) and has the little flap in front of it. */
-function ear(side, place, { out = 0, low = 0, big = 1 } = {}) {
-  const ROLL = 2.7, DISH = 0.76;
-  const hollow = (f, up) => clamp((1 - hypot((f - 0.2) / 0.62, (up + 0.1) / (up > -0.1 ? 0.62 : 0.42))) / 0.3);
-  /* out from the middle to the rim, r going 0 to 1, in millimetres: outward, up, forward */
-  const oval = (th, r) => {
-    const up = sin(th), f = cos(th), w = (up > 0 ? 14.5 : 14.5 - 6 * up * up) * r, h = hollow(f * r, up * r);
-    const dip = 7 * h * h * (3 - 2 * h) + 2.4 * bell(r - 0.84, 0.09) * clamp(up * 1.2 + 0.5) - 5 * bell(f * r - 0.8, 0.22) * bell(up * r + 0.12, 0.2);
-    return [75.5 + out + (4.5 * r * r - f * 2.5 * r - dip) * big, 77 - low + up * 27 * r * big, -17 + (f * w - up * 5 * r) * big];
-  };
-  return grid(56, 30, (u, v) => {
-    // round from the back, where the seam is under the hair. Past DISH it goes over the rim and down behind
-    const th = PI * (1 + 2 * u), r = min(1, v / DISH), turn = PI * (1 - 1.5 * max(0, (v - DISH) / (1 - DISH)));
-    const [x, y, z] = oval(th, r), out = ROLL * r * cos(turn);
-    return [place([side * (x + ROLL * sin(turn)), y + sin(th) * out, z + cos(th) * out]), [INNER[0] * clamp(hollow(cos(th) * r, sin(th) * r) * 1.6), INNER[1]]];
-  });
-}
-
 /* at: where the head bone is, in the bind pose.
    make(map, crease): the skin material for a painted texture.
    moods: his faces, if they are not Kaelen's.
@@ -482,11 +463,12 @@ export function carve({ at, make, skin, ink, moods = MOODS }) {
     head.add(face);
     return face;
   });
-  head.userData.clay = moods.calm;
-  const { calm: plain } = moods, lobe = plain.size || plain.wide || plain.skull ? { out: aside(plain, 77, -17) - aside(MOODS.calm, 77, -17), ...plain.ear } : plain.ear;
+  Object.assign(head.userData, { clay: moods.calm, skin });
+  // they count as the skin of whatever face he has on, and it is they that tell the pen where to draw
+  for (const face of faces) face.userData.as = faces[0].id;
   for (const s of [1, -1]) {
-    const e = new THREE.Mesh(ear(s, place, lobe), faces[0].material);
-    e.userData.light = true;   // only the face throws a shadow, on to the neck
+    const e = new THREE.Mesh(ear(s, { place, skin: (y, z) => aside(moods.calm, y, z), shade: (k) => [INNER[0] * k, INNER[1]], ...moods.calm.ear }), faces[0].material);
+    Object.assign(e.userData, { light: true, as: faces[0].id });   // only the face throws a shadow, on to the neck
     head.add(e);
   }
   return { head, face: faces[0] };
@@ -557,7 +539,10 @@ export function neck({ bones, foot, at, make, skin, girth = 1, nape = 0, trap = 
       for (let i = 0; i < 14; i++) { const q = (a + b) / 2, [X, , Z] = spot(q); if (join((q - full) * thick * 1000, form((X - at.x) * thick * 1000, up * 1000, (Z - at.z) * thick * 1000, clay) + 1.6, 20) < 0) a = q; else b = q; }
       r = mix(r, a, behind);
     }
-    return [spot(r), [u, k]];
+    const p = spot(r);
+    // and in front it stays behind the jaw, however slight that is, or it would come out over the line of it
+    if (clay && !behind && up > -0.03) { const room = aside(clay, up * 1000, (p[2] - at.z) * thick * 1000) - 2, x = (p[0] - at.x) * thick * 1000; if (room > 24 && abs(x) > room) p[0] = at.x + Math.sign(x) * room / thick / 1000; }
+    return [p, [u, k]];
   });
   const P = g.attributes.position, idx = [], w = [];
   for (let i = 0; i < P.count; i++) { const t = clamp((P.getY(i) - foot.y - 0.01) / (at.y - foot.y + 0.005)), s = t * t * (3 - 2 * t); idx.push(0, 1, 0, 0); w.push(1 - s, s, 0, 0); }
@@ -573,6 +558,14 @@ export function neck({ bones, foot, at, make, skin, girth = 1, nape = 0, trap = 
       c.lineTo(256, 0); c.fill();
     }
     if (!nape) return;
+    // behind his ears it goes over into the colour of his head before the two meet
+    const top = of?.userData.skin ?? skin, V = (up) => 256 * (1 - (at.y + up - lo) / (hi - lo));
+    for (let x = 0; x < 256; x += 2) {
+      const fade = c.createLinearGradient(0, V(-0.034), 0, V(0.006)), k = clamp((abs(x + 1 - 128) - 48) / 24), shut = new THREE.Color(top);
+      if (!k) continue;
+      for (let i = 0; i <= 4; i++) fade.addColorStop(i / 4, `rgba(${[shut.r, shut.g, shut.b].map((v) => Math.round(255 * (v < 0.0031308 ? v * 12.92 : 1.055 * pow(v, 1 / 2.4) - 0.055))).join()},${(k * k * (3 - 2 * k) * i * i * (12 - 2 * i) / 64).toFixed(3)})`);
+      c.fillStyle = fade; c.fillRect(x, 0, 2, V(-0.034));
+    }
     c.strokeStyle = "#5a2c1c"; c.lineCap = "round";
     const X = (th) => (th + PI) / (2 * PI) * 256, Y = (k) => 256 * (1 - k * (hi - lo) / (end - lo));
     for (const s of [1, -1]) for (const [k0, k1, off, w, a] of [[0.2, 0.62, 0.13, 1.5, 0.6], [0.24, 0.4, -0.16, 1.1, 0.4]]) for (let i = 0; i < 24; i++) {
@@ -583,6 +576,15 @@ export function neck({ bones, foot, at, make, skin, girth = 1, nape = 0, trap = 
   }));
   const m = new THREE.SkinnedMesh(g, make(map));
   m.bind(new THREE.Skeleton(bones), new THREE.Matrix4());
+  // beside and behind it spreads out to meet his skull. Lit as that it would be in shade, with an edge right across his nape, so there it is lit as a plain column
+  m.userData.even = () => {
+    const N = g.attributes.normal;
+    for (let i = 0; clay && i < P.count; i++) {
+      const [x, y, z] = [N.getX(i), N.getY(i), N.getZ(i)], t = clamp((P.getY(i) - at.y + 0.08) / 0.05), k = t * t * (3 - 2 * t) * clamp(0.75 - z * 1.6), Y = mix(y, 0.06, k), l = hypot(x, Y, z) || 1;
+      N.setXYZ(i, x / l, Y / l, z / l);
+    }
+  };
+  m.userData.even();
   if (of) {
     const faces = of.children.filter((o) => o.userData.mood);
     for (const o of [m, ...faces]) o.userData.as = faces[0].id;

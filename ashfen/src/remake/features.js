@@ -16,14 +16,16 @@ const table = (from, to, step, f) => through(Array.from({ length: Math.round((to
 export const breadth = ({ chin = 1, jaw = 1, cheek = 1, temple = 1 }, base = WIDE) => { const by = through([[-20, chin], [22, jaw], [72, cheek], [122, temple]]); return table(-24, 152, 4, (y) => base(y) * by(y)); };
 /* his profile, so many millimetres further forward than base's at the chin, the mouth, under the eyes, the brow and the top of the forehead */
 export const profile = ({ chin = 0, mouth = 0, eyes = 0, brow = 0, top = 0 }, base = FORE) => { const by = through([[-14, chin], [26, mouth], [66, eyes], [108, brow], [140, top]]); return table(-26, 162, 4, (y) => base(y) + by(y)); };
-/* the lower edge of the jaw: how much lower it is under the ear, and at the chin */
-export const jawline = ({ ear = 0, chin = 0 }, base = JAW) => table(-26, 92, 6, (z) => base(z) - mix(ear, chin, (z + 26) / 118));
+/* the lower edge of the jaw: how much lower it is under the ear, and at the chin. corner: how much of a corner it has, from 0, where it runs from the
+   lobe of the ear to the chin in one slant, to 1, where it comes straight down behind the cheek as far as the mouth and only there turns forward: a grown man's */
+const CORNER = through([[-26, 62], [-21, 45], [-15, 27], [-8, 13.5], [2, 5.6], [15, 0.6], [32, -4.6], [52, -10.6], [74, -17], [92, -20.5]]);
+export const jawline = ({ ear = 0, chin = 0, corner = 0 }, base = JAW) => table(-26, 92, corner ? 4 : 6, (z) => mix(base(z), CORNER(z), corner) - mix(ear, chin, (z + 26) / 118));
 /* the ridge of the nose: further forward at the tip, half way up it, where a hump would be, and between the eyes */
 export const ridge = ({ tip = 0, hump = 0, root = 0 }, base = RIDGE) => { const by = through([[42, tip], [56, tip], [78, hump], [96, root], [118, root * 0.5]]); return table(40, 118, 3, (y) => base(y) + by(y)); };
 
 /* the back of a head as it is from behind, for whoever has short hair or none: broad above the ears, and rounded in under
    the skull to where the neck goes up into it. [y, z, half its width, its height and its depth], as an egg */
-export const NAPE = [96, -36, 60, 58, 50];
+export const NAPE = [101, -41, 61, 60, 56];
 
 /* An eye. inner, outer: its corners. top, low: how far the lids stand above
    and below the line between them, peak, sag: how far along it that is most, and

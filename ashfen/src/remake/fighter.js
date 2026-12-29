@@ -268,8 +268,9 @@ export class Fighter {
         const g = o.geometry.clone().applyMatrix4(o.matrixWorld), n = g.attributes.position.count;
         // a mirrored plate comes out facing inward unless its corners are read the other way round
         if (o.matrixWorld.determinant() < 0) for (let k = 0, I = g.index; k < I.count; k += 3) { const a = I.getX(k); I.setX(k, I.getX(k + 1)); I.setX(k + 1, a); }
-        // a plate and its rim count as one piece, for the ink
+        // a plate and its rim count as one piece, for the ink, but for what is made of several and says so itself
         const at = new Uint16Array(n * 4), w = new Float32Array(n * 4), part = new Float32Array(n).fill((o.parent.isBone ? o : o.parent).id % 1000);
+        if (g.attributes.part) for (let k = 0; k < n; k++) part[k] += g.attributes.part.getX(k);
         const { share } = whole(o).userData, P = g.attributes.position;      // or it goes with more than one, each its part of the way: share says of a place on it which, and how much
         for (let k = 0; k < n; k++) { if (share) share(P.getX(k), P.getY(k), P.getZ(k)).forEach(([name, much], j) => { at[k * 4 + j] = bones.indexOf(this.bones[name]); w[k * 4 + j] = much; }); else { at[k * 4] = b; w[k * 4] = 1; } }
         g.setAttribute("skinIndex", new THREE.BufferAttribute(at, 4));

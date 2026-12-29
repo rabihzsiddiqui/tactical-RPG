@@ -42,7 +42,7 @@ const { calm: weary, lowered: closed, fierce: afraid } = eyes({
   fierce: { top: 5.6, low: 3.4, iris: 8.6, outer: [61, 95.6], brow: [[9, 104, 0.3], [12, 104.6, 2.8], [20, 105.4, 4], [33, 107.6, 4], [46, 109.4, 3.2], [57, 109.6, 2], [68, 107.6, 0.3]] },
 });
 const shape = {
-  size: [1.02, 0.95, 0.99, 0.98], back: NAPE, wide: breadth({ chin: 1.12, jaw: 1.09, cheek: 1.02, temple: 1 }), fore: profile({ chin: 1.1, mouth: 2, brow: -1 }), jawline: jawline({ ear: 2 }), cheek: [35, 78, 51, 24, 28, 30],
+  size: [1.02, 0.95, 0.99, 0.98], back: NAPE, wide: breadth({ chin: 1.12, jaw: 1.09, cheek: 1.02, temple: 1 }), fore: profile({ chin: 1.1, mouth: 2, brow: -1 }), jawline: jawline({ ear: 2, corner: 0.75 }), cheek: [35, 78, 51, 24, 28, 30],
   nose: ridge({ tip: -5.9, hump: -5.1, root: -5 }), drop: -2.4, bulb: 7.5, wall: through([[42, 1.2], [56, 1.5], [80, 1.7], [100, 1.25]]), wings: 15.5, flank: 1.12, hues: ["#1c120c", "#4a3222", "#8a6a48"], ear: { out: 3 },
 };
 const age = [[[25, 87.4, 0.1], [36, 84.6, 0.55], [50, 85.4, 0.5], [59, 88, 0.1]], [[18, 46, 0.1], [23.5, 40, 0.5], [27, 33, 0.1]]];

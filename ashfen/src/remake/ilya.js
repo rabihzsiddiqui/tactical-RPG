@@ -38,7 +38,8 @@ const shape = {
   ...WOMAN, hues: ["#2b1206", "#8a4510", "#e8aa48"], white: "#d8c6b0", size: [1.04, 0.81, 1.2, 1], skull: [130, -2, 78, 71, 92], back: [100, -36, 58, 58, 52],
   wide: breadth({ chin: 0.96, jaw: 0.99, cheek: 0.99, temple: 1.02 }, WOMAN.wide), fore: profile({ chin: -1, top: 2 }, WOMAN.fore), nose: ridge({ tip: -4, hump: -2 }, WOMAN.nose), drop: -2.6, wings: 8.6, rouge: 0.2,
   mouth: 13, raise: 4.4, parting: through([[0, 32.8], [4, 33.1], [9, 32.7], [16, 33.2]]), lips: [[[0, 36, 97], [10, 33.6, 87.5], 3, 0.6], [[0, 29.6, 96.2], [9, 30.8, 87.5], 3.5, 0.6]],
-  socket: [36, 98.5, 101, 22, 12, 11],
+  // her people's ears leave the head where anyone's do, and run up and back from there to a point
+  socket: [36, 98.5, 101, 22, 12, 11], ear: { off: 50, lean: 0, tip: [151, 112] },
 };
 const moods = {
   calm: { ...MOODS.calm, ...shape, ...grave },
@@ -50,21 +51,6 @@ const moods = {
     gape: [through([[0, 35], [4, 35.4], [8.5, 33.4], [12.5, 28]]), through([[0, 17], [4, 17.4], [8.5, 20.4], [12.5, 27.2]])],
   },
 };
-
-/* an ear as her people have them: it leaves the head where anyone's does and
-   runs up and back to a point, open to the front. at: the head bone; s: 1 for the left */
-function ear(at, s) {
-  const go = V(0.68, 0.48, -0.6).normalize(), out = V(0.5, -0.1, 0.86), long = 150; out.addScaledVector(go, -out.dot(go)).normalize();
-  const up = go.clone().cross(out).normalize(); if (up.y < 0) up.negate();
-  const g = sheet((u, v) => {
-    const k = (s > 0 ? 1 - u : u) * 2 - 1, t = mix(-0.1, 1, v), half = 22 * pow(max(0, t + 0.12), 0.32) * pow(max(0, 1 - t), 0.72) + 0.3;
-    const p = V(73, 78, -15).addScaledVector(go, long * t).addScaledVector(up, k * half * (k < 0 ? 1.15 : 0.95) + 9 * t * t);
-    p.addScaledVector(out, 7.5 * pow(abs(k), 2.2) * (1 - 0.75 * t) - 2 + 2.4 * bump(k + 0.1, 0.22) * bump(t - 0.3, 0.3));      // a dish with a rim, and a ridge down the middle of it
-    return V(p.x * s, p.y, p.z).divideScalar(1000).add(at);
-  }, 18, 24, 0.0026), uv = g.attributes.uv;
-  for (let i = 0; i < uv.count; i++) { const k = uv.getX(i) * 2 - 1, t = uv.getY(i), inside = i < uv.count / 2 ? pow(max(0, 1 - k * k), 1.5) * ease(1, 0.35, t) * 0.26 : 0; uv.setXY(i, 0.05 * inside, 0.02); }
-  return g;
-}
 
 /* straight, and full: it stands well off her skull, in one high round dome. Each
    lock leaves the parting the way it is combed, goes over the dome as far as the ear
@@ -247,7 +233,6 @@ export const ilya = {
     /* head, ears, hair */
     const head = at("Head"), pale = (o) => ink({ kind: "skin", drawn: true, facing: f.facing, ...o });
     const fit = fitted(moods.calm, head, SKULL), { head: skull, face } = carve({ at: head, skin: SKIN, ink: "#4a2c18", moods, make: (map, crease) => pale({ map, crease }) });
-    for (const [i, o] of skull.children.filter((c) => c.userData.light).entries()) { o.geometry = ear(head, i ? -1 : 1); }
     f.bolt("Head", skull);
     f.rig.add(neck({ bones: [bones.neck_01, bones.Head], foot: at("neck_01"), at: head, make: (map) => pale({ map }), skin: "#d9ae8e", nape: 0.016, tuck: 0.003, girth: 0.94, of: skull, thick: f.thick.neck }));
     const gold = ink({ kind: "hair", loose: true, color: HAIR, shade: 0x6e5548 }), size = () => f.head / ilya.head;

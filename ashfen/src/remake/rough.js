@@ -168,6 +168,7 @@ export function rooted(neck, foot, nape = 0, at = foot) {
   for (let i = 0; i < P.count; i++) { const k = mix(0.5, 1, ease(foot.y - 0.03, foot.y + 0.045, P.getY(i))); P.setX(i, P.getX(i) * mix(k, 1, 0.35)); if (P.getZ(i) > foot.z) P.setZ(i, foot.z + (P.getZ(i) - foot.z) * k);
     const up = nape * ease(at.y - 0.025, at.y + 0.03, P.getY(i)); if (up && P.getZ(i) < at.z + 0.01) { P.setZ(i, mix(P.getZ(i), at.z + 0.01, up)); P.setX(i, P.getX(i) * (1 - up * 0.6)); } }
   neck.geometry.computeVertexNormals();
+  neck.userData.even();
   return neck;
 }
 /* a sleeveless tunic, down to the belt. neck: how far down its slit goes at his throat.
@@ -270,31 +271,6 @@ export function knife(sheath, grip, metal, long = 0.2) {
   const g = new THREE.Group(), blade = sheet((u, v) => { const a = u * 2 * PI, w = 0.0185 * (1 - 0.7 * pow(v, 3)); return V(cos(a) * w, -long * v, sin(a) * 0.009 * (1 - 0.6 * v * v)); }, 16, 14, 0.0002);
   g.add(new THREE.Mesh(blade, sheath), lathe([[0.0105, 0.012], [0.012, 0.05], [0.0125, 0.085], [0.0095, 0.105], [0.0002, 0.112]], grip, 12), lathe([[0.02, -0.006], [0.022, 0.004], [0.02, 0.012], [0.011, 0.014]], metal, 14), lathe([[0.0002, -long - 0.012], [0.0085, -long + 0.004], [0.0115, -long + 0.03]], metal, 12));
   return g;
-}
-
-/* his boots: a foot in one skin from heel to toe on a sole, and a shaft up to top. round(u, v) is
-   anything that goes round the shaft, by how much it stands off it: strips of cloth, or laces */
-export function boots({ at, wear, hem }, f, { mat, sole, size = 1, wide = 1, top = 0.44, shaft, calf = 1, round = () => 0, cuff }) {
-  const out = {};
-  for (const [s, S] of [[1, "l"], [-1, "r"]]) {
-    const A = at(`foot_${S}`), K = at(`calf_${S}`);
-    const foot = (u, v) => {
-      const th = (u - 0.5) * PI * 1.03, zed = mix(-0.15, 0.178, v) * size, heel = sqrt(max(0, 1 - pow(max(0, 1 - v / 0.17), 2))), toe = max(0, (v - 0.64) / 0.36);
-      const w = (0.046 + 0.0085 * bump(v - 0.7, 0.2)) * wide * sqrt(max(0.01, 1 - pow(toe, 2.7))) * mix(0.75, 1, heel), high = mix(0.118, 0.056, ease(0.2, 0.74, v)) * mix(1, 0.55, ease(0.8, 1, v)) * mix(0.72, 1, heel);
-      return V(A.x - 0.006 * s * bump(v - 0.95, 0.3) + sin(th) * w, max(0.012, 0.012 + cos(th) * high + 0.0022 * sin(v * 62) * bump(v - 0.6, 0.12) * cos(th)), zed);
-    };
-    const step = (zed) => { const k = ease(0.03, 0.085, zed); return [[`foot_${S}`, 1 - k], [`ball_${S}`, k]]; };
-    wear(foot, (u, v) => step(foot(u, v).z), mat, { nu: 26, nv: 44, thick: 0.002 });
-    const slab = (u, v) => { const a = u * 2 * PI, t = (1 - cos(a)) / 2, edge = a < PI ? 1 : -1, p = foot(edge > 0 ? 1 : 0, min(0.997, max(0.003, t))); return V(p.x + edge * 0.0025, mix(0.016, 0, v), mix(-0.153, 0.181, t) * size); };
-    wear(slab, (u, v) => step(slab(u, v).z), sole, { nu: 60, nv: 2, thick: 0 });
-    const R = through([[0.04, 0.05], [0.09, 0.0475], [0.15, 0.047], [0.24, 0.0545], [0.33, 0.0635], [0.42, 0.0625], [0.5, 0.0615], [0.56, 0.064]]);
-    const leg = (u, v) => { const th = (u - 0.5) * 2 * PI, y = mix(top, 0.05, v), c = cos(th), r = (R(y) + 0.009 * max(0, -c) * bump(y - 0.33, 0.1)) * calf + round(s > 0 ? u : 1 - u, v); return V(A.x + sin(th) * r, y, mix(A.z + 0.004, K.z - 0.004, ease(0.06, 0.5, y)) + c * r * 1.04); };
-    const share = (u, v) => { const k = ease(0.13, 0.06, mix(top, 0.05, v)); return [[`calf_${S}`, 1 - k], [`foot_${S}`, k]]; };
-    wear(leg, share, shaft ?? mat, { nu: 44, nv: 80, thick: 0.002, round: true });
-    if (cuff) hem(leg, share, 0, 0.0055, cuff, { n: 36, round: true });
-    out[s] = { foot, leg, share };
-  }
-  return out;
 }
 
 /* a boot laced up the front: a cord from side to side between two heights, over a tongue */

@@ -34,7 +34,7 @@ const { calm: merry, lowered: closed, fierce: roused, glad } = eyes({
 });
 const shape = {
   size: [1.1, 0.92, 1.04, 1], skull: [128, 0, 77, 70, 88], back: NAPE,
-  wide: breadth({ chin: 1.32, jaw: 1.17, cheek: 1.05, temple: 0.99 }), fore: profile({ chin: 3.5, mouth: 2, brow: 1 }), jawline: jawline({ ear: 4, chin: 2 }), cheek: [36, 80, 52, 24, 27, 31],
+  wide: breadth({ chin: 1.32, jaw: 1.17, cheek: 1.05, temple: 0.99 }), fore: profile({ chin: 3.5, mouth: 2, brow: 1 }), jawline: jawline({ ear: 3, chin: 2, corner: 0.7 }), cheek: [36, 80, 52, 24, 27, 31],
   nose: ridge({ tip: -2.5, hump: -4.9, root: -6 }), bulb: 9.5, wall: through([[42, 1], [56, 1.25], [80, 1.6], [100, 1.3]]), wings: 17.5, flank: 1.28, bridge: 0.7,
   hues: ["#1f1409", "#4d3517", "#8a6a30"], ear: { big: 1.08 },
 };

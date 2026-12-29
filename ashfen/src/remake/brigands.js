@@ -100,8 +100,8 @@ const { calm: dull, lowered: closed, fierce: raging } = eyes({
   fierce: { top: 5, low: 3, iris: 6.4, ink: [0.6, 1.6, 1.7] },
 });
 const broad = {
-  size: [1.12, 0.98, 0.92, 1.06], skull: [122, -1, 74, 72, 90], back: [92, -38, 65, 60, 54],
-  wide: breadth({ chin: 1.72, jaw: 1.22, cheek: 1.06, temple: 0.96 }), fore: profile({ chin: 6.5, mouth: 4, brow: 5, top: -9 }), jawline: jawline({ ear: 6, chin: 4 }), cheek: [38, 72, 50, 26, 28, 32],
+  size: [1.12, 0.98, 0.92, 1.06], skull: [122, -1, 74, 72, 90], back: [97, -43, 66, 62, 60],
+  wide: breadth({ chin: 1.72, jaw: 1.22, cheek: 1.06, temple: 0.96 }), fore: profile({ chin: 6.5, mouth: 4, brow: 5, top: -9 }), jawline: jawline({ ear: 4, chin: 4, corner: 0.9 }), cheek: [38, 72, 50, 26, 28, 32],
   nose: through([[40, 123], [50, 122.6], [53.5, 121.4], [58, 118.8], [64, 114.8], [70, 110], [77, 107], [84, 106.4], [92, 104], [111, 96.4], [118, 92]]), bulb: 10,
   wall: through([[42, 0.8], [56, 0.95], [80, 1.4], [100, 1.3]]), wings: 20, flank: 1.5, bridge: 0.9, socket: [34, 97.5, 103, 22, 10, 17], deepset: -1.5,
   hues: ["#120d0c", "#2a1c14", "#4a3324"], white: "#a98e72", mouth: 25, ear: { big: 1.16, low: 2 },
@@ -221,7 +221,7 @@ const { calm: staring, lowered: closing, fierce: wild } = eyes({
 });
 const gaunt = {
   size: [0.94, 1.09, 1.11, 1], skull: [132, -3, 74, 70, 91], back: NAPE,
-  wide: breadth({ chin: 0.86, jaw: 0.86, cheek: 0.99, temple: 0.97 }), fore: profile({ chin: 6.5, mouth: 1, brow: 2 }), jawline: jawline({ ear: -2, chin: 2 }), cheek: [38, 86, 50, 20, 20, 29],
+  wide: breadth({ chin: 0.86, jaw: 0.86, cheek: 0.99, temple: 0.97 }), fore: profile({ chin: 6.5, mouth: 1, brow: 2 }), jawline: jawline({ ear: 0, chin: 2, corner: 0.6 }), cheek: [38, 86, 50, 20, 20, 29],
   nose: through([[40, 125], [46, 128.4], [50, 129.4], [54, 129.2], [59, 127], [65, 123.6], [73, 119.8], [81, 114.6], [92, 105], [111, 93.4], [118, 89]]), drop: 3,
   wings: 13, flank: 0.92, socket: [36, 98, 101, 21, 12, 14],
   hues: ["#161711", "#4d5638", "#98a270"], white: "#c9b795",
