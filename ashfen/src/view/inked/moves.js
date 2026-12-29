@@ -77,13 +77,16 @@ const LEAP = { crouch: 0.13, air: 0.46, from: 0.06, go: 0.22, far: 2.3, high: 0.
    twin: the second of two blows that follow on each other with nothing in between, see flow(), or true for someone who shoots or throws.
    Only for those who are quick enough for that. whirl: he gets into it with a turn all the way round, see whirl.js. Without that it is only for after a critical one.
    rising: what such a second one is if it is critical, see swallow.js, for someone who does not cut away to his face for it. reach: how far from the other
-   his hips are when it lands. leaves: on which side of him a blow leaves his blade, if not on his right */
+   his hips are when it lands. face: where that is from his hips once he is down. near: where the camera is from there when it gets to him, when he bares his
+   teeth and when it leaves him, [[toward the enemy, up, toward us], fov, roll, what it looks at: [toward the enemy, up, and the first one in a tall window]],
+   for when his chest is to us (front) and when he is seen over his shoulder (over).
+   leaves: on which side of him a blow leaves his blade, if not on his right */
 const SWING = {
   kaelen: {
     first: { clip: "Dash_Cut", go: 0.18, at: 0.33, close: 1.2, coil: 0.75, hold: 0.18, rot: -0.12, fade: 0.08 },
     again: { clip: "Sword_Regular_A", go: 0.12, at: 0.25, close: 1.3, coil: 0.7, hold: 0.22, loose: 1, rot: 0.5, fade: 0.08, leaves: "left" },
     crit: { clip: "Sword_Regular_C", at: 0.66, close: 2.95, hold: 0.27, rot: 1.2, leaves: "left" },
-    rising: { ...SWALLOW, reach: 1, rot: 1.05, face: [0.19, 0.61, 0.27], near: [[[0.85, -0.1, 1.15], 33, -0.1], [[0.8, -0.1, 1.05], 26, 0.05], [[0.8, -0.1, 1.05], 22, 0.08]] },
+    rising: { ...SWALLOW, reach: 1, rot: 1.05, face: [0.19, 0.61, 0.27], near: { front: [[[0.85, -0.15, 0.85], 42, -0.1, [-0.1, -0.08]], [[0.72, -0.15, 0.72], 42, 0.05, [-0.12, -0.06]], [[0.66, -0.15, 0.68], 40, 0.08, [-0.12, -0.05]]], over: [[[0.85, -0.05, 0.8], 44, -0.1, [0, -0.08, 0.09]], [[0.75, -0.05, 0.68], 44, 0.05, [0, -0.06, 0.09]], [[0.7, -0.05, 0.64], 42, 0.08, [0, -0.05, 0.09]]] } },
     twin: { clip: "Sword_Regular_B", at: 0.25, close: 1.62, hold: 0.22, rot: -0.12, whirl: true, stance: [[0.64, 0.6, 0.06], [0.05, 0.03, -0.28], [0.93, 0.02, 0.19]] },
     back: { light: true, coil: 80, kick: 120, fly: 205, land: 145, rise: 255, end: LOW }, trail: 0xbcd8ff, ghost: 0x3f74ff, bolt: 0x5a86ff,
   },
@@ -518,11 +521,11 @@ async function rising(stage, line, A, foe, { how, told, slide, leaves: lead = "r
   line.up = it.up;
   ready(stage, line, foe, ends, ms(at));
   if (near) {
-    /* where his face will be by then. behind: whether he has turned his back to us, and is seen over his shoulder */
-    const { face: [x, y, z], near: shots } = sw, turn = lead === "right" ? 1 : -1, behind = right * turn < 0, from = V(0, 0, 0);
-    const look = ([[px, py, pz], fov, roll], on = 0) => {
-      const at = from.clone().add(line.way(-0.05 * on, -0.05 * on, 0.05 * on * turn));      // he goes on down a little while we look at him
-      return { pos: at.clone().addScaledVector(line.x, px).addScaledVector(cam.toward, pz).add(V(0, py + (behind ? 0.16 : 0), 0)), at, fov, roll: roll * right, wide: WHOLE };
+    /* where his face will be by then */
+    const { face: [x, y, z], near: { front, over } } = sw, turn = lead === "right" ? 1 : -1, shots = right * turn < 0 ? over : front, from = V(0, 0, 0);
+    const look = ([[px, py, pz], fov, roll, [ax, ay, slim = ax]], on = 0) => {
+      const face = from.clone().add(line.way(-0.05 * on, -0.05 * on, 0.05 * on * turn));      // he goes on down a little while we look at him
+      return { pos: face.clone().addScaledVector(line.x, px).addScaledVector(cam.toward, pz).add(V(0, py, 0)), at: face.addScaledVector(line.x, lerp(ax, slim, cam.narrow)).add(V(0, ay - 0.1 * cam.narrow, 0)), fov: fov * lerp(1, 1.45, cam.narrow), roll: roll * right, wide: WHOLE };
     };
     from.copy(line.world(it.x(down) + x, it.y(down) + y, it.z(down) + z * turn));
     playCritCharge(down);
@@ -532,9 +535,9 @@ async function rising(stage, line, A, foe, { how, told, slide, leaves: lead = "r
     a.glare();
     playCritLightning();
     a.point("Head", from);
-    fx.lightning(from.clone().setY(from.y + 0.07), S.bolt, kind.glare + 0.05, right);
+    fx.lightning(from.clone().setY(from.y + 0.07), S.bolt, kind.glare + 0.05, right, 1.6);      // behind his sword as well
     const [heel, tip] = a.reach.map((p) => a.blade.localToWorld(V(...p)));
-    fx.glint(heel, tip, 0.2, S.trail, 1);
+    fx.glint(heel, tip, shots === over ? 0.75 : 0.2, S.trail, 1);
     cam.shake(0.5);
     cam.move(look(shots[1], 0.3), 110, easeOutCubic).then(() => cam.move(look(shots[2], 1), ms(kind.glare) - 110 - LEAVES)).then(() => cam.shot("rise", line.x, false, ms(kind.rise) + LEAVES, 0, easeOutQuad));
   } else await wait(ms(down));

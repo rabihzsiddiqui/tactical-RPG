@@ -27,19 +27,29 @@ export const SWALLOW = {
   ends: { clip: "Sword_Regular_B", from: 0.27, stance: [[0.64, 0.6, 0.06], [0.05, 0.03, -0.28], [0.93, 0.02, 0.19]] },
 };
 
-const FREE = { upper: [0.35, -0.75, 0.7], fore: [0.05, -0.3, 1], thumb: [-0.6, 0.8, 0] }, FLUNG = { upper: [0.85, -0.45, -0.45], fore: [0.7, -0.5, 0.1], thumb: [-0.4, 0.9, 0] }, TUCKED = { upper: [0.7, -0.55, 0.15], fore: [-0.25, 0.05, 1], thumb: [-0.3, 0.9, 0] };
+/* his left arm, as [to his left, up, ahead]. REACH: his fist held out to us, where we see him over that shoulder while he is down */
+const REACH = { upper: [0.45, -0.5, 0.7], fore: [-0.25, 0.55, 0.75], thumb: [-0.15, 0.85, -0.5] }, FREE = { upper: [0.35, -0.75, 0.7], fore: [0.05, -0.3, 1], thumb: [-0.6, 0.8, 0] };
+const FLUNG = { upper: [0.85, -0.45, -0.45], fore: [0.7, -0.5, 0.1], thumb: [-0.4, 0.9, 0] }, TUCKED = { upper: [0.7, -0.55, 0.15], fore: [-0.25, 0.05, 1], thumb: [-0.3, 0.9, 0] };
 /* by where the first blow has left his blade. turn: which way round he goes, 1 is to his left. The rest are [time from when it lands, ...] or, for the first
-   two, how it is when he is down and when he goes. chest and look: [round to his left, how far it leans ahead, over to his right], hips: how they are bent, the same way about */
+   two, how it is when he is down and when he goes. chest and look: [round to his left, how far it leans ahead, over to his right], hips: how they are bent, the same way about.
+   His right arm is [to his right, up, ahead]. drawn: how it is while he is down, over: the same if he has turned his back to us and is seen over his shoulder, and
+   arm: from there on. Both are made for the close-up of his face, so the blade is where it can be seen beside him and is no further from where the cut begins than one swing */
 const LEADS = {
-  // out behind his right side: up from there, across to the left and over his head
+  // out behind his right side: up from there, across to the left and over his head. Seen over his shoulder he has it up behind that
   right: {
     turn: 1,
     chest: [[-0.95, 0.78, 0.1], [-1.12, 0.84, 0.12], [-0.07, [-0.45, 0.42, 0.05]], [0, [0.3, 0.08, -0.1]], [0.08, [0.75, -0.2, -0.2]], [0.3, [0.3, 0.05, 0]], [0.5, [0, 0.5, 0]]],
     look: [[0, -0.2, 0.08], [0, -0.32, 0.12], [0, [0, -0.05, 0]], [0.12, [0.4, -0.1, 0]], [0.5, [0, 0, 0]]],
     hips: [[0.35, -0.4, 0], [0.4, -0.5, 0], [0, [0, 0.2, 0]], [0.12, [-0.15, 0.3, 0]], [0.5, [0.2, 0, 0]]],
+    drawn: [
+      { upper: [0.55, -0.6, -0.5], fore: [0.75, -0.3, -0.3], blade: [0.3, 0.38, -0.85], edge: [0.75, -0.62, -0.02] },
+      { upper: [0.5, -0.6, -0.6], fore: [0.72, -0.3, -0.4], blade: [0.25, 0.42, -0.87], edge: [0.77, -0.62, -0.08] },
+    ],
+    over: [
+      { upper: [0.65, 0, -0.5], fore: [0.5, 0.35, -0.7], blade: [-0.25, 0.4, -0.9], edge: [-0.4, -0.75, -0.25] },
+      { upper: [0.6, 0.05, -0.6], fore: [0.45, 0.4, -0.75], blade: [-0.3, 0.45, -0.88], edge: [-0.4, -0.75, -0.28] },
+    ],
     arm: [
-      { upper: [0.65, -0.6, -0.65], fore: [0.55, -0.62, -0.6], blade: [0.5, -0.3, -0.85], edge: [0.8, -0.4, 0.4] },
-      { upper: [0.6, -0.55, -0.75], fore: [0.5, -0.6, -0.7], blade: [0.4, -0.27, -0.95], edge: [0.85, -0.4, 0.3] },
       [-0.075, { upper: [0.85, -0.5, 0.1], fore: [0.8, -0.38, 0.45], blade: [0.95, -0.28, 0.2], edge: [0, 0.15, 1] }],
       [0, { upper: [0.4, -0.35, 1], fore: [0.2, -0.05, 1], blade: [0.12, 0.08, 1], edge: [-0.7, 0.7, 0] }],
       [0.07, { upper: [0.05, 0.6, 0.85], fore: [-0.15, 0.85, 0.55], blade: [-0.5, 0.85, 0.3], edge: [-0.55, 0.2, -0.8] }],
@@ -47,15 +57,21 @@ const LEADS = {
       [0.33, { upper: [0.95, -0.02, -0.12], fore: [1, 0.3, -0.05], blade: [1, 0.02, -0.25], edge: [0.1, -0.3, 1] }],
     ],
   },
-  // down across him to his left: back up from there, and over to the right
+  // down across him to his left: back up from there, and over to the right. Seen over his shoulder he has it upright before his face
   left: {
     turn: -1,
     chest: [[0.85, 0.78, -0.1], [1, 0.84, -0.12], [-0.07, [0.4, 0.42, -0.05]], [0, [-0.3, 0.08, 0.1]], [0.08, [-0.7, -0.2, 0.2]], [0.3, [-0.3, 0.05, 0]], [0.5, [0, 0.5, 0]]],
     look: [[0, -0.2, -0.08], [0, -0.32, -0.12], [0, [0, -0.05, 0]], [0.12, [-0.4, -0.1, 0]], [0.5, [0, 0, 0]]],
     hips: [[0.35, 0.4, 0], [0.4, 0.5, 0], [0, [0, -0.2, 0]], [0.12, [-0.15, -0.3, 0]], [0.5, [0.2, 0, 0]]],
+    drawn: [
+      { upper: [-0.4, -0.7, 0.6], fore: [-0.9, -0.3, 0.2], blade: [-0.65, 0.3, -0.7], edge: [-0.6, -0.75, 0.24] },
+      { upper: [-0.45, -0.7, 0.55], fore: [-0.95, -0.28, 0.1], blade: [-0.58, 0.34, -0.74], edge: [-0.62, -0.77, 0.14] },
+    ],
+    over: [
+      { upper: [-0.3, -0.25, 0.85], fore: [-0.7, 0.6, -0.1], blade: [-0.2, 0.85, -0.25], edge: [-0.65, -0.1, 0.7] },
+      { upper: [-0.36, -0.22, 0.82], fore: [-0.75, 0.6, -0.2], blade: [-0.22, 0.82, -0.36], edge: [-0.68, -0.1, 0.66] },
+    ],
     arm: [
-      { upper: [-0.35, -0.7, 0.6], fore: [-0.85, -0.45, 0.25], blade: [-0.8, -0.35, -0.5], edge: [-0.5, -0.5, 0.7] },
-      { upper: [-0.4, -0.7, 0.55], fore: [-0.9, -0.45, 0.15], blade: [-0.75, -0.32, -0.65], edge: [-0.6, -0.5, 0.6] },
       [-0.075, { upper: [-0.2, -0.5, 0.9], fore: [-0.5, -0.35, 0.8], blade: [-0.85, -0.25, 0.45], edge: [0.35, 0.15, 0.9] }],
       [0, { upper: [0.25, -0.35, 1], fore: [0.15, -0.05, 1], blade: [0.05, 0.08, 1], edge: [0.7, 0.7, 0] }],
       [0.07, { upper: [0.7, 0.5, 0.6], fore: [0.7, 0.75, 0.3], blade: [0.7, 0.8, 0], edge: [0.5, 0.2, -0.8] }],
@@ -86,7 +102,7 @@ export class Swallow extends Rooted {
     const [a, b, ...rest] = how.look, aside = ([x, ...v]) => [x + seen, ...v], behind = seen * how.turn > 0, [c, d, ...on] = how.chest, over = ([x, y, z]) => (behind ? [x * 0.85, y * 0.85, z - 0.3 * how.turn] : [x, y, z]);      // the shoulder that is toward us then is let down, or his collar would be before his mouth
     this.trunk = keys([over(c), over(d), ...on]);
     this.look = keys([aside(a), aside(b), ...rest]); this.bent = keys(how.hips);
-    this.right = keys(how.arm); this.left = keys([FREE, FREE, [0, FLUNG], [0.12, TUCKED], [0.33, FLUNG]]);
+    this.right = keys([...(behind ? how.over : how.drawn), ...how.arm]); this.left = keys([...(behind && lead === "right" ? [REACH, REACH] : [FREE, FREE]), [0, FLUNG], [0.12, TUCKED], [0.33, FLUNG]]);
     /* his feet. The hind one swings through as he goes up and pulls the knee after it, the front one is what he pushes himself off with. Off the floor
        they are where they are from his hips, [to his right, up, ahead], and go round with him */
     const side = (i) => (i ? 1 : -1);

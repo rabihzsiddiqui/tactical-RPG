@@ -307,10 +307,10 @@ export function createFx(depth, flames, { weather = true, gone = { value: new TH
   }));
   bolt.visible = false;
   bolt.renderOrder = 5;
-  const headAt = new THREE.Vector3();
+  const headAt = new THREE.Vector3(); let behind = 0;
   bolt.onBeforeRender = (r, sc, cam) => {
     A.copy(headAt).applyMatrix4(cam.matrixWorldInverse);
-    boltU.uAt.value.z = -A.z + 0.75; boltU.uAt.value.y = B.copy(headAt).project(cam).y; boltU.uAsp.value = cam.aspect;
+    boltU.uAt.value.z = -A.z + behind; boltU.uAt.value.y = B.copy(headAt).project(cam).y; boltU.uAsp.value = cam.aspect;
     bolt.material.uniformsNeedUpdate = true;
   };
 
@@ -345,7 +345,7 @@ export function createFx(depth, flames, { weather = true, gone = { value: new TH
       }
     },
     /* head: where it passes behind; side: 1 if it should run to the right */
-    lightning(head, color, seconds, side) { headAt.copy(head); boltU.uCol.value.set(color); boltU.uLen.value = seconds; boltU.uSide.value = side; boltU.uT.value = 0; bolt.visible = true; },
+    lightning(head, color, seconds, side, back = 0.75) { headAt.copy(head); behind = back; boltU.uCol.value.set(color); boltU.uLen.value = seconds; boltU.uSide.value = side; boltU.uT.value = 0; bolt.visible = true; },
     /* builds and shows all that is only seen in a fight, once, behind the
        loading screen, or the first blow would stutter while it is made */
     ready(fighters) { for (const f of fighters) for (const g of (ghosts[f.key] ??= haunt(f))) g.group.visible = true; bolt.visible = lines.visible = trail.visible = flare.visible = wake.visible = true; spells.ready(); },
