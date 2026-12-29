@@ -1662,16 +1662,19 @@ export function mountScene({ mount, menuRef, forecastRef, hudRef, g, camRef, set
     }
     /* picking the target is a committed choice like any other, so it
        sounds like one: the same select as tapping an enemy straight from
-       a selection, which moves and opens the forecast in one go */
+       a selection, which moves and opens the forecast in one go. Tapping
+       the one whose forecast is up already leaves it as it is: it holds
+       the tile the unit has yet to walk to (see foresee), and a new one
+       without it had them strike from where they stood, however far off */
     if (s.mode === "target" && here && s.targets.includes(here.id)) {
       playActionSelect();
-      g.forecast = { attackerId: u.id, targetId: here.id };
+      if (g.forecast?.targetId !== here.id) g.forecast = { attackerId: u.id, targetId: here.id };
       tick();
       return;
     }
     if (s.mode === "targetHeal" && here && s.targets.includes(here.id)) {
       playActionSelect();
-      g.forecast = { attackerId: u.id, targetId: here.id, heal: true };
+      if (g.forecast?.targetId !== here.id) g.forecast = { attackerId: u.id, targetId: here.id, heal: true };
       tick();
     }
   }
