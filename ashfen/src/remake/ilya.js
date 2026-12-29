@@ -299,7 +299,7 @@ export const ilya = {
     const hung = drape({ joint: at("upperarm_l"), side: 0.23, front: 0.17, back: 0.164, deep: 0.206, folds: 0.5 }), N7 = 7;
     const mantle = cloth({ matter: "silk", thread: true, map: stitched({ field: PEACOCK, dark: DEEP, thread: THREAD, w: 2048, h: 512, deep: 84, n: 14, climb: 0, seed: 3, folds: (x, w, h) => fallen(x, w, h, { n: 18, seed: 2 }) }), lining: EMBER });
     const far = (th) => mix(0.6, 1.0, petal(th, N7, PI)), over = (u, v) => hung.at(round(u), 0.045 + v * (far(round(u)) - 0.045), 0.004 + 0.012 * v * v * petal(round(u), N7, PI)), holds = (u, v) => hung.by(round(u), 0.045 + v * (far(round(u)) - 0.045));
-    const tent = { on: (u, v) => hung.at(round(u), v, 0.004), by: (u, v) => hung.by(round(u), v) }, cape = wear(over, holds, mantle, { nu: 168, nv: 20, thick: 0.0035, round: true, tent });
+    const tent = { on: (u, v) => hung.at(round(u), v, 0.004), by: (u, v) => hung.by(round(u), v) }, cape = wear(over, holds, mantle, { nu: 168, nv: 20, thick: 0.0035, round: true, tent, few: [4, 0, 3, 7, 11, 15, 20] });
     cape.userData.outer = cape.geometry.attributes.position.count / 2;
     hem(over, holds, 1, 0.0042, m.gold, { n: 260, round: true, tent });
     hem(over, holds, 0, 0.0042, m.gold, { n: 60, round: true, tent });

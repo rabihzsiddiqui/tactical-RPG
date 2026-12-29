@@ -237,11 +237,14 @@ export const mira = {
     const tent = { on: (u, v) => hung.at(round(u), v * 0.9, 0.006), by: (u, v) => hung.by(round(u), v * 0.9) };
     wear(shawl, holds, cloth({ map: stitched({ field: MADDER, dark: UMBER, thread: THREAD, w: 2048, h: 512, deep: 100, n: 14, climb: 0, seed: 3, folds: (x, w, h) => fallen(x, w, h, { n: 17, seed: 9 }) }) }), { nu: 120, nv: 22, thick: 0.003, round: true, tent });
     hem(shawl, holds, 1, 0.004, m.thread, { n: 180, round: true, tent });
-    const cowl = (u, v) => {      // and the rest of it lies in a roll round her neck
+    const roll = (u, v) => {      // and the rest of it lies in a roll round her neck
       const th = round(u) + PI, c = cos(th), roll = abs(sin((v * 1.9 + 0.14 * sin(th * 2 + 0.6)) * PI)), r = mix(0.074, 0.118, pow(v, 0.8)) + 0.017 * pow(roll, 0.7);
       return V(sin(th) * r, mix(1.594 - 0.024 * c, 1.518 - 0.016 * c, v), -0.026 - 0.004 * v + c * r * 0.97);
-    }, neckline = (u, v) => [["Head", 0.5 * (1 - ease(0, 0.5, v))], ["neck_01", 0.5 * (1 - ease(0.5, 1, v))], ["spine_03", ease(0, 1, v)]];
-    wear(cowl, neckline, m.wine, { nu: 64, nv: 22, thick: 0.0004, round: true });
+    }, IN = 0.13, cowl = (u, v) => {      // that goes in to her neck again, or one could see down past it when she bows her head
+      const p = roll(u, max(0, v - IN) / (1 - IN)), k = max(0, 1 - v / IN), th = round(u) + PI;
+      return k ? p.lerp(V(sin(th) * 0.03, 1.548 - 0.02 * cos(th), -0.03 + cos(th) * 0.03), k) : p;
+    }, neckline = (u, w) => { const v = max(0, w - IN) / (1 - IN), k = 0.35 * max(0, 1 - w / IN); return [["Head", 0.5 * (1 - ease(0, 0.5, v)) - k], ["neck_01", 0.5 * (1 - ease(0.5, 1, v)) + k], ["spine_03", ease(0, 1, v)]]; };
+    wear(cowl, neckline, m.wine, { nu: 64, nv: 25, thick: 0.0004, round: true });
 
     /* the tunic, and the coat open over it */
     const chest = (u, v) => trunk((u - 0.5) * 1.9, mix(1.52, 1.05, v)), spines = (u, v) => upright(mix(1.52, 1.05, v));
@@ -249,7 +252,7 @@ export const mira = {
     const open = (v) => mix(0.5, 0.3, pow(v, 0.8)), coat = (u, v) => { const g = open(v); return trunk(mix(g, 2 * PI - g, u), mix(1.5, 1.04, v), 0.009 + 0.003 * (bump(u, 0.05) + bump(u - 1, 0.05))); }, its = (u, v) => upright(mix(1.5, 1.04, v));
     wear(coat, its, cloth({ map: coarse({ field: SAFFRON, foot: 0.9, seed: 9, folds: (x, w, h) => girt(x, w, h, { n: 12, seed: 7, arms: [0.2, 0.8] }) }) }), { nu: 72, nv: 30, thick: 0.003 });
     const facing = (s) => (u, v) => { const g = open(v); return trunk(s * mix(g - 0.02, g + 0.2, s > 0 ? u : 1 - u), mix(1.5, 1.04, v), 0.0135); };
-    for (const s of [1, -1]) { const on = facing(s); wear(on, its, m.umber, { nu: 6, nv: 30, thick: 0.002 }); for (const u of [0, 1]) { const vs = Array.from({ length: 31 }, (_, i) => i / 30); cord(vs.map((v) => on(u, v)), vs.map((v) => its(u, v)), 0.0027, m.thread, { n: 80 }); } }
+    for (const s of [1, -1]) { const on = facing(s); wear(on, its, m.umber, { nu: 6, nv: 30, thick: 0.002 }); for (const u of [0, 1]) { const vs = Array.from({ length: 31 }, (_, i) => i / 33); cord(vs.map((v) => on(u, v)), vs.map((v) => its(u, v)), 0.0027, m.thread, { n: 80 }); } }
     const thickness = through([[-0.06, 0.05], [0, 0.056], [0.1, 0.054], [0.2, 0.05], [0.27, 0.05], [0.34, 0.043], [0.44, 0.034], [0.5, 0.032]]);
     for (const s of [1, -1]) {
       const S = s > 0 ? "l" : "r", J = at(`upperarm_${S}`), E = at(`lowerarm_${S}`), W = at(`hand_${S}`);

@@ -321,7 +321,7 @@ export class Train extends Cloth {
 /* ------------------------------------------------------- what lies close */
 
 /* which of the spine a point at that height goes with */
-const SPINE = [["pelvis", 1.03, 1.1], ["spine_01", 1.12, 1.2], ["spine_02", 1.23, 1.34], ["spine_03", 9, 10]];
+const SPINE = [["pelvis", 1.03, 1.1], ["spine_01", 1.1, 1.2], ["spine_02", 1.15, 1.37], ["spine_03", 9, 10]];
 export const upright = (y) => { let left = 1; return SPINE.map(([n, from, to]) => { const k = left * (1 - ease(from, to, y)); left -= k; return [n, k]; }); };
 
 /* a body as an outline at every height: half its width, how far it comes

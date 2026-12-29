@@ -348,7 +348,7 @@ export const soldier = {
     padded.flatShading = true;
     own.wear(skirt, strides, padded, { nu: 104, nv: 18, thick: 0 });
     for (const s of [0, 1]) {      // bound with leather down the front and round the foot of it, one half at a time, or where the two lie over each other one would go with the other's leg
-      const edge = [...Array.from({ length: 12 }, (_, i) => [s, 0.03 + i * 0.08]), ...Array.from({ length: 27 }, (_, i) => [abs(s - i / 52), 1])];
+      const edge = [...Array.from({ length: 12 }, (_, i) => [s, mix(s ? 0.062 : 0.24, 0.91, i / 11)]), ...Array.from({ length: 27 }, (_, i) => [abs(s - i / 52), 1])];
       own.cord(edge.map(([u, v]) => skirt(u, v)), edge.map(([u, v]) => strides(u, v)), 0.0048, m.leather, { n: 84 });
     }
 

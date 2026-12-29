@@ -166,8 +166,11 @@ export function tailor(f, bones, seat = null) {
   /* cloth or leather that bends with more than one bone. on(u, v) is where it
      lies, v from its upper edge down, and by(u, v) how much each bone has of
      it, as [[name, share], ...]. round: it closes on itself, u = 1 on u = 0. tent: it is a cape
-     from her collar, and goes straight over the hollows of her chest: see tent() in anatomy.js */
-  const wear = (on, by, mat, { nu = 40, nv = 20, thick = 0.004, round = false, tent } = {}) => {
+     from her collar, and goes straight over the hollows of her chest: see tent() in anatomy.js.
+     few: [every, ...rows], what is drawn of it on the map: every so many of its columns, at
+     those rows counted from its hem up. For one with a hem in points, for a point of it may
+     lie so flat that no more than its three corners would be left, with the paint of the hem all over it */
+  const wear = (on, by, mat, { nu = 40, nv = 20, thick = 0.004, round = false, tent, few } = {}) => {
     const g = sheet((u, v) => on(u, 1 - v), nu, nv, thick), N = g.attributes.normal, w = nu + 1, S = w * (nv + 1), a = V(0, 0, 0), b = V(0, 0, 0);
     if (round) for (const from of [0, S]) for (let j = 0; j <= nv; j++) {
       const p = from + j * w, q = p + nu;
@@ -175,6 +178,7 @@ export function tailor(f, bones, seat = null) {
     }
     const UV = g.attributes.uv;
     const m = bind(g, (i) => by(UV.getX(i), 1 - UV.getY(i)), mat); if (tent) m.userData.tent = tent;
+    if (few) { const [k, ...rows] = few; m.userData.few = rows.slice(1).flatMap((up, r) => Array.from({ length: nu / k }, (_, i) => { const a = rows[r] * w + i * k, b = up * w + i * k; return [a, a + k, b, a + k, b + k, b]; }).flat()); }
     return m;
   };
   /* a cord or a rolled edge along some points, each with its share of the bones */
