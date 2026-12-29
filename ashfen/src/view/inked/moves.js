@@ -24,6 +24,7 @@ import { playBowDraw, playBowLoose, playCritCharge, playCritLightning, playFlame
 import { CAST, MEND, pours, touch } from "./magic.js";
 import { TILE, land } from "./figure.js";
 import { even, rise, tread } from "./relief.js";
+import { closeup } from "./closeups.js";
 import { DRIVE, Drive } from "./drive.js";
 import { LUNGE, Lunge } from "./lunge.js";
 import { add, bend, HEAD, Planted, SPINE } from "./rooted.js";
@@ -80,58 +81,61 @@ const LEAP = { crouch: 0.13, air: 0.46, from: 0.06, go: 0.22, far: 2.3, high: 0.
    twin: the second of two blows that follow on each other with nothing in between, see flow(), or true for someone who shoots or throws.
    Only for those who are quick enough for that. whirl: he gets into it with a turn all the way round, see whirl.js. Without that it is only for after a critical one.
    rising: what such a second one is if it is critical, see swallow.js, for someone who does not cut away to his face for it. reach: how far from the other
-   his hips are when it lands. leaves: on which side of him a blow leaves his blade, if not on his right */
+   his hips are when it lands. face: where that is from his hips once he is down. near: where the camera is from there when it gets to him, when he bares his
+   teeth and when it leaves him, [[toward the enemy, up, toward us], fov, roll, what it looks at: [toward the enemy, up, and the first one in a tall window]],
+   for when his chest is to us (front) and when he is seen over his shoulder (over).
+   leaves: on which side of him a blow leaves his blade, if not on his right */
 const SWING = {
   kaelen: {
     first: { clip: "Dash_Cut", go: 0.18, at: 0.33, close: 1.2, coil: 0.75, hold: 0.18, rot: -0.12, fade: 0.08 },
     again: { clip: "Sword_Regular_A", go: 0.12, at: 0.25, close: 1.3, coil: 0.7, hold: 0.22, loose: 1, rot: 0.5, fade: 0.08, leaves: "left" },
     crit: { clip: "Sword_Regular_C", at: 0.66, close: 2.95, hold: 0.27, rot: 1.2, leaves: "left" },
-    rising: { ...SWALLOW, reach: 1, rot: 1.05, face: [0.19, 0.61, 0.27], near: [[[0.85, -0.1, 1.15], 33, -0.1], [[0.8, -0.1, 1.05], 26, 0.05], [[0.8, -0.1, 1.05], 22, 0.08]] },
+    rising: { ...SWALLOW, reach: 1, rot: 1.05, face: [0.19, 0.61, 0.27], near: { front: [[[0.85, -0.15, 0.85], 42, -0.1, [-0.1, -0.08]], [[0.72, -0.15, 0.72], 42, 0.05, [-0.12, -0.06]], [[0.66, -0.15, 0.68], 40, 0.08, [-0.12, -0.05]]], over: [[[0.85, -0.05, 0.8], 44, -0.1, [0, -0.08, 0.09]], [[0.75, -0.05, 0.68], 44, 0.05, [0, -0.06, 0.09]], [[0.7, -0.05, 0.64], 42, 0.08, [0, -0.05, 0.09]]] } },
     twin: { clip: "Sword_Regular_B", at: 0.25, close: 1.62, hold: 0.22, rot: -0.12, whirl: true, stance: [[0.64, 0.6, 0.06], [0.05, 0.03, -0.28], [0.93, 0.02, 0.19]] },
-    back: { light: true, coil: 80, kick: 120, fly: 205, land: 145, rise: 255, end: LOW }, trail: 0xbcd8ff, ghost: 0x3f74ff, bolt: 0x5a86ff, near: [0.063, 16.6],
+    back: { light: true, coil: 80, kick: 120, fly: 205, land: 145, rise: 255, end: LOW }, trail: 0xbcd8ff, ghost: 0x3f74ff, bolt: 0x5a86ff,
   },
   garrick: {
     first: { clip: "Sword_Attack", stops: [0.02, 0.49, 0.2], go: 0.24, at: 0.42, close: 1.42, coil: 0.8, hold: 0.28, rot: -0.8 },
     again: { clip: "Sword_Regular_A", go: 0.11, at: 0.25, close: 1.5, coil: 0.5, hold: 0.3, loose: 1, rot: 0.5 },
     crit: { clip: "Sword_Attack", at: 0.42, close: 1.42, leap: LEAP, hold: 0.42, rot: -0.8 },
-    back: { sink: 0.12, coil: 130, kick: 170, high: 0.03, clear: 0.1, give: 0.22, rise: 440 }, trail: 0xff8a4a, ghost: 0x9a2410, bolt: 0xff4a1c, near: [0.147, 22.3],
+    back: { sink: 0.12, coil: 130, kick: 170, high: 0.03, clear: 0.1, give: 0.22, rise: 440 }, trail: 0xff8a4a, ghost: 0x9a2410, bolt: 0xff4a1c,
   },
   bram: {
     first: { lunge: DRIVE.first, rot: 0 }, again: { lunge: DRIVE.again, rot: 0 }, crit: { lunge: DRIVE.crit, rot: 0 }, force: 1.5, thrown: 1.2,
-    loud: true, back: { sink: 0.12, coil: 130, kick: 170, high: 0.03, clear: 0.1, give: 0.22, rise: 440, heel: 0.42 }, trail: 0xc4ccd8, ghost: 0x50688c, bolt: 0x8fb0e8, near: [0.085, 17.8],
+    loud: true, back: { sink: 0.12, coil: 130, kick: 170, high: 0.03, clear: 0.1, give: 0.22, rise: 440, heel: 0.42 }, trail: 0xc4ccd8, ghost: 0x50688c, bolt: 0x8fb0e8,
   },
-  ilya: { cast: CAST, twin: true, bare: true, trail: 0xffa04a, ghost: 0x8a2c10, bolt: 0xff7a2c, near: [0.068, 19.7] },
-  mira: { mend: MEND, bare: true, trail: 0xbfe6ff, ghost: 0x3a6c86, bolt: 0x8fd0ff, near: [0.034, 17] },
-  nessa: { shot: shots(HIP), stand: { wide: 0.17, sink: 0.055, kick: 0.13 }, twin: true, bare: true, trail: 0xdfe8bc, ghost: 0x3f7a4c, bolt: 0x5fce7e, near: [0.057, 18.7] },
+  ilya: { cast: CAST, twin: true, bare: true, trail: 0xffa04a, ghost: 0x8a2c10, bolt: 0xff7a2c },
+  mira: { mend: MEND, bare: true, trail: 0xbfe6ff, ghost: 0x3a6c86, bolt: 0x8fd0ff },
+  nessa: { shot: shots(HIP), stand: { wide: 0.17, sink: 0.055, kick: 0.13 }, twin: true, bare: true, trail: 0xdfe8bc, ghost: 0x3f7a4c, bolt: 0x5fce7e },
   soldier: {
     first: { lunge: LUNGE.over, rot: 0 }, again: { lunge: LUNGE.under, rot: 0 }, crit: { lunge: LUNGE.leap, rot: 0 },
-    loud: true, back: { sink: 0.12, coil: 120, kick: 160, high: 0.03, clear: 0.1, give: 0.2, rise: 410 }, trail: 0xffb8b4, ghost: 0x801024, bolt: 0xe8204a, near: [0.034, 15.6, [1.2, -0.2, 1.06]],
+    loud: true, back: { sink: 0.12, coil: 120, kick: 160, high: 0.03, clear: 0.1, give: 0.2, rise: 410 }, trail: 0xffb8b4, ghost: 0x801024, bolt: 0xe8204a,
   },
-  sniper: { shot: shots(ARCHER), stand: { wide: 0.25, sink: 0.1, kick: 0.06 }, bare: true, trail: 0xffb0a8, ghost: 0x7a1020, bolt: 0xe01c40, near: [0.035, 17.9] },
+  sniper: { shot: shots(ARCHER), stand: { wide: 0.25, sink: 0.1, kick: 0.06 }, bare: true, trail: 0xffb0a8, ghost: 0x7a1020, bolt: 0xe01c40 },
   mercenary: {
     first: { clip: "Sword_Regular_A", stops: [0.02, 0.69, -0.15, -0.35], go: 0.11, at: 0.25, close: 1.5, coil: 0.7, hold: 0.22, loose: 1, rot: 0.5, after: RAISED },
     again: { clip: "Sword_Regular_B", go: 0.12, at: 0.25, close: 1.75, coil: 0.75, hold: 0.2, rot: -0.12 },
     crit: { clip: "Sword_Regular_C", at: 0.66, close: 3.2, hold: 0.27, rot: 1.2 },
     twin: { clip: "Sword_Regular_B", stops: [0, 0.32], go: 0.12, at: 0.25, close: 1.92, coil: 0.62, hold: 0.22, rot: -0.12, stance: [[0.78, 0.67, 0.08], [-0.06, 0.05, -0.34], [1.1, 0.02, 0.25]] },
-    back: { light: true, coil: 80, kick: 120, fly: 205, land: 145, rise: 255, end: LEVEL }, trail: 0xffb8b4, ghost: 0x801024, bolt: 0xe8204a, near: [0.06, 16.5],
+    back: { light: true, coil: 80, kick: 120, fly: 205, land: 145, rise: 255, end: LEVEL }, trail: 0xffb8b4, ghost: 0x801024, bolt: 0xe8204a,
   },
   doran: {
     first: { clip: "Sword_Regular_A", go: 0.11, at: 0.25, close: 1.6, coil: 0.6, hold: 0.24, loose: 1, rot: 0.5 },
     again: { clip: "Sword_Attack", go: 0.24, at: 0.42, close: 1.5, coil: 0.8, hold: 0.28, rot: -0.8 },
     crit: { clip: "Sword_Regular_C", at: 0.66, close: 3.4, hold: 0.32, rot: 1.2 },
-    loud: true, back: { sink: 0.12, coil: 120, kick: 160, high: 0.04, clear: 0.11, give: 0.2, rise: 400, arms: ASIDE }, trail: 0xffd9a0, ghost: 0x8a4a18, bolt: 0xffb347, near: [0.058, 16.1],
+    loud: true, back: { sink: 0.12, coil: 120, kick: 160, high: 0.04, clear: 0.11, give: 0.2, rise: 400, arms: ASIDE }, trail: 0xffd9a0, ghost: 0x8a4a18, bolt: 0xffb347,
   },
   brigand: {
     first: { clip: "Sword_Attack", stops: [0.008, -0.16], go: 0.24, at: 0.42, close: 1.5, coil: 0.7, hold: 0.3, rot: -0.8 },
     again: { clip: "Sword_Regular_A", go: 0.11, at: 0.25, close: 1.6, coil: 0.55, hold: 0.26, loose: 1, rot: 0.5 },
     crit: { clip: "Sword_Attack", at: 0.42, close: 1.5, leap: { ...LEAP, crouch: 0.17, high: 0.5, sink: 0.17 }, hold: 0.42, rot: -0.8 },
-    loud: true, back: { sink: 0.14, coil: 140, kick: 180, high: 0.02, clear: 0.08, give: 0.24, rise: 460, arms: ASIDE }, trail: 0xff9a8a, ghost: 0x7a1420, bolt: 0xff3020, near: [0.058, 16.1, [1.46, 0.03, 0.66]],
+    loud: true, back: { sink: 0.14, coil: 140, kick: 180, high: 0.02, clear: 0.08, give: 0.24, rise: 460, arms: ASIDE }, trail: 0xff9a8a, ghost: 0x7a1420, bolt: 0xff3020,
   },
   brigand2: {
     first: { clip: "Sword_Regular_A", stops: [0.02, 0.44, -0.2, -0.35], go: 0.11, at: 0.25, close: 1.7, coil: 0.75, hold: 0.2, loose: 1, rot: 0.5, after: RAISED },
     again: { clip: "Sword_Regular_B", go: 0.12, at: 0.25, close: 1.8, coil: 0.75, hold: 0.2, rot: -0.12 },
     crit: { clip: "Sword_Regular_C", at: 0.66, close: 3.5, hold: 0.27, rot: 1.2 },
-    loud: true, back: { light: true, coil: 70, kick: 110, fly: 210, land: 140, rise: 250, end: LOW }, trail: 0xffb0a0, ghost: 0x6c1220, bolt: 0xf0283c, near: [0.056, 15.5],
+    loud: true, back: { light: true, coil: 70, kick: 110, fly: 210, land: 140, rise: 250, end: LOW }, trail: 0xffb0a0, ghost: 0x6c1220, bolt: 0xf0283c,
   },
 };
 /* what each of those who go at the enemy for it has in his hand, for the sound it makes, see WEAPONS in audio.js. And how long before it lands that is asked for,
@@ -359,30 +363,28 @@ async function dashBack({ fx, cam }, line, A, sw) {
 }
 
 const nod = ([out, up, ahead], c, s) => [out, up * c - ahead * s, ahead * c + up * s];
-/* the moment before a critical blow: eyes down while the weapon comes up,
-   then he looks at the enemy, and the picture jumps in to his face as the
-   lightning runs behind it. near: how far over the middle of his head it is
-   aimed, its field of view, and where from: ahead of him, up, and out to our side.
-   That is given for someone whose eyes a brim or a haft would hide */
+/* the moment before a critical blow: eyes down while the weapon comes up and
+   the camera swings in, then he looks at the enemy, and the picture jumps in
+   to his face as the lightning runs behind it. How each of them holds himself
+   in it, and from where he is seen, is in closeups.js */
 async function closeUp({ fx, cam }, line, A) {
-  const f = A.fighter, S = SWING[A.key], h = V(0, 0, 0), [up, lens, [x, y, z] = [1.2, 0.03, 1.06]] = S.near, right = cam.right(line.x);
-  const at = (x, y, z = 0) => h.clone().addScaledVector(line.x, x).addScaledVector(cam.toward, z).add(V(0, y, 0));
-  const shot = ([x, y, z], [ax, ay], fov, roll) => ({ pos: at(x, y, z), at: at(ax, ay), fov, roll: roll * right });
+  const f = A.fighter, S = SWING[A.key], h = V(0, 0, 0), right = cam.right(line.x);
   f.gather(); f.step(0);
-  f.point("Head", h);
+  const pic = closeup(line, A, cam, right);
   playCritCharge(RISE);
-  cam.cut(shot([1.5, -0.2, 1.3], [0.08, -0.08], 31, -0.1));
-  cam.move(shot([1.4, -0.12, 1.2], [0.08, -0.03], 27, -0.07), RISE * 1000);
-  await wait(RISE * 1000);
+  cam.cut(pic.view("cut"));
+  cam.move(pic.view("rise"), RISE * 1000);
+  await tween(RISE * 1000, (k) => pic.pose(easeOutCubic(Math.min(1, k * 1.1))));
   f.glare();
   playCritLightning();
-  fx.lightning(f.point("Head", h).clone().setY(h.y + 0.07), S.bolt, GLARE / 1000 + 0.2, right);
-  const [heel, tip] = f.archery ? f.archery.head() : f.reach.map((p) => f.blade.localToWorld(V(...p)));
-  fx.glint(heel, tip, f.archery ? 1 : 0.2, S.trail, 1);
+  fx.lightning(f.point("Head", h).clone().setY(h.y + 0.07), S.bolt, GLARE / 1000 + 0.2, right, pic.behind);
+  const glint = pic.glint();
+  if (glint) { const [heel, tip, k, size] = glint; fx.glint(heel, tip, k, S.trail, size); }
   cam.shake(0.5);
-  cam.move(shot([x + 0.05, y, z + 0.04], [0.09, up], lens * 1.12, 0.05), 110, easeOutCubic).then(() => cam.move(shot([x, y, z], [0.09, up], lens, 0.07), GLARE - 110));
-  await wait(GLARE);
+  cam.move(pic.view("jump"), 110, easeOutCubic).then(() => cam.move(pic.view("end"), GLARE - 110));
+  await tween(GLARE, (k) => { pic.pose(1, easeOutCubic(k)); pic.lit(S.bolt, k * GLARE / 1000); });
   fx.calm();
+  pic.release();
 }
 
 /* how whoever a blow is meant for comes out of it: a miss is one he has slipped, and one that does no damage he has stopped, on his
@@ -532,20 +534,21 @@ async function rising(stage, line, A, foe, { how, told, slide, leaves: lead = "r
   fx.endTrail();
   const kind = near ? sw : { ...sw, wind: 0.2, glare: 0.04 }, foes = line.local(d.point("spine_03", h)).x;
   a.play("Stance", { fade: 0.2, loop: true, speed: 0.8 });
-  const it = new Swallow(line, A, kind, { lead, meets: foes - sw.reach - barred, seen: near ? -0.3 * right : 0 }), { down, go, at, all } = it, ms = (t) => t * 1000, tops = line.world(0, it.y(it.top) + 0.15).y;
+  const it = new Swallow(line, A, kind, { lead, meets: foes - sw.reach - barred, seen: near ? -0.3 * right : 0 }), { down, go, at, all } = it, ms = (t) => t * 1000, tops = line.world(0, it.y(it.top) + (line.step ? 0.3 : 0.15)).y;
   tween(ms(all) + 100, (k) => {
     const t = (k * (ms(all) + 100)) / 1000;
     it.step(t); if (k === 1) A.whirl = 0;
     A.peak = t < it.top ? tops : undefined;      // so that there is room over his head in the picture before he gets there
   });
+  line.up = it.up;
   ready(stage, line, foe, ends, ms(at));
   swings(A, ms(at), true);
   if (near) {
-    /* where his face will be by then. behind: whether he has turned his back to us, and is seen over his shoulder */
-    const { face: [x, y, z], near: shots } = sw, turn = lead === "right" ? 1 : -1, behind = right * turn < 0, from = V(0, 0, 0);
-    const look = ([[px, py, pz], fov, roll], on = 0) => {
-      const at = from.clone().add(line.way(-0.05 * on, -0.05 * on, 0.05 * on * turn));      // he goes on down a little while we look at him
-      return { pos: at.clone().addScaledVector(line.x, px).addScaledVector(cam.toward, pz).add(V(0, py + (behind ? 0.16 : 0), 0)), at, fov, roll: roll * right, wide: WHOLE };
+    /* where his face will be by then */
+    const { face: [x, y, z], near: { front, over } } = sw, turn = lead === "right" ? 1 : -1, shots = right * turn < 0 ? over : front, from = V(0, 0, 0);
+    const look = ([[px, py, pz], fov, roll, [ax, ay, slim = ax]], on = 0) => {
+      const face = from.clone().add(line.way(-0.05 * on, -0.05 * on, 0.05 * on * turn));      // he goes on down a little while we look at him
+      return { pos: face.clone().addScaledVector(line.x, px).addScaledVector(cam.toward, pz).add(V(0, py, 0)), at: face.addScaledVector(line.x, lerp(ax, slim, cam.narrow)).add(V(0, ay - 0.1 * cam.narrow, 0)), fov: fov * lerp(1, 1.45, cam.narrow), roll: roll * right, wide: WHOLE };
     };
     from.copy(line.world(it.x(down) + x, it.y(down) + y, it.z(down) + z * turn));
     playCritCharge(down);
@@ -555,9 +558,9 @@ async function rising(stage, line, A, foe, { how, told, slide, leaves: lead = "r
     a.glare();
     playCritLightning();
     a.point("Head", from);
-    fx.lightning(from.clone().setY(from.y + 0.07), S.bolt, kind.glare + 0.05, right);
+    fx.lightning(from.clone().setY(from.y + 0.07), S.bolt, kind.glare + 0.05, right, 1.6);      // behind his sword as well
     const [heel, tip] = a.reach.map((p) => a.blade.localToWorld(V(...p)));
-    fx.glint(heel, tip, 0.2, S.trail, 1);
+    fx.glint(heel, tip, shots === over ? 0.75 : 0.2, S.trail, 1);
     cam.shake(0.5);
     cam.move(look(shots[1], 0.3), 110, easeOutCubic).then(() => cam.move(look(shots[2], 1), ms(kind.glare) - 110 - LEAVES)).then(() => cam.shot("rise", line.x, false, ms(kind.rise) + LEAVES, 0, easeOutQuad));
   } else await wait(ms(down));
@@ -789,7 +792,7 @@ async function shoot(stage, A, D, how) {
     await arrow(stage, line, A, foe, how, { near });
     await wait(READS);
     playCritCharge(next + RISE);
-    A.flow = (how) => { over = true; foe.forget(); D.place(); return strike(stage, A, D, how); };
+    A.flow = (how) => { over = true; foe.forget(); D.place(); archery.takes(); return strike(stage, A, D, how); };
     return;
   }
   if (both) {
@@ -902,6 +905,7 @@ async function cast(stage, A, D, how) {
     if (pose.touch > 0.001) { const { upper, fore } = touch(a, a.blade.localToWorld(coal.copy(a.fire))); pose.r.upper = pose.r.upper.map((x, i) => lerp(x, upper[i], pose.touch)); pose.r.fore = pose.r.fore.map((x, i) => lerp(x, fore[i], pose.touch)); }
     a.pose = { on: (near ? 1 : smoothstep(t, 0, 0.16)) * (1 - smoothstep(t, end - 0.4, end)), ...pose };
     a.pitch = pose.lean - up * 0.5 * smoothstep(t, sw.take, sw.loose) * a.pose.on;
+    a.posing?.pose();
     /* the flame: it wakes on the coal, goes over into her hand and grows there until she lets go of it. A second one wakes in the hand itself */
     a.blade.localToWorld(coal.copy(a.fire));
     const lit = n ? smoothstep(t, sw.loose + 0.13, sw.loose + 0.36) : smoothstep(t, sw.take - 0.26, sw.take), held = n ? 1 : smoothstep(t, sw.take, sw.take + 0.12), gone = n === goes.length;
@@ -909,10 +913,11 @@ async function cast(stage, A, D, how) {
     if (gone || (n && !lit)) return;
     palm(a, p); p.y += 0.05 * held;
     p.lerpVectors(coal, p, held);
+    if (near && !n) p.y += 0.27 * Math.sin(Math.PI * held);      // over her head, and not across her face
     // its tongues go up, and are left behind by a hand that moves
     tail.set(0, 0.26 * big, 0); if (t > 0.05) tail.addScaledVector(on.subVectors(was, p).clampLength(0, 0.12), 3.2);
     was.copy(p);
-    spells.flame(p, lit * lerp(0.05, near && !n ? 0.12 : 0.115, n ? smoothstep(t, sw.loose + 0.2, sw.second - 0.1) : smoothstep(t, near ? sw.loose - 0.4 : sw.take, sw.loose - 0.1)), tail, near && !n ? 0.6 : 1, n);
+    spells.flame(p, lit * lerp(0.05, near && !n ? 0.12 : 0.115, n ? smoothstep(t, sw.loose + 0.2, sw.second - 0.1) : smoothstep(t, near ? sw.loose - 0.4 : sw.take, sw.loose - 0.1)), tail, near && !n ? 0.42 : 1, n);
     const warm = lit * (0.8 + 0.2 * Math.sin(t * 40)) * big; a.flash(0.016 * warm, 0.006 * warm, 0.001 * warm);
     if (t > spark && lit > 0.5) { spark = t + 0.03; spells.scatter(p, { n: 1, spread: 0.05, wild: 0.35, lift: 2.4, life: 0.6 }); }
   });

@@ -133,6 +133,7 @@ export function createSpells({ mat, quad, put, SOFT, NOISE }) {
   let blastFor = 0.5, graceFor = 1, seed = 0;
   const all = [...flames, blast, halo, rise, rings, strands], out = () => { for (const o of all) o.visible = false; };
   out();
+  for (const o of [...flames, halo]) o.renderOrder = 6;      // over the lightning before a critical blow, for the hand that holds them is in front of it
 
   return {
     scatter,

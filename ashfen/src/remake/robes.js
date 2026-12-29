@@ -368,12 +368,14 @@ export function drape({ joint, side = 0.3, front = 0.186, back = 0.165, neck = 0
 
 /* how the fingers of a hand lie in every clip, for one that holds something
    flat or lies open and never makes a fist: { bone: quaternion }, for f.grip in
-   fighter.js. curl is how far each joint is bent, from the knuckle on, in radians */
-export function fingers(bones, s, curl, thumb = [0, 0, 0]) {
-  const q = new THREE.Quaternion(), X = V(1, 0, 0), out = {};
+   fighter.js. curl is how far each joint is bent, from the knuckle on, in radians.
+   fan: how far they are spread, from one finger to the next */
+export function fingers(bones, s, curl, thumb = [0, 0, 0], fan = 0) {
+  const q = new THREE.Quaternion(), X = V(1, 0, 0), Z = V(0, 0, 1), out = {};
   for (const [i, n] of ["index", "middle", "ring", "pinky", "thumb"].entries()) for (const j of [0, 1, 2]) {
-    const name = `${n}_0${j + 1}_${s}`;
-    out[name] = bones[name].quaternion.clone().multiply(q.setFromAxisAngle(X, n === "thumb" ? thumb[j] : curl[j] * (1 + i * 0.08))).toArray();
+    const name = `${n}_0${j + 1}_${s}`, to = bones[name].quaternion.clone();
+    if (fan && !j && n !== "thumb") to.multiply(q.setFromAxisAngle(Z, (i - 1.3) * fan * (s === "l" ? 1 : -1)));
+    out[name] = to.multiply(q.setFromAxisAngle(X, n === "thumb" ? thumb[j] : curl[j] * (1 + i * 0.08))).toArray();
   }
   return out;
 }

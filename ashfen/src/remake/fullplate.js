@@ -56,21 +56,24 @@ const sabaton = (a, b) => (u, v) => {
    each joint of each finger. The palm stays leather. */
 function gauntlet(p, m, bones) {
   const at = (n) => bones[n].getWorldPosition(new THREE.Vector3());
-  const finger = (bone, a, b, r, up) => {
+  // slim: how much narrower it is at the far end of the joint
+  const finger = (bone, a, b, r, up, slim = 0.16) => {
     const d = b.clone().sub(a), side = d.clone().normalize().cross(up).normalize(), top = side.clone().cross(d).normalize();
     p(bone.slice(0, -1), (u, v) => {
-      const th = (0.5 - u) * 3.5, R = r * (1.12 - 0.16 * v);
+      const th = (0.5 - u) * 3.5, R = r * (1.12 - slim * v);
       return a.clone().addScaledVector(d, mix(-0.12, 1, v)).addScaledVector(top, Math.cos(th) * R).addScaledVector(side, Math.sin(th) * R);
     }, m.steel, m.edge, { edge: "none", nu: 8, nv: 3, thick: 0.002 });
   };
   for (const [name, r] of [["index", 0.0125], ["middle", 0.0128], ["ring", 0.0122], ["pinky", 0.011], ["thumb", 0.0145]]) {
     const j = ["01", "02", "03", "04_leaf"].map((k) => at(`${name}_${k}_l`)), up = name === "thumb" ? V(0.3, 1, 0.5) : V(0, 1, 0);
-    for (let k = 0; k < 3; k++) finger(`${name}_0${k + 1}_l`, j[k], j[k + 1], r - k * 0.0008, up);
+    for (let k = 0; k < 3; k++) if (name === "thumb" && !k) finger("thumb_01_l", j[0], j[1], 0.0255, up, 0.3);      // the ball of the thumb is that much thicker
+    else finger(`${name}_0${k + 1}_l`, j[k], j[k + 1], r - k * 0.0008, up);
   }
   const wrist = at("hand_l"), first = at("index_01_l"), last = at("pinky_01_l");
   p("hand_", (u, v) => {
-    const over = Math.cos((u - 0.5) * 2.9), z = mix(first.z + 0.016, last.z - 0.014, u), step = 0.004 * ((v * 2.999) % 1);
-    return V(mix(wrist.x - 0.012, mix(first.x, last.x, u) + 0.006, v), wrist.y - 0.008 + (0.03 + step) * Math.sqrt(Math.max(0, over)), mix(mix(wrist.z, z, 0.72), z, v));
+    // out and up on the side of the thumb, or the ball of that comes through when he makes a fist
+    const thumb = Math.pow(1 - u, 4) * bump(v - 0.3, 0.32), over = Math.cos((u - 0.5) * 2.9), z = mix(first.z + 0.016, last.z - 0.014, u), step = 0.004 * ((v * 2.999) % 1);
+    return V(mix(wrist.x - 0.012, mix(first.x, last.x, u) + 0.006, v), wrist.y - 0.008 + (0.03 + step) * Math.sqrt(Math.max(0, over)) + 0.011 * thumb + 0.003 * (1 - v), mix(mix(wrist.z, z, 0.72), z, v) + 0.012 * thumb);
   }, m.steel, m.edge, { edge: "foot", bead: 0.0026, nu: 18, nv: 18, thick: 0.003 });
 }
 

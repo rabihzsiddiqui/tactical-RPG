@@ -158,6 +158,7 @@ export class Figure {
   /* back to a living unit on its tile, for a new battle. settle: whether his hair and all he wears has to come to rest there */
   reset(settle = true) {
     const { fighter: f } = this;
+    f.posing?.release();
     mend(f); this.group.visible = true;
     f.feet.push = null; f.flex = f.planted = null; f.pose = { on: 0 }; f.pitch = 0; f.flash(0, 0, 0); f.archery?.gather(); f.breeze = null;
     f.mixer.stopAllAction(); f.now = null; f.restless = "Stance";

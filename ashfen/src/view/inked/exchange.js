@@ -219,6 +219,7 @@ export function createExchange({ fx, cast, isEnabled, onHit, onStrike }) {
     get live() { return !!pair && mix > 0.99; },
     get far() { return !!pair?.half; },          // whether they stand two tiles off
     get toward() { return pair ? pair.toward : V(0, 0, 1); },
+    get narrow() { return narrow; },             // 0 in a wide window and 1 in a tall one
     right: (dir) => (!pair || dir.dot(pair.x) > 0 ? 1 : -1),        // whether that way runs to the right of the picture
     move(s, ms, ease) { return pair ? move(s, ms, ease) : Promise.resolve(); },
     cut(s) { if (pair) cut(s); },

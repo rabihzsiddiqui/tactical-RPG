@@ -54,7 +54,7 @@ export async function loadWardrobe(onProgress = () => {}) {
 }
 
 const UP = new THREE.Vector3(0, 1, 0), AHEAD = new THREE.Vector3(1, 0, 0), face = new THREE.Vector3(), aim = new THREE.Vector3(), still = new THREE.Quaternion();
-const qp = new THREE.Quaternion(), qh = new THREE.Quaternion(), turn = new THREE.Quaternion();
+const qp = new THREE.Quaternion(), qh = new THREE.Quaternion(), turn = new THREE.Quaternion(), tilted = new THREE.Euler();
 const ELBOW = new THREE.Vector3(0.6, -0.9, -0.6);   // which way the elbow of a second hand hangs, as his chest has it, see clasp()
 const line = new THREE.Vector3(), shape = new THREE.Matrix4(), ONE = new THREE.Vector3(1, 1, 1), spot = new THREE.Vector3(), size = new THREE.Vector3();
 
@@ -207,6 +207,9 @@ export class Fighter {
     this.heft = W.heft ? new Heft(this, W.heft) : null;      // how what he holds hangs back and runs on, see heft.js
     this.pose = { on: 0 };           // where his arms go instead of where the clip has them; see hold()
     this.second = null;              // where on the haft his other hand is while he stands, for a weapon that takes two; see clasp()
+    this.regard = null;              // which way his face is turned for good; see lookTo()
+    this.open = null;                // how the fingers of his empty hand lie, if not as the clip has them: { to: { bone: quaternion }, on }. See fingers() in robes.js
+    this.posing = null;              // the close-up he is in, which has the last word on all of these; see view/inked/closeups.js
     this.flex = null;                // how far some of his bones are bent out of wherever all of that has them; see sway()
     this.held = []; this.went = new Map(); this.clung = new Map();
     this.run = null;                 // the blow that is running on; see follow()
@@ -520,9 +523,11 @@ export class Fighter {
     this.carry(dt);
     if (this.pitch) for (const n of ["spine_01", "spine_03"]) this.bend(this.bones[n], AHEAD, this.pitch / 2);
     this.sway(TRUNK);
+    if (this.regard) this.lookTo();
     this.hold(dt);
     this.sway(LIMBS);
     if (this.heft?.swings) this.heft.lay({ r: 1 - (this.pose.r?.grip ?? 0) * this.pose.on });
+    if (this.open) for (const [n, to] of Object.entries(this.open.to)) { const b = this.bones[n]; this.held.push([b, b.quaternion.clone()]); b.quaternion.slerp(qh.fromArray(to), this.open.on); }
     if (this.second || this.braced || this.pose.l?.haft) this.clasp();
     this.poise(dt);
     if (this.now.getClip() !== this.clips[this.restless]) this.swing(dt);
@@ -559,6 +564,15 @@ export class Fighter {
     else aim.set(Math.sin(this.root.rotation.y), this.chin - this.bow, Math.cos(this.root.rotation.y) + 0.22 + (this.now.getClip() === this.clips.Brace ? this.aside : 0)).normalize();
     turn.setFromUnitVectors(face, aim).slerp(still, 1 - this.lift * 0.85);
     h.quaternion.copy(qp.invert().multiply(turn.multiply(qh)));
+  }
+
+  /* turns his head to one way for good, whatever his back does: how far down he looks, which way round in the world, and how far
+     his head leans over to his right, radians. See closeups.js */
+  lookTo() {
+    const h = this.bones.Head, [down, round, over] = this.regard;
+    this.held.push([h, h.quaternion.clone()]);
+    h.parent.updateWorldMatrix(true, false);
+    h.quaternion.copy(bearing(h.parent, qp).invert().multiply(qh.setFromEuler(tilted.set(down + this.bow, round, over, "YXZ"))));
   }
 
   /* puts his arms into a pose of their own, as far as pose.on says, from 0 to
@@ -736,8 +750,8 @@ export function skirtRest({ cols, rows, y, rx, rz, len, flare, gap }) {
 
 export const WARDROBE = {
   kaelen: {
-    skin: 0xcb9f79, skinShade: 0x6b3f48,
-    dye: { cloth: 0x1a2a5c, leather: 0x141826, metal: 0x7d9cd0 },
+    skin: 0xcb9f79, skinShade: 0x6b3f48, gloves: 0x2c2a3c,
+    dye: { cloth: 0x1a2a5c, leather: 0x2a3050, metal: 0x7d9cd0 },
     build: [0.93, 1.1, 0.94], head: 1,
     // at his ease: upright, the point lowered, his fist a hand's breadth out from the hip plate, which sways toward it
     stance: { from: "Idle_Loop", turn: -0.5, arm: { upperarm_r: [0.3192, -0.6689, 0.6413, 0.2374], lowerarm_r: [0.2151, 0.1896, 0.1212, 0.9464], hand_r: [-0.2744, 0.0393, 0.122, 0.9473] } },
