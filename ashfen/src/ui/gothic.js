@@ -11,8 +11,7 @@
 
 import { C, SERIF, INKED, LIFE, SCRIM_RGB, rgba } from "./theme.js";
 import { LIFE_CSS } from "./Life.jsx";
-import { MENDED_CSS } from "./Mended.jsx";
-import { GILT, BLOOD, BALM, INK, CUT, IN, FRAME, frame, PLATE_CUT, PLATE_IN, PLATE, plate, STUD_CUT, STUD, studded, CREST, crest, KNOT, knot, CLOTH, brocade, sprig, gem } from "./gilt.js";
+import { GILT, BLOOD, INK, CUT, IN, FRAME, frame, PLATE_CUT, PLATE_IN, PLATE, plate, STUD_CUT, STUD, studded, CREST, crest, KNOT, knot, CLOTH, brocade } from "./gilt.js";
 
 /* the ornament is drawn at twice the size it is worn at */
 const half = (v) => v / 2 + "px";
@@ -28,7 +27,7 @@ const VELLUM = "#cbb78d";
 const ornaments = () => ({
   frame: frame(GILT), "frame-lost": frame(BLOOD), stud: studded(GILT), crest: crest(GILT), "crest-lost": crest(BLOOD), knot: knot(GILT),
   plate: plate(GILT, ["rgba(38,30,57,0.95)", "rgba(12,9,20,0.95)"]), "plate-lit": plate(GILT, ["rgba(122,86,38,0.97)", "rgba(56,36,17,0.97)"]),
-  cloth: brocade("rgba(176,156,220,0.075)"), sprig: sprig(GILT, BALM), gem: gem(BALM, GILT),
+  cloth: brocade("rgba(176,156,220,0.075)"),
 });
 const named = (list) => Object.entries(list).map(([name, url]) => `--${name}: ${url};`).join(" ");
 
@@ -92,7 +91,6 @@ const css = () => `
   .inked .face.enemy { background: radial-gradient(circle at 50% 38%, #a8403c, #641820 52%, #290a12); }
   .inked .face::after { content: ""; position: absolute; inset: 0; box-shadow: inset 0 0 9px rgba(5,3,8,0.75); }
   ${LIFE_CSS}
-  ${MENDED_CSS}
 
   /* ---- the cursor of the menus: a spearhead, and the row lit from it */
   .inked .pm-bar { border-left: none; background: linear-gradient(to right, ${rgba(C.gold, 0.8)}, ${rgba(C.gold, 0)} 85%) 0 0 / 100% 1px no-repeat,
@@ -131,12 +129,9 @@ const css = () => `
   .banner > span { position: relative; }
   .banner-scroll { flex: 0 1 ${CREST[0] * 0.42}px; height: ${CREST[1] * 0.42}px; background: var(--crest) 50% 50% / contain no-repeat; }
 
-  /* ---- numbers off a blow: an ink line round them, on one stroke of a blade */
+  /* ---- the word for a miss, and the numbers, see Toll.jsx */
   .inked .float { text-shadow: ${[[-1.5, 0], [1.5, 0], [0, -1.5], [0, 1.5], [-1.1, -1.1], [1.1, -1.1], [-1.1, 1.1], [1.1, 1.1], [0, 3]].map(([x, y]) => `${x}px ${y}px 0 ${INK}`).join(", ")}; }
-  .inked .float::before { width: 5em; height: 0.95em; border-radius: 0; transform: translate(-50%, -50%) rotate(-9deg); background: linear-gradient(#c93237 0 50%, #7a141e 50%);
-    clip-path: polygon(0 58%, 24% 24%, 50% 3%, 70% 0, 88% 18%, 100% 30%, 86% 48%, 72% 82%, 52% 100%, 27% 88%); }
-  .inked .float.crit { color: #f8e7b4; }
-  .inked .float.crit::before { width: 6em; height: 1.2em; background: linear-gradient(#e3b256 0 26%, #b3262f 26% 60%, #650f1a 60%); }
+  .toll { position: absolute; z-index: 12; left: 0; top: 0; pointer-events: none; will-change: transform; }
 
   /* ---- the manual and the first card: a page of vellum, with its headings in red */
   .inked .vellum { position: relative; color: ${C.ink}; border: 1px solid transparent; border-image: var(--frame) ${cut(CUT, FRAME)} / ${half(CUT)} / ${half(IN)};

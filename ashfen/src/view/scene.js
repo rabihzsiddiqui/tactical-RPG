@@ -33,7 +33,7 @@ import { createWind } from "./wind.js";
 import { createSky, SKY_HORIZON } from "./sky.js";
 import { createPace } from "./pace.js";
 import { cardOf, createSpeed } from "./speed.js";
-import { MENDED, MENDED_MS, NEAR } from "../ui/Mended.jsx";
+import { TOLL_ROOM } from "../ui/toll.js";
 import { renderPortraits } from "./portrait.js";
 import {
   playUnitSelect, playActionSelect, playBack, playCritHit, playMiss, playNoDamage, playDeath,
@@ -74,7 +74,9 @@ const MENU_BESIDE = 18;       // px between the unit and the action menu beside 
 const MENU_RISE = 20;         // px the action menu's top sits above the unit's head
 const FORECAST_GAP = 12;      // px between the forecast and the pair's heads, or their health bars below
 const PANEL_EDGE = 8;         // px both keep from the map's edges
-const FLOAT_ROOM = 50;        // px a number off a blow keeps from the picture's edges, in the inked look: it climbs 38 (ui/Floaters.jsx)
+const FLOAT_ROOM = 50;        // px a miss keeps from the picture's edges, in the inked look: it climbs 38 (ui/Floaters.jsx)
+const MENU_LOW = 60;           // px down to where the Menu button ends, alone up there in a fight
+const TOLL_NEAR = 1.2, TOLL_WIDE = 1.45, TOLL_FAR = 0.95;      // how large the inked look's numbers are, in a fight, in a fight in a wide window, and on the map (ui/toll.js)
 const PANEL_RIGHT_CLEAR = 92; // px both keep free down the map's right for the Menu and zoom buttons, UnitHud's MENU_CLEAR
 
 /* every light on the board, tuned for this map specifically. If a second
@@ -525,41 +527,43 @@ export function mountScene({ mount, menuRef, forecastRef, hudRef, g, camRef, set
   /* a number rising off a unit, drawn by ui/Floaters.jsx. `kind` is hit,
      crit, heal or miss, which picks its size and the colour behind it */
   let floatId = 0;
-  function floater(u, text, kind) {
-    if (look && kind === "heal") return mended(u, text);
+  function floater(u, text, kind, src) {
+    if (look && kind !== "miss") return toll(u, text, kind, src);
     const p = project(u, 1.1);
-    /* a fight in a wide window has them up to its edge, and the number has to stay in the picture for all of its rise */
     if (look) { p.x = clamp(p.x, FLOAT_ROOM, VW / hudRef.current - PANEL_RIGHT_CLEAR - FLOAT_ROOM); p.y = Math.max(p.y, FLOAT_ROOM); }
     const id = ++floatId;
     setFloats((f) => [...f, { id, ...p, text, kind }]);
     setTimeout(() => setFloats((f) => f.filter((z) => z.id !== id)), 900);
   }
 
-  /* the inked look's number for a heal, drawn by ui/Mended.jsx. It stays with
-     whoever it is for while the camera moves: over their head on the map and
-     in a tall window, and in a wide one, where a fight leaves no room up
-     there, beside it, on the far side from who heals them. `hold.el` is
-     filled in once it is there */
-  const rising = new Set();
-  function mended(u, text) {
-    const near = !!g.cutIn && !g.cutIn.closing, healer = near && g.units.find((z) => z.id === g.cutIn.srcId);
-    const hold = { u, near, high: 0, side: healer && project(healer, 0.5).x > project(u, 0.5, pt).x ? -1 : 1 };
-    rising.add(hold);
-    const f = { id: ++floatId, ...beside(hold), text, kind: "heal", near, hold };
-    setFloats((all) => [...all, f]);
-    setTimeout(() => { rising.delete(hold); setFloats((all) => all.filter((z) => z !== f)); }, MENDED_MS);
+  /* the inked look's numbers for a blow and for a heal, see ui/toll.js. They
+     stay with whoever they are for while the camera moves: over their head on
+     the map and in a tall window, and in a wide one, where a fight leaves no
+     room up there, beside it, on the far side from whoever strikes or heals.
+     `hold.draw` is there once the canvas is (ui/Toll.jsx) */
+  const tolls = new Set();
+  function toll(u, text, kind, src) {
+    const near = !!g.cutIn && !g.cutIn.closing, from = src ?? g.units.find((z) => near && z.id === g.cutIn.srcId), side = from && from !== u && project(from, 0.5).x > project(u, 0.5, pt).x ? -1 : 1;
+    // the one before it makes way
+    for (const h of tolls) if (h.u === u) h.born = Math.min(h.born, performance.now() - 760);
+    const wide = near && VW > VH;
+    const hold = { u, near, side, close: kind !== "heal", high: 0, born: performance.now(), room: TOLL_ROOM[kind === "hit" ? "blow" : kind], size: wide ? TOLL_WIDE : near ? TOLL_NEAR : TOLL_FAR, sharp: Math.min(2, window.devicePixelRatio || 1) * hudRef.current, how: { way: side, dull: text === "0", fire: src && wep(src).type === "anima" }, draw: null };
+    const f = { id: ++floatId, text, kind, hold };
+    tolls.add(hold); setFloats((all) => [...all, f]);
+    setTimeout(() => { tolls.delete(hold); setFloats((all) => all.filter((z) => z !== f)); }, kind === "heal" ? 1200 : 900);
   }
   const foot = { x: 0, y: 0 };
-  function beside(hold, out = { x: 0, y: 0 }) {
-    const { u, near, side } = hold;
-    const HW = VW / hudRef.current, HH = VH / hudRef.current, k = near ? NEAR : 1, w = MENDED.w * k / 2, h = MENDED.h * k / 2;
+  function beside(hold, out) {
+    const { u, near, side, room, size, close } = hold;
+    const HW = VW / hudRef.current, HH = VH / hudRef.current, w = room[0] * size, h = room[1] * size;
     hold.high = look.crown(u.view, tmp, hold.high);
     onScreen(out);
     if (near && VW > VH) {
       const tall = project(u, 0, foot).y - out.y;
-      out.x += side * (tall * 0.25 + w); out.y += tall * 0.1;
-    } else out.y -= h + 4;
-    out.x = clamp(out.x, PANEL_EDGE + w, HW - PANEL_RIGHT_CLEAR - w); out.y = clamp(out.y, PANEL_EDGE + h, HH - h);
+      out.x += side * (close ? tall * 0.12 + w * 0.75 : tall * 0.18 + w * 0.62); out.y += tall * (close ? 0.25 : 0.18);
+    } else { out.y -= h * 0.62; if (near && !close) out.x += side * w * 0.3; }      // a ribbon right over somebody's head looks like a halo
+    out.y = clamp(out.y, PANEL_EDGE + h, HH - h);
+    out.x = clamp(out.x, PANEL_EDGE + w, HW - w - (near && out.y - h > MENU_LOW ? PANEL_EDGE : PANEL_RIGHT_CLEAR));
     return out;
   }
 
@@ -1063,7 +1067,7 @@ export function mountScene({ mount, menuRef, forecastRef, hudRef, g, camRef, set
             } else {
               tgt.hp = e.hpAfter;
               if (!look) flash(tgt, crit);
-              floater(tgt, e.dmg + (crit ? "!" : ""), crit ? "crit" : "hit");
+              floater(tgt, e.dmg + (crit ? "!" : ""), crit ? "crit" : "hit", src);
               /* impact, in the order the eye reads it: the scene holds on
                  the frame of contact, then the screen jolts and the target
                  recoils together. Shake scales with weapon might, so an
@@ -1113,7 +1117,7 @@ export function mountScene({ mount, menuRef, forecastRef, hudRef, g, camRef, set
           hit: true, crit: false,
           onImpact: () => {
             tgt.hp += e.amount;
-            floater(tgt, "+" + e.amount, "heal");
+            floater(tgt, "+" + e.amount, "heal", src);
             playHeal();
             tick();
           },
@@ -1864,7 +1868,7 @@ export function mountScene({ mount, menuRef, forecastRef, hudRef, g, camRef, set
     effects?.update(animDt * 1000, camera);
 
     const HW = VW / hudRef.current, HH = VH / hudRef.current;   // the map's size in the html's px
-    for (const hold of rising) if (hold.el) { beside(hold, pt); hold.el.style.transform = `translate(${pt.x}px, ${pt.y}px)`; }
+    for (const h of tolls) if (h.draw) { beside(h, pt); h.draw(pt.x, pt.y, now - h.born); }
     if (g.sel) {
       const u = g.units.find((z) => z.id === g.sel.id);
       if (u && ring.visible) {
