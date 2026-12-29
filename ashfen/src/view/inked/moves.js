@@ -412,9 +412,9 @@ export async function strike(stage, A, D, how) {
   if (stride && !stride.fits) { stride.release(); stride = null; }
   const gathers = stride ? stride.time : sw.go / (sw.coil * (pace ? EAGER : 1)), run = stride ? stride.run : pace * gathers * 2;      // how long he gathers himself for a swing, seconds, and how far that takes him if he is walking
   const due = (spear ? spear.at : sw.leap ? sw.leap.crouch + sw.leap.air : sw.go ? gathers + sw.at - sw.go : sw.at) * 1000;      // until it lands
+  if (sw.turn) wait(due - 110).then(() => tween(110, (k) => { A.whirl = sw.turn * k * k; })).then(() => tween(hold * 1000 - 40, (k) => { A.whirl = sw.turn * (1 - easeInOutQuad(k)); }));
   if (near) { const jumps = sw.leap || spear; cam.shot(jumps ? "leap" : "low", line.x, true); if (jumps) cam.shot("low", line.x, false, due); } else cam.shot(again ? "low" : "close", line.x);
   ready(stage, line, foe, ends, due);
-  if (sw.turn) wait(due - 110).then(() => tween(110, (k) => { A.whirl = sw.turn * k * k; })).then(() => tween(hold * 1000 - 40, (k) => { A.whirl = sw.turn * (1 - easeInOutQuad(k)); }));
   if (S.loud && !near) a.mood("fierce");
   if (spear) await plunge(stage, line, A, spear);
   else if (sw.leap) await leap(stage, line, A, sw, { spot, bow, pitch });
