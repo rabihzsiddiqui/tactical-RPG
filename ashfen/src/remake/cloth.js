@@ -214,6 +214,17 @@ export class Cloth {
     this.write();
   }
 
+  /* the same for someone who comes back into the picture in the middle of a fight, where a tenth of a second
+     would be missed. A few of the threads find out how it hangs, and the rest only lie down between them */
+  drop() {
+    const all = !this.few;
+    this.thin(true); this.settle(90);
+    if (!all) return;
+    this.thin(false); this.readBones();
+    for (let i = 0; i < 12; i++) this.substep();
+    this.write();
+  }
+
   readBones() {
     this.centre = this.centre || new THREE.Vector3();
     this.centre.set(0, 0, 0);

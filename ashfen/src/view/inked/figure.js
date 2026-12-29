@@ -245,7 +245,7 @@ export class Figure {
     if (!this.dozing) return;
     this.dozing = this.odd = false; this.quiet = 0;
     if (this.away) return;
-    if (Math.abs(this.build.k - this.slept) > 0.2) { this.fighter.root.updateMatrixWorld(true); this.fighter.settle(); this.last.copy(this.fighter.root.position); return; }      // he has grown since, and it would no longer fit him
+    if (Math.abs(this.build.k - this.slept) > 0.2) { this.fighter.root.updateMatrixWorld(true); this.fighter.settle(true); this.last.copy(this.fighter.root.position); return; }      // he has grown since, and it would no longer fit him
     const { root, cloths } = this.fighter, by = root.rotation.y - this.faced, c = Math.cos(by), s = Math.sin(by), { x: ax, y: ay, z: az } = this.last, { x, y, z } = root.position;
     const along = (q) => { for (let i = 0; i < q.length; i += 3) { const px = q[i] - ax, pz = q[i + 2] - az; q[i] = x + px * c + pz * s; q[i + 1] += y - ay; q[i + 2] = z + pz * c - px * s; } };
     for (const { pos, old, was } of cloths) { along(pos); if (old !== pos) along(old); if (was) { const q = was.toArray(); along(q); was.fromArray(q); } }

@@ -489,7 +489,8 @@ export class Hair {
     through(this.body.elements, own, at);
   }
 
-  settle() { if (this.kept) { this.was = null; this.swing(1 / 60); return; } this.gust = this.gustTo; this.readBones(); this.pos.set(this.to); this.old.set(this.to); this.was = null; settled(this, () => { for (let i = 0; i < 40; i++) this.substep(); }); this.draw(); }
+  settle(steps = 40) { if (this.kept) { this.was = null; this.swing(1 / 60); return; } this.gust = this.gustTo; this.readBones(); this.pos.set(this.to); this.old.set(this.to); this.was = null; settled(this, () => { for (let i = 0; i < steps; i++) this.substep(); }); this.draw(); }
+  drop() { this.settle(12); }      // for who comes into the picture in the middle of a fight, as in cloth.js
 
   substep() {
     const { pos, old, to, locks, bend, late, long, posed, size, pace } = this, bx = this.blow.x, bz = this.blow.z, { air: { x: ax, z: az }, calmer } = this;

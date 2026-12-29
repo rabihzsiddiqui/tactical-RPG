@@ -499,7 +499,8 @@ export class Fighter {
 
   flash(r, g, b) { for (const m of this.mats) m.userData.flash.value.setRGB(r, g, b); }
 
-  settle() { this.poise(); for (const c of this.cloths) { this.windward(c); c.floor = this.root.position.y; c.settle(); } }
+  /* all that hangs on him at rest at once. soon: in the middle of a fight, in a fraction of the time */
+  settle(soon = false) { this.poise(); for (const c of this.cloths) { this.windward(c); c.floor = this.root.position.y; if (soon && c.drop) c.drop(); else c.settle(); } }
 
   step(dt) {
     this.feet.undo();
