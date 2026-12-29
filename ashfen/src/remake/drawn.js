@@ -18,8 +18,9 @@ import * as THREE from "three";
 import * as brute from "./brute.js";
 import * as fair from "./fair.js";
 import { canvas, seeded, texture } from "./ornament.js";
+import { clenched, shout } from "./teeth.js";
 
-const { abs, atan2, cos, hypot, max, min, PI, pow, sin, sqrt } = Math;
+const { abs, atan2, cos, hypot, max, min, PI, pow, sin } = Math;
 const mix = (a, b, t) => a + (b - a) * t;
 const clamp = (x, a = 0, b = 1) => min(b, max(a, x));
 
@@ -214,18 +215,13 @@ export function paint({ skin, ink }, mood, PX, { sideOf, parting: PARTING, corne
     if (mood.gape) {
       if (mood.teeth) { brute.maw({ g, px, mm, flat, stroke }, { line }, (x) => sideOf(mood, x).gape[0](abs(x)), (x) => sideOf(mood, x).gape[1](abs(x)), mood.corner ?? CORNER, mood.teeth); return; }
       const C = mood.corner ?? CORNER, edge = (k, x) => sideOf(mood, x).gape[k](abs(x)), mouth = () => { g.beginPath(); for (let x = -C; x <= C; x += 0.5) g.lineTo(...px(x, edge(0, x))); for (let x = C; x >= -C; x -= 0.5) g.lineTo(...px(x, edge(1, x))); g.closePath(); };
-      const low = edge(1, 0) - 18.4, far = C / CORNER;
+      const low = edge(1, 0) - 18.4, far = C / CORNER, open = [{ g, px, mm, flat, stroke }, (x) => edge(0, x), (x) => edge(1, x), C];
       // the mark under the lip is there as well when he shouts
       flat([[-8.5 * far * tuft, 13.4 + low, 1], [0, 12.4 + low], [8.5 * far * tuft, 13.4 + low, 1], [4 * far, 10.2 + low], [-4 * far, 10.2 + low]], deep, 0.85);
       mouth();
       if (mood.cry) {
-        // a shout: the dark of the mouth, the tongue at the bottom of it, and as much as cry says of the upper teeth
-        g.fillStyle = "#2a0b0c"; g.fill(); g.save(); g.clip();
-        g.fillStyle = "#a8433c"; g.beginPath(); g.ellipse(...px(0, edge(1, 0) - 0.6), C * 0.64 * mm, (edge(0, 0) - edge(1, 0)) * 0.46 * mm, 0, 0, 7); g.fill();
-        g.fillStyle = "#d8786a"; g.beginPath(); g.ellipse(...px(-C * 0.1, edge(1, 0) - 0.4), C * 0.36 * mm, (edge(0, 0) - edge(1, 0)) * 0.3 * mm, 0, 0, 7); g.fill();
-        const teeth = (k) => { g.beginPath(); for (let x = -C; x <= C; x += 0.5) g.lineTo(...px(x, edge(0, x) + 1)); for (let x = C; x >= -C; x -= 0.5) g.lineTo(...px(x, edge(0, x) - k * mood.cry * sqrt(clamp(1 - pow(abs(x) / (C * 0.9), 2))))); g.closePath(); };
-        g.fillStyle = "#fbf3e6"; teeth(1); g.fill(); g.fillStyle = "#a9b2c0"; teeth(0.36); g.fill();
-        g.restore(); return;
+        shout(...open, mood.cry);
+        return;
       }
       if (clean) {
         // clenched teeth on a face that is to stay handsome in a rage: one pale band in the shade of the upper lip, dark at the corners, and a line low down where the two rows meet
@@ -238,13 +234,7 @@ export function paint({ skin, ink }, mood, PX, { sideOf, parting: PARTING, corne
         return;
       }
       // clenched teeth, dark at the corners and where the two rows meet
-      g.fillStyle = "#f6ecdc"; g.fill(); g.save(); g.clip();
-      g.fillStyle = "#a9b0be"; g.beginPath(); for (let x = -C; x <= C; x += 0.5) g.lineTo(...px(x, edge(0, x) + 1)); for (let x = C; x >= -C; x -= 0.5) g.lineTo(...px(x, edge(0, x) - 2.6)); g.fill();
-      for (const s of [1, -1]) flat([[s * (C + 2), 44, 1], [s * C * 0.7, 32], [s * C * 0.8, 25, 1], [s * C * 0.72, 18], [s * (C + 2), 8, 1]], "#240a0a");
-      const sink = mood.sink ?? 0;      // how far down the ends of that line are, for one who snarls and does not grin
-      stroke([[-22 * far, 25.6 - sink, 0.9], [-9 * far, 24.4 - sink * 0.25, 0.62], [0, 24.1, 0.55], [9 * far, 24.4 - sink * 0.25, 0.62], [22 * far, 25.6 - sink, 0.9]], "#3a1512");
-      g.strokeStyle = "#5a3a34"; g.globalAlpha = 0.7; g.lineWidth = 0.42 * mm; for (const x of [-15, -9.6, -4.6, 0, 4.6, 9.6, 15]) { g.beginPath(); g.moveTo(...px(x * far, 34)); g.lineTo(...px(x * far * 0.98, 15)); g.stroke(); } g.globalAlpha = 1;
-      g.restore();
+      clenched(...open);
       return;
     }
 
