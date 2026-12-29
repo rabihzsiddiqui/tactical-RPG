@@ -15,7 +15,7 @@ import { brocade, gilding, crest, scroll } from "./ornament.js";
 import { fullPlate, circlet, COLLAR } from "./fullplate.js";
 import { Hair, cap } from "./hair.js";
 import { Feet } from "./feet.js";
-import { reshape } from "./anatomy.js";
+import { Anatomy, CUT, reshape } from "./anatomy.js";
 import { BODIES } from "./bodies.js";
 import { bearing } from "./bearing.js";
 import { WAY } from "./wind.js";
@@ -162,11 +162,12 @@ export class Fighter {
     const legs = Object.entries(parts).find(([n]) => /_Legs$/.test(n))[1];
 
     this.thick = W.thick ?? {};
+    const own = BODIES[key], [wide, tall, deep] = W.build, slim = [wide / tall, deep / tall, tall];
+    if (own) this.anatomy = new Anatomy(this.bones, own, slim);      // for plates that are cut to his own body, see on() there
     W.dress(this, { ink, body, legs, parts, bones: this.bones });
     this.weld();
     if (W.thick) this.thicken(W.thick);
-    const own = BODIES[key], [wide, tall, deep] = W.build;
-    if (own) reshape(this, own, [wide / tall, deep / tall, tall]);
+    if (own) reshape(this, own, slim);
     this.feet = new Feet(this.rig, this.bones, this.weapon, this.blade);
     this.faces = this.rig.children.filter((o) => o.userData.mood);
     this.mood("calm");
@@ -260,7 +261,7 @@ export class Fighter {
       const ball = o.geometry.boundingSphere.clone().applyMatrix4(o.matrixWorld), top = whole(o);
       alone.set(o, ball); if (round.has(top)) round.get(top).union(ball); else round.set(top, ball.clone());
     }
-    const seat = (o) => { const top = whole(o), all = round.get(top), one = alone.get(o); return top.userData.seat ?? (all.radius < 0.045 ? all.center : one.radius < 0.026 ? one.center : null); };
+    const seat = (o) => { const top = whole(o), all = round.get(top), one = alone.get(o); return top.userData.cut ? CUT : top.userData.seat ?? (all.radius < 0.045 ? all.center : one.radius < 0.026 ? one.center : null); };
     const skeleton = new THREE.Skeleton(bones);   // remembers where every bone is now
     for (const set of sets.values()) {
       const one = new THREE.SkinnedMesh(mergeGeometries(set.map(([o, b]) => {
@@ -269,7 +270,8 @@ export class Fighter {
         if (o.matrixWorld.determinant() < 0) for (let k = 0, I = g.index; k < I.count; k += 3) { const a = I.getX(k); I.setX(k, I.getX(k + 1)); I.setX(k + 1, a); }
         // a plate and its rim count as one piece, for the ink
         const at = new Uint16Array(n * 4), w = new Float32Array(n * 4), part = new Float32Array(n).fill((o.parent.isBone ? o : o.parent).id % 1000);
-        for (let k = 0; k < n; k++) { at[k * 4] = b; w[k * 4] = 1; }
+        const { share } = whole(o).userData, P = g.attributes.position;      // or it goes with more than one, each its part of the way: share says of a place on it which, and how much
+        for (let k = 0; k < n; k++) { if (share) share(P.getX(k), P.getY(k), P.getZ(k)).forEach(([name, much], j) => { at[k * 4 + j] = bones.indexOf(this.bones[name]); w[k * 4 + j] = much; }); else { at[k * 4] = b; w[k * 4] = 1; } }
         g.setAttribute("skinIndex", new THREE.BufferAttribute(at, 4));
         g.setAttribute("skinWeight", new THREE.BufferAttribute(w, 4));
         g.setAttribute("part", new THREE.BufferAttribute(part, 1));

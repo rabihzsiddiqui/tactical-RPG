@@ -72,8 +72,9 @@ export class Anatomy {
     const at = (n) => V(0, 0, 0).setFromMatrixPosition(bones[n].matrixWorld), J = Object.fromEntries(["thigh_l", "calf_l", "foot_l", "upperarm_l", "lowerarm_l", "hand_l", "neck_01", "Head"].map((n) => [n, at(n)]));
     this.B = B; this.J = J; this.was = was;
     this.fine = Math.cbrt(was[0] * was[1]);      // how large the things on him are: no more or less than when he was only stretched
-    this.high = line([[0, 0], [J.foot_l.y, B.ankle], [J.calf_l.y, B.knee], [J.thigh_l.y, B.hip[1]], ...(B.belt ? [B.belt] : []), [J.upperarm_l.y, B.shoulder[1]], [J.neck_01.y, B.neck], [J.Head.y, B.head]]);
-    this.reach = line([[J.upperarm_l.x, B.shoulder[0]], [J.lowerarm_l.x, B.elbow], [J.hand_l.x, B.wrist]]);
+    const up = [[0, 0], [J.foot_l.y, B.ankle], [J.calf_l.y, B.knee], [J.thigh_l.y, B.hip[1]], ...(B.belt ? [B.belt] : []), [J.upperarm_l.y, B.shoulder[1]], [J.neck_01.y, B.neck], [J.Head.y, B.head]], along = [[J.upperarm_l.x, B.shoulder[0]], [J.lowerarm_l.x, B.elbow], [J.hand_l.x, B.wrist]], back = (rows) => rows.map(([a, b]) => [b, a]);
+    this.high = line(up); this.reach = line(along);
+    this.low = line(back(up)); this.near = line(back(along));      // and from him back to the kit
     this.trunk = new Skin(B.trunk, { from: 0.9, step: 0.04, axes: 1, ways: 13, closed: false });
     this.leg = new Skin(B.leg, { from: 0.08, step: 0.06, axes: 2, ways: 16, closed: true });
     this.arm = new Skin(B.arm, { from: 0.15, step: 0.035, axes: 2, ways: 16, closed: true });
@@ -111,6 +112,15 @@ export class Anatomy {
       out[0] = s * (B.wrist + (x * s - J.hand_l.x) * B.hand); out[1] = B.shoulder[1] + (y - J.hand_l.y) * B.hand; out[2] = J.hand_l.z + (z - J.hand_l.z) * B.hand;
     } else { out[0] = x; out[1] = y + B.head - J.Head.y; out[2] = z; }
     return out;
+  }
+  /* his own surface, for what is cut to him as he is and is not drawn over: a place on his trunk, on his left leg or along his left arm, off outside of
+     what he has on there. th is how far round from the front, toward his left; on the arm, that is made straight out, from the side that looks away
+     from him as it hangs, toward the elbow. at is how high that is on him, or how far out along the arm */
+  on(limb, th, at, off = 0) {
+    const { B, J, mid } = this, skin = this[limb];
+    if (limb === "trunk") { const c = skin.middle(this.low(at))[1]; skin.out(abs(atan2(sin(th), cos(th)))); const r = skin.is + off; return V(sin(th) * r, at, mid + c + cos(th) * r); }
+    if (limb === "leg") { const [, , x, z] = skin.middle(this.low(at)); skin.out(atan2(sin(th), cos(th))); const r = skin.is + off; return V(B.hip[0] + x + sin(th) * r, at, J.calf_l.z + (J.foot_l.z - J.calf_l.z) * 0.5 + z + cos(th) * r); }
+    const [, , z, y] = skin.middle(this.near(at)); skin.out(atan2(-sin(th), cos(th))); const r = skin.is + off; return V(at, B.shoulder[1] + y + cos(th) * r, J.upperarm_l.z + z - sin(th) * r);
   }
   /* where a joint comes to be. Those of his arms and legs are where bodies.js has them, and not as far off the middle of the limb as they were in it */
   joint(bone, { x, y, z }) {
@@ -170,6 +180,9 @@ export class Anatomy {
   }
 }
 
+/* what is cut to him as he is, see on(). In place of where a thing by itself is, in a list of those */
+export const CUT = "cut to him";
+
 /* draws a figure over again. Runs once it is dressed and its plates are welded, in the bind pose and at the size it was made */
 export function reshape(f, B, was) {
   const { rig, bones } = f, A = (f.anatomy = new Anatomy(bones, B, was)), all = [], loose = [], skins = new Map(), p = V(0, 0, 0), n = V(0, 0, 0), m = new THREE.Matrix3(), small = A.fine;
@@ -193,6 +206,7 @@ export function reshape(f, B, was) {
       // a thing by itself, a rivet or a pouch, is moved to its new place on him as one, and keeps its shape
       while (q < seats.length && i >= seats[q].to) q++;
       const thing = q < seats.length && i >= seats[q].from ? seats[q].seat : null;
+      if (thing === CUT) { p.fromBufferAttribute(g.attributes.position, i).toArray(at, i * 3); n.fromBufferAttribute(normal, i).toArray(up, i * 3); continue; }
       if (thing) { const [kind, s] = kinds[I.getX(i)], [x, y, z] = A.move(kind, s, thing.x, thing.y, thing.z); p.sub(thing).multiplyScalar(small); p.set(p.x + x, p.y + y, p.z + z).toArray(at, i * 3); n.fromBufferAttribute(normal, i).applyMatrix3(m).normalize().toArray(up, i * 3); continue; }
       if (W.getX(i) > 0.999 && kinds[I.getX(i)][0] === 5) { p.fromArray(A.move(5, 1, p.x, p.y, p.z)).toArray(at, i * 3); n.fromBufferAttribute(normal, i).applyMatrix3(m).normalize().toArray(up, i * 3); continue; }
       n.fromBufferAttribute(normal, i).applyMatrix3(m);

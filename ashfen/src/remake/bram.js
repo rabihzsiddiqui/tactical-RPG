@@ -10,8 +10,9 @@ import { cut, moulded, plate, sheet } from "./armour.js";
 import { hanging } from "./drapery.js";
 import { MOODS, carve, fitted, heightOn, neck, own as onKaelen, through } from "./face.js";
 import { NAPE, breadth, eyes, jawline, profile, ridge } from "./features.js";
-import { fullPlate } from "./fullplate.js";
+import { gauntlets } from "./fullplate.js";
 import { CAP, SKULL, cap, crop } from "./hair.js";
+import { harness } from "./harness.js";
 import { canvas, crest, gilding, scroll, seeded, texture } from "./ornament.js";
 import { coarse, skirt, trousers } from "./rough.js";
 
@@ -120,47 +121,45 @@ const engrave = (x, cx, cy, s, tall = 1, turn = 0) => {
 /* where he has been hit: how deep a plate is beaten in at u, v */
 const dents = (list) => (u, v) => list.reduce((d, [a, b, r, deep]) => d - deep * bump(hypot((u - a) * 1.7, v - b), r), 0);
 
-/* what he wears that Kaelen does not. m as in fullPlate */
-function own(f, m, body) {
-  // a breastplate with a belly to it, down to the belt, keeled down the middle
-  f.bolt("spine_03", plate(moulded(body, {
-    from: -1.36, to: 1.36, z: -0.01, smooth: 60,
-    top: (u) => 1.446 + 0.02 * mid(u) - 0.16 * pow(max(0, mid(u) - 0.48) / 0.52, 1.5), bottom: (u) => 1.085 + 0.045 * pow(mid(u), 1.2),
-    lift: (u, v) => 0.006 + ease(0, 0.16, v) * (0.014 + 0.036 * (1 - 0.75 * mid(u)) * sin(min(1, 0.06 + v * 0.8) * PI) + 0.012 * bump(mid(u), 0.05)),
-  }), { mat: m.chest, trim: m.gold, bead: 0.0062, nu: 60, nv: 44 }));
-  const knocks = dents([[0.42, 0.62, 0.07, 0.09], [0.62, 0.8, 0.05, 0.06]]);
+/* his harness, rounder and thicker than Kaelen's: a barrel of a chest over a waist, a collar that stands up out of each shoulder, and one great plate over
+   each hip. See harness.js */
+const SHAPE = {
+  bead: 0.0056, waist: 1.112,
+  chest: { at: 1.31, low: 1.2, point: 0.03, out: 0.014, keel: 0.006, n: 2.35 },
+  belly: { top: 1.33, point: 0.75, flutes: 0 },
+  fauld: { n: 3, long: 0.043, out: 0.034, dip: 0.014 },
+  tasset: { n: 1, from: 0.34, to: 2.02, mid: 0.86, long: 0.17, tip: 0.055, round: 1.5, rise: 0.32, out: 0.03 },
+  shoulder: {
+    path: [[0.112, 1.592], [0.114, 1.566], [0.136, 1.549], [0.19, 1.552], [0.245, 1.541], [0.296, 1.505], [0.329, 1.45], [0.342, 1.388]], front: 0.134, back: 0.142, beak: 0,
+    deep: through([[0, 0.022], [0.12, 0.05], [0.3, 0.105], [0.55, 0.13], [0.8, 0.118], [1, 0.1]]), wide: through([[0, 0.6], [0.12, 0.68], [0.3, 0.86], [0.55, 1], [0.8, 0.98], [1, 0.9]]),
+  },
+  lames: { n: 3, at: 0.085, long: 0.036, out: 0.013 },
+  cop: { out: 0.024, spike: 0, wing: 0.05, barb: 0 }, cuff: { long: 0.08, point: 0.014, out: 0.026 },
+  thigh: { keel: 0.006 }, knee: { tall: 0.058, out: 0.018, keel: 0.006, peak: 0.008, wing: 0.062, barb: 0 }, greave: 0.007, foot: { wide: 0.054, from: 0.62, round: 2.4, blunt: 0.5, end: 0.2 },
+};
+
+/* what he wears that nobody else does. m as in harness() */
+function own(f, m, { put, shell, breast, low }) {
   // the throat: a ring with a rolled lip, lower in front, standing on two broad lames
   const ring = (y0, y1, r, lean = 0.5) => (u, v) => { const th = (u - 0.5) * 2 * PI, [R, dz] = r(v, th); return V(sin(th) * R, mix(y0 - 0.03 * cos(th) * lean + 0.024 * lean * max(0, -cos(th)), y1, v), cos(th) * R * 0.98 + dz); };
   const throat = ring(1.566, 1.47, (v) => [0.087 + 0.012 * v + 0.009 * bump(v, 0.14), -0.03 + 0.014 * v], 1);
   f.bolt("neck_01", plate(throat, { mat: m.gorget, trim: m.lip, edge: "none", nu: 48, nv: 12, thick: 0.005 }));
   f.bolt("neck_01", new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(Array.from({ length: 40 }, (_, i) => throat(i / 40, 0)), true), 90, 0.0058, 7, true), m.lip));
-  for (const [k, y0, y1, a, b] of [[0, 1.52, 1.476, 0.0, 0.6], [1, 1.49, 1.444, 0.5, 1]]) f.bolt("spine_03", plate(ring(y0, y1, (v, th) => { const w = mix(a, b, v); return [0.092 + 0.062 * pow(w, 1.4) + 0.05 * w * sin(th) ** 2 - k * 0.004 + 0.02 * w * max(0, cos(th)) ** 2, -0.028 + 0.016 * w]; }), { mat: m.gorget, trim: m.lip, edge: "foot", nu: 48, nv: 10, bead: 0.005 }));
-  for (const s of [1, -1]) {
-    const S = s > 0 ? "l" : "r";
-    /* the shoulders: a round cap over the joint and a lame under it. They ride the collarbone and not the arm, or they
-       would tip over with it. An upright guard for his neck stands on each */
-    const cap = (size, from, to) => (u, v) => {
-      let grow = size;
-      const th = (u * 2 * PI - PI / 2) * s, ph = mix(from, to, v), x = sin(ph) * sin(th) * 0.112, y = cos(ph) * 0.105, z = sin(ph) * cos(th) * 0.128, lean = 0.62;
-      const hit = s > 0 && grow > 1 ? 1 + knocks(u, v) : 1; grow *= hit;
-      return V(s * (0.186 + (x * s * cos(lean) + y * sin(lean)) * grow), 1.452 + (y * cos(lean) - x * s * sin(lean)) * grow, -0.052 + z * grow);
-    };
-    f.bolt(`clavicle_${S}`, plate(cap(1.0, 1.25, 1.95), { mat: m.plain, trim: m.gold, edge: "foot", nu: 44, nv: 8, bead: 0.0058 }));
-    f.bolt(`clavicle_${S}`, plate(cap(1.07, 0.06, 1.5), { mat: m.shoulder, trim: m.gold, edge: "foot", nu: 44, nv: 18, bead: 0.0066 }));
-    const stud = new THREE.Mesh(new THREE.SphereGeometry(0.017, 16, 10), m.gold); stud.scale.y = 0.5; stud.rotation.z = -s * 0.62;
-    f.bolt(`clavicle_${S}`, stud, ...cap(1.08, 0, 0)(0, 0).toArray());
-    const guard = (u, v) => { const th = (u - 0.5) * 2.3, c = 1 - cos(th); return V(s * (0.156 - 0.03 * v + 0.075 * c), 1.525 + 0.068 * (1 - v) * pow(max(0.02, cos(th * 0.95)), 0.35) - 0.07 * c, -0.05 - sin(th) * 0.115 * s); };
-    f.bolt(`clavicle_${S}`, plate(guard, { mat: m.plain, trim: m.gold, nu: 28, nv: 8, bead: 0.0058 }));
-  }
-  // three lames round the back of his hips, each standing off the one above
-  for (let k = 2; k >= 0; k--) f.bolt("pelvis", plate((u, v) => { const th = mix(1.55, 2 * PI - 1.55, u), w = 0.012 * k + 0.018 * v + 0.022 * bump(th - PI, 0.7); return V(sin(th) * (0.168 + w), mix(1.055 - k * 0.062, 0.975 - k * 0.064 - 0.012 * bump(mid(u), 0.3), v), cos(th) * (0.156 + w) - 0.012); }, { mat: m.plain, trim: m.gold, edge: "foot", nu: 40, nv: 6, bead: 0.0052 }));
+  // and below it a plate that spreads from there over his collarbones, down to a point on his chest
+  put("spine_03", plate((u, v) => {
+    const th = (u - 0.5) * 2 * PI, a = abs(th), y = 1.462 - 0.062 * bump(a, 0.4) + 0.012 * bump(a - 1.57, 0.6) - 0.02 * bump(a - PI, 0.5), p = a < PI / 2 ? breast(th, y, 0.021) : shell(th, y, 0.021); p.x *= 0.72;
+    return p.lerp(V(sin(th) * 0.095, 1.535 - 0.012 * cos(th), -0.026 + cos(th) * 0.09), pow(1 - v, 1.25)).add(V(0, 0.012 * sin(v * PI) * bump(a - 1.57, 0.8), 0));
+  }, { mat: m.gorget, trim: m.lip, edge: "foot", nu: 60, nv: 12, bead: 0.005 }));
   // the engraved plate that hangs before him from the belt, coming to a point
-  f.bolt("pelvis", plate((u, v) => { const x = (u - 0.5) * 0.17; return V(x * (1 - 0.06 * v), mix(1.035, 0.665 - 0.045 * (1 - mid(u)), v), 0.2 - 0.062 * v - pow(mid(u), 2) * 0.034); }, { mat: m.tabard, trim: m.gold, nu: 20, nv: 24, bead: 0.0052, thick: 0.006 }));
-  // a strap hangs over it from the buckle
-  const strap = (u, v) => V((u - 0.5) * 0.036 + 0.018 + 0.01 * v, mix(1.06, 0.9 - 0.014 * (1 - mid(u)), v), 0.207 - 0.02 * v);
-  f.bolt("pelvis", plate(strap, { mat: m.leather, trim: m.leather, edge: "none", nu: 6, nv: 10, thick: 0.005 }));
-  const buckle = new THREE.Mesh(new THREE.TorusGeometry(0.026, 0.0052, 6, 4), m.gold);
-  buckle.rotation.z = PI / 4; f.bolt("pelvis", buckle, 0.018, 1.05, 0.202);
+  const face = shell(0, low[0], low[1]).z;
+  put("pelvis", plate((u, v) => { const x = (u - 0.5) * 0.16; return V(x * (1 - 0.06 * v), mix(1.06, 0.7 - 0.045 * (1 - mid(u)), v), face + 0.018 - 0.03 * v - pow(mid(u), 2) * 0.026); }, { mat: m.tabard, trim: m.gold, nu: 20, nv: 24, bead: 0.0052, thick: 0.006 }));
+  // his belt, and a strap that hangs over it from the buckle
+  const girdle = (u, v) => { const th = (u - 0.5) * 2 * PI + PI; return shell(th, SHAPE.waist + mix(0.018, -0.016, v), 0.024); };
+  put("spine_01", plate(girdle, { mat: m.leather, trim: m.leather, edge: "none", nu: 60, nv: 3, thick: 0.005 }), [["pelvis", 0.5], ["spine_01", 0.5]]);
+  const front = shell(0, SHAPE.waist, 0.03).z;
+  put("pelvis", plate((u, v) => V((u - 0.5) * 0.034 + 0.018 + 0.01 * v, mix(SHAPE.waist, 0.93 - 0.014 * (1 - mid(u)), v), mix(front + 0.004, face + 0.03, ease(0, 0.4, v))), { mat: m.leather, trim: m.leather, edge: "none", nu: 6, nv: 10, thick: 0.005 }));
+  const buckle = new THREE.Mesh(new THREE.TorusGeometry(0.025, 0.0052, 6, 4), m.gold); buckle.geometry.rotateZ(PI / 4).translate(0.018, SHAPE.waist, front + 0.006);
+  put("spine_01", buckle, [["pelvis", 0.5], ["spine_01", 0.5]]);
 }
 
 /* ------------------------------------------------------------------- gear */
@@ -259,7 +258,7 @@ export const bram = {
       belt: ink({ kind: "cloth", matter: "leather", color: OLIVE }), leather: ink({ kind: "cloth", matter: "leather", color: OLIVE }),
       breast: steel(), wing: steel(), collar: steel(),      // none of these are left on him, see drop
       gorget: steel({ color: GORGET }), lip: steel({ color: 0x9f9b90 }),
-      chest: steel({ gild: gilding((x, w, h) => engrave(x, w * 0.655, h * 0.4, w * 0.105, 1.45), 1024) }),
+      chest: steel({ gild: gilding((x, w, h) => engrave(x, w * 0.69, h * 0.37, w * 0.085, 1.45), 1024) }),
       tabard: steel({ gild: gilding((x, w, h) => { x.save(); x.scale(1, 0.5); engrave(x, w / 2, h * 1.0, w * 0.2, 1); for (const d of [1, -1]) for (let i = 0; i < 3; i++) scroll(x, w / 2 + d * w * 0.04, h * (1.8 - i * 0.2), d > 0 ? -0.7 : PI + 0.7, w * 0.17, d, 1); x.restore(); }, 1024) }),
       elbow: cut3(5, 0.2, 0.74), knee: cut3(5, 0.22, 0.7), shoulder: cut3(11, 0.2, 0.76), back: cut3(7, 0.12, 0.84),
       greave: steel({ gild: gilding((x, w, h) => { banded(6, 0.09, 0.12)(x, w, h); for (const d of [1, -1]) { for (let i = 0; i < 6; i++) scroll(x, w / 2 + d * 8, h * (0.3 + i * 0.075), d > 0 ? -0.6 : PI + 0.6, 54 - i * 5, d, 1); } x.fillRect(w / 2 - 2, h * 0.24, 4, h * 0.6); }, 1024) }),
@@ -271,13 +270,8 @@ export const bram = {
       for (let k = 0; k < I.count; k += 3) { const t = [0, 1, 2].map((n) => I.getX(k + n)); (t.every(tip) ? tips : rest).push(...t); }
       const twin = o.clone(); twin.geometry = o.geometry.clone().setIndex(tips); twin.material = bare; o.geometry = o.geometry.clone().setIndex(rest); o.parent.add(twin); twin.bind(o.skeleton, o.bindMatrix);
     }
-    /* Kaelen's harness, less what Bram has his own of */
-    const drop = new Set([m.breast, m.wing, m.collar, m.leather]), metal = (g) => { let k; g.traverse((o) => { k ??= o.material; }); return k; };
-    for (const [bone, piece] of fullPlate(m, { body, legs }, bones)) {
-      if (drop.has(metal(piece)) || bone === "spine_02" || /^(thumb|index|middle|ring|pinky)_/.test(bone) || (bone === "spine_03" && metal(piece) === m.dark)) continue;
-      f.bolt(bone, piece, ...piece.position.toArray());
-    }
-    own(f, m, body);
+    for (const [bone, piece] of gauntlets(m, bones)) if (bone.startsWith("hand")) f.bolt(bone, piece);      // his fingers are bare
+    own(f, m, harness(f, { ...m, trim: silver, breast: m.chest, belly: rimmed, back: m.back, thigh: cut3(6, 0.12, 0.86), hip: cut3(9, 0.13, 0.8) }, SHAPE));
     cut(body, (v) => v.z > -0.05 || v.y < 1.27);      // his shoulder blades would come through the back plate
     /* and under the plates about his hips a padded skirt, to the knee, sewn through in long ridges */
     skirt(f, bones, (th, y) => V(sin(th) * 0.158, y, cos(th) * 0.128), {

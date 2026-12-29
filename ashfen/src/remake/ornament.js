@@ -212,6 +212,7 @@ export function brocade({ field, field2, w = 512, h = 1024, sides = true, sprigs
         x.moveTo(px - half, h + 2);
         for (let k = 0; k < 5; k++) x.lineTo(px - half * (1 - k / 5) + (rnd() - 0.5) * 10, h - (d * (k + 1)) / 5);
         for (let k = 4; k >= 0; k--) x.lineTo(px + half * (1 - k / 5) + (rnd() - 0.5) * 10, h - (d * (k + 0.6)) / 5);
+        x.lineTo(px + half, h + 2);      // or a sliver of the hem is left hanging in the air there
         x.fill();
       }
       for (let i = 0; i < torn * 1.5; i++) {
