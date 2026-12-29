@@ -403,9 +403,6 @@ export class Fighter {
     const clip = this.clips[name];
     const next = this.mixer.clipAction(clip);
     if (this.run?.act === next) this.run = null;
-    /* with no fade the rest has to stop at once. A fade of no length leaves it to rounding which of the two he is in until the next step,
-       and closeUp() in moves.js measures where his head is before that */
-    if (!fade) { this.mixer.stopAllAction(); this.run = null; }
     next.reset();
     next.setLoop(loop ? THREE.LoopRepeat : THREE.LoopOnce, Infinity);
     next.clampWhenFinished = true;
@@ -414,7 +411,7 @@ export class Fighter {
     next.enabled = true;
     next.setEffectiveWeight(1);
     next.play();
-    if (fade && this.now && this.now !== next) next.crossFadeFrom(this.now, fade, false);
+    if (this.now && this.now !== next) next.crossFadeFrom(this.now, fade, false);
     this.now = next;
     if (this.hair) this.hair.gustTo = 0;
     this.twistWas = this.twist;
@@ -427,8 +424,9 @@ export class Fighter {
     this.coal?.color.setRGB(...(name === "fierce" ? [7, 1.2, 0.28] : [0.01, 0.005, 0.005]));
   }
   /* the moment before a critical blow: eyes down, the weapon coming up, and
-     then, RISE seconds on, the look he gives the enemy over it */
-  gather() { this.play("Brace", { fade: 0 }); this.mood("lowered"); if (this.hair) this.hair.gustTo = 0.25; this.lift = 1; this.bow = this.bowTo = 0.3; }
+     then, RISE seconds on, the look he gives the enemy over it. All that went before is stopped here: a fade of no length leaves it to rounding
+     which of the two he is in until the next step, and closeUp() in moves.js measures where his head is before that */
+  gather() { this.mixer.stopAllAction(); this.now = this.run = null; this.play("Brace", { fade: 0 }); this.mood("lowered"); if (this.hair) this.hair.gustTo = 0.25; this.lift = 1; this.bow = this.bowTo = 0.3; }
   glare() { this.mood("fierce"); if (this.hair) this.hair.gustTo = 1; this.bowTo = 0.06; }
   idle(fade = 0.3) { this.mood("calm"); this.bowTo = 0; this.play(this.restless, { fade, loop: true, speed: 0.8 }); }
 
