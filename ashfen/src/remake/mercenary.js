@@ -140,11 +140,11 @@ function swept() {
   return out;
 }
 
-/* a narrow sideburn, down before the ear to a point at the lobe of it */
+/* a narrow sideburn, from under his hair down before the ear to a point at the lobe of it */
 function sideburns(at, face, mat) {
-  const { on, shell } = beard({ at, face, mood: calm, moustache: 0, n: 0, hang: () => 0, upper: [[1.1, 126], [1.75, 126]], lower: [[1.1, 118], [1.2, 104], [1.28, 86], [1.36, 69], [1.42, 61], [1.75, 61]] }), { any, lock } = locksOf(9), locks = [], N = 46;
+  const { on, shell } = beard({ at, face, mood: calm, moustache: 0, n: 0, hang: () => 0, upper: [[1.1, 141], [1.75, 141]], lower: [[1.1, 118], [1.2, 104], [1.28, 86], [1.36, 69], [1.42, 61], [1.75, 61]] }), { any, lock } = locksOf(9), locks = [], N = 46;
   for (const s of [1, -1]) for (let i = 0; i < N; i++) {
-    const u = (i + any(0, 1)) / N, from = mix(1.33, 1.52, u), to = mix(from, 1.42, 0.62), top = any(116, 128), foot = mix(94, 58, ease(0, 0.6, u)) + any(-5, 3), high = any(0.0014, 0.0032);
+    const u = (i + any(0, 1)) / N, from = mix(1.33, 1.52, u), to = mix(from, 1.42, 0.62), top = any(130, 143), foot = mix(94, 58, ease(0, 0.6, u)) + any(-5, 3), high = any(0.0014, 0.0032);
     locks.push(lock([0, 0.25, 0.5, 0.75, 1].map((t) => on(s * mix(from, to, t * t * 0.4 + t * 0.6), mix(top, foot, t), 0.0006 + high * sin(PI * min(1, t * 0.9 + 0.08)))), { wide: any(0.0012, 0.0024), hair: "beard" }));
   }
   return { locks, under: [1, -1].map((s) => shell(mat, 0.0008, { from: (k) => (s > 0 ? mix(1.4, 1.34, k) : -1.52), to: (k) => (s > 0 ? 1.52 : -mix(1.4, 1.34, k)), nu: 12 })) };
