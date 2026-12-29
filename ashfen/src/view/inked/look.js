@@ -209,6 +209,14 @@ export function createLook({ renderer, scene, isEnabled }) {
        than the enemy's he has less far to go from there */
     leave: (at, foe) => (climb(at, foe) ? 0.08 : 0.35),
     over: (v, lift, out) => { land.place(v.root.position, out).y += lift * TILE; },    // a point so many tiles above a unit's feet, in the scene
+    /* the top of their head, in the scene, over their chest and not over the middle of the tile: they step about in a fight. It nods with them, so `high` is
+       how far above their feet it was at the most, and gives back how far that is by now */
+    crown(v, out, high = 0) {
+      const { fighter: f } = v, feet = land.place(v.root.position, onto).y;
+      high = Math.max(high, f.point("Head", out).y + 0.26 * f.rig.scale.y - feet);
+      f.point("spine_03", out).y = feet + high;
+      return high;
+    },
     reach, mark: marks.mark,
     /* where he is on his way over the edge between two tiles, k from 0 to 1: how high, and how far to the right of the straight line */
     way(from, to, k, out) {
