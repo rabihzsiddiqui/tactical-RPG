@@ -32,7 +32,7 @@ export class Framing {
   /* a blow has landed. k: how hard */
   punch(k) { this.push = Math.max(this.push, k); }
 
-  /* who: for both of them, where their hips are, how high the ground is under them, in the world, how much taller than most they are, and whether they lie on it. from: the way from what is looked at
+  /* who: for both of them, where their hips are, how high the ground is under them, in the world, how much taller than most they are, whether they lie on it, and, for someone on his way up, how high he is going to get, peak. from: the way from what is looked at
      to the camera, of length 1. room: how many metres there are to be on either side of each. legs: how much of their legs may be left out. foot: how far down the picture goes before
      the panel begins, and up: how far its middle has been moved up, both as parts of its height. dt in seconds */
   aim(who, from, { fov, aspect, room, legs, foot, up, dt }) {
@@ -48,10 +48,10 @@ export class Framing {
     let dist = this.cut ? 12 : this.dist;
     for (let i = 0; i < 6; i++) {
       let l = Infinity, r = -Infinity, lo = Infinity, hi = -Infinity, least = 0, dl = 1, dr = 1, dlo = 1, dhi = 1;
-      for (const { hips, floor, lies, more = 0 } of who) {
+      for (const { hips, floor, lies, more = 0, peak = -Infinity } of who) {
         const aside = lies ? Math.max(room, LIES) : room;
         off.subVectors(hips, to);
-        const x = off.dot(across), near = (off.x * from.x + off.z * from.z) / cos, down = floor + legs - to.y, top = Math.max(floor + TALL, hips.y + OVER) + more - to.y, z = near * cos;
+        const x = off.dot(across), near = (off.x * from.x + off.z * from.z) / cos, down = floor + legs - to.y, top = Math.max(floor + TALL, hips.y + OVER, peak + OVER) + more - to.y, z = near * cos;
         const d = Math.max(0.5, dist - z);
         least = Math.max(least, (Math.abs(x) + aside) / wide + z);
         const left = (x - aside) / d, right = (x + aside) / d, low = (down * cos - near * sin) / d, over = (top * cos - near * sin) / d;

@@ -67,6 +67,7 @@ const SHOTS = {
   close: { pos: [-2.9, 1.5, 4.7], at: [0, 1.12, 0], fov: 32, both: 0.55, turn: 0.86, legs: 0.42 },
   low: { pos: [-2.1, 0.5, 4.1], at: [0.1, 1.3, 0], fov: 36, both: 0.55, turn: 0.7, legs: 0.42 },
   leap: { pos: [-1.7, 0.35, 4.4], at: [0, 1.4, 0], fov: 37, both: 0.62, turn: 0.7 },       // from below, for someone who jumps
+  rise: { pos: [-1.9, 0.95, 4.9], at: [0, 1.5, 0], fov: 45, both: 0.7, turn: 0.7, straight: true },      // and for someone who goes up while the camera is on its way back from his face
   fall: { pos: [-1.9, 1, 5.4], at: [0.4, 0.75, 0], fov: 31, both: 1.15, turn: 0.6 },
   flung: { pos: [-1.5, 0.75, 5.4], at: [0.4, 0.75, 0], fov: 32, both: 1.25, turn: 0.6 },     // the same, for someone who comes down a good way off
 };
@@ -177,8 +178,9 @@ export function createExchange({ fx, cast, isEnabled, onHit, onStrike }) {
     return tween(pair.half ? Math.max(ms, Math.abs(turn + ((s.turn ?? 0) - was.turn) * narrow) * 520) : ms, (k) => {
       if (id !== cutId) return;
       const e = ease(k), on = (n, to = 0) => lerp(was[n], s[n] ?? to, e);
-      // to one of them it turns first, and only then goes round him, and from one of them to both it is the other way about, so there is always somebody to be seen
-      const first = ease(Math.min(1, k * 1.9)), last = ease(Math.max(0, k * 1.9 - 0.9)), near = s.both < was.both, by = near ? first : s.both > was.both ? last : e, go = near ? last : s.both > was.both ? first : e;
+      // to one of them it turns first, and only then goes round him, and from one of them to both it is the other way about, so there is always somebody to be seen.
+      // straight: all of it at once, for one who does not stay where he is meanwhile
+      const first = ease(Math.min(1, k * 1.9)), last = ease(Math.max(0, k * 1.9 - 0.9)), near = s.both < was.both, by = s.straight ? e : near ? first : s.both > was.both ? last : e, go = s.straight ? e : near ? last : s.both > was.both ? first : e;
       shot.at.lerpVectors(a.at, b.at, by); shot.pos.copy(ray(a.yaw + turn * go, lerp(a.pitch, b.pitch, e), from)).multiplyScalar(Math.exp(lerp(Math.log(a.dist), Math.log(b.dist), e))).add(shot.at);
       Object.assign(shot, { fov: on("fov"), roll: on("roll"), both: lerp(was.both, s.both ?? 0, by), room: on("room", was.room), wide: lerp(was.wide, s.wide ?? 0, s.both > was.both ? by : e), legs: on("legs"), turn: lerp(was.turn, s.turn ?? 0, go), trail: on("trail"), whom: s.whom ?? 1 });
     });
@@ -191,7 +193,7 @@ export function createExchange({ fx, cast, isEnabled, onHit, onStrike }) {
     const pos = out(s.pos), at = out(s.at), front = Math.atan2(side.x, side.z);
     const far = s.turn * (pair.half || dir.dot(pair.x) > 0 ? 1 : s.right ?? 0.6);      // between blows it is behind the one on the left. It need not go all the way round for the other
     const room = s.both ?? s.tall;      // a shot of only one of them has none, and leaves it as it was
-    return { pos, at, fov: s.fov, roll: 0, both: s.both ? 1 : s.tall ? narrow : 0, room: room && lerp(room, s.slim ?? room, narrow), trail: s.trail ?? 0, whom: s.on * dir.dot(pair.way) < 0 ? 0 : 1, wide: s.wide ?? 0, legs: s.legs ?? 0,
+    return { pos, at, straight: s.straight, fov: s.fov, roll: 0, both: s.both ? 1 : s.tall ? narrow : 0, room: room && lerp(room, s.slim ?? room, narrow), trail: s.trail ?? 0, whom: s.on * dir.dot(pair.way) < 0 ? 0 : 1, wide: s.wide ?? 0, legs: s.legs ?? 0,
       turn: s.turn ? round(front + clamp(round(Math.atan2(-dir.x, -dir.z) - front), -far, far) - polar(pos, at).yaw) : 0 };
   };
   /* where the two of them are, for framing.js: on their places while the camera is on its way, or, if one of them is still walking, where he is by then, and from then on wherever they have got to.
@@ -199,7 +201,7 @@ export function createExchange({ fx, cast, isEnabled, onHit, onStrike }) {
   const whereabouts = () => {
     pair.both.forEach((v, i) => {
       const w = who[i], floor = standing(i ? 1 : -1);
-      w.floor = floor; w.lies = !!v.fallen; w.more = MORE[v.key] ?? 0;
+      w.floor = floor; w.lies = !!v.fallen; w.more = MORE[v.key] ?? 0; w.peak = v.peak;
       if (pair.walks) land.place(v.root.position, w.hips).add(v.shift);
       else if (pair.half) w.hips.copy(pair.mid).addScaledVector(pair.way, (i ? 1 : -1) * pair.half);
       else w.hips.copy(pair.at).multiplyScalar(TILE).addScaledVector(pair.way, i ? pair.far : pair.near);
@@ -221,11 +223,11 @@ export function createExchange({ fx, cast, isEnabled, onHit, onStrike }) {
     move(s, ms, ease) { return pair ? move(s, ms, ease) : Promise.resolve(); },
     cut(s) { if (pair) cut(s); },
     /* on: how much further along dir than the shot is made for */
-    shot(name, dir, now = false, ms = 420, on = 0) {
+    shot(name, dir, now = false, ms = 420, on = 0, ease = easeInOutQuad) {
       if (!pair) return;
       const s = framed(name, dir);
       if (on) for (const p of [s.pos, s.at]) p.addScaledVector(dir, on);
-      if (now) cut(s); else move(s, ms);
+      if (now) cut(s); else move(s, ms, ease);
     },
     home(ms) { if (pair) move(framed("wide", pair.x), ms); },
     /* the picture jumps in on a blow that has landed. k: how hard it was */

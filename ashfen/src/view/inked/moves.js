@@ -28,6 +28,7 @@ import { LUNGE, Lunge } from "./lunge.js";
 import { add, bend, HEAD, Planted, SPINE } from "./rooted.js";
 import { Stride } from "./stride.js";
 import { Struck } from "./struck.js";
+import { SWALLOW, Swallow } from "./swallow.js";
 import { Thanks } from "./thanks.js";
 import { WHIRL, Whirl } from "./whirl.js";
 
@@ -73,12 +74,15 @@ const LEAP = { crouch: 0.13, air: 0.46, from: 0.06, go: 0.22, far: 2.3, high: 0.
    besides. after: how a light way home begins, if not with DROP.
    loud: his face shows it when he strikes. fade: how long he takes to be in the swing, seconds.
    twin: the second of two blows that follow on each other with nothing in between, see flow(), or true for someone who shoots or throws.
-   Only for those who are quick enough for that. whirl: he gets into it with a turn all the way round, see whirl.js. Without that it is only for after a critical one */
+   Only for those who are quick enough for that. whirl: he gets into it with a turn all the way round, see whirl.js. Without that it is only for after a critical one.
+   rising: what such a second one is if it is critical, see swallow.js, for someone who does not cut away to his face for it. reach: how far from the other
+   his hips are when it lands. leaves: on which side of him a blow leaves his blade, if not on his right */
 const SWING = {
   kaelen: {
     first: { clip: "Dash_Cut", go: 0.18, at: 0.33, close: 1.2, coil: 0.75, hold: 0.18, rot: -0.12, fade: 0.08 },
-    again: { clip: "Sword_Regular_A", go: 0.12, at: 0.25, close: 1.3, coil: 0.7, hold: 0.22, loose: 1, rot: 0.5, fade: 0.08 },
-    crit: { clip: "Sword_Regular_C", at: 0.66, close: 2.95, hold: 0.27, rot: 1.2 },
+    again: { clip: "Sword_Regular_A", go: 0.12, at: 0.25, close: 1.3, coil: 0.7, hold: 0.22, loose: 1, rot: 0.5, fade: 0.08, leaves: "left" },
+    crit: { clip: "Sword_Regular_C", at: 0.66, close: 2.95, hold: 0.27, rot: 1.2, leaves: "left" },
+    rising: { ...SWALLOW, reach: 1, rot: 1.05, face: [0.19, 0.61, 0.27], near: [[[0.85, -0.1, 1.15], 33, -0.1], [[0.8, -0.1, 1.05], 26, 0.05], [[0.8, -0.1, 1.05], 22, 0.08]] },
     twin: { clip: "Sword_Regular_B", at: 0.25, close: 1.62, hold: 0.22, rot: -0.12, whirl: true, stance: [[0.64, 0.6, 0.06], [0.05, 0.03, -0.28], [0.93, 0.02, 0.19]] },
     back: { light: true, coil: 80, kick: 120, fly: 205, land: 145, rise: 255, end: LOW }, trail: 0xbcd8ff, ghost: 0x3f74ff, bolt: 0x5a86ff, near: [0.063, 16.6],
   },
@@ -440,12 +444,17 @@ async function lands(stage, line, A, foe, sw, { dmg, crit, dead, next, then, onI
   if (sw.leap) crash(stage, line, A, sw, spot);
   if (!spear && !flows) tween(hold * 1000 - 20, (k) => { const x = spot + over * easeOutCubic(k); line.put(A, x, line.rise(x)); });      // his weight is still going forward
   take(stage, line, foe, { ends, dmg, crit, dead, at, spray, rot: sw.rot, way: spear ? line.way(...spear.aim(spear.at)) : a.way.clone().applyQuaternion(a.root.quaternion), force: S.back.light ? 1 : 1.2 });
-  if (flows) { foe.held = true; return flow(stage, line, A, foe, { crit, then, next, spot }); }
+  if (flows) { foe.held = true; return flow(stage, line, A, foe, { crit, then, next, spot, leaves: sw.leaves }); }
   await wait(80);
   fx.endTrail();
   await wait(hold * 1000 - 80);
+  await leaves(stage, line, A, foe, sw, { dead, next, spear });
+}
+/* and he goes home */
+async function leaves(stage, line, A, foe, sw, { dead, next, spear }) {
+  const { cam } = stage, S = SWING[A.key];
   if (dead) await wait(220); else foe.recover();
-  if (!spear) tip(a, 0, 260);
+  if (!spear) tip(A.fighter, 0, 260);
   await (S.back.light ? dashBack : springBack)(stage, homeward(stage, line, A, foe.D), A, sw, spear);
   A.shift.set(0, 0, 0);
   await foe.over;
@@ -457,12 +466,13 @@ async function lands(stage, line, A, foe, sw, { dmg, crit, dead, next, then, onI
 /* Two blows from the same one with nothing in between are one attack: he does not go home after the first, but straight on into the second,
    which finds the other still reeling from it, or still on the way out of it. So the second begins before scene.js asks for
    it. By the time it does, the number of the first is up, and it only has to say what to do when the second lands. If that is a critical one,
-   the picture jumps to his face from where the first has left him, and he is home again before it is back on the two of them */
+   the picture jumps to his face from where the first has left him, and he is home again before it is back on the two of them. Unless he has one of his own for it, see rising() */
 const CLEARS = 0.55;                // how much further off from someone who will slip the second one it is struck. He has no room to leap as far as he does from a first one, metres
 const READS = 190, HEARD = 60;      // how long the first is to be seen before a close-up cuts in, and before scene.js goes on, ms
-async function flow(stage, line, A, foe, { crit, then, next, spot }) {
+async function flow(stage, line, A, foe, { crit, then, next, spot, leaves }) {
   const { fx, cam } = stage, { D } = foe, a = A.fighter, slide = (ms) => tween(ms, (k) => { const x = spot + SLIP * easeOutCubic(k); line.put(A, x, line.rise(x)); });
-  if (then.crit && cam.live) {
+  const own = then.crit && SWING[A.key].rising;
+  if (then.crit && cam.live && !own) {
     slide(80 + READS);
     await wait(80);
     fx.endTrail();
@@ -472,9 +482,69 @@ async function flow(stage, line, A, foe, { crit, then, next, spot }) {
     return;
   }
   let tell;
-  const told = new Promise((ok) => { tell = ok; }), over = twin(stage, line, A, foe, { crit, how: { ...then, next: null }, told, slide });
+  const told = new Promise((ok) => { tell = ok; }), over = (own ? rising : twin)(stage, line, A, foe, { crit, how: { ...then, next: null }, told, slide, leaves });
   A.flow = ({ onImpact }) => { tell(onImpact); return over; };
   await wait(HEARD);
+}
+/* The critical second one, for whoever has one that grows out of the first, see swallow.js. Nothing is cut away from: as he goes down the camera comes in to his
+   face, goes back out as he comes up, and is there when it lands */
+const SHOWN = 70, NEARS = 0.85, LEAVES = 90;      // how long the first is seen before he is on his way into it, ms, how much of his way down the camera takes to get to him, and how long before he is off it leaves him again, ms
+const WHOLE = 0.25;      // how much there is to be seen on either side of his face in a narrow window, metres
+async function rising(stage, line, A, foe, { how, told, slide, leaves: lead = "right" }) {
+  const { fx, cam } = stage, { D } = foe, S = SWING[A.key], sw = S.rising, a = A.fighter, d = D.fighter, ends = fate(D, how), barred = bars(ends, d), near = cam.live, right = cam.right(line.x), h = V(0, 0, 0);
+  slide(SHOWN);
+  await wait(SHOWN);
+  fx.endTrail();
+  const kind = near ? sw : { ...sw, wind: 0.2, glare: 0.04 }, foes = line.local(d.point("spine_03", h)).x;
+  a.play("Stance", { fade: 0.2, loop: true, speed: 0.8 });
+  const it = new Swallow(line, A, kind, { lead, meets: foes - sw.reach - barred, seen: near ? -0.3 * right : 0 }), { down, go, at, all } = it, ms = (t) => t * 1000, tops = line.world(0, it.y(it.top) + 0.15).y;
+  tween(ms(all) + 100, (k) => {
+    const t = (k * (ms(all) + 100)) / 1000;
+    it.step(t); if (k === 1) A.whirl = 0;
+    A.peak = t < it.top ? tops : undefined;      // so that there is room over his head in the picture before he gets there
+  });
+  ready(stage, line, foe, ends, ms(at));
+  if (near) {
+    /* where his face will be by then. behind: whether he has turned his back to us, and is seen over his shoulder */
+    const { face: [x, y, z], near: shots } = sw, turn = lead === "right" ? 1 : -1, behind = right * turn < 0, from = V(0, 0, 0);
+    const look = ([[px, py, pz], fov, roll], on = 0) => {
+      const at = from.clone().add(line.way(-0.05 * on, -0.05 * on, 0.05 * on * turn));      // he goes on down a little while we look at him
+      return { pos: at.clone().addScaledVector(line.x, px).addScaledVector(cam.toward, pz).add(V(0, py + (behind ? 0.16 : 0), 0)), at, fov, roll: roll * right, wide: WHOLE };
+    };
+    from.copy(line.world(it.x(down) + x, it.y(down) + y, it.z(down) + z * turn));
+    playCritCharge(down);
+    a.mood("lowered");
+    cam.move(look(shots[0]), ms(down) * NEARS);
+    await wait(ms(down));
+    a.glare();
+    playCritLightning();
+    a.point("Head", from);
+    fx.lightning(from.clone().setY(from.y + 0.07), S.bolt, kind.glare + 0.05, right);
+    const [heel, tip] = a.reach.map((p) => a.blade.localToWorld(V(...p)));
+    fx.glint(heel, tip, 0.2, S.trail, 1);
+    cam.shake(0.5);
+    cam.move(look(shots[1], 0.3), 110, easeOutCubic).then(() => cam.move(look(shots[2], 1), ms(kind.glare) - 110 - LEAVES)).then(() => cam.shot("rise", line.x, false, ms(kind.rise) + LEAVES, 0, easeOutQuad));
+  } else await wait(ms(down));
+  await wait(ms(go - down));
+  if (near) fx.calm();
+  for (const z of [-0.25, 0.25]) { fx.puff(it.x(go), z, -1, 14); fx.puff(it.x(go), z, 1, 8); }
+  fx.trail(a, S.trail, 0.9);
+  haunt(fx, a, ms(at - go + 0.3), 6, S.ghost, 0.9);
+  cam.shake(0.6);
+  await wait(ms(at - go));
+  const onImpact = await told, p = d.point("spine_03", V(0, 0, 0));
+  p.addScaledVector(line.x, -0.2 - barred).addScaledVector(cam.toward, 0.1); p.y += ends === "hurt" ? 0.05 : 0.2;
+  foe.held = false;
+  onImpact();
+  take(stage, line, foe, { ends, dmg: how.dmg, crit: true, dead: how.dead, at: p, spray: line.way(0.7, 0.9).addScaledVector(cam.toward, 0.2), rot: sw.rot, way: line.way(0.45, 0.75, lead === "right" ? -0.5 : 0.5).normalize(), force: 1 });
+  await wait(ms(all - at) * 0.72);
+  fx.endTrail();
+  await wait(ms(all - at) * 0.28);
+  for (const z of [-0.25, 0.2]) fx.puff(it.x(all), z, -1, 12);
+  cam.shake(0.8);
+  a.follow();
+  await wait(130);
+  await leaves(stage, line, A, foe, sw, { dead: how.dead, next: how.next });
 }
 async function twin(stage, line, A, foe, { crit, how, told, slide }) {
   const { fx, cam } = stage, { D } = foe, S = SWING[A.key], sw = S.twin, a = A.fighter, ends = fate(D, how), barred = bars(ends, D.fighter), rest = crit ? 170 : 45;

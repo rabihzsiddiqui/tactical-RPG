@@ -468,8 +468,9 @@ export class Fighter {
     this.coal?.color.setRGB(...(name === "fierce" ? [7, 1.2, 0.28] : [0.01, 0.005, 0.005]));
   }
   /* the moment before a critical blow: eyes down, the weapon coming up, and
-     then, RISE seconds on, the look he gives the enemy over it */
-  gather() { this.play("Brace", { fade: 0 }); this.mood("lowered"); if (this.hair) this.hair.gustTo = 0.25; this.lift = 1; this.bow = this.bowTo = 0.3; }
+     then, RISE seconds on, the look he gives the enemy over it. All that went before is stopped here: a fade of no length leaves it to rounding
+     which of the two he is in until the next step, and closeUp() in moves.js measures where his head is before that */
+  gather() { this.mixer.stopAllAction(); this.now = this.run = null; this.play("Brace", { fade: 0 }); this.mood("lowered"); if (this.hair) this.hair.gustTo = 0.25; this.lift = 1; this.bow = this.bowTo = 0.3; }
   glare() { this.mood("fierce"); if (this.hair) this.hair.gustTo = 1; this.bowTo = 0.06; }
   idle(fade = 0.3) { this.mood("calm"); this.bowTo = 0; this.play(this.restless, { fade, loop: true, speed: 0.8 }); }
 
@@ -570,6 +571,7 @@ export class Fighter {
   hold() {
     const { on } = this.pose;
     if (!on || on > 0.999) this.went.clear();
+    if (!on || !this.pose.steady) this.rolled = {};
     if (!on) return;
     const { rig } = this, off = squared;
     for (const [n, by] of [["spine_02", this.pose.twist], ["neck_01", -this.pose.twist]]) this.bend(this.bones[n], UP, by * on);   // his face stays on the enemy
@@ -587,15 +589,17 @@ export class Fighter {
         hand = basis(y.clone().cross(z), y);
       } else hand = basis(fore.clone().cross(off(way(p.thumb), fore)), fore);
       if (p.fist && p.grip) { this.grasp(p, hand, way(p.elbow), upper, fore); hinge = upper.clone().cross(fore).normalize(); }
-      this.lay(s, hinge, upper, fore, hand, on, this.went);
+      this.lay(s, hinge, upper, fore, hand, on, this.went, this.pose.steady && this.rolled);
     }
   }
 
-  /* turns one arm the way hold() or clasp() has worked it out, in the rig's own space, as far as on says. went: which way round each of its bones has set out */
-  lay(s, hinge, upper, fore, hand, on, went) {
+  /* turns one arm the way hold() or clasp() has worked it out, in the rig's own space, as far as on says. went: which way round each of its bones has set out.
+     rolled: how far round the hand was from the elbow the last time, for a pose that is steady. Past half a turn the shorter way is the other way about, and the forearm would flip over in one frame */
+  lay(s, hinge, upper, fore, hand, on, went, rolled) {
     // the forearm goes half the way round with the hand
-    const round = squared(new THREE.Vector3(1, 0, 0).applyQuaternion(hand), fore), by = Math.atan2(hinge.clone().cross(round).dot(fore), hinge.dot(round)) / 2;
-    const to = [basis(hinge, upper), basis(hinge.clone().applyAxisAngle(fore, by), fore), hand];
+    const round = squared(new THREE.Vector3(1, 0, 0).applyQuaternion(hand), fore); let far = Math.atan2(hinge.clone().cross(round).dot(fore), hinge.dot(round));
+    if (rolled) rolled[s] = far = near(far, rolled[s] ?? far);
+    const to = [basis(hinge, upper), basis(hinge.clone().applyAxisAngle(fore, far / 2), fore), hand];
     ["upperarm", "lowerarm", "hand"].forEach((n, i) => {
       const b = this.bones[`${n}_${s}`];
       this.held.push([b, b.quaternion.clone()]);
