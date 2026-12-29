@@ -25,9 +25,10 @@ const RUSSET = 0x55301d, LEATHER = 0x3b2519, STRAP = 0x2a1a13, BRONZE = 0x9a6f3c
 
 /* a round broad head, no longer than it has to be, full in the cheek, with a blunt fat nose
    and round eyes that are easily amused */
-const { calm: merry, lowered: closed, fierce: roused } = eyes({
+const { calm: merry, lowered: closed, fierce: roused, glad } = eyes({
   inner: [23.5, 95.6], outer: [58, 96.8], top: 6.4, low: 2.9, peak: 0.52, sag: 0.5, square: 0.72, ink: [0.7, 2.5, 2.8], wing: [4, 0.4], fold: 3.8, iris: 9.8, tall: 1.05, veil: 1.8,
   brow: [[12, 105, 0.3], [14.5, 106.4, 3], [21, 109.8, 4.9], [32, 113.2, 5.2], [45, 114.8, 4.4], [57, 113.4, 2.8], [68, 109.8, 0.4]],
+  beam: 1,
   fierce: { top: 5.2, low: 2.6, iris: 8.2, veil: 0.8 },
 });
 const shape = {
@@ -45,6 +46,7 @@ const smile = through([[0, 29], [5, 28.6], [14, 29.8], [23, 34.6], [30.5, 40.5]]
 const moods = {
   calm: { ...MOODS.calm, ...shape, ...merry, scar, lips: curled, parting: smile, right: { brow: lowerer(merry.brow, 3.4), lips: flat, parting: level } },
   lowered: { ...MOODS.lowered, ...shape, ...closed, scar, lips: curled, parting: smile, right: { lips: flat, parting: level } },
+  glad: { ...MOODS.lowered, ...shape, ...glad, scar, lips: curled, parting: smile, right: { lips: flat, parting: level }, smile: 1.3 },
   fierce: { ...MOODS.fierce, ...shape, ...roused, scar },
 };
 

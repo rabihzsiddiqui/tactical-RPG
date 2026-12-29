@@ -20,8 +20,11 @@
      proportions.js  chibi and real, and every build between
      light.js        how little of it is drawn on the map
      marks.js        the marks round those who can still act
+     reach.js        where somebody can go, and whom he can strike
+     bars.js         how much life each of them has left
      sight.js        who is in the picture at all
      exchange.js     the walk up, the camera's way down and back, the blows
+     framing.js      how near the camera can be with both of them in the picture
      moves.js        the swordplay, and the bow, the fire and the healing
      magic.js        what the arms do for those last two
      gale.js         the wind, as lines in the air. What stirs in it goes by remake/wind.js
@@ -45,7 +48,7 @@ import { createFx } from "../../remake/fx.js";
 import { LEAN } from "../../remake/lean.js";
 import { buildBoard } from "./board.js";
 import { createClearing } from "./clearing.js";
-import { afar, createExchange } from "./exchange.js";
+import { createExchange } from "./exchange.js";
 import { LIFE, TICK, TILE, land } from "./figure.js";
 import { NO_OUTLINE_LAYER } from "../meshes.js";
 import { keepPortrait } from "../portrait.js";
@@ -56,10 +59,12 @@ import { wash } from "./gouache.js";
 import { ready } from "./light.js";
 import { createMarks } from "./marks.js";
 import { buildHall, createNight } from "./night.js";
-import { createPaper, BAR_LAYER } from "./paper.js";
+import { createPaper } from "./paper.js";
 import { press } from "./layers.js";
 import { drained, forged, hung, painted } from "./prepare.js";
-import { DRAPE, aside, climb, drape, flat, foothold, rise } from "./relief.js";
+import { createBar } from "./bars.js";
+import { createReach } from "./reach.js";
+import { aside, climb, foothold, rise } from "./relief.js";
 import { createSight } from "./sight.js";
 import { sew, tailors } from "./tailors.js";
 import { createTurf } from "./turf.js";
@@ -102,8 +107,6 @@ async function load(units, onProgress = () => {}) {
   onProgress(1);
 }
 
-/* washes over the tiles a unit can reach and the ones it can strike */
-const TINT = { move: [0x2f5cae, 0.5], attack: [0xa02430, 0.5], heal: [0x3f8456, 0.5], threat: [0x7c2038, 0.4] };
 /* how each one sits for the picture on his panel. turn: which way he stands,
    from facing us, radians. look: which way he looks, if that is another; then
    chin is how high. from: where the lens is from his head, across, up and
@@ -131,6 +134,8 @@ const MOST = 16;              // marks on the map at once: one for each of the c
 const PACE = 2.9;             // tiles a second over the map. His steps do not keep up with that, see walk() in figure.js
 const LEAST_MS = 9.5;         // on a phone, the least there is from one picture to the next. Its screen may show 120 a second, and to draw as many only makes it hot, and then slow
 const SHUTTER_MS = 80;        // how long the shutter is open while the camera falls
+const still = matchMedia("(prefers-reduced-motion: reduce)");     // for whoever has asked their machine for less of that, neither of these two
+const SHOCK_MS = 60, LINES_MS = 330;      // how long the picture is flat ink when a critical lands, and how long lines run in on a blow
 
 export function createLook({ renderer, scene, isEnabled }) {
   const table = new THREE.Group();                 // what scene.js puts on the board, in tiles
@@ -143,7 +148,7 @@ export function createLook({ renderer, scene, isEnabled }) {
   scene.traverse((o) => { if (o.isLight) o.layers.enableAll(); });
 
   const paper = createPaper(renderer), finish = new Finish();
-  const fx = createFx(paper.depth, hall.flames, { gone: wash.uGone });
+  const fx = createFx(paper.depth, hall.flames, { gone: wash.uGone, glow: wash.uGlow });
   const ash = createAsh(paper.depth);
   const marks = createMarks(MOST);
   marks.mesh.layers.set(NO_OUTLINE_LAYER); table.add(marks.mesh);
@@ -151,9 +156,9 @@ export function createLook({ renderer, scene, isEnabled }) {
   fx.scene.add(ash.flakes, gale.strokes);
   const cast = [];                                  // everyone on the board
   const sight = createSight(scene, night.lights, cast);
-  const { director, attacks } = createExchange({ fx, cast, isEnabled, onHit: (v) => { paper.sheet.uHit.value = v; } });
+  const { director, attacks } = createExchange({ fx, cast, isEnabled, onHit: (v) => { paper.sheet.uHit.value = v; }, onStrike: (k, great) => { if (!still.matches) blow = { k, great, t: 0 }; } });
   const view = { w: 640, h: 420, dw: 640, dh: 420 }, middle = new THREE.Vector3(), head = new THREE.Vector3();
-  let time = 0, row = null, dark = 0;                 // dark: how long ago the shadows on the map were drawn
+  let time = 0, row = null, dark = 0, blow = null;    // dark: how long ago the shadows on the map were drawn. blow: the last one that landed, how strong it was and how long ago
 
   /* the land as it lies now, and all that stands on it */
   const lay = (near = 0) => {
@@ -173,24 +178,8 @@ export function createLook({ renderer, scene, isEnabled }) {
   };
   lay();
 
-  /* what is laid on the ground lies on its slopes and steps as well */
-  const laid = (m) => {
-    m.uniforms.uLand = wash.uLand;
-    m.vertexShader = `${DRAPE} varying vec2 vUv; varying vec2 vP; void main(){ vUv = uv; vec4 w = modelMatrix*vec4(position,1.), c = modelMatrix*vec4(0.,0.,0.,1.); vP = w.xz;
-      w.y += (gLie(w.xz) - gLie(c.xz))*${TILE.toFixed(2)}; gl_Position = projectionMatrix*viewMatrix*w; }`;
-    return drape(m);
-  };
-  const wetMat = ([color, alpha]) => laid(new THREE.ShaderMaterial({
-    transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
-    uniforms: { uTime: { value: 0 }, uColor: { value: new THREE.Color(color) }, uAlpha: { value: alpha } },
-    fragmentShader: `precision highp float; varying vec2 vUv, vP; uniform vec3 uColor; uniform float uTime, uAlpha;
-      float h(vec2 p){ p = fract(p*vec2(123.34, 456.21)); p += dot(p, p+45.32); return fract(p.x*p.y); }
-      float n(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x), mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x), f.y); }
-      void main(){ vec2 e = min(vUv, 1.-vUv); float d = min(e.x, e.y) - .035 - .03*n(vP*5.);
-        float w = max(fwidth(d), 1e-4), in1 = smoothstep(-w, w, d), rim = 1.-smoothstep(.03-w, .03+w, d);
-        float brush = .82 + .18*smoothstep(.35,.45,n(vP*vec2(2.,11.)));
-        gl_FragColor = vec4(mix(uColor, uColor*1.9+.05, rim*.7), in1*mix(uAlpha*brush, .85, rim)); }`,
-  }));
+  const reach = createReach();
+  reach.mesh.traverse((o) => o.layers.set(NO_OUTLINE_LAYER)); table.add(reach.mesh);
 
   /* everything the way FINISH has it */
   const refine = (to = finish.now) => { row = to; night.finish(row); look.size(view.w, view.h); return paper.finish(row); };
@@ -213,15 +202,14 @@ export function createLook({ renderer, scene, isEnabled }) {
   const onto = new THREE.Vector3();
 
   const look = {
-    table, director, attacks, barLayer: BAR_LAYER, pace: PACE,
+    table, director, attacks, bar: createBar, pace: PACE,
     least: LEAN ? LEAST_MS : 0,
     how: () => `${view.dw} x ${view.dh}, ${row.level}`,
     /* how far along the last step to a fight the camera's fall begins. at is the tile he steps onto; if it is lower or higher
-       than the enemy's he has less far to go from there. Whoever strikes from afar is there once he has stopped */
-    leave: (at, foe) => (afar(at, foe) ? Infinity : climb(at, foe) ? 0.08 : 0.35),
+       than the enemy's he has less far to go from there */
+    leave: (at, foe) => (climb(at, foe) ? 0.08 : 0.35),
     over: (v, lift, out) => { land.place(v.root.position, out).y += lift * TILE; },    // a point so many tiles above a unit's feet, in the scene
-    tint: (name) => wetMat(TINT[name]),
-    flat, mark: marks.mark,
+    reach, mark: marks.mark,
     /* where he is on his way over the edge between two tiles, k from 0 to 1: how high, and how far to the right of the straight line */
     way(from, to, k, out) {
       foothold(from.x, from.y, out).lerp(foothold(to.x, to.y, onto), k).x += aside(from, to) * Math.sin(Math.PI * k);
@@ -259,7 +247,7 @@ export function createLook({ renderer, scene, isEnabled }) {
       const { mix } = director, near = smoothstep(mix, 0.1, 0.95), dist = camera.position.distanceTo(director.target);
       lay(near);
       table.visible = mix < 0.15;                // marks, bars and washes belong to the map, and would grow with it
-      if (table.visible) marks.draw(time);
+      if (table.visible) { marks.draw(time); reach.step(Math.max(dtMs, 0) / 1000); for (const u of units) u.view.hpBar?.step(Math.max(dtMs, 0) / 1000); }
       sight.on = true; sight.aim(camera);
       for (const u of units) {
         const v = u.view, { state } = u.anim;
@@ -278,13 +266,15 @@ export function createLook({ renderer, scene, isEnabled }) {
       sight.sort();
       if (dt > 0) { fx.step(dt, time); ash.step(dt); gale.step(dt, camera, mix, director.scene(middle), director.target); }
       paper.sheet.uHit.value = Math.max(0, paper.sheet.uHit.value - Math.max(dtMs, 0) / 1000 * 2.6);
+      // by the clock, for the animation stands still just then
+      if (blow) { blow.t += Math.max(dtMs, 0); const { uShock, uLines } = paper.sheet; uShock.value = blow.great && blow.t < SHOCK_MS ? 1 : 0; uLines.value = blow.k * Math.max(0, 1 - blow.t / LINES_MS) * 0.8; if (blow.t > LINES_MS) blow = null; }
       director.between(wash.uGone.value);
       // while nobody does more than stand about, their shadows can do with half as many drawings as they have themselves, and on a phone a quarter
       const hold = mix === 0 && dt > 0 && cast.every((v) => v.calm || v.dozing || !v.group.visible) && (dark += dt) < TICK;
       if (!hold) dark = 0;
       light(near, director.scene(middle), Math.exp(lerp(Math.log(26), Math.log(11), near)), hold);
       for (const f of cast) if (f.group.visible && f.seen && f.moved) { f.moved = false; f.fighter.hair?.draw(2 * camera.position.distanceTo(f.fighter.point("Head", head)) * Math.tan(camera.fov * Math.PI / 360) / view.dh); }
-      paper.render(scene, fx.scene, camera, { dist, near, lines: lines !== false, time, bars: table.visible, shut: (mix > 0 && mix < 1) || director.swift ? SHUTTER_MS / Math.max(dtMs, 1) : 0 });
+      paper.render(scene, fx.scene, camera, { dist, near, lines: lines !== false, time, bars: table.visible, spark: fx.spark, shut: (mix > 0 && mix < 1) || director.swift ? SHUTTER_MS / Math.max(dtMs, 1) : 0 });
     },
 
     /* the faces on the panels: the same figures at their real proportions,

@@ -308,31 +308,30 @@ export function mountScene({ mount, menuRef, forecastRef, hudRef, g, camRef, set
     uniforms: { uTime: { value: 0 }, uColor: { value: new THREE.Color(hex) } },
     transparent: true, depthWrite: false,
   }));
-  const matMove = look ? look.tint("move") : mkTileMat(0x5ea8ff);
-  const matAtk = look ? look.tint("attack") : mkTileMat(0xff6b60);
-  const matHeal = look ? look.tint("heal") : mkTileMat(0x5fc25a);
-  const matThreat = look ? look.tint("threat") : mkTileMat(0xd8484f);
-  const cut = look ? 24 : 1;       // in the inked look they lie on slopes and steps, see laid() there
-  const hlGeo = new THREE.PlaneGeometry(0.99, 0.99, cut, cut), hlFlat = look ? new THREE.PlaneGeometry(0.99, 0.99) : hlGeo;
+  /* the inked look paints them as one piece, see inked/reach.js */
+  const tints = look ? {} : { move: mkTileMat(0x5ea8ff), attack: mkTileMat(0xff6b60), heal: mkTileMat(0x5fc25a), threat: mkTileMat(0xd8484f) };
+  const hlGeo = new THREE.PlaneGeometry(0.99, 0.99);
   const pool = [];
-  for (let i = 0; i < MW * MH * 2; i++) {
-    const m = new THREE.Mesh(hlGeo, matMove);
+  for (let i = 0; i < (look ? 0 : MW * MH * 2); i++) {
+    const m = new THREE.Mesh(hlGeo, tints.move);
     m.rotation.x = -Math.PI / 2;
     m.visible = false;
     world.add(noOutline(m));
     pool.push(m);
   }
   let poolUsed = 0;
-  const lie = look ? 0.25 : 1;      // how far off the ground washes and rings lie, against how far they do under the first figures: these have low feet, which would be covered
-  const claim = (x, y, mat, lift) => {
+  const lie = look ? 0.25 : 1;      // how far off the ground rings lie, against how far they do under the first figures: these have low feet, which would be covered
+  /* kind: one of tints */
+  const claim = (x, y, kind, lift) => {
+    if (look) return look.reach.put(x, y, kind);
     const m = pool[poolUsed++];
     if (!m) return;
     m.visible = true;
-    m.material = mat;
-    m.geometry = look?.flat(x, y) ? hlFlat : hlGeo;
-    m.position.set(x - CX, lvlH(x, y) + (lift || 0.03) * lie, y - CZ);
+    m.material = tints[kind];
+    m.position.set(x - CX, lvlH(x, y) + (lift || 0.03), y - CZ);
   };
   const releaseAll = () => {
+    if (look) return look.reach.clear();
     pool.forEach((m) => (m.visible = false));
     poolUsed = 0;
   };
@@ -404,8 +403,7 @@ export function mountScene({ mount, menuRef, forecastRef, hudRef, g, camRef, set
 
     /* green for the company, red for whoever is shooting at it, so a
        glance at the board tells you whose bar is whose */
-    const hpBar = buildHealthBar(u.team === "player" ? 0x5fc25a : 0xd94f45);
-    if (look) hpBar.group.traverse((o) => o.layers.set(look.barLayer));
+    const hpBar = look ? look.bar(u.team) : buildHealthBar(u.team === "player" ? 0x5fc25a : 0xd94f45);
     world.add(hpBar.group);
     u.view.hpBar = hpBar;
 
@@ -702,33 +700,37 @@ export function mountScene({ mount, menuRef, forecastRef, hudRef, g, camRef, set
     if (g.danger) {
       for (const k of threatSet(g.units)) {
         const [x, y] = k.split(",").map(Number);
-        claim(x, y, matThreat, 0.025);
+        claim(x, y, "threat", 0.025);
       }
     }
-    if (!s) { ring.visible = false; return; }
+    if (!s) { ring.visible = false; look?.reach.spread(null, g.danger ? "threat" : ""); return; }
     const u = g.units.find((z) => z.id === s.id);
     const isHealer = wep(u).staff;
     if (s.mode === "move") {
-      const rangeMat = isHealer ? matHeal : matAtk;
+      const range = isHealer ? "heal" : "attack";
+      /* as in Fire Emblem, a tile one of your own stands on is blue in the
+         inked look if the way can lead through it, and red only beyond that */
+      const walk = look ? s.dist : s.stand;
       for (const k of s.atk) {
-        if (s.stand.has(k)) continue;
+        if (walk.has(k)) continue;
         const [x, y] = k.split(",").map(Number);
-        claim(x, y, rangeMat, 0.032);
+        claim(x, y, range, 0.032);
       }
-      for (const k of s.stand) {
+      for (const k of walk.keys()) {
         const [x, y] = k.split(",").map(Number);
-        claim(x, y, matMove, 0.035);
+        claim(x, y, "move", 0.035);
       }
     } else if (s.mode === "target" || s.mode === "targetHeal") {
       const from = g.forecast?.from; // the tile he will walk to first, see engageAttack
-      if (from) claim(from.x, from.y, matMove, 0.035);
+      if (from) claim(from.x, from.y, "move", 0.035);
       for (const id of s.targets) {
         const t = g.units.find((z) => z.id === id);
-        if (t) claim(t.x, t.y, s.mode === "target" ? matAtk : matHeal, 0.04);
+        if (t) claim(t.x, t.y, s.mode === "target" ? "attack" : "heal", 0.04);
       }
     }
     ring.visible = true;
     inPlace(u, ring.position).y += 0.05 * lie;
+    look?.reach.spread(u, `${s.id} ${s.mode} ${u.x} ${u.y}`);
   }
 
   function validTargets(u) {
@@ -1806,10 +1808,7 @@ export function mountScene({ mount, menuRef, forecastRef, hudRef, g, camRef, set
     updateTileFog(haze, camera.position.distanceTo(director.target), director.mix);
 
     const t = now / 1000;
-    matMove.uniforms.uTime.value = t;
-    matAtk.uniforms.uTime.value = t;
-    matHeal.uniforms.uTime.value = t;
-    matThreat.uniforms.uTime.value = t;
+    for (const m of Object.values(tints)) m.uniforms.uTime.value = t;
     if (!look) ringMat.uniforms.uTime.value = readyRingMat.uniforms.uTime.value = t;
     waterMat.uniforms.uTime.value = t;
     wind?.update(t);

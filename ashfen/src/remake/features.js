@@ -32,11 +32,12 @@ export const NAPE = [96, -36, 60, 58, 50];
    fold: how far over the lid its crease is. iris: its half width, tall, how much
    higher than wide it is, up: how much above the middle of the eye it
    is and inward: how much nearer the nose. veil: how deep the lid's shade lies on the eye. brow: a brush stroke, [x, y, half its width]. fierce: what is
-   different of all these when he strikes. Gives back all that calm, lowered
-   and fierce need of it */
+   different of all these when he strikes. beam: how far the closed lids arch up when
+   he is glad, from 0, where they hang as in sleep, to 1, and glad: whatever else is different then. Gives back all that calm, lowered,
+   fierce and glad need of it */
 export function eyes(calm) {
   const angry = { ...calm, inner: [calm.inner[0] - 1, calm.inner[1] - 1.4], outer: [calm.outer[0] + 1, calm.outer[1] + 1], top: calm.top * 0.66, low: calm.low * 0.7, iris: calm.iris * 0.92, brow: frown(calm.brow), ...calm.fierce };
-  return { calm: { ...open(calm), brow: calm.brow }, lowered: { ...shut(calm), brow: calm.brow.map(([x, y, w]) => [x, y - 2.6, w]) }, fierce: { ...open(angry), brow: angry.brow } };
+  return { calm: { ...open(calm), brow: calm.brow }, lowered: { ...shut(calm), brow: calm.brow.map(([x, y, w]) => [x, y - 2.6, w]) }, fierce: { ...open(angry), brow: angry.brow }, glad: { ...shut(calm, mix(0.16, 0.86, calm.beam ?? 0)), brow: calm.brow.map(([x, y, w]) => [x, y + 1.2, w]), ...calm.glad } };
 }
 /* brows drawn down to the nose and up at their ends */
 const frown = (brow) => brow.map(([x, y, w], i) => { const t = i / (brow.length - 1); return [x - mix(3.6, 0, min(1, t * 1.6)), y - mix(6.4, -2.4, pow(t, 0.8)), w * mix(1.25, 1.05, t)]; });
@@ -57,9 +58,9 @@ function open(e) {
     crease: fold ? [[x(0.12), over(0.12) + fold * 0.7, 0.2], [x(0.45), over(0.45) + fold, 0.55], [x(0.98), over(0.98) + fold * 1.05, 0.2]] : null,
   };
 }
-/* and the same eye closed, the lashes lying along where the lower lid was */
-function shut(e) {
-  const { inner: [x0], outer: [x1], ink = [0.5, 2.2, 2.6], wing = [6, 0.6] } = e, [x, over, below] = lids(e), k = (t) => mix(below(t), over(t), 0.16);
+/* and the same eye closed, the lashes lying along where the lower lid was, or as much further up as high says */
+function shut(e, high = 0.16) {
+  const { inner: [x0], outer: [x1], ink = [0.5, 2.2, 2.6], wing = [6, 0.6] } = e, [x, over, below] = lids(e), k = (t) => mix(below(t), over(t), high);
   return { shut: true, span: [x0, x1], gaze: [(x0 + x1) / 2, 97], lid: through(T.map((t) => [x(t), over(t)])), under: through(T.map((t) => [x(t), below(t)])),
     lash: [[x0, k(0), 0.3], [x(0.22), k(0.22), ink[1] * 0.6], [x(0.5), k(0.5), ink[1] * 0.85], [x(0.78), k(0.78), ink[2] * 0.85], [x1, k(1) + 0.2, ink[2] * 0.6], [x1 + wing[0], k(1) + wing[1] * 0.4, 0.2]],
     crease: [[x(0.08), over(0.1) + 0.4, 0.2], [x(0.45), over(0.45) - 0.6, 0.5], [x(1), over(1) + 1.6, 0.2]], low: null };

@@ -65,7 +65,7 @@ const BLOWS = ["Sword_Regular_A", "Sword_Regular_C", "Sword_Attack", "Sword_Bloc
    radians, and in how many seconds most of it is spent */
 const BONES = [["spine_01", 0.32], ["spine_03", 0.34], ["neck_01", -0.4], ["upperarm_r", 0.36]], WRIST = [["lowerarm_r", 0.5], ["hand_r", 0.45]], TURNS = [[0.6, 0.09], [0.42, 0.45]];
 const basis = (x, y) => new THREE.Quaternion().setFromRotationMatrix(shape.makeBasis(x, y, x.clone().cross(y))), squared = (v, from) => v.clone().addScaledVector(from, -v.dot(from)).normalize();   // a turn from two of its axes, and one direction squared up with another
-const TRUNK = ["spine_01", "spine_02", "spine_03", "neck_01", "Head"], LIMBS = ["l", "r"].flatMap((s) => ["clavicle", "upperarm", "lowerarm", "hand", "thigh", "calf"].map((n) => `${n}_${s}`));
+const TRUNK = ["pelvis", "spine_01", "spine_02", "spine_03", "neck_01", "Head"], LIMBS = ["l", "r"].flatMap((s) => ["clavicle", "upperarm", "lowerarm", "hand", "thigh", "calf"].map((n) => `${n}_${s}`));
 const FAST = 18;   // how fast the point of a weapon goes, in metres a second, for as long as it is still the clip that swings it
 
 /* the part of him a bone belongs to, whichever side it is on. Fingers go with the hand */
@@ -428,6 +428,30 @@ export class Fighter {
   gather() { this.play("Brace", { fade: 0 }); this.mood("lowered"); if (this.hair) this.hair.gustTo = 0.25; this.lift = 1; this.bow = this.bowTo = 0.3; }
   glare() { this.mood("fierce"); if (this.hair) this.hair.gustTo = 1; this.bowTo = 0.06; }
   idle(fade = 0.3) { this.mood("calm"); this.bowTo = 0; this.play(this.restless, { fade, loop: true, speed: 0.8 }); }
+
+  /* what look() finds when he is in one moment of a clip. He himself stays as he is */
+  during(name, at, look) {
+    this.feet.undo();
+    const { root } = this, bones = Object.values(this.bones), was = bones.map((b) => [b.position.clone(), b.quaternion.clone(), b.scale.clone()]);
+    const mixer = new THREE.AnimationMixer(this.mixer.getRoot()), act = mixer.clipAction(this.clips[name]);
+    act.play(); act.time = at; mixer.update(0);
+    root.updateMatrixWorld(true);
+    const found = look();
+    mixer.stopAllAction(); mixer.uncacheRoot(mixer.getRoot());
+    bones.forEach((b, i) => { b.position.copy(was[i][0]); b.quaternion.copy(was[i][1]); b.scale.copy(was[i][2]); });
+    root.updateMatrixWorld(true);
+    return found;
+  }
+  /* where the balls of his feet are at that moment, left then right, and his hips, from his root */
+  footing(name, at) { return this.during(name, at, () => ["ball_l", "ball_r", "pelvis"].map((b) => this.root.worldToLocal(this.point(b)))); }
+  /* and where his feet and his hips are in the world when he has taken his stance here, turned that way. See stands() in feet.js */
+  stance(yaw) {
+    const { rotation } = this.root, was = rotation.y;
+    rotation.y = yaw;
+    const found = this.during("Stance", 0, () => this.feet.stands());
+    rotation.y = was; this.root.updateMatrixWorld(true);
+    return found;
+  }
 
   flash(r, g, b) { for (const m of this.mats) m.userData.flash.value.setRGB(r, g, b); }
 

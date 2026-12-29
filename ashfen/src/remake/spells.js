@@ -50,36 +50,61 @@ export function createSpells({ mat, quad, put, SOFT, NOISE }) {
         gl_FragColor = vec4(c*clear(.3),1.); }`,
   }));
 
-  /* a point that shines: a coal that has caught, a crystal that has woken */
-  const haloU = { uAt: { value: V() }, uSize: { value: 1 }, uGain: { value: 0 }, uCol: { value: new THREE.Color() } };
+  /* a point that shines: a coal that has caught, as a star of four rays, or a crystal that has woken, which is round, with a wreath of fine ones that turns slowly */
+  const haloU = { uAt: { value: V() }, uSize: { value: 1 }, uGain: { value: 0 }, uCol: { value: new THREE.Color() }, uRound: { value: 0 } };
   const halo = put(plane(), mat({
     uniforms: haloU,
     vertexShader: `uniform vec3 uAt; uniform float uSize; varying vec2 vP; varying float vZ; void main(){ vP = position.xy*2.; vec4 m = viewMatrix*vec4(uAt,1.); vZ = -m.z - .15; m.xy += vP*uSize; gl_Position = projectionMatrix*m; }`,
-    fragmentShader: `precision highp float; varying vec2 vP; uniform float uGain, uTime; uniform vec3 uCol; ${SOFT}
-      void main(){ float r = length(vP), a = .9+.1*sin(uTime*9.); vec2 q = abs(vP);
-        float ray = max(0.,1.-q.x*1.1)*exp(-q.y*mix(26.,70.,q.x)) + .8*max(0.,1.-q.y*1.1)*exp(-q.x*mix(26.,70.,q.y));
+    fragmentShader: `precision highp float; varying vec2 vP; uniform float uGain, uTime, uRound; uniform vec3 uCol; ${SOFT}
+      void main(){ float r = length(vP), a = .9+.1*sin(uTime*9.); vec2 q = abs(vP); float an = atan(vP.y, vP.x) + uTime*.35, s = sin(an*5.5), far = .5+.22*sin(an*2.+uTime*1.7)+.16*sin(an*3.-uTime*2.3);
+        float ray = uRound > .5 ? exp(-s*s*r*r*160.)*smoothstep(far,far*.15,r)*.7*smoothstep(.02,.1,r)
+          : max(0.,1.-q.x*1.1)*exp(-q.y*mix(26.,70.,q.x)) + .8*max(0.,1.-q.y*1.1)*exp(-q.x*mix(26.,70.,q.y));
         gl_FragColor = vec4((uCol*(exp(-r*r*9.)*.8+ray*.75)*smoothstep(1.,.6,r) + vec3(1.)*exp(-r*r*140.)*1.6)*uGain*a*clear(.1),1.); }`,
   }));
 
-  /* and the light that comes down on someone who is healed: soft shafts of it that rise about them, and rings that spread over the ground from their feet */
-  const graceU = { uAt: { value: V() }, uK: { value: 1 }, uCol: { value: new THREE.Color() } };
-  const shafts = put(plane(), mat({
+  /* and what it does where it goes into the ground at the feet of someone who is healed: it spreads in rings, as if laid with a brush that runs dry, and fine strokes
+     of it rise about them */
+  const graceU = { uAt: { value: V() }, uK: { value: 1 }, uCol: { value: new THREE.Color() }, uWide: { value: 1 } };
+  const rise = put(plane(), mat({
     uniforms: graceU,
-    vertexShader: `uniform vec3 uAt; varying vec2 vP; varying float vZ; void main(){ vP = vec2(position.x*2., position.y+.5); vec4 m = viewMatrix*vec4(uAt,1.); vec3 up = (viewMatrix*vec4(0.,1.,0.,0.)).xyz; vZ = -m.z - .35; m.xyz += up*vP.y*2.7 + vec3(vP.x*.95,0.,0.); gl_Position = projectionMatrix*m; }`,
+    vertexShader: `uniform vec3 uAt; uniform float uWide; varying vec2 vP; varying float vZ; void main(){ vP = vec2(position.x*2., position.y+.5); vec4 m = viewMatrix*vec4(uAt,1.); vec3 up = (viewMatrix*vec4(0.,1.,0.,0.)).xyz; vZ = -m.z - .35; m.xyz += up*vP.y*2.3 + vec3(vP.x*.72*uWide,0.,0.); gl_Position = projectionMatrix*m; }`,
     fragmentShader: `precision highp float; varying vec2 vP; uniform float uK, uTime; uniform vec3 uCol; ${SOFT} ${NOISE}
-      void main(){ float x = vP.x, y = vP.y, on = smoothstep(0.,.12,uK)*smoothstep(1.,.5,uK), top = mix(.25,1.05,smoothstep(0.,.35,uK));
-        float band = noise(vec2(x*11.+2., uTime*.9))*.55+noise(vec2(x*27., uTime*1.6+5.))*.45, body = smoothstep(1.,.45,abs(x)*(1.+.25*y));
-        float shaft = smoothstep(.5,.72,band)*body*smoothstep(top,top-.55,y)*smoothstep(0.,.06,y);
-        gl_FragColor = vec4(mix(uCol,vec3(1.,.95,.7),.35)*(shaft*.42 + body*body*.1*smoothstep(top,0.,y))*on*clear(.3),1.); }`,
+      float strokes(float n, float seed){ float x = (vP.x*.5+.5)*n, id = floor(x), a = hash(vec2(id,seed)), b = hash(vec2(id,seed+3.)), v = fract(b*7.-uTime*(.55+.5*a)+vP.y*(.9+.5*b));
+        float w = (.05+.12*b)*smoothstep(0.,.6,v)*smoothstep(1.,.78,v), soft = min(.2,fwidth(x)); return step(.42,a)*smoothstep(w+soft,w-soft,abs(fract(x)-.3-.4*a))*smoothstep(0.,.5,v); }
+      void main(){ float x = abs(vP.x), y = vP.y, on = smoothstep(0.,.18,uK)*smoothstep(1.,.45,uK), body = smoothstep(1.,.3,x);
+        float up = smoothstep(0.,.04,y)*smoothstep(.98,.3,y);
+        gl_FragColor = vec4((mix(uCol,vec3(1.),.45)*(strokes(17.,1.)+.6*strokes(29.,5.))*.85*up*mix(.2,1.,smoothstep(.12,.5,x)) + uCol*body*.16*smoothstep(.75,0.,y))*body*on*clear(.3),1.); }`,
   }));
   const rings = put(plane().rotateX(-Math.PI / 2), mat({
     uniforms: graceU,
-    vertexShader: `uniform vec3 uAt; varying vec2 vP; varying float vZ; void main(){ vP = position.xz*2.; vec4 m = viewMatrix*vec4(uAt+vec3(position.x*3.6,.03,position.z*3.6),1.); vZ = -m.z - .25; gl_Position = projectionMatrix*m; }`,
+    vertexShader: `uniform vec3 uAt; uniform float uWide; varying vec2 vP; varying float vZ; void main(){ vP = position.xz*2.; vec4 m = viewMatrix*vec4(uAt+vec3(position.x*3.6,.03,position.z*3.6)*vec3(uWide,1.,uWide),1.); vZ = -m.z - .25; gl_Position = projectionMatrix*m; }`,
     fragmentShader: `precision highp float; varying vec2 vP; uniform float uK; uniform vec3 uCol; ${SOFT} ${NOISE}
-      float ring(float r, float k){ if (k <= 0. || k >= 1.) return 0.; float at = 1.-pow(1.-k,2.); return smoothstep(.05*(1.-k)+.012,.0,abs(r-at*.92))*(1.-k)*(1.-k) + .3*smoothstep(at,at*.4,r)*step(r,at)*(1.-k)*(1.-k); }
-      void main(){ float r = length(vP) + (noise(vP*4.)-.5)*.03;
-        gl_FragColor = vec4(uCol*1.5*(ring(r,uK*1.7)+.8*ring(r,uK*1.7-.32)+.5*ring(r,uK*1.7-.64))*clear(.2),1.); }`,
+      float r, thick, dry;
+      float ring(float k){ if (k <= 0. || k >= 1.) return 0.; float at = (1.-pow(1.-k,2.))*.92, w = (.07*(1.-k)+.01)*thick, d = abs(r-at);
+        return (smoothstep(w,w-.012,d)*.45+smoothstep(w*.45,w*.45-.012,d)*.75)*smoothstep(k*1.05-.25,k*1.05-.1,dry)*(1.-k*k) + .22*smoothstep(at,at*.2,r)*(1.-k)*(1.-k); }
+      void main(){ float l = length(vP); vec2 a = vP/max(l,1e-3); r = l+(noise(vP*4.)-.5)*.03; thick = .35+1.1*noise(a*1.7+3.); dry = .6*noise(a*4.+vec2(r*3.,7.))+.4*noise(a*13.+vec2(r*26.,1.));
+        gl_FragColor = vec4(mix(uCol,vec3(1.),.12)*1.35*(ring(uK*1.7)+.8*ring(uK*1.7-.3)+.5*ring(uK*1.7-.62))*clear(.2),1.); }`,
   }));
+
+  /* Strands of light on their way somewhere, laid down as with a broad brush: white along the middle, then the colour of it, then a thin wash, and dry bristle
+     marks where they end. Each is a strip that is turned to the lens. Where they are is up to whoever weaves them, see weave() */
+  const STRANDS = 3, PIECES = 64, row = PIECES + 1, along = [], index = [], ribbon = new THREE.BufferGeometry();
+  for (let s = 0; s < STRANDS; s++) for (let i = 0; i < row; i++) { along.push(i / PIECES, 1, s, i / PIECES, -1, s); if (i) { const b = (s * row + i) * 2; index.push(b - 2, b - 1, b, b, b - 1, b + 1); } }
+  const [laid, goes] = ["position", "aGoes"].map((n) => { const a = new THREE.BufferAttribute(new Float32Array(STRANDS * row * 6), 3).setUsage(THREE.DynamicDrawUsage); ribbon.setAttribute(n, a); return a; });
+  ribbon.setAttribute("aAlong", new THREE.Float32BufferAttribute(along, 3)); ribbon.setIndex(index);
+  const strandsU = { uWide: { value: 0.05 }, uThin: { value: V(1, 0.6, 0.6) }, uGain: { value: 0 }, uFrom: { value: new THREE.Color() }, uTo: { value: new THREE.Color() } };
+  const strands = put(ribbon, mat({
+    side: THREE.DoubleSide, uniforms: strandsU,
+    vertexShader: `attribute vec3 aGoes, aAlong; uniform float uWide; uniform vec3 uThin; varying vec3 vA; varying float vZ;
+      void main(){ vA = aAlong; vec4 m = viewMatrix*vec4(position,1.); vec2 d = (viewMatrix*vec4(aGoes,0.)).xy; float l = length(d); d = l > 1e-5 ? d/l : vec2(0.,1.); int k = int(aAlong.z+.5);
+        float w = uWide*(k == 0 ? uThin.x : k == 1 ? uThin.y : uThin.z)*pow(aAlong.x,.6)*(1.-.8*smoothstep(.86,1.,aAlong.x)); m.xy += vec2(-d.y,d.x)*aAlong.y*w; vZ = -m.z - .06; gl_Position = projectionMatrix*m; }`,
+    fragmentShader: `precision highp float; varying vec3 vA; uniform float uGain, uTime; uniform vec3 uFrom, uTo; ${SOFT} ${NOISE}
+      void main(){ float u = vA.x, v = abs(vA.y), old = 1.-u, soft = max(fwidth(vA.y)*1.4,.05);
+        float dry = .55*noise(vec2(u*5.-uTime*2., vA.y*3.+vA.z*7.))+.45*noise(vec2(u*11.-uTime*3., vA.y*9.+vA.z*5.)), left = smoothstep(-.06,.06,dry-(old*1.02-.2));
+        float body = 1.-smoothstep(1.-soft*2.,1.,v), mid = 1.-smoothstep(.6-soft,.6+soft,v), heart = 1.-smoothstep(.24-soft,.24+soft,v);
+        vec3 c = mix(uFrom,uTo,u); gl_FragColor = vec4((c*(.22*body+.5*mid)+mix(c,vec3(1.),.75)*heart*(.35+1.1*u))*left*smoothstep(0.,.12,u)*uGain*clear(.16),1.); }`,
+  }));
+  const went = V(), was = V();
 
   /* sparks and motes. Each goes its own way: up on the heat, down on its weight, or to a point it is sent to */
   const motes = Array.from({ length: MOTES }, () => ({ p: V(), v: V(), from: V(), by: V(), to: null, life: 0, max: 1, lift: 0, drag: 1, size: 0.02, col: new THREE.Color(), wait: 0, sway: 0 }));
@@ -106,7 +131,7 @@ export function createSpells({ mat, quad, put, SOFT, NOISE }) {
     }
   };
   let blastFor = 0.5, graceFor = 1, seed = 0;
-  const all = [...flames, blast, halo, shafts, rings], out = () => { for (const o of all) o.visible = false; };
+  const all = [...flames, blast, halo, rise, rings, strands], out = () => { for (const o of all) o.visible = false; };
   out();
 
   return {
@@ -115,13 +140,25 @@ export function createSpells({ mat, quad, put, SOFT, NOISE }) {
     flame(p, size, tail, gain = 1, n = 0) { const o = flames[n], { uAt, uSize, uTail, uGain } = o.material.uniforms; uAt.value.copy(p); uSize.value = Math.max(1e-3, size); uTail.value.copy(tail); uGain.value = gain; o.visible = size > 0.001 && gain > 0; },
     douse(n = 0) { flames[n].visible = false; },
     blast(p, size, seconds = 0.5) { blastU.uAt.value.copy(p); blastU.uSize.value = size; blastU.uK.value = 0; blastU.uSeed.value = (seed += 3.7); blastFor = seconds; blast.visible = true; },
-    halo(p, size, color, gain) { haloU.uAt.value.copy(p); haloU.uSize.value = size; haloU.uCol.value.set(color); haloU.uGain.value = gain; halo.visible = gain > 0.004; },
-    grace(p, color, seconds) { graceU.uAt.value.copy(p); graceU.uCol.value.set(color); graceU.uK.value = 0; graceFor = seconds; shafts.visible = rings.visible = true; },
+    halo(p, size, color, gain, round = false) { haloU.uRound.value = round ? 1 : 0; haloU.uAt.value.copy(p); haloU.uSize.value = size; haloU.uCol.value.set(color); haloU.uGain.value = gain; halo.visible = gain > 0.004; },
+    /* three strands, wherever they are now. place(strand, along, out) says where, from the end of one, 0, to its head, 1. wide: metres to either side, thin: how much of
+       that each strand has. from and to: its colour at the end and at the head. gain 0 puts it out */
+    weave(place, { wide = 0.05, thin = [1, 0.6, 0.6], from, to = from, gain = 1 }) {
+      strands.visible = gain > 0.004;
+      if (!strands.visible) return;
+      strandsU.uWide.value = wide; strandsU.uThin.value.fromArray(thin); strandsU.uGain.value = gain; strandsU.uFrom.value.set(from); strandsU.uTo.value.set(to);
+      for (let s = 0, k = 0; s < STRANDS; s++) for (let i = 0; i <= PIECES; i++, k += 2) {
+        place(s, i / PIECES, at); went.subVectors(at, was); was.copy(at);
+        for (const j of [k, k + 1]) { laid.setXYZ(j, at.x, at.y, at.z); goes.setXYZ(j, went.x, went.y, went.z); if (i === 1) goes.setXYZ(j - 2, went.x, went.y, went.z); }
+      }
+      laid.needsUpdate = goes.needsUpdate = true;
+    },
+    grace(p, color, seconds, wide = 1) { graceU.uAt.value.copy(p); graceU.uCol.value.set(color); graceU.uWide.value = wide; graceU.uK.value = 0; graceFor = seconds; rise.visible = rings.visible = true; },
     ready() { for (const o of all) o.visible = true; },
     calm() { out(); for (const m of motes) m.life = 0; },
     step(dt) {
       if (blast.visible && (blastU.uK.value += dt / blastFor) >= 1) blast.visible = false;
-      if (shafts.visible && (graceU.uK.value += dt / graceFor) >= 1) shafts.visible = rings.visible = false;
+      if (rings.visible && (graceU.uK.value += dt / graceFor) >= 1) rise.visible = rings.visible = false;
       motes.forEach((m, i) => {
         let k = 0;
         if (m.life > 0) {

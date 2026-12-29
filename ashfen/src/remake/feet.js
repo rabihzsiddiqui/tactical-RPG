@@ -19,6 +19,7 @@ const CLEAR = 0.012;   // how far off the floor a weapon is kept, metres
 const STEP = [-0.08, 0.14];      // the furthest one of his feet stands below or above where he does, metres. Up is one step of a stair. Past that he takes a shorter stance
 const RAMP = 0.14;     // and the same for one who is on the move
 const NEAR = 0.3;      // and how much shorter at the most
+const EASY = 0.94, DEEP = 0.12, YIELD = 0.07;      // how far a leg that bears weight is stretched at the most, as a part of its length, how much lower his hips may go for that, metres, and how quickly they give, seconds
 const JOINTS = ["thigh", "calf", "foot", "ball"];
 
 /* the ways a foot can come down on something: flat, on an edge, on its heel or on its toes */
@@ -79,6 +80,7 @@ export class Feet {
     this.arms = [[weapon, ends(weapon, blade)], [blade, ends(blade)]];   // the hilt, or the haft, and then the blade
     this.under = null;   // how high the ground lies at (x, z), for a figure on uneven ground. Null where it is level with his root
     this.slope = null;   // and the same without its steps, as a ramp
+    this.raised = 0;   // how much higher the ground had him stand the last time it was up to the clip. He is handed back to it at that height
     this.still = 1; this.came = V(0, 0, 0);   // 1 once he has come to a stand, and where he was the last time
     this.stand = null;   // how far the clips have to be raised for this figure to stand on the floor. Until level() finds out, plant() leaves him as he was made
     this.legs = ["l", "r"].map((s) => {
@@ -132,11 +134,25 @@ export class Feet {
      knee, from 0 up, how much his knees point ahead of him whatever the clip
      does with them, as they have to once a leg swings high. over is for
      someone who is moved by hand altogether: his knees go out over his toes as
-     they bend, whatever way the clip has them. on goes down to 0
-     to hand him back to the clip little by little. */
+     they bend, whatever way the clip has them. free is for someone whose legs
+     alone are, and hip and lean are the clip's then. bears says for each foot
+     how much of his weight is on it, for someone whose hips come down as far
+     as his legs need, or a foot far out would hang over the ground. sunk is
+     how far they have by now, or null to have them there at once. on goes down
+     to 0 to hand him back to the clip little by little. */
   mark() {
-    this.push = { hip: V(0, 0, 0).setFromMatrixPosition(this.pelvis.matrixWorld), lean: 0, aloft: true, hold: [1, 1], lift: [0, 0], tip: [0, 0], like: null, knee: 0, over: false, on: 1 };
+    this.push = { hip: V(0, 0, 0).setFromMatrixPosition(this.pelvis.matrixWorld), lean: 0, aloft: true, hold: [1, 1], lift: [0, 0], tip: [0, 0], like: null, knee: 0, over: false, free: false, bears: null, sunk: 0, on: 1 };
     return this.legs.map((l) => this.note(l, l.print));
+  }
+
+  /* where his feet would be if he stood like this, on whatever ground there is under them, left then right, and his hips. Nothing of it stays */
+  stands() {
+    const { push, still } = this, came = this.came.clone();
+    this.push = null; this.plant();
+    const found = { spots: this.legs.map((l) => { const s = spot(); this.note(l, s); return s; }), hip: V(0, 0, 0).setFromMatrixPosition(this.pelvis.matrixWorld) };
+    this.undo();
+    this.push = push; this.still = still; this.came.copy(came);
+    return found;
   }
 
   /* gives the legs back as the clip had them. The mixer leaves alone what has
@@ -157,7 +173,7 @@ export class Feet {
     rig.parent.updateMatrixWorld(true);
     if (this.stand === null) return;
     this.rest.setFromMatrixPosition(this.pelvis.matrixWorld);
-    if (this.push) this.reach(); else if (this.under && this.uneven()) this.straddle(); else this.settle(this.lowest());
+    if (this.push) this.reach(dt); else { if (this.under && this.uneven()) this.straddle(); else this.settle(this.lowest()); this.raised = rig.position.y - this.stand; }
     let moved = this.tilt(CLEAR);
     // a stretched arm turns his hand a little otherwise than it was told to, so look again
     for (let k = 0; moved && k < 2; k++) { rig.parent.updateMatrixWorld(true); if (!this.tilt(CLEAR - 0.001)) break; }
@@ -245,24 +261,38 @@ export class Feet {
   }
 
   /* puts his hips and his feet where push has them */
-  reach() {
+  reach(dt = 0) {
     const { rig, push } = this, root = rig.parent;
     this.upright.copy(this.pelvis.quaternion); this.leant = true;
     hips.setFromRotationMatrix(m.multiplyMatrices(toRig.copy(rig.matrixWorld).invert(), this.pelvis.parent.matrixWorld));
     this.pelvis.quaternion.premultiply(hips).premultiply(turn.setFromAxisAngle(X, push.lean)).premultiply(hips.invert());
-    root.worldToLocal(to.copy(push.hip)); root.worldToLocal(t.copy(this.rest));
-    rig.position.add(to.sub(t));
+    if (push.free) this.settle(this.lowest());
+    else { root.worldToLocal(to.copy(push.hip)); root.worldToLocal(t.copy(this.rest)); rig.position.add(to.sub(t)); }
     root.updateMatrixWorld(true);
+    if (push.bears) {
+      let down = 0;
+      for (const [i, l] of this.legs.entries()) {
+        this.read(l);
+        const [h, k, a] = l.at, most = (h.distanceTo(k) + k.distanceTo(a)) * EASY;
+        t.copy(l.print.ball).applyMatrix4(toRig).add(l.print.ankle).sub(h);
+        down = Math.max(down, push.bears[i] * (-t.y - Math.sqrt(Math.max(0, most * most - t.x * t.x - t.z * t.z))));
+      }
+      down = Math.min(DEEP, down * rig.scale.y);
+      push.sunk = push.sunk === null ? down : lerp(push.sunk, down, 1 - Math.exp(-dt / YIELD));
+      if (push.sunk > 1e-4) { rig.position.y -= push.sunk; root.updateMatrixWorld(true); }
+    }
     root.localToWorld(drift.copy(this.stood)).sub(push.hip).multiplyScalar(push.aloft ? -1 : 0).setY(0);
     this.legs.forEach((l, i) => {
       const { print, own, at: [h, k, a], turns } = l, hold = push.hold[i], still = push.like ? 1 - push.like[i] : hold;
       this.read(l);
-      turn.setFromAxisAngle(X, push.tip[i]);
+      ankle.lerpVectors(own.ankle, print.ankle, push.like ? still : 1);
+      side.copy(X).applyQuaternion(turn.slerpQuaternions(own.foot, print.foot, still)).setY(0).normalize(); tread.set(-side.z, 0, side.x);      // across his foot, and which way his toes point
+      turn.setFromAxisAngle(side, push.tip[i]);      // it goes up on them the way it is turned, or one that is turned out would roll over onto its edge
       const over = (stands) => to.applyMatrix4(toRig).add(t.copy(stands).applyQuaternion(turn));   // the ankle, for a ball that is at to
       root.localToWorld(to.copy(own.ball)).add(drift).y += push.lift[i];
       here.copy(over(own.ankle));
       to.copy(print.ball);
-      over(ankle.lerpVectors(own.ankle, print.ankle, push.like ? still : 1)).sub(h);
+      over(ankle).sub(h);
       const whole = h.distanceTo(k) + k.distanceTo(a), far = to.length() / whole;
       // a knee that comes out straight all at once is seen to snap, so the last of the way is given out slowly
       if (push.like && far > 0.92) to.setLength(whole * (0.995 - 0.075 * Math.exp((0.92 - far) / 0.075)));
@@ -270,12 +300,11 @@ export class Feet {
       to.lerpVectors(here, to, hold);
       turns[2].slerpQuaternions(own.foot, print.foot, still).premultiply(turn);
       turns[3].slerpQuaternions(own.toe, print.toe, still).premultiply(turn);
-      tread.copy(ankle).setY(0).normalize().negate();
       if (tread.x * (i ? -1 : 1) < 0) tread.x *= 0.5;      // a foot that is turned in does not have to take the knee all the way in with it
       this.fold(l, push.knee, push.over ? tread : null);
       if (push.on < 1) l.joints.forEach((b, i) => b.quaternion.slerp(l.was[i], 1 - push.on));
     });
-    if (push.on < 1) { rig.position.lerp(here.set(0, this.stand, 0), 1 - push.on); this.pelvis.quaternion.slerp(this.upright, 1 - push.on); }
+    if (push.on < 1 && !push.free) { rig.position.lerp(here.set(0, this.stand + this.raised, 0), 1 - push.on); this.pelvis.quaternion.slerp(this.upright, 1 - push.on); }
     root.updateMatrixWorld(true);
   }
 

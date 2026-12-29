@@ -28,7 +28,7 @@ export const COLLARED = [GOLD, 0xffffff].map((c) => new THREE.Color(c).getHexStr
 
 /* a small face, wide at the brow and coming down to next to nothing at the chin, and most of
    it eyes: tall ones, slanted, the colour of embers, under long thin brows */
-const { calm: grave, lowered: closed, fierce: calling } = eyes({
+const { calm: grave, lowered: closed, fierce: calling, glad } = eyes({
   inner: [16, 93.6], outer: [68.5, 99.6], top: 10, low: 4.6, peak: 0.46, sag: 0.6, square: 0.62, ink: [1, 3.6, 4.6], wing: [5, 2], fold: 3.8, iris: 12.4, tall: 1.3, up: 0.9, veil: 4.4, under: 0.9,
   brow: [[13, 113.6, 0.2], [18, 115.4, 1.1], [32, 118.4, 1.5], [48, 119.8, 1.2], [62, 118.2, 0.7], [76, 113.6, 0.2]],
   /* she has the fire in her hand and lets go of it: brows down, eyes wide on the mark */
@@ -43,6 +43,7 @@ const shape = {
 const moods = {
   calm: { ...MOODS.calm, ...shape, ...grave },
   lowered: { ...MOODS.lowered, ...shape, ...closed },
+  glad: { ...MOODS.lowered, ...shape, ...glad, smile: 0.8 },
   fierce: {
     ...MOODS.fierce, ...shape, ...calling, wide: breadth({ chin: 1.18, jaw: 1.05, cheek: 0.99, temple: 1.02 }, WOMAN.wide), jaw: 9, ridge: WOMAN.ridge, cry: 3,
     lips: [[[0, 37.6, 97.4], [11.5, 32, 85.5], 2.8, 0.7], [[0, 14.6, 94], [10.5, 22, 83.5], 3.2, 0.7]], corner: 12.5,

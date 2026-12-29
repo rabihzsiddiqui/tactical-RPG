@@ -21,12 +21,14 @@ import { RISE } from "../../remake/fighter.js";
 import { track, tracks } from "../../remake/track.js";
 import { tween, hitStop, easeOutCubic, easeOutQuart, easeInOutQuad } from "../anim.js";
 import { playBowDraw, playBowLoose, playCritCharge, playCritLightning } from "../audio.js";
-import { CAST, MEND, touch } from "./magic.js";
+import { CAST, MEND, pours, touch } from "./magic.js";
 import { TILE, land } from "./figure.js";
-import { rise } from "./relief.js";
+import { rise, tread } from "./relief.js";
 import { LUNGE, Lunge } from "./lunge.js";
 import { add, bend, HEAD, Planted, SPINE } from "./rooted.js";
+import { Stride } from "./stride.js";
 import { Struck } from "./struck.js";
+import { Thanks } from "./thanks.js";
 import { WHIRL, Whirl } from "./whirl.js";
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -142,8 +144,9 @@ class Line {
   world(x, y, z = 0) { return V(x, y, z).applyMatrix4(this.out); }
   way(x, y, z = 0) { return V(0, y, 0).addScaledVector(this.x, x).addScaledVector(this.z, z); }
   local(v) { return v.clone().applyMatrix4(this.in); }
-  /* the height of the ground, so far along it */
-  rise(x) { land.find(on.copy(this.x).multiplyScalar(x).add(on2.setFromMatrixPosition(this.out)), on); return rise(on.x, on.z) * TILE - this.low; }
+  /* the height of the ground, so far along it, and so far aside. how: rise for the slope of a stair, tread for its steps */
+  rise(x, z = 0, how = rise) { land.find(on.copy(this.x).multiplyScalar(x).addScaledVector(this.z, z).add(on2.setFromMatrixPosition(this.out)), on); return how(on.x, on.z) * TILE - this.low; }
+  tread(x, z = 0) { return this.rise(x, z, tread); }
   /* how far someone who stands at x may be driven on along it before there is no more ground to stand on, as on the bank of the river. No further than upto */
   room(x, upto = 1.8) { let d = 0; for (let y = this.rise(x), y2; d < upto && Math.abs((y2 = this.rise(x + d + 0.1)) - y) < 0.2; d += 0.1) y = y2; return d; }
   /* its frame, tipped the way the ground goes, for dust and wind */
@@ -151,6 +154,27 @@ class Line {
   /* a figure's own left, up and ahead, along the line */
   own(f, v) { const w = v.clone().applyQuaternion(f.root.quaternion); return V(w.dot(this.x), w.y, w.dot(this.z)); }
   put(fig, x, y, z = 0) { fig.shift.copy(this.world(x, y, z)).sub(land.place(fig.root.position)); }
+}
+
+/* whether he goes at the enemy for it, and does not stand still to shoot, to throw or to heal */
+export const charges = (key) => { const { shot, cast, mend } = SWING[key]; return !shot && !cast && !mend; };
+const EAGER = 1.5;        // how much quicker he gets out of a swing's first moment, his body gathered for it, if he is walking already
+/* where he is to be in his walk as he goes into his first blow, see `turned` in figure.js. It is the foot he pushes himself off from that has just come down,
+   for the other one takes the next step, see stride.js. Kaelen goes down so low that his legs are the clip's all the way */
+const COMES = { Sword_Attack: 0.57, Sword_Regular_A: 0.07, Dash_Cut: 0.72 }, LUNGES = 0.57;
+export const comes = (key) => { const { first } = SWING[key]; return first.lunge ? LUNGES : COMES[first.clip]; };
+
+/* Someone who has walked right into his blow started from wherever he was by then, but he goes home to his place in front of the enemy.
+   Gives back the line from there. For the moment nothing moves by it */
+function homeward({ fx }, line, A, D) {
+  if (!A.home) return line;
+  const at = line.world(0, 0).add(A.shift), low = line.low + line.up;
+  A.root.position.copy(A.home); A.home = null;
+  const back = new Line(A, D);
+  back.up = low - back.low;
+  back.tipped(fx.frame);
+  A.shift.copy(at).sub(land.place(A.root.position));
+  return back;
 }
 
 /* leaves afterimages behind while something moves */
@@ -351,14 +375,19 @@ export async function strike(stage, A, D, how) {
   const pitch = (to, ms) => tip(a, to, ms);
   line.tipped(fx.frame);
   A.busy = D.busy = true;
+  const pace = near ? 0 : A.led;      // he is still walking, at so many metres a second
+  A.led = 0; A.gait = "idle";
   const foe = new Struck(stage, line, D);
   if (near) await closeUp(stage, line, A);
-  const spear = sw.lunge && new Lunge(line, A, sw.lunge, { to: d.point("spine_03", V(0, 0, 0)).addScaledVector(line.x, (ends === "block" ? -0.22 : -0.14) - barred), stop: ends === "block", near: cam.toward.dot(line.z) > 0 });
+  const spear = sw.lunge && new Lunge(line, A, sw.lunge, { pace, to: d.point("spine_03", V(0, 0, 0)).addScaledVector(line.x, (ends === "block" ? -0.22 : -0.14) - barred), stop: ends === "block", near: cam.toward.dot(line.z) > 0 });
   const spot = spear ? spear.spot : line.len - sw.close - barred, hold = spear ? sw.lunge.hold : sw.hold, over = spear ? 0 : SLIP;
   line.up = line.rise(Math.max(0, spot + over));      // how high he is when he strikes, against where he came from
   const bow = spear ? 0 : Math.atan2(line.up - step, sw.close) * AIM;
 
-  const due = (spear ? spear.at : sw.leap ? sw.leap.crouch + sw.leap.air : sw.go ? sw.go / sw.coil + sw.at - sw.go : sw.at) * 1000;      // until it lands
+  let stride = pace && sw.go && sw.clip !== "Dash_Cut" && new Stride(line, A, sw.clip, sw.go, pace);
+  if (stride && !stride.fits) { stride.release(); stride = null; }
+  const gathers = stride ? stride.time : sw.go / (sw.coil * (pace ? EAGER : 1)), run = stride ? stride.run : pace * gathers * 2;      // how long he gathers himself for a swing, seconds, and how far that takes him if he is walking
+  const due = (spear ? spear.at : sw.leap ? sw.leap.crouch + sw.leap.air : sw.go ? gathers + sw.at - sw.go : sw.at) * 1000;      // until it lands
   if (near) { const jumps = sw.leap || spear; cam.shot(jumps ? "leap" : "low", line.x, true); if (jumps) cam.shot("low", line.x, false, due); } else cam.shot(again ? "low" : "close", line.x);
   ready(stage, line, foe, ends, due);
   if (S.loud && !near) a.mood("fierce");
@@ -376,16 +405,24 @@ export async function strike(stage, A, D, how) {
     haunt(fx, a, 200, 4, S.ghost, 0.6);
     await wait(lead * 1000);
   } else {
-    a.play(sw.clip, { fade: sw.fade ?? 0.14, speed: sw.coil });
-    await wait((sw.go / sw.coil) * 1000);
-    a.now.timeScale = 1;
-    const ms = (sw.at - sw.go) * 1000;
-    pitch(bow, ms);
-    fx.puff(0, 0, -1, 12);
-    fx.streak(-0.3, spot + 0.5, S.trail);
-    fx.trail(a, S.trail, 0.6);
-    haunt(fx, a, ms, 3, S.ghost, 1);
-    await tween(ms, (k) => { const e = easeOutQuad(k); line.put(A, spot * e, line.rise(spot * e)); });
+    a.play(sw.clip, { fade: pace ? 0.1 : sw.fade ?? 0.14, speed: sw.go / gathers });
+    if (stride) tween(stride.all * 1000, (k) => stride.step(k * stride.all));
+    /* he gathers himself, quicker and quicker if he walks, and dashes. All in one piece, or he would stand still for a frame between the two */
+    const till = gathers * 1000, ms = (sw.at - sw.go) * 1000;
+    let off = false;
+    await tween(till + ms, (k) => {
+      const t = k * (till + ms) - till, u = clamp(t / till + 1, 0, 1), way = !pace ? 0 : stride ? stride.x(u) : run * lerp(u, u * u, 0.5), x = t < 0 ? way : lerp(run, spot, easeOutQuad(t / ms));
+      if (t >= 0 && !off) {
+        off = true;
+        a.now.timeScale = 1;
+        pitch(bow, ms);
+        fx.puff(run, 0, -1, 12);
+        fx.streak(run - 0.3, spot + 0.5, S.trail);
+        fx.trail(a, S.trail, 0.6);
+        haunt(fx, a, ms, 3, S.ghost, 1);
+      }
+      if (off || pace) line.put(A, x, line.rise(x));
+    });
   }
   await lands(stage, line, A, foe, sw, how, { ends, spot, hold, over, barred, spear });
 }
@@ -408,7 +445,7 @@ async function lands(stage, line, A, foe, sw, { dmg, crit, dead, next, then, onI
   await wait(hold * 1000 - 80);
   if (dead) await wait(220); else foe.recover();
   if (!spear) tip(a, 0, 260);
-  await (S.back.light ? dashBack : springBack)(stage, line, A, sw, spear);
+  await (S.back.light ? dashBack : springBack)(stage, homeward(stage, line, A, foe.D), A, sw, spear);
   A.shift.set(0, 0, 0);
   await foe.over;
   if (next != null && cam.live) playCritCharge(0.15 + next + RISE);
@@ -430,7 +467,7 @@ async function flow(stage, line, A, foe, { crit, then, next, spot }) {
     fx.endTrail();
     await wait(READS);
     playCritCharge(next + RISE);
-    A.flow = (how) => { foe.forget(); A.shift.set(0, 0, 0); a.pitch = 0; a.flex = null; A.place(); D.place(); return strike(stage, A, D, how); };
+    A.flow = (how) => { foe.forget(); homeward(stage, line, A, D); A.shift.set(0, 0, 0); a.pitch = 0; a.flex = null; A.place(); D.place(); return strike(stage, A, D, how); };
     return;
   }
   let tell;
@@ -533,12 +570,13 @@ function take({ fx, cam }, line, foe, { ends, dmg, crit, dead, at, spray, rot, w
   const { D } = foe, d = D.fighter;
   if (ends === "hurt") {
     fx.burst(at, spray, { n: crit ? 70 : 34, crit, rot: rot * cam.right(line.x), slash });
-    cam.shake(crit ? 1.5 : 0.95);
-    cam.hit(D.team === "player" ? 0.5 : 0.14);
-    d.flash(0.13, 0.065, 0.035);
+    cam.shake(crit ? 1.5 : 0.95); cam.punch(crit ? 1.2 : 0.8);
+    if (D.team === "player") cam.hit(0.45);
+    cam.strike(crit ? 1 : dead ? 0.8 : 0.4, crit);
+    d.flash(0.028, 0.017, 0.010);
     const stop = () => hitStop(crit ? 150 : 85);
     if (foe.stops) wait(foe.stops).then(stop); else stop();      // by then it has got to him, and what the picture stops on is that
-    tween(190, (k) => d.flash(0.13 * (1 - k), 0.065 * (1 - k), 0.035 * (1 - k)));
+    tween(190, (k) => d.flash(0.028 * (1 - k), 0.017 * (1 - k), 0.010 * (1 - k)));
     if (dead) {
       D.fallen = true;
       const flung = crit && cam.live && !line.step && foe.free > 1.3, rest = line.step ? -0.1 : -0.5;      // so that he lies on his own tile in the end, and not down the steps
@@ -548,7 +586,7 @@ function take({ fx, cam }, line, foe, { ends, dmg, crit, dead, at, spray, rot, w
   } else if (ends === "block") {
     // turned aside on the flat of the blade, or taken on the shield
     fx.burst(at, spray, { n: crit ? 44 : 26, rot: 1.1, slash });
-    cam.shake(crit ? 1.1 : 0.6);
+    cam.shake(crit ? 1.1 : 0.6); cam.punch(crit ? 0.8 : 0.5);
     hitStop(crit ? 110 : 60);
     foe.parry({ way, force: crit ? force * 1.4 : force });
   }
@@ -566,16 +604,16 @@ const EDGE = 0.24;                                  // how far before the middle
 
 /* how an archer stands for it: the hind foot goes back, the weight goes down onto it as the string is drawn, and comes forward again with a
    jerk when it is let go. sw: one of shots(). wide: how far back, sink: how far down, metres. kick: how much of that jerk goes into the back.
-   set: whether the feet are there already */
-function braced({ draw, loose, second, down }, { wide, sink, kick }, set) {
+   set: whether the feet are there already. stays: whether they are to be there for another one */
+function braced({ draw, loose, second, down }, { wide, sink, kick }, set, stays) {
   const d = Math.max(draw, 0.3), goes = second ? [loose, second] : [loose], last = goes.at(-1);
-  const rest = [...goes.flatMap((t) => [[t - 0.03, -0.075, -sink], [t + 0.06, -0.01, -sink * 0.72]]), [last + 0.32, -0.045, -sink * 0.95], [second ? last + 0.4 : down - 0.75, -0.045, -sink * 0.9], [down - 0.05, 0, 0]];
+  const rest = [...goes.flatMap((t) => [[t - 0.03, -0.075, -sink], [t + 0.06, -0.01, -sink * 0.72]]), [last + 0.32, -0.045, -sink * 0.95], [second ? last + 0.4 : down - 0.75, -0.045, -sink * 0.9], ...(stays ? [] : [[down - 0.05, 0, 0]])], home = (move) => (stays ? [] : [move]);
   return {
     end: down,
     hips: [...(set ? [[0, -0.045, -sink * 0.9]] : [[0, 0, 0], [d - 0.12, -0.05, -sink * 0.4]]), [d + 0.08, -0.03, -sink * 0.7], ...rest],
     back: [[0, 0], [d, 0.03], ...goes.flatMap((t) => [[t - 0.03, -0.04], [t + 0.05, -0.04 - kick]]), [last + 0.3, 0.02], [down - 0.1, 0]],
     nod: [...goes.flatMap((t) => [[t, 0], [t + 0.07, kick * 0.8]]), [last + 0.3, -0.02], [down - 0.1, 0]],
-    feet: [[set ? [-1, 0, -wide, 0, 0, 0] : [0.05, d - 0.08, -wide, 0, 0.08, 0.35], [down - 0.62, down - 0.24, 0, 0, 0.06, 0.3]], [set ? [-1, 0, 0.05, 0, 0, 0] : [d - 0.14, d + 0.1, 0.05, 0, 0.03, 0], [down - 0.36, down - 0.08, 0, 0, 0.03, 0.2]]],
+    feet: [[set ? [-1, 0, -wide, 0, 0, 0] : [0.05, d - 0.08, -wide, 0, 0.08, 0.35], ...home([down - 0.62, down - 0.24, 0, 0, 0.06, 0.3])], [set ? [-1, 0, 0.05, 0, 0, 0] : [d - 0.14, d + 0.1, 0.05, 0, 0.03, 0], ...home([down - 0.36, down - 0.08, 0, 0, 0.03, 0.2])]],
   };
 }
 /* One shot, from the hand to the quiver until her arms are down again. She
@@ -597,7 +635,8 @@ async function shoot(stage, A, D, how) {
   const foe = new Struck(stage, line, D);
   const end = stays ? sw.loose + 0.55 : sw.down;      // with another to come the bow stays up
   let over = false;
-  const stand = (a.planted ?? new Planted(line, A)).begin(braced(sw, S.stand, a.planted || near));
+  if (A.gait === "walk") { A.gait = "idle"; a.idle(0.5); }      // straight out of her last step
+  const stand = (a.planted ?? new Planted(line, A).sets(near)).begin(braced(sw, S.stand, a.planted || near, stays));
   a.planted = stays ? stand : null;
   const arms = tween(end * 1000, (k) => {
     if (over) return;
@@ -738,8 +777,9 @@ async function cast(stage, A, D, how) {
   A.busy = D.busy = true;
   const foe = new Struck(stage, line, D);
   let thrown = 0, spark = 0, over = false;      // thrown: how many have left her hand
+  A.gait = "idle";
   if (!near) a.play("Spell_Simple_Enter", { fade: 0.25, speed: 0.53 / sw.take });
-  const end = stays ? sw.loose + 0.8 : sw.down, stand = new Planted(line, A).begin(hurled(sw, end));
+  const end = stays ? sw.loose + 0.8 : sw.down, stand = new Planted(line, A).sets(near).begin(hurled(sw, end));
   const arms = tween(end * 1000, (k) => {
     if (over) return;
     const t = k * end, pose = sw.at(t), n = thrown, { crit: hot } = (n && then) || how, big = hot ? 1.5 : 1;
@@ -860,58 +900,68 @@ async function flame(stage, line, A, foe, { hit, dmg, crit, dead, onImpact }, { 
   return fly;
 }
 
-/* Healing. She lifts her staff over the two of them, the stone in it wakes,
-   and its light goes across and comes down on whoever is hurt. onImpact runs
-   when it is there */
+/* Healing. She swings her staff over toward whoever is hurt, the stone in it
+   wakes, and its light goes across, winds down round them and into the ground
+   at their feet, where it spreads. onImpact runs when it reaches them */
 const BALM = 0x7fe8b4, STONE = 0x8fd4ff;
-/* up on her toes under the staff, and a step toward whoever is hurt as the light goes over */
-const reaching = ({ send, down }) => ({
-  end: down,
-  hips: [[0, 0, 0], [0.36, -0.03, -0.045], [send - 0.2, 0.01, 0.035], [send + 0.06, 0.13, -0.05], [send + 0.65, 0.16, -0.06], [down - 0.7, 0.14, -0.05], [down - 0.05, 0, 0]],
-  back: [[0, 0], [0.36, 0.05], [send - 0.2, -0.07], [send + 0.1, 0.07], [down - 0.7, 0.06], [down - 0.05, 0]],
-  feet: [[[0.36, send, 0, 0, 0, 0.4], [send, down - 0.5, 0, 0, 0, 0.4]], [[0.36, send - 0.18, 0, 0, 0, 0.35], [send - 0.18, send + 0.06, 0.23, 0, 0.07, 0.1], [down - 0.62, down - 0.24, 0, 0, 0.05, 0.25]]],
-});
+const SOAKS = 340, HEEDS = 700, SEEN = 220;      // how long somebody has been healed before they say thank you, how long before the end of that the camera goes back to both, and when she can be seen in it and answers, ms
 export async function mend(stage, A, D, { onImpact }) {
-  const { fx, cam } = stage, { spells } = fx, line = new Line(A, D), sw = SWING[A.key].mend, a = A.fighter, d = D.fighter, stone = V(0, 0, 0), p = V(0, 0, 0), up = V(0, 0, 0);
+  const { fx, cam } = stage, { spells } = fx, line = new Line(A, D), sw = SWING[A.key].mend, a = A.fighter, d = D.fighter, stone = V(0, 0, 0), p = V(0, 0, 0), up = V(0, 0, 0), was = V(0, 0, 0);
   line.tipped(fx.frame);
   A.busy = D.busy = true;
-  let spark = 0;
-  a.play("Spell_Simple_Enter", { fade: 0.3, speed: 0.7 });
-  cam.shot("mend", line.x, false, 760);
-  const stand = new Planted(line, A).begin(reaching(sw));
+  if (A.gait === "walk") { A.gait = "idle"; a.idle(0.3); }
+  cam.shot("mend", line.x, false, 660);
+  const stand = new Planted(line, A).sets().begin({ ...sw.body, end: sw.down }), looks = [[0.14, "lowered"], [0.6, "calm"]], feet = d.root.position.clone();
+  let spark = 0, before = [0, 0], pour = null;
+  const far = (t) => t < sw.there ? clamp((t - sw.send) / (sw.there - sw.send), 0, 1) ** 1.15 : 2 - (1 - clamp((t - sw.there) / (sw.lands - sw.there), 0, 1)) ** 1.2;      // how far the light has come by then, see pours()
+  a.blade.localToWorld(was.copy(a.stone));
   const arms = tween(sw.down * 1000, (k) => {
     stand.step(k * sw.down);
-    const t = k * sw.down, pose = sw.at(t), lit = smoothstep(t, 0.25, sw.send) * (1 - smoothstep(t, sw.there + 0.5, sw.down - 0.2));
-    a.pose = { on: smoothstep(t, 0, 0.2) * (1 - smoothstep(t, sw.down - 0.45, sw.down)), ...pose }; a.pitch = pose.lean;
-    a.blade.localToWorld(stone.copy(a.stone));
-    const flare = 1 + 1.1 * Math.exp(-(((t - sw.send) / 0.13) ** 2));
-    spells.halo(stone, lerp(0.35, 0.8, lit) * (0.8 + 0.2 * flare), STONE, lit * 0.9 * flare);
-    a.flash(0.002 * lit * flare, 0.006 * lit * flare, 0.01 * lit * flare);
+    const t = k * sw.down, lit = smoothstep(t, 0.2, sw.send) * (1 - smoothstep(t, sw.there + 0.4, sw.down - 0.3));
+    while (looks.length && t >= looks[0][0]) a.mood(looks.shift()[1]);
+    a.pose = { on: smoothstep(t, 0, 0.2) * (1 - smoothstep(t, sw.down - 0.5, sw.down)), ...sw.at(t) };
+    // the bones have not moved yet, so the stone is where it was in the last picture, and as much further as it has gone since the one before that
+    a.blade.localToWorld(p.copy(a.stone)); stone.copy(p).addScaledVector(up.subVectors(p, was), clamp((t - before[1]) / Math.max(1e-3, before[1] - before[0]), 0, 1.5)); was.copy(p); before = [before[1], t];
+    const flare = Math.exp(-(((t - sw.send) / 0.11) ** 2));
+    spells.halo(stone, lerp(0.3, 0.62, lit) + 0.26 * flare, STONE, lit * (0.85 + 0.7 * flare), true);
+    a.flash(0.002 * lit * (1 + flare), 0.006 * lit * (1 + flare), 0.01 * lit * (1 + flare));
     if (t > spark && t < sw.send && lit > 0.05) {      // motes come together at the stone
-      spark = t + 0.035; const w = Math.random() * 6.3, r = 0.35 + Math.random() * 0.3;
-      spells.scatter(p.copy(stone).add(up.set(Math.cos(w) * r, (Math.random() - 0.6) * 0.6, Math.sin(w) * r)), { n: 1, spread: 0.02, to: stone, life: 0.4, color: STONE, bright: 1.6, size: 0.012 });
+      spark = t + 0.03; const w = Math.random() * 6.3, r = 0.35 + Math.random() * 0.35;
+      spells.scatter(p.copy(stone).add(up.set(Math.cos(w) * r, (Math.random() - 0.6) * 0.6, Math.sin(w) * r)), { n: 1, spread: 0.02, to: stone, life: 0.4, color: Math.random() < 0.4 ? BALM : STONE, bright: 1.7, size: 0.014 });
     }
+    // its light goes out of it over to them, winds down round them, and is gone into the ground
+    if (!pour) return;
+    const head = far(t), tail = far(t - sw.trails * (1 - 0.5 * smoothstep(t, sw.lands - 0.15, sw.lands + 0.1)));
+    spells.weave((n, u, out) => pour(lerp(tail, head, u), n, t, out), { wide: 0.055 * Math.min(1, (head - tail) * 3), thin: [1, 0.45, 0.4], from: tail < 0.3 ? STONE : BALM, to: BALM, gain: tail < 2 ? 1.25 : 0 });
+    if (t > spark && head > 0.8 && head < 2) { spark = t + 0.022; spells.scatter(pour(head, 0, t, p), { n: 1, spread: 0.05, wild: 0.4, lift: 0.9, drag: 1.6, life: 0.9, color: BALM, bright: 2.2, size: 0.02 }); }
   });
   await wait(sw.send * 1000);
-  d.point("spine_03", p); p.y += 0.1;
-  for (const [n, late] of [[26, 0.05], [22, 0.22]]) spells.scatter(stone, { n, spread: 0.08, to: p, late, life: sw.there - sw.send, color: n === 26 ? BALM : STONE, bright: 2.2, size: 0.026 });
+  d.point("spine_03", p); feet.x = lerp(feet.x, p.x, 0.5); feet.z = lerp(feet.z, p.z, 0.5);      // round their body, which is not quite over the middle of their feet
+  const { x: broad, y: high } = d.rig.scale, wide = lerp(1, 1.5, smoothstep(broad / high, 1.2, 1.6));      // on the map they are drawn wider than they are tall
+  pour = pours({ stone, way: line.x, near: cam.toward, feet, tall: d.point("Head", up).y - feet.y + 0.2, wide });
   cam.shot("mended", line.x, false, (sw.there - sw.send) * 1000 + 160);
   await wait((sw.there - sw.send) * 1000);
 
   // it is there, and goes through whoever it is meant for
   onImpact();
-  const feet = d.root.position.clone();
-  spells.grace(feet, BALM, 1.5);
-  spells.scatter(p, { n: 22, spread: 0.12, wild: 1.3, lift: 0.8, drag: 2.4, life: 0.9, color: BALM, bright: 2.2, size: 0.022 });
+  wait((sw.lands - sw.there) * 1000 - 60).then(() => spells.grace(feet, BALM, 1.3, lerp(1, wide, 0.5)));
   let rise = 0;
-  await tween(1050, (k) => {
+  const glow = tween(1050, (k) => {
     const w = smoothstep(k, 0, 0.1) * (1 - smoothstep(k, 0.35, 1));
     d.flash(0.01 * w, 0.024 * w, 0.017 * w); d.pitch = -0.13 * smoothstep(k, 0, 0.3) * (1 - smoothstep(k, 0.55, 1));      // a breath, and their back straightens
-    if (k * 1050 > rise && k < 0.75) { rise = k * 1050 + 24; const at = Math.random() * 6.3; spells.scatter(up.set(feet.x + Math.cos(at) * 0.42, feet.y + 0.1 + Math.random() * 0.5, feet.z + Math.sin(at) * 0.42), { n: 1, spread: 0.03, v: V(-Math.sin(at) * 0.5, 0.6, Math.cos(at) * 0.5), wild: 0.1, lift: 1.7, drag: 0.7, life: 1.1, sway: 2.2, color: BALM, bright: 2.2, size: 0.024 }); }
+    if (k > 0.4 && k * 1050 > rise) { rise = k * 1050 + 24; const at = Math.random() * 6.3; spells.scatter(up.set(feet.x + Math.cos(at) * 0.42, feet.y + 0.05 + Math.random() * 0.4, feet.z + Math.sin(at) * 0.42), { n: 1, spread: 0.03, v: V(-Math.sin(at) * 0.5, 0.6, Math.cos(at) * 0.5), wild: 0.1, lift: 1.7, drag: 0.7, life: 1.1, sway: 2.2, color: BALM, bright: 2.2, size: 0.02 }); }
   });
-  d.pitch = 0; d.flash(0, 0, 0);
-  a.idle(0.5); cam.home(620);
+  // and before it has quite gone they thank her for it, each in a way of their own, see thanks.js
+  await wait(SOAKS);
+  const thanks = new Thanks(stage, line, D, a.point("spine_03").clone());
+  cam.shot(thanks.own.shot ?? "thanks", line.x, false, 620);
+  const told = thanks.play();
+  await glow;
+  d.pitch = 0;
   await arms;
-  a.pose = { on: 0 }; a.pitch = 0; a.flash(0, 0, 0); spells.halo(stone, 0, 0, 0);
+  a.pose = { on: 0 }; a.flash(0, 0, 0); spells.halo(stone, 0, 0, 0);
+  await wait(Math.max(0, thanks.ms - HEEDS - (sw.down - sw.there) * 1000 + SOAKS));
+  cam.home(HEEDS);
+  await Promise.all([told, cam.live && wait(SEEN).then(() => new Thanks(stage, line, A, p, -1).play())]);
   A.busy = false; D.busy = false;
 }
