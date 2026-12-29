@@ -200,12 +200,14 @@ export const WOMAN = {
    one smooth row: see maw() in brute.js, and teeth.js.
    A mood with a smile is only another painting on the clay of the lowered one, and a small one, so it costs next to nothing. */
 const CORNER = 25;
-/* and Kaelen's own: his brow, his eyes and his mouth are as they are on his sheet, and only the light and the pen are new */
+/* and Kaelen's own: his brow, his eyes and his mouth are as they are on his sheet, and so is how little there is on his skin. A fair face in a light shade, with a
+   warm hollow over the eyes. No fold beside the mouth, no wrinkles and no row of teeth, not even in a rage: any of them makes him old, and he is to be handsome in it */
 const HAND = {
-  lashes: [2, 3.6, 1], socket: 0.56, bristle: 0.7, lip: 0.8, tuft: 0.9,
-  brim: [[-15, 139], [-10, 137.4], [-6.4, 131], [0, 125, 1], [6.4, 131], [10, 137.4], [15, 139], [60, 139], [117, 139]],
-  cheek: [[60, 150, 1], [66, 128], [70, 110], [71, 98], [69.8, 86], [66.8, 74], [63.8, 62], [60.4, 48], [55.6, 32], [47.6, 15], [36.5, 0], [23, -9, 1], [16, -22]],
-  nose: [[8, 104, 1], [5.6, 95], [3.8, 82], [2.8, 66], [2.8, 55], [4.6, 49.5, 1], [9.5, 45], [17, 41.4, 1], [13.6, 49], [10.4, 57], [8.4, 67], [7.8, 78], [9.6, 88], [15.6, 95, 1], [13, 101]],
+  lashes: [2, 3.6, 1], socket: 0, bag: 0, bristle: 0.7, lip: 0.8, tuft: 0.9, glints: 1, white: "#d6bfa3", line: "#4a2418", lines: [], clean: true, tone: [0.86, 0.64, 0.52],
+  flush: [[[[17, 98.5, 0.5], [26, 102, 3], [40, 105.2, 4], [56, 106, 3], [70, 105.6, 0.2]], "#90381f", 0.44]],
+  brim: [[-15, 139], [117, 139]],
+  cheek: [[62, 150, 1], [68, 128], [71, 110], [72, 98], [71, 86], [68.6, 74], [66, 62], [62.6, 48], [57.6, 32], [49.4, 15], [38, 0], [24, -9, 1], [16, -22]],
+  nose: [[2.4, 86, 1], [2.8, 72], [2.8, 55], [4.6, 49.5, 1], [9.5, 45], [14, 42.6, 1], [10.6, 49], [7.4, 57], [5, 68], [2.4, 86, 1]],
 };
 export const MOODS = {
   calm: {
