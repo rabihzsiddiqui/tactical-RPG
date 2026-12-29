@@ -1,4 +1,4 @@
-import { C, DISPLAY, PHASE_BANNER_MS, SCRIM_RGB, SCRIM_RAMP as RAMP } from "./theme.js";
+import { C, DISPLAY, INKED, PHASE_BANNER_MS, SCRIM_RGB, SCRIM_RAMP as RAMP } from "./theme.js";
 
 /* a ribbon rather than a full-width slab. The old version slid a bar the
    whole viewport's width across the screen, which read as choppy simply
@@ -54,6 +54,23 @@ const SCRIM_ANIM =
   `scrimIn ${ENTER_MS}ms ease-out forwards, `
   + `scrimOut ${EXIT_MS}ms ease-in ${EXIT_DELAY_MS}ms forwards`;
 
+/* the same ribbon in the inked battle: a banner in its side's colour that runs
+   out to its points as the health bars do, with a scroll to either side of the
+   words. Its look is in gothic.js */
+function Banner({ side, text }) {
+  return (
+    <div className={"banner " + side}>
+      <div className="banner-cloth" />
+      <span className="banner-scroll" />
+      <span className="metal" style={{
+        fontFamily: DISPLAY, fontWeight: 600, fontSize: `calc(${FONT_FULL} * 1.2)`, textTransform: "uppercase",
+        letterSpacing: TRACK, paddingLeft: TRACK, lineHeight: 1.1, whiteSpace: "nowrap",
+      }}>{text}</span>
+      <span className="banner-scroll" />
+    </div>
+  );
+}
+
 export default function PhaseBanner({ side, text, top, full }) {
   const bg = side === "player" ? "rgba(47,93,140,0.92)" : "rgba(157,47,51,0.92)";
 
@@ -82,7 +99,7 @@ export default function PhaseBanner({ side, text, top, full }) {
               + `bannerOut ${EXIT_MS}ms cubic-bezier(.6,0,.85,.25) ${EXIT_DELAY_MS}ms forwards`,
           }}>
           {/* the ribbon body, pointed at both ends */}
-          <div className="absolute flex items-center justify-center" style={{
+          {INKED ? <Banner side={side} text={text} /> : <div className="absolute flex items-center justify-center" style={{
             inset: 0, background: bg,
             clipPath: "polygon(0% 50%, 6% 0%, 94% 0%, 100% 50%, 94% 100%, 6% 100%)",
           }}>
@@ -92,7 +109,7 @@ export default function PhaseBanner({ side, text, top, full }) {
               fontFamily: DISPLAY, fontWeight: 600, fontSize: full ? FONT_FULL : FONT, textTransform: "uppercase",
               letterSpacing: TRACK, marginRight: `-${TRACK}`, color: C.parch, lineHeight: 1,
             }}>{text}</span>
-          </div>
+          </div>}
         </div>
       </div>
     </div>

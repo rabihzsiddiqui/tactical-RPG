@@ -12,7 +12,8 @@
    The corners are where the board leaves room: it narrows toward the top.
    What used to fill the cards is in the menu and the manual. The names and
    the hint have no panel round them, only the night darkened behind them,
-   so that the picture is not boxed in. All of it goes while a fight is on
+   so that the picture is not boxed in. How it is all dressed is in gothic.js.
+   All of it goes while a fight is on
    and comes back after. */
 
 import { LEVEL_NAME } from "../core/map.js";
@@ -22,7 +23,7 @@ import { FADE_MS } from "./UnitHud.jsx";
 
 const INSET = 8;       // px from the edges, the Menu button's own
 const PLAQUE_H = 52;   // px, the names' height, which the unit panel opens under
-const UNIT_W = 236;    // px, the unit panel: "Mercenary" in capitals is wider in this lettering than in the original's
+export const UNIT_W = 244;    // px, the unit panel: "Mercenary" in capitals is wider in this lettering than in the original's, and the frame's corners want some room
 const COLUMN = 76;     // px, the Menu button and the switches under it
 
 /* added to App.jsx's style block after the other panels', since it moves
@@ -67,9 +68,9 @@ export default function FieldHud({ g, hint, nudge, off, onDanger, onAuto }) {
   return (
     <>
       <div className={cls("fhud-name")}>
-        <div style={{
+        <div className="metal" style={{
           fontFamily: DISPLAY, fontWeight: 600, fontSize: 17, lineHeight: "22px", letterSpacing: "0.12em",
-          textTransform: "uppercase", color: C.parch, textShadow: "0 1px 2px rgba(0,0,0,0.9)",
+          textTransform: "uppercase",
         }}>{LEVEL_NAME}</div>
         <div className="flex items-center" style={{ ...LABEL, gap: 8, marginTop: 3, color: C.parchDim, textShadow: "0 1px 2px rgba(0,0,0,0.9)" }}>
           <span>Turn {g.turn}</span><Dot />

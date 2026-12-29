@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { LEVEL_NAME } from "../core/map.js";
 import { playActionSelect, playBack, playDrag, MUSIC_TRACK_NAMES } from "../view/audio.js";
-import { C, SERIF, DISPLAY, SCRIM_RGB, SCRIM_RAMP as RAMP, rgba } from "./theme.js";
+import { C, SERIF, DISPLAY, INKED, SCRIM_RGB, SCRIM_RAMP as RAMP, rgba } from "./theme.js";
 import { Slider } from "./primitives.jsx";
 
 /* the map menu. It opens over the battlefield, the way the map menu does
@@ -214,7 +214,7 @@ const SLIDER_CELL = { flex: "1 1 0", minWidth: 0, minHeight: 44, padding: "5px 1
 function Heading({ children, aside }) {
   return (
     <div className="pm-head">
-      <span style={{
+      <span className="metal" style={{
         fontFamily: DISPLAY, fontWeight: 600, fontSize: HEAD_FONT, lineHeight: 1.1, textTransform: "uppercase",
         letterSpacing: TRACK, color: C.parch,
       }}>{children}</span>
@@ -226,7 +226,7 @@ function Heading({ children, aside }) {
 }
 
 function Rule() {
-  return <div className="pm-rule" style={{ height: 1, margin: "0 16px 6px", background: C.gold, opacity: 0.85 }} />;
+  return INKED ? <div className="pm-rule knot" /> : <div className="pm-rule" style={{ height: 1, margin: "0 16px 6px", background: C.gold, opacity: 0.85 }} />;
 }
 
 function GroupLabel({ children }) {

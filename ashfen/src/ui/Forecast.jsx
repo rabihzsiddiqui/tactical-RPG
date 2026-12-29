@@ -28,8 +28,9 @@
 
 import { Fragment, useState } from "react";
 import { wep } from "../core/combat.js";
-import { C, SERIF, DISPLAY, rgba } from "./theme.js";
+import { C, SERIF, DISPLAY, INKED, rgba } from "./theme.js";
 import WeaponIcon from "./WeaponIcon.jsx";
+import Life from "./Life.jsx";
 import { RuleBtn } from "./primitives.jsx";
 import { MENU_CLEAR, FACE, FADE_MS, Face, Rule } from "./UnitHud.jsx";
 import { handOff } from "./morph.js";
@@ -182,13 +183,13 @@ export function Hp({ u, right, drain, loss, gain }) {
   return (
     <div className="min-w-0">
       <div className="flex items-center gap-1.5 min-w-0" style={row}>
-        <div className="flex-1 flex" style={{
+        {INKED ? <Life team={u.team} hp={hp / u.maxHp} loss={lost / u.maxHp} gain={gained / u.maxHp} right={right} /> : <div className="flex-1 flex" style={{
           height: 6, background: C.table, border: "1px solid " + rgba(C.rule, 0.55),
           justifyContent: right ? "flex-end" : "flex-start",
         }}>
           {/* the pulsing part always sits on the side toward the middle */}
           {right ? [pulse, kept] : [kept, pulse]}
-        </div>
+        </div>}
         <span style={count}>{hp}/{u.maxHp}</span>
       </div>
       {(loss != null || gain != null) && (

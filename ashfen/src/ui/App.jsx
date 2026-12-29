@@ -9,7 +9,8 @@ import {
 } from "../view/audio.js";
 import { forecastOf, healAmount } from "../core/combat.js";
 import { LEVEL_NAME } from "../core/map.js";
-import { C, SERIF, PHASE_BANNER_MS } from "./theme.js";
+import { C, SERIF, INKED, PHASE_BANNER_MS } from "./theme.js";
+import { GOTHIC_CSS, bake } from "./gothic.js";
 import { Card, Eyebrow, Pill, Btn, RuleBtn, RULE_BTN_CSS } from "./primitives.jsx";
 import UnitHud, { UNIT_HUD_CSS } from "./UnitHud.jsx";
 import ZoomButtons, { ZOOM_CSS } from "./ZoomButtons.jsx";
@@ -54,7 +55,7 @@ const FULLSCREEN_KEY = "tactical-rpg-fullscreen";
 /* /?duel is the test battle for the inked look: whoever has been made for it, on the
    same map, drawn by view/inked. Without it the game is what it always was, and none
    of that code is fetched. */
-const DUEL = typeof location !== "undefined" && new URLSearchParams(location.search).has("duel");
+const DUEL = INKED;
 if (DUEL) setRemakeMusic();
 /* the test battle's map has the whole window, with FieldHud.jsx over it in
    place of the header, the cards and the row of buttons. The original game
@@ -137,6 +138,7 @@ export default function App() {
   /* fetch and decode the music and SFX behind the title card, so Begin
      can start the track the instant it's pressed */
   useEffect(() => { preloadAudio(); }, []);
+  useEffect(() => { bake().catch(console.error); }, []);
 
   /* the inked look, once its figures are made. False while it is not wanted.
      `loaded` is how far along all of it is, for the title card, and null once
@@ -432,7 +434,7 @@ export default function App() {
         ${END_CSS}
         ${TITLE_CSS}
         ${ZOOM_CSS}
-        ${FULL ? HUD_LAYER_CSS + TRIANGLE_CSS + FIELD_HUD_CSS : ""}
+        ${FULL ? HUD_LAYER_CSS + TRIANGLE_CSS + FIELD_HUD_CSS + GOTHIC_CSS : ""}
       `}</style>
 
       <HudLayer on={FULL} scale={hud} above>

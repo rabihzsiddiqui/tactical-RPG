@@ -1,14 +1,14 @@
 import { LEVEL_NAME } from "../core/map.js";
-import { C, SERIF } from "./theme.js";
+import { C, SERIF, INKED, SCRIM_RGB } from "./theme.js";
 import { Btn } from "./primitives.jsx";
 
 export default function OnboardingCard({ onDismiss, onFullGuide }) {
   return (
     <div className="absolute flex items-center justify-center"
-      style={{ inset: 0, zIndex: 40, background: "rgba(10,12,18,0.78)" }}>
-      <div style={{
-        background: C.parch, color: C.ink, border: "2px solid " + C.ink,
-        boxShadow: "4px 4px 0 rgba(0,0,0,0.5)", padding: "16px 18px",
+      style={{ inset: 0, zIndex: 40, background: `rgba(${SCRIM_RGB},0.78)` }}>
+      <div className="vellum" style={{
+        ...(!INKED && { background: C.parch, color: C.ink, border: "2px solid " + C.ink, boxShadow: "4px 4px 0 rgba(0,0,0,0.5)" }),
+        padding: INKED ? "20px 24px" : "16px 18px",
         maxWidth: 320, width: "88%",
       }}>
         <div className="uppercase" style={{ fontFamily: SERIF, fontSize: 9, letterSpacing: "0.22em", color: C.inkSoft }}>

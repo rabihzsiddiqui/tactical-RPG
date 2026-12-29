@@ -15,7 +15,7 @@ import { TYPES, LEVEL_NAME } from "../core/map.js";
 import { WEAPONS } from "../core/data.js";
 import { GAME_TITLE } from "./meta.js";
 import { playHelp } from "../view/audio.js";
-import { C, SERIF } from "./theme.js";
+import { C, SERIF, INKED, SCRIM_RGB } from "./theme.js";
 import { Eyebrow, Btn } from "./primitives.jsx";
 
 const TABS = [
@@ -533,16 +533,15 @@ export default function HelpOverlay({ onClose, startTab = "basics", full = false
 
   return (
     <div className="fixed inset-0 flex items-center justify-center"
-      style={{ zIndex: 70, background: "rgba(10,12,18,0.86)", padding: 12 }}>
-      <div className="flex flex-col" style={{
-        background: C.parch, color: C.ink, border: "2px solid " + C.ink,
-        boxShadow: "4px 4px 0 rgba(0,0,0,0.5)",
+      style={{ zIndex: 70, background: `rgba(${SCRIM_RGB},0.86)`, padding: 12 }}>
+      <div className="vellum flex flex-col" style={{
+        ...(!INKED && { background: C.parch, color: C.ink, border: "2px solid " + C.ink, boxShadow: "4px 4px 0 rgba(0,0,0,0.5)" }),
         width: "min(560px, 100%)", maxHeight: "min(calc(var(--win-h, 100vh) * 0.88), 720px)",
         fontFamily: SERIF, animation: "popIn .16s ease-out",
       }}>
         {/* header: title, tabs, and a close affordance that stays put while
             the body scrolls under it */}
-        <div style={{ padding: "12px 14px 8px", borderBottom: "2px solid " + C.ink, flex: "0 0 auto" }}>
+        <div className="page-head" style={{ padding: "12px 14px 8px", borderBottom: "2px solid " + C.ink, flex: "0 0 auto" }}>
           <div className="flex items-start justify-between gap-2">
             <div>
               <div style={{ fontFamily: SERIF, fontSize: 9, letterSpacing: "0.22em", color: C.inkSoft }}>
@@ -550,7 +549,7 @@ export default function HelpOverlay({ onClose, startTab = "basics", full = false
               </div>
               <div style={{ fontSize: 20 }}>Field Manual</div>
             </div>
-            <button onClick={onClose} aria-label="Close the field manual" style={{
+            <button onClick={onClose} aria-label="Close the field manual" className="page-x" style={INKED ? undefined : {
               fontFamily: SERIF, fontSize: 15, lineHeight: 1, padding: "8px 11px", minHeight: 36,
               background: "transparent", color: C.ink, border: "2px solid " + C.ink,
               cursor: "pointer", touchAction: "manipulation", WebkitTapHighlightColor: "transparent",
@@ -558,7 +557,7 @@ export default function HelpOverlay({ onClose, startTab = "basics", full = false
           </div>
           <div className="flex flex-wrap gap-1" style={{ marginTop: 10 }}>
             {TABS.map(([id, label]) => (
-              <button key={id} onClick={() => pickTab(id)} style={{
+              <button key={id} onClick={() => pickTab(id)} className="page-tab" aria-pressed={tab === id} style={INKED ? undefined : {
                 fontFamily: SERIF, fontSize: 10, letterSpacing: "0.1em", padding: "7px 9px", minHeight: 32,
                 background: tab === id ? C.ink : "transparent",
                 color: tab === id ? C.parch : C.inkSoft,
@@ -570,11 +569,11 @@ export default function HelpOverlay({ onClose, startTab = "basics", full = false
           </div>
         </div>
 
-        <div style={{ padding: "12px 14px 16px", overflowY: "auto", flex: "1 1 auto", WebkitOverflowScrolling: "touch" }}>
+        <div className="page-body" style={{ padding: "12px 14px 16px", overflowY: "auto", flex: "1 1 auto", WebkitOverflowScrolling: "touch" }}>
           <Panel full={full} />
         </div>
 
-        <div style={{ padding: "10px 14px", borderTop: "1px solid " + C.rule, flex: "0 0 auto" }}>
+        <div className="page-foot" style={{ padding: "10px 14px", borderTop: "1px solid " + C.rule, flex: "0 0 auto" }}>
           <Btn light strong on={onClose}>Close</Btn>
         </div>
       </div>

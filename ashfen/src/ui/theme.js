@@ -13,7 +13,12 @@ export const SERIF = "var(--text-face, Spectral, Georgia, 'Iowan Old Style', 'Ti
    battle's, as above. */
 export const DISPLAY = "var(--display-face, Cinzel, 'Trajan Pro', Optima, Georgia, serif)";
 
-export const C = {
+/* whether this is the inked test battle, /?duel. Its panels are the original
+   game's, laid out alike, in another dress: the colours below, and for the
+   rest gothic.js. */
+export const INKED = typeof location !== "undefined" && new URLSearchParams(location.search).has("duel");
+
+const DAY = {
   parch: "#e9e0c8", parchDim: "#d8ccae", ink: "#221c12", inkSoft: "#5c5140",
   rule: "#b3a586", blue: "#2f5d8c", blueLite: "#7fb0e8", red: "#9d2f33",
   redLite: "#e0868a", gold: "#c8a04a", green: "#5f8a4a", table: "#0c0f16",
@@ -22,6 +27,16 @@ export const C = {
      its target in view/attacks.js */
   hurt: "#d94f45", mend: "#5fd07a",
 };
+/* the same by night: bone for what is read, old gilt, and a dark that leans to violet, as the night over the pass does */
+const NIGHT = {
+  parch: "#ece1ca", parchDim: "#c6b999", ink: "#1c130c", inkSoft: "#4a3924",
+  rule: "#998b6d", blue: "#2a4c7e", blueLite: "#93c0f4", red: "#8a2029",
+  redLite: "#ee8d7b", gold: "#d2ae66", green: "#7cc98a", table: "#0b0912",
+  hurt: "#b3262f", mend: "#7cc98a",
+};
+export const C = INKED ? NIGHT : DAY;
+/* a health bar's two tones by night, light above and deep below, on the panels and under the figures on the map (view/inked/bars.js) */
+export const LIFE = { player: ["#9cc6f6", "#3f74c4"], enemy: ["#f08a72", "#a82a30"], mend: ["#a5e0a8", "#3f8a58"], lost: "#dbccaa", none: "#08070c" };
 
 /* a theme colour at some alpha, so every tint on a dark panel is one of C's */
 export const rgba = (hex, a) =>
@@ -30,7 +45,7 @@ export const rgba = (hex, a) =>
 /* the dark scrim the phase banner and the pause menu lay over the map, and
    the ramp both fade it by: [fraction of the ramp back from its inner edge,
    fraction of full alpha]. PhaseBanner.jsx explains the shape. */
-export const SCRIM_RGB = "10,12,18";
+export const SCRIM_RGB = INKED ? "7,5,13" : "10,12,18";
 export const SCRIM_RAMP = [[1, 1], [0.65, 0.7], [0.38, 0.4], [0.16, 0.15], [0, 0]];
 
 /* the phase banner's full on-screen lifetime (enter + hold + exit). audio.js
