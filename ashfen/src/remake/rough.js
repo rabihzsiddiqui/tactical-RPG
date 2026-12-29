@@ -107,8 +107,9 @@ export function hands(parts, skin, wrist = 0.655) {
 
 /* coarse cloth: long uneven threads, darker toward the hem. frayed: how far up the edge
    is torn, against its height; rents: [across, how wide, how high] torn out of the edge;
-   patches: [x, y, wide, high, colour], sewn on; draw: anything more; folds: what lays the folds in, from drapery.js */
-export function coarse({ field, foot = 0.6, w = 1024, h = 512, frayed = 0, rents = [], patches = [], seed = 1, draw, folds }) {
+   patches: [x, y, wide, high, colour], sewn on; draw: anything more; folds: what lays the folds in, from drapery.js; gone: fills what is
+   cut away of it, where something lies over it that it would only come through */
+export function coarse({ field, foot = 0.6, w = 1024, h = 512, frayed = 0, rents = [], patches = [], seed = 1, draw, folds, gone }) {
   const rnd = seeded(seed), css = (k) => `#${new THREE.Color(field).multiplyScalar(k).getHexString()}`;
   return texture(canvas(w, h, (x) => {
     const g = x.createLinearGradient(0, 0, 0, h);
@@ -124,6 +125,7 @@ export function coarse({ field, foot = 0.6, w = 1024, h = 512, frayed = 0, rents
     }
     x.save(); draw?.(x, w, h); x.restore();
     folds?.(x, w, h);
+    if (gone) { x.globalCompositeOperation = "destination-out"; x.fillStyle = "#000"; gone(x, w, h); x.globalCompositeOperation = "source-over"; }
     if (!frayed && !rents.length) return;
     // the edge is torn out of it: strands of every length, and here and there a rent
     x.globalCompositeOperation = "destination-out"; x.fillStyle = "#000"; x.beginPath(); x.moveTo(0, h + 2);
@@ -218,10 +220,12 @@ function fill(legs, hip, knee, full) {
   g.setAttribute("position", P);
 }
 
-/* a belt round him between two heights */
-export const belt = ({ wear, hem }, trunk, y0, y1, mat, { off = 0.016, edge, tip = 0, thick = 0.005, sag = 0, spine } = {}) => {
+/* a belt round him between two heights. seam: where its two ends meet, 0 behind him and 0.5 in front. The shine on it breaks off there, so it is best
+   where something hangs from it */
+export const belt = ({ wear, hem }, trunk, y0, y1, mat, { off = 0.016, edge, tip = 0, thick = 0.005, sag = 0, spine, seam = 0 } = {}) => {
   const on = (u, v) => { const th = (u - 0.5) * 2 * PI, y = mix(y0, y1, v) + tip * sin(th) - sag * max(0, cos(th)); return trunk(th, y, off + 0.002 * sin(v * PI)); }, by = (u, v) => upright(min(1.06, on(u, v).y), spine);
-  wear(on, by, mat, { nu: 72, nv: 6, thick, round: true });
+  const from = (f) => (u, v) => f((u + seam) % 1, v);
+  wear(from(on), from(by), mat, { nu: 72, nv: 6, thick, round: true });
   if (edge) for (const v of [0, 1]) hem(on, by, v, 0.0034, edge, { n: 72, round: true });
   return on;
 };

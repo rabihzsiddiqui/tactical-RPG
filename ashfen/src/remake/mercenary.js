@@ -269,7 +269,7 @@ export const mercenary = {
     for (const y of [0.4, 0.56, 0.72]) {
       const band = (u, v) => chest(mix(0.27, 0.73, u), y + (v - 0.5) * 0.062).add(V(0, 0, 0.0055));
       f.bolt("spine_03", plate(band, { mat: m.strap, trim: m.strap, edge: "none", nu: 24, nv: 3, thick: 0.004 }));
-      const b = new THREE.Mesh(new THREE.TorusGeometry(0.0195, 0.0038, 6, 4), m.silver); b.rotation.z = PI / 4; b.scale.set(1, 1, 1); f.bolt("spine_03", b, ...band(0.5, 0.5).add(V(0, 0, 0.005)).toArray());
+      const b = new THREE.Mesh(new THREE.TorusGeometry(0.0195, 0.0038, 6, 4), m.silver); b.rotation.z = PI / 4; f.bolt("spine_03", b, ...band(0.5, 0.5).add(V(0, 0, 0.005)).toArray());
     }
 
     /* the coat over it, open in front. Its edge is turned back into a lapel that shows the lining */
@@ -277,7 +277,10 @@ export const mercenary = {
       const S = s > 0 ? "l" : "r", side = (u) => (s > 0 ? u : 1 - u);
       const front = moulded(body, { from: s > 0 ? 0.42 : -1.62, to: s > 0 ? 1.62 : -0.42, z: -0.01, smooth: 30, nu: 30, top: (u) => 1.468 - 0.13 * pow(max(0, side(u) - 0.42) / 0.58, 1.5), bottom: () => 1.045, lift: (u) => 0.021 * (1 - ease(0.6, 1, side(u))) + 0.004 });
       const at = (k, v) => front(side(k), v);       // k: 0 at its front edge
-      f.bolt("spine_03", plate(front, { mat: cloth(0xffffff, { map: upper(s > 0 ? 3 : 4) }), trim: m.silver, edge: "none", nu: 30, nv: 24, thick: 0.006 }));
+      // the edge of it stays with the leather, and round his side it bends with his back, as what is behind it does. All of it stiff, it hung over the belt there like a flap
+      const cloak = plate(front, { mat: cloth(0xffffff, { map: upper(s > 0 ? 3 : 4) }), trim: m.silver, edge: "none", nu: 30, nv: 24, thick: 0.006 });
+      cloak.userData.share = (x, y, z) => { const k = ease(0.75, 1.5, atan2(abs(x), z + 0.01)); return upright(y).map(([b, w]) => [b, w * k + (b === "spine_03" ? 1 - k : 0)]); };
+      f.bolt("spine_03", cloak);
       f.bolt("spine_03", tubeOn((t) => at(0, t), 0.0046, m.silver));
       const wide = (v) => 0.36 * pow(1 - v, 0.8) + 0.01, lapel = (u, v) => { const p = at(wide(v) * (s > 0 ? u : 1 - u), v * 0.66), o = V(p.x, 0, p.z + 0.01).normalize(); return p.addScaledVector(o, 0.008 + 0.01 * (s > 0 ? u : 1 - u)); };
       f.bolt("spine_03", plate(lapel, { mat: m.facing, trim: m.silver, nu: 14, nv: 20, bead: 0.0036, thick: 0.005 }));
@@ -316,18 +319,19 @@ export const mercenary = {
     f.bolt("neck_01", tubeOn((t) => (t < 0.12 ? stand(0, t / 0.12) : t > 0.88 ? stand(1, (1 - t) / 0.12) : stand((t - 0.12) / 0.76, 1)), 0.0034, m.silver));
     f.bolt("neck_01", plate((u, v) => { const th = (u - 0.5) * 2 * PI, R = (0.076 + 0.018 * pow(v, 1.3) + 0.02 * pow(v, 6) + 0.011 * ((v * 2.999) % 1)) * (1 - 0.2 * v * ease(0.1, -0.5, cos(th))); return V(sin(th) * (R * 1.02 + 0.022), mix(1.524 - 0.014 * cos(th), 1.424, v) + 0.012 * sin(th - 0.7) * (1 - v), cos(th) * R * 1.02 - 0.03 + 0.03 * v); }, { mat: m.scarf, trim: m.scarf, edge: "none", nu: 60, nv: 27, thick: 0.004 }));
 
-    // two belts: one for the coat, and the sword's, slung low on his left
-    const belt = moulded(body, { from: -PI, to: PI, z: -0.01, nu: 44, smooth: 12, top: () => 1.092, bottom: () => 1.052, lift: () => 0.03 });
-    const slung = (u, v) => { const th = (u - 0.5) * 2 * PI; return V(sin(th) * 0.187, 1.058 - 0.036 * v - 0.055 * (0.5 + 0.5 * sin(th)), cos(th) * 0.16 - 0.01); };
-    f.bolt("pelvis", plate(slung, { mat: m.sole, trim: m.sole, edge: "none", nu: 64, nv: 4, thick: 0.005 }));
+    /* two belts: one for the coat, and under that the sword's, close on his hips and slung low on his left. It is only there where the coat is open, or it would come
+       through the skirts of that, that lie on him just as close */
+    const his = bespoke(f, bones), belt = moulded(body, { from: -PI, to: PI, z: -0.01, nu: 44, smooth: 12, top: () => 1.092, bottom: () => 1.052, lift: () => 0.03 });
+    const slung = (u, v) => { const th = mix(-0.5, 1.05, u), y = 1.1 - 0.036 * v - 0.055 * (0.5 + 0.5 * sin(th)); return his.trunk(th, max(y, 1.05), 0.008 - 0.022 * (ease(-0.26, -0.44, th) + ease(0.7, 1.05, th))).setY(y); };
+    const low = plate(slung, { mat: m.sole, trim: m.sole, edge: "none", nu: 30, nv: 3, thick: 0.005 }); low.userData.cut = true; f.bolt("pelvis", low);
     f.bolt("pelvis", plate(belt, { mat: m.strap, trim: m.strap, edge: "none", nu: 64, nv: 4, thick: 0.005 }));
-    for (const [at, size, tip] of [[belt(0.5, 0.5), 0.029, 0], [slung(0.44, 0.5), 0.0245, -0.17]]) {
+    for (const [at, size, tip, cut] of [[belt(0.5, 0.5), 0.029, 0, false], [slung(0.26, 0.5), 0.0245, -0.17, true]]) {
       const b = new THREE.Mesh(new THREE.TorusGeometry(size, 0.0046, 6, 4), m.silver), turn = new THREE.Group(); b.rotation.z = PI / 4; turn.add(b); turn.scale.set(1.15, 1, 1); turn.rotation.set(0, atan2(at.x, at.z), tip);
-      f.bolt("pelvis", turn, at.x * 1.04, at.y, at.z + 0.005);
+      turn.userData.cut = cut; f.bolt("pelvis", turn, at.x * 1.04, at.y, at.z + 0.005);
     }
 
     /* riding boots to under the knee, and over each shin a plate like those on his shoulders, held by three straps */
-    const his = bespoke(f, bones), { knee, ankle } = his.B, high = knee - 0.055;
+    const { knee, ankle } = his.B, high = knee - 0.055;
     boots(his, { mat: cloth(0xffffff, { matter: "leather", map: coarse({ field: 0x2a2023, foot: 0.95, w: 512, h: 512, seed: 7, folds: (x, w, h) => rucked(x, w, h, { at: 0.52, n: 8, seed: 5 }) }) }), under: m.strap, top: high, peak: 0.03, off: 0.0055, long: 0.283, wide: 0.0485, toe: 2.1, heel: 0.016, sole: 0.014, cuff: m.strap, lie: (th, y) => 0.004 * sin(y * 160 + 2 * sin(th + 0.4)) * bump(y - ankle - 0.038, 0.026) });
     for (const s of [1, -1]) {
       const S = s > 0 ? "l" : "r", shin = (u, v) => { const a = mix(-1, 1, u), th = a * 0.92 * s, tip = pow(1 - abs(a), 1.4); return his.leg(s, th, mix(high + 0.012 + 0.034 * tip, ankle + 0.092 - 0.03 * tip, v), 0.0125 + 0.007 * bump(a, 0.14) + 0.005 * ease(0.94, 1, v)); }, o = plate(shin, { mat: m.shin, trim: m.silver, nu: 26, nv: 20, bead: 0.0036, thick: 0.004 });

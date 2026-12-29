@@ -37,9 +37,11 @@ export function measured(A, chest) {
    the shoulder and turns down with the arm. path is that line, front and back how far it reaches before and behind z, wide how much of that along the way,
    deep how far down its sides come, and beak how far it stands up in the middle at the end */
 export function arch({ path, front, back, deep, wide, beak = 0, z = -0.056 }) {
-  const way = new THREE.CatmullRomCurve3(path.map(([x, y]) => V(x, y, 0)), false, "centripetal"), T = V(0, 0, 0), P = V(0, 0, 0);
+  const way = new THREE.CatmullRomCurve3(path.map(([x, y]) => V(x, y, 0)), false, "centripetal"), T = V(0, 0, 0), P = V(0, 0, 0), one = V(0, 0, 0);
+  /* which way its sides go down from that line. They turn with it, but slower: they are as deep as its bend is wide, and would come out folded over themselves there */
+  const turned = Array.from({ length: 41 }, (_, i) => { const sum = V(0, 0, 0); for (let j = -4; j <= 4; j++) sum.add(way.getTangentAt(min(1, max(0, i / 40 + j * 0.08)), one)); return sum.normalize(); });
   return (u, v) => {
-    const t = min(1, max(0, v)), a = (0.5 - u) * 2 * (1.42 - 0.34 * ease(0.72, 1, t)), ahead = a > 0; way.getPointAt(t, P); way.getTangentAt(t, T);
+    const t = min(1, max(0, v)), i = min(39, Math.floor(t * 40)), a = (0.5 - u) * 2 * (1.42 - 0.34 * ease(0.72, 1, t)), ahead = a > 0; way.getPointAt(t, P); T.lerpVectors(turned[i], turned[i + 1], t * 40 - i);
     const half = (ahead ? front : back) * wide(t), up = beak * pow(max(0, cos(a)), 7) * pow(t, 5), k = deep(t) * (ahead ? 1.08 : 1.22) * (1 - cos(a));
     return V(P.x + T.y * k + up * 0.75, P.y - T.x * k + up * 0.9, z + sin(a) * half);
   };
@@ -80,11 +82,15 @@ export function harness(f, m, S) {
     const th = mix(-1.36, 1.36, u), a = abs(th), y = mix(mix(belly.top, chest.low + 0.03, pow(min(1, a / 1.12), belly.point)), waist - 0.004, v), over = ease(chest.low - 0.035, chest.low + 0.02, y);
     return breast(th, y, 0.011 + 0.011 * over + belly.flutes * abs(sin(th * 5.2)) * ease(0.2, 0.7, v) * (1 - ease(0.9, 1, v)));
   }, { mat: m.belly, trim: m.trim, nu: 60, nv: 20, bead: S.bead }));
-  // and lames behind, from his shoulder blades down to the belt
+  /* and lames behind, from well up under the backplate down to the hoops. Whatever is at one height goes with the same bones, or gaps would open between them when he bends */
+  const tail = chest.low + 0.045, held = (y) => {
+    const up = ease(tail - 0.03, tail + 0.05, y), mid = (1 - up) * ease(waist + 0.02, tail - 0.03, y), down = 0.5 * ease(waist + 0.05, waist - 0.01, y);
+    return [["spine_03", up], ["spine_02", mid], ["pelvis", down], ["spine_01", 1 - up - mid - down]];
+  };
   for (let k = 0; k < 3; k++) put(k < 2 ? "spine_02" : "spine_01", plate((u, v) => {
-    const th = mix(PI - 1.78, PI + 1.78, u), high = chest.low + 0.045 - waist, y = waist + high * (1 - (k + v * 1.32) / 3) - 0.008 * bump(th - PI, 0.35) * v;
-    return shell(th, y, 0.007 + 0.006 * v + 0.0015 * k);
-  }, { mat: m.steel, trim: m.edge, edge: "foot", nu: 36, nv: 4, bead: S.bead * 0.6 }));
+    const th = mix(PI - 1.78, PI + 1.78, u), last = k === 2, y = waist + (tail - waist) * (1 - (k + v * (last ? 1 : 1.32)) / 3) - (last ? 0 : 0.008 * bump(th - PI, 0.35) * v) + (k ? 0.018 : 0.055) * (1 - v);
+    return shell(th, y, 0.002 + 0.011 * v + 0.002 * k);
+  }, { mat: m.steel, trim: m.edge, edge: "foot", nu: 36, nv: k ? 4 : 6, bead: S.bead * 0.6 }), held);
 
   // hoops about his hips, each over the one below it
   const hoop = (k, v) => [waist + 0.006 - (k + v * 1.3) * fauld.long, 0.009 + fauld.out * (k + v * 1.3) / fauld.n + 0.015 * v];

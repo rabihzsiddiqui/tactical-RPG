@@ -7,6 +7,7 @@
    WARDROBE. */
 
 import * as THREE from "three";
+import { CUT } from "./anatomy.js";
 import { cut, greatAxe, horn, plate, sheet } from "./armour.js";
 import { Cloth } from "./cloth.js";
 import { fallen, hanging } from "./drapery.js";
@@ -105,7 +106,7 @@ export const garrick = {
   brace: { arm: { upperarm_r: [0.2567, -0.5025, 0.7536, 0.3346], lowerarm_r: [0.5037, 0.2749, 0.3007, 0.7618], hand_r: [0.4156, 0.0104, -0.0161, 0.9087] }, lean: -0.12, turn: 0.45 },
   dress(f, { ink, body, legs, parts, bones }) {
     for (const end of ["_Belt_1", "_Belt_2", "_Bracer", "_Boots"]) Object.entries(parts).find(([n]) => n.endsWith(end))[1].visible = false;
-    const { wear, bind } = tailor(f, bones), cloth = (color, o = {}) => ink({ kind: "cloth", color, ...o });
+    const { wear } = tailor(f, bones), cloth = (color, o = {}) => ink({ kind: "cloth", color, ...o });
     const iron = (o = {}) => ink({ kind: "metal", matter: "iron", lit: true, color: IRON, gilt: BRASS, gloss: 1.1, sheen: 0.55, wash: 0.03, ...o }), brass = iron({ matter: "brass", color: BRASS, sheen: 0.9 });
     // two lines of brass inside the foot of a plate, and thorns between them where there is room
     const lined = iron({ gild: gilding((x, w, h) => { x.fillRect(0, h * 0.8, w, h * 0.022); }) });
@@ -117,7 +118,7 @@ export const garrick = {
       greave: iron({ gild: gilding((x, w, h) => { briar(x, w * 0.5, h * 0.86, -PI / 2, h * 0.76, 92); for (const k of [0.4, 0.6]) x.fillRect(w * k - 3, h * 0.05, 6, h * 0.84); }, 1024) }),
     };
     for (const [bone, piece] of gauntlets(m, bones)) f.bolt(bone, piece);
-    const { both, put, breast, great } = harness(f, { ...m, trim: brass, belly: m.steel, back: m.steel, shoulder: iron({ gild: thorns(0.66, 88, 2) }), thigh: iron({ gild: thorns(0.8, 60) }), hip: m.steel }, SHAPE);
+    const { A, both, put, shell, breast, great } = harness(f, { ...m, trim: brass, belly: m.steel, back: m.steel, shoulder: iron({ gild: thorns(0.66, 88, 2) }), thigh: iron({ gild: thorns(0.8, 60) }), hip: m.steel }, SHAPE);
     cut(body, (v) => v.z > -0.05 || v.y < 1.42);
     legs.material = cloth(0x241d22, { normalMap: legs.material.normalMap, normalScale: 1.25 });
 
@@ -130,10 +131,15 @@ export const garrick = {
     for (const [v, long] of [[0.34, 0.06], [0.56, 0.08], [0.78, 0.1]]) both("clavicle", () => { const p = great(0.5, v), d = out(p); return new THREE.Mesh(horn([p.clone().addScaledVector(d, -0.012), p.clone().addScaledVector(d, long * 0.5), p.clone().addScaledVector(d, long).add(V(-0.012, 0.016, 0))], 0.0165, 0.0012, 10, 0), brass); });
     for (let i = 0; i < 9; i++) both("clavicle", () => { const u = (i + 0.5) / 9, p = great(u, 0.9), a = great(u + 0.01, 0.9).sub(p), b = great(u, 0.89).sub(p), o = new THREE.Mesh(new THREE.SphereGeometry(0.0074, 8, 6), brass); p.addScaledVector(a.cross(b).normalize(), 0.004); o.geometry.translate(p.x, p.y, p.z); return o; });
 
-    /* a wolf's pelt round his neck and over his shoulders, its hair all falling outward */
-    const neck = (u, v) => { const th = (u - 0.5) * 2 * PI + PI, s = sin(th), c = cos(th), r = mix(0.088, 0.18, v) * (1 + 0.36 * v * s * s); return V(s * r, mix(1.568, 1.474, pow(v, 1.5)) + 0.012 * max(0, -c) * (1 - v), -0.03 + c * r * mix(1, 0.86, v)); }, rides = (u, v) => [["spine_03", mix(0.6, 1, ease(0, 0.4, v))], ["neck_01", 0.4 * (1 - ease(0, 0.4, v))]];
-    wear(neck, rides, cloth(0x2c2426), { nu: 60, nv: 12, thick: 0.004, round: true });
-    pelt({ bind }, ink({ kind: "hair", loose: true, color: PELT, shade: 0x3a3038 }), { on: neck, by: rides, rows: 11, n: 74, long: 0.072, wide: 0.008, seed: 5, lift: 0.42, lie: (u) => { const th = (u - 0.5) * 2 * PI + PI; return V(sin(th) * 0.9, -1, cos(th) * 0.9); } });
+    /* a wolf's pelt round his neck and over his shoulders, its hair all falling outward. Behind, his backplate goes up to his neck, and there it lies on that */
+    const lain = tailor(f, bones, CUT), high = through([[0, 1.568], [0.4, 1.545], [0.7, 1.505], [1, 1.452]]);
+    const neck = (u, v) => {
+      const th = (u - 0.5) * 2 * PI + PI, s = sin(th), c = cos(th), r = mix(0.088, 0.18, v) * (1 + 0.36 * v * s * s), p = V(...A.move(0, 1, s * r, mix(1.568, 1.474, pow(v, 1.5)), -0.03 + c * r * mix(1, 0.86, v)));
+      const y = high(v), on = shell(th, min(y, 1.488), 0.036, 2.5), k = ease(1.568, 1.496, y);
+      return p.lerp(V(mix(s * 0.088, on.x, k), y, mix(-0.03 + c * 0.088, on.z, k)), ease(0.1, -0.5, c));
+    }, rides = (u, v) => [["spine_03", mix(0.6, 1, ease(0, 0.4, v))], ["neck_01", 0.4 * (1 - ease(0, 0.4, v))]];
+    lain.wear(neck, rides, cloth(0x2c2426), { nu: 60, nv: 12, thick: 0.004, round: true });
+    pelt(lain, ink({ kind: "hair", loose: true, color: PELT, shade: 0x3a3038 }), { on: neck, by: rides, rows: 11, n: 74, long: 0.072, wide: 0.008, seed: 5, lift: 0.42, lie: (u) => { const th = (u - 0.5) * 2 * PI + PI; return V(sin(th) * 0.9, -1, cos(th) * 0.9); } });
     // held shut with a brass clasp and a chain
     for (const s of [1, -1]) { const o = new THREE.Mesh(new THREE.SphereGeometry(0.021, 16, 10), brass), p = breast(s * 0.5, 1.405, 0.026); o.geometry.scale(1, 1, 0.55).translate(p.x, p.y, p.z); put("spine_03", o); }
     for (const [sag, r] of [[0.03, 0.0052], [0.055, 0.0042]]) { const pts = Array.from({ length: 13 }, (_, i) => { const t = i / 6 - 1; return breast(t * 0.5, 1.405 - sag * (1 - t * t), 0.034); }); put("spine_03", new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 40, r, 6), brass)); }
@@ -144,8 +150,10 @@ export const garrick = {
     /* the cape, what is left of a skirt of the same cloth behind his legs, and a strip of it between them, all torn */
     const shoulders = 13, crimson = (o) => cloth(0xffffff, { matter: "velvet", thread: true, map: brocade({ field: "#4a0d14", field2: "#1a0508", h: 512, sides: false, sprigs: false, ...o }), alphaTest: 0.5, lining: 0x140708 });
     f.cloths.push(new Cloth({
-      rest: capeRest({ cols: shoulders, rows: 17, half: 0.18, top: 1.478, len: 1.25, flare: 1.1, z: -0.175 }),
-      bones: shoulderLine(bones, shoulders), capsules: limbs(bones, 1.15), back: spine(bones, [0.17, 0.17, 0.17, 0.17, 0.16]), wind: 1.3, scale: 1.14,
+      rest: capeRest({ cols: shoulders, rows: 17, half: 0.18, top: 1.478, len: 1.425, flare: 0.55, z: -0.175 }),
+      bones: shoulderLine(bones, shoulders), capsules: limbs(bones, 1.15), back: spine(bones, [0.17, 0.17, 0.17, 0.17, 0.16]).map((k) => [...k, 0.12]), wind: 0.85,
+      // it comes out from under the pelt, on the backplate, and hangs clear of that and of the lames over his seat
+      sewn: { at: (c) => { const a = (c / (shoulders - 1) * 2 - 1) * 1.1; return shell(PI + a, 1.468 - 0.03 * a * a, 0.03, 2.5); }, off: [0.184, 0.23, 0.208, 0.232, 0.165] },
       material: cloth(0xffffff, { matter: "velvet", thread: true, map: brocade({ field: "#5a0f17", field2: "#22060a", torn: 13, sides: false, seed: 23, folds: (x, w, h) => fallen(x, w, h, { n: 8, seed: 5 }) }), alphaTest: 0.5, lining: 0x1d0a0c }),
     }));
     f.cloths.push(new Cloth({

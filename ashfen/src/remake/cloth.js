@@ -52,12 +52,14 @@ export class Cloth {
      and it would hang there in a bunch, so it stays below that and falls fast
      spread: how much wider each row is let down than the one above when it is
      hung on him. A long skirt has to start out wide, or it falls between his legs
+     sewn: { at(c), off } for a cape that lies on a harness, which is cut to his own body and not drawn over with it: where on that each
+     thread is sewn on, and how far behind each bone of back it reaches. See refit()
      about: [[bone, bone], ...] from the hips down, for a skirt long enough to
      get caught between his legs: it is kept outside both of them, whichever
      way they go, by pushing it off the line half way between each pair */
-  constructor({ rest, bones, capsules, material, back = null, quick = false, low = false, wind = 1, scale = 1, spread = 0.03, about = null }) {
+  constructor({ rest, bones, capsules, material, back = null, sewn = null, quick = false, low = false, wind = 1, scale = 1, spread = 0.03, about = null }) {
     this.capsules = capsules.map(([A, B, r, ext = 0, more = 0]) => ({ A, B, r: r * scale, lean: 0, full: 0, ext, more, a: new THREE.Vector3(), b: new THREE.Vector3() }));
-    this.scale = scale; this.floor = 0;   // the height of the ground it may not sink into
+    this.scale = scale; this.sewn = sewn; this.floor = 0;   // the height of the ground it may not sink into
     this.spread = spread;
     this.about = about?.map(([A, B]) => ({ A, B, at: new THREE.Vector3() }));
     this.calm = false;   // and while he only stands there: longer steps
@@ -154,9 +156,13 @@ export class Cloth {
      that. What it gives back is for when his joints have been moved as well,
      for the pins go with those */
   refit(A) {
-    const at = this.rest.map((row) => row.map((p, c) => A.sheet(p, this.pins[c].holds, this.back && this.rest[0][c])));
+    const { sewn } = this, at = this.rest.map((row) => row.map((p, c) => A.sheet(p, this.pins[c].holds, this.back && this.rest[0][c])));
+    if (sewn) {      // the rows below it hang flat, however far round him it goes itself, or there would be more cloth in them than there is room for
+      const by = this.pins.map((_, c) => sewn.at(c).sub(at[0][c])), back = by.reduce((sum, d) => sum + d.z, 0) / by.length;
+      at.forEach((row, r) => row.forEach((p, c) => p.add(by[c]).setZ(r ? p.z - by[c].z + back : p.z)));
+    }
     for (const k of this.capsules) { Object.assign(k, A.clear(k.A, k.B, k.r)); k.r += k.more; k.made = undefined; }
-    this.back?.forEach((k) => { k.gap = A.behind(k.bone, k.gap); k.made = undefined; });
+    this.back?.forEach((k, i) => { k.gap = sewn ? sewn.off[i] * A.was[2] : A.behind(k.bone, k.gap); k.made = undefined; });
     return () => {
       this.pins.forEach((q, c) => { for (const h of q.holds) h.local = h.bone.worldToLocal(at[0][c].clone()); });
       this.rest = at.map((row) => row.map((p, c) => A.cut(p, this.pins[c].holds, !!this.back)));

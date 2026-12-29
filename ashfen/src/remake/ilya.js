@@ -81,6 +81,7 @@ function locks(hair, fit) {
       sway: (d, went, free) => { d.x += bend * sin(went * 17 + ph) * free; d.z += bend * cos(went * 14 + ph) * free; },
       keep: (q, free) => {
         if (q.y < cut && abs(atan2(q.x, q.z - mid.z)) < 2.6) return false;      // her cape is there, and it would go under that
+        if (q.y < cut - 0.1 && abs(q.x) > 0.072) return false;      // and so it would at the edges of what hangs behind her, when that swings aside
         const low = ease(1.7, 1.63, q.y), t = max(0, (1.715 - q.y) / 0.715), Z = (q.z + 0.026 + 0.05 * ease(0, 0.35, t)) / 0.114, X = q.x / 0.096;
         if (Z < 0.05 && free) {      // over that sheet, and the hair that lies on it
           const k = 1 + 0.35 * ease(0.05, 0.5, t) + 0.12 * t, r = hypot(X, Z), need = k + (0.016 + layer) / 0.1; if (r < need) { const g = mix(1, need / max(0.2, r), low); q.x *= g; q.z = Z * g * 0.114 - 0.026 - 0.05 * ease(0, 0.35, t); }

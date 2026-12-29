@@ -154,12 +154,12 @@ export const brigand = {
 
     /* a tunic with nothing left of its sleeves, stretched over his belly */
     tunic(kit, TRUNK, { cloth: cloth(0xffffff, { map: coarse({ field: CRIMSON, foot: 0.85, seed: 2, folds: (x, w, h) => girt(x, w, h, { seed: 5, n: 13 }) }) }), edge: m.edge, slit: 1.4, throat: 0.7, belt: 0.98, spine: STOUT, sink: 0.045, bare: pale({ map: chest({ skin: SKIN, slit: 1.4, hair: "#17121a" }), color: 0xfefefe }) });
-    skirt(f, bones, TRUNK, { ink, lining: 0x2a0a0e, top: 0.985, long: 0.43, flare: 0.42, open: -0.1, torn: true, legs: [0.13, 0.12], map: coarse({ field: CRIMSON, foot: 0.55, seed: 7, folds: (x, w, h) => hanging(x, w, h, { n: 12, seed: 4 }), frayed: 0.075, rents: [[0.14, 0.02, 0.4], [0.62, 0.016, 0.3], [0.9, 0.014, 0.22]], patches: [[0.25, 0.42, 0.075, 0.24, "#4a3a30"], [0.76, 0.5, 0.06, 0.2, "#3a2228"]] }) });
+    skirt(f, bones, TRUNK, { ink, lining: 0x2a0a0e, top: 0.948, long: 0.393, flare: 0.4, open: -0.1, torn: true, legs: [0.13, 0.12], map: coarse({ field: CRIMSON, foot: 0.55, seed: 7, folds: (x, w, h) => hanging(x, w, h, { n: 12, seed: 4 }), frayed: 0.075, rents: [[0.14, 0.02, 0.4], [0.62, 0.016, 0.3], [0.9, 0.014, 0.22]], patches: [[0.25, 0.42, 0.075, 0.24, "#4a3a30"], [0.76, 0.5, 0.06, 0.2, "#3a2228"]] }) });
     trousers(legs, kit, cloth(TROUSERS, { normalMap: legs.material.normalMap, normalScale: 1.2 }), { low: 0.44 });
     patch(kit, legs, "l", cloth(0xffffff, { map: scrap("#57442f") }), { x: 0.1, y: 0.525, z: 0.0, wide: 1.25, high: 0.1, tilt: 0.12 });
 
     /* his belt, as wide as two hands and set with nails, under the belly */
-    const share = (u, v) => upright(min(1.05, wide(u, v).y), STOUT), wide = belt(kit, TRUNK, 1.055, 0.93, m.leather, { off: 0.018, edge: m.strap, sag: 0.03, spine: STOUT });
+    const share = (u, v) => upright(min(1.05, wide(u, v).y), STOUT), wide = belt(kit, TRUNK, 1.055, 0.93, m.leather, { off: 0.018, edge: m.strap, sag: 0.03, spine: STOUT, seam: 0.68 });
     const nails = studs(wide, { rows: [0.2, 0.8], n: 34, clear: 0.055 }), big = { wide: 0.085, high: 0.095, r: 0.008 };
     kit.bind(nails.g.clone(), (i) => share(...nails.roots[i]), m.iron);
     buckle(f, wide, m.iron, big);

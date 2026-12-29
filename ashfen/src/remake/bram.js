@@ -130,18 +130,21 @@ function own(f, m, { put, shell, breast, low }) {
   const throat = ring(1.566, 1.47, (v) => [0.087 + 0.012 * v + 0.009 * bump(v, 0.14), -0.03 + 0.014 * v], 1);
   f.bolt("neck_01", plate(throat, { mat: m.gorget, trim: m.lip, edge: "none", nu: 48, nv: 12, thick: 0.005 }));
   f.bolt("neck_01", new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(Array.from({ length: 40 }, (_, i) => throat(i / 40, 0)), true), 90, 0.0058, 7, true), m.lip));
-  // and below it a plate that spreads from there over his collarbones, down to a point on his chest
-  put("spine_03", plate((u, v) => {
-    const th = (u - 0.5) * 2 * PI, a = abs(th), y = 1.462 - 0.062 * bump(a, 0.4) + 0.012 * bump(a - 1.57, 0.6) - 0.02 * bump(a - PI, 0.5), p = a < PI / 2 ? breast(th, y, 0.021) : shell(th, y, 0.021); p.x *= 0.72;
-    return p.lerp(V(sin(th) * 0.095, 1.535 - 0.012 * cos(th), -0.026 + cos(th) * 0.09), pow(1 - v, 1.25)).add(V(0, 0.012 * sin(v * PI) * bump(a - 1.57, 0.8), 0));
+  /* and below it two that spread from there over his collarbones, the lower one down to a point on his chest. Before him they lie on the breastplate, and over
+     the rim of it, and behind him they go under the backplate */
+  const over = (x, y, off) => { let a = 0, b = 1.5; for (let i = 0; i < 11; i++) { const c = (a + b) / 2; if (breast(c, y, off).x < x) a = c; else b = c; } return breast(a, y, off).z; };
+  for (const [far, up, lift] of [[0.74, 0, 0.0215], [0.62, 0.034, 0.0285]]) put("spine_03", plate((u, v) => {
+    const th = (u - 0.5) * 2 * PI, a = abs(th), off = lift + 0.008 * ease(0.35, 0.85, a), y = up + 1.462 - 0.062 * bump(a, 0.4) + 0.012 * bump(a - 1.57, 0.6) - 0.02 * bump(a - PI, 0.5), p = a < PI / 2 ? breast(th, y, off) : shell(th, y, mix(off, 0.002, ease(1.6, 2.1, a))), r = 0.0735 + lift; p.x *= far;
+    p.lerp(V(sin(th) * r, 1.535 - 0.012 * cos(th), -0.031 + cos(th) * r), pow(1 - v, 1.25)).add(V(0, 0.012 * sin(v * PI) * bump(a - 1.57, 0.8), 0));
+    return a < PI / 2 ? p.setZ(mix(p.z, max(p.z, over(abs(p.x), p.y, off)), ease(PI / 2, PI / 2 - 0.3, a) * ease(1.53, 1.495, p.y))) : p;
   }, { mat: m.gorget, trim: m.lip, edge: "foot", nu: 60, nv: 12, bead: 0.005 }));
   // the engraved plate that hangs before him from the belt, coming to a point
   const face = shell(0, low[0], low[1]).z;
   put("pelvis", plate((u, v) => { const x = (u - 0.5) * 0.16; return V(x * (1 - 0.06 * v), mix(1.06, 0.7 - 0.045 * (1 - mid(u)), v), face + 0.02 - 0.014 * v - pow(mid(u), 2) * 0.012); }, { mat: m.tabard, trim: m.gold, nu: 20, nv: 24, bead: 0.0052, thick: 0.006 }));
   // his belt, and a strap that hangs over it from the buckle
-  const girdle = (u, v) => { const th = (u - 0.5) * 2 * PI + PI; return shell(th, SHAPE.waist + mix(0.018, -0.016, v), 0.024); };
+  const girdle = (u, v) => { const th = (u - 0.5) * 2 * PI + PI; return shell(th, SHAPE.waist + mix(0.018, -0.016, v), 0.0275); };
   put("spine_01", plate(girdle, { mat: m.leather, trim: m.leather, edge: "none", nu: 60, nv: 3, thick: 0.005 }), [["pelvis", 0.5], ["spine_01", 0.5]]);
-  const front = shell(0, SHAPE.waist, 0.03).z;
+  const front = shell(0, SHAPE.waist, 0.0335).z;
   put("pelvis", plate((u, v) => V((u - 0.5) * 0.034 + 0.018 + 0.01 * v, mix(SHAPE.waist, 0.93 - 0.014 * (1 - mid(u)), v), mix(front + 0.004, face + 0.03, ease(0, 0.4, v))), { mat: m.leather, trim: m.leather, edge: "none", nu: 6, nv: 10, thick: 0.005 }));
   const buckle = new THREE.Mesh(new THREE.TorusGeometry(0.025, 0.0052, 6, 4), m.gold); buckle.geometry.rotateZ(PI / 4).translate(0.018, SHAPE.waist, front + 0.006);
   put("spine_01", buckle, [["pelvis", 0.5], ["spine_01", 0.5]]);

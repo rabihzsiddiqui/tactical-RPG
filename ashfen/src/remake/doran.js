@@ -154,21 +154,23 @@ export const doran = {
     /* the tunic, and his chest in the opening of it */
     tunic(kit, TRUNK, { cloth: cloth(0xffffff, { map: coarse({ field: RUSSET, foot: 0.9, seed: 6, folds: (x, w, h) => girt(x, w, h, { seed: 3 }) }) }), edge: m.edge, slit: 1.385, bare: pale({ map: chest({ skin: SKIN, hair: "#5a2c18" }), color: 0xfefefe }) });
     for (const s of [1, -1]) armhole(kit, arm, s, { cloth: m.russet, edge: m.edge, from: -0.035, off: 0.002, lifts: 1 });
-    skirt(f, bones, TRUNK, { ink, lining: 0x33180c, legs: [0.195, 0.125], map: coarse({ field: RUSSET, foot: 0.7, seed: 4, folds: (x, w, h) => hanging(x, w, h, { n: 13, seed: 8 }), draw: (x, w, h) => {
+    /* the hide about his hips covers his skirt from th -0.5 to 3.75, round by his left, down to this far. There is no skirt under it, for that would come through whenever he moves */
+    const lowest = (u) => mix(0.86, 0.79, bump(u - 0.45, 0.3)) + 0.05 * bump(u, 0.12) + 0.05 * bump(u - 1, 0.12), HANGS = [1.045, 0.49];
+    skirt(f, bones, TRUNK, { ink, lining: 0x33180c, legs: [0.195, 0.125], top: HANGS[0], long: HANGS[1], torn: true, map: coarse({ field: RUSSET, foot: 0.7, seed: 4, folds: (x, w, h) => hanging(x, w, h, { n: 13, seed: 8 }), draw: (x, w, h) => {
       x.fillStyle = "#2e1409"; x.fillRect(0, h - 74, w, 74); x.fillStyle = x.strokeStyle = "#a8794a"; x.fillRect(0, h - 78, w, 5); x.fillRect(0, h - 10, w, 10); x.scale(0.5, 1); vine(x, 0, h - 41, w * 2, 58);
-    } }) });
+    }, gone: (x, w, h) => { for (const round of [0, 1]) { x.beginPath(); for (let i = 0; i <= 40; i++) { const th = mix(-0.38, 3.6, i / 40); x.lineTo((th / (2 * PI) + round) * w, i % 40 ? h * (HANGS[0] - lowest((th + 0.5) / 4.25) - 0.035) / HANGS[1] : 0); } x.fill(); } } }) });
     trousers(legs, kit, cloth(TROUSERS, { normalMap: legs.material.normalMap, normalScale: 1.2 }), { full: [1, 2.2, 1.7, 1.7] });
 
     /* his belt, wide and dark */
-    const wide = belt(kit, TRUNK, 1.128, 1.03, m.leather, { off: 0.02, edge: m.strap });
+    const wide = belt(kit, TRUNK, 1.128, 1.03, m.leather, { off: 0.02, edge: m.strap, seam: 0.3 });
     buckle(f, wide, m.bronze, { wide: 0.074, high: 0.074, r: 0.0065 });
 
-    /* a harness of two straps that cross on his chest and his back, with a bronze disc where they meet */
-    for (const s of [1, -1]) strapped(kit, TRUNK, [[-s * 1.0, 1.13, 0.012], [-s * 0.62, 1.2, 0.014], [0, 1.315, 0.016 + (s > 0 ? 0.003 : 0)], [s * 0.62, 1.425, 0.016], [s * 0.95, 1.49, 0.014], [s * 1.7, 1.512, 0.012], [s * 2.35, 1.47, 0.013], [s * 2.75, 1.38, 0.013], [PI * s, 1.29, 0.013 + (s > 0 ? 0.003 : 0)], [s * (2 * PI - 2.65), 1.2, 0.013], [s * (2 * PI - 2.2), 1.13, 0.012]], m.strap, { wide: 0.04, n: 90, edge: m.leather, nails: m.bronze });
+    /* a harness of two straps that cross on his chest and his back, with a bronze disc where they meet. They go well down behind the belt, or their ends would show when he bends */
+    for (const s of [1, -1]) strapped(kit, TRUNK, [[-s * 1.24, 1.085, 0.004], [-s * 1.0, 1.13, 0.012], [-s * 0.62, 1.2, 0.014], [0, 1.315, 0.016 + (s > 0 ? 0.003 : 0)], [s * 0.62, 1.425, 0.016], [s * 0.95, 1.49, 0.014], [s * 1.7, 1.512, 0.012], [s * 2.35, 1.47, 0.013], [s * 2.75, 1.38, 0.013], [PI * s, 1.29, 0.013 + (s > 0 ? 0.003 : 0)], [s * (2 * PI - 2.65), 1.2, 0.013], [s * (2 * PI - 2.2), 1.13, 0.012], [s * (2 * PI - 1.91), 1.085, 0.004]], m.strap, { wide: 0.04, n: 90, edge: m.leather, nails: m.bronze });
     for (const back of [0, 1]) { const p = back ? TRUNK(PI, 1.29, 0.022) : TRUNK(0, 1.315, 0.025), disc = new THREE.Group(); disc.add(lathe([[0.0002, 0.013], [0.012, 0.011], [0.016, 0.006], [0.026, 0.0075], [0.034, 0.003], [0.036, -0.004]], m.bronze, 28), new THREE.Mesh(new THREE.TorusGeometry(0.034, 0.0045, 7, 30).rotateX(PI / 2), m.bronze)); disc.rotation.x = back ? -PI / 2 : PI / 2; f.bolt("spine_03", disc, p.x, p.y, p.z); }
 
-    /* the hide about his hips, fur inward, and turned over at the edges so that it shows. It leaves his right side free */
-    const wrapped = (u, v) => { const th = mix(-0.5, 3.75, u), low = mix(0.86, 0.79, bump(u - 0.45, 0.3)) + 0.05 * bump(u, 0.12) + 0.05 * bump(u - 1, 0.12), y = mix(1.05, low, v); return TRUNK(th, y, 0.03 + 0.05 * pow(max(0, v), 0.8) + 0.004 * sin(th * 6) * v); };
+    /* the hide about his hips, fur inward, and turned over at the edges so that it shows. It leaves his right side free, and has room for his thigh */
+    const wrapped = (u, v) => { const th = mix(-0.5, 3.75, u), y = mix(1.05, lowest(u), v); return TRUNK(th, y, 0.03 + 0.05 * pow(max(0, v), 0.8) + 0.004 * sin(th * 6) * v + 0.032 * ease(0.1, 0.55, v) * bump(th - 1, 0.65)); };
     const hangs = (u, v) => { const x = wrapped(u, v).x, k = 0.55 * ease(0.1, 1, v) * ease(0.02, 0.1, abs(x)); return [["pelvis", 1 - k], [x > 0 ? "thigh_l" : "thigh_r", k]]; };
     wear(wrapped, hangs, m.hide, { nu: 70, nv: 14, thick: 0.006 });
     const fur = ink({ kind: "hair", loose: true, color: FUR, shade: 0x54404a }), down = V(0, -1, 0);

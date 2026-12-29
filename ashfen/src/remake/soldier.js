@@ -332,7 +332,7 @@ export const soldier = {
     /* the tunic: the body of it, that is drawn over with him, and what is cut to him as he is from here on */
     const own = bespoke(f, bones), { B } = own, back = (u) => (u - 0.5) * 2 * PI - PI, plated = (u, y) => -0.01 * ease(1.25, 1, abs((u - floor(u + 0.5)) * 2 * PI)) * ease(1.1, 1.17, y) * ease(1.47, 1.43, y);
     // it lies closer to him under the plate, or it would come out below that when he bends
-    const tunic = (u, v) => { const y = mix(1.52, 1.04, v); return trunk(back(u), y, plated(u, y)); }, share = (u, v) => upright(mix(1.52, 1.04, v));
+    const tunic = (u, v) => { const y = mix(1.52, 1.068, v); return trunk(back(u), y, plated(u, y)); }, share = (u, v) => upright(mix(1.52, 1.068, v));
     wear(tunic, share, cloth(0xffffff, quilted(18, 9, { folds: (x, w, h) => gathered(x, w, h, { n: 10, seed: 4, deep: 0.7, arms: [0.25, 0.75] }) })), { nu: 80, nv: 40, thick: 0.003, round: true });
     /* its skirt is sewn in channels from the belt down, is open in front so that he can take a stride, and ends over the knee. It is too thick with padding
        to fly about, so it is no Cloth but goes with his thighs, each side with the one under it. u goes round him by his right side and the back, and the last of it lies over the first */
@@ -369,7 +369,7 @@ export const soldier = {
     };
     for (const s of [1, -1]) {
       const on = (th, y, off) => own.over(trunk(s * th, y, off)), front = [breast(s * 0.62, 1.4, 0.02), breast(s * 0.66, 1.452, 0.021)];
-      band([...front, on(0.9, 1.494, 0.016), on(1.6, 1.507, 0.013), on(2.25, 1.48, 0.012), on(2.6, 1.41, 0.011), on(PI, 1.27, 0.0125 + 0.004 * s), on(PI + 0.62, 1.185, 0.0125 + 0.004 * s)], 0.032, m.strap);
+      band([...front, on(0.9, 1.494, 0.016), on(1.6, 1.507, 0.013), on(2.25, 1.48, 0.012), on(2.6, 1.41, 0.011), on(PI, 1.27, 0.0125 + 0.004 * s), own.trunk(s * (PI + 0.7), 1.199, -0.002)], 0.032, m.strap);
       const c = breast(s * 0.63, 1.412, 0.027), clasp = new THREE.Mesh(new THREE.TorusGeometry(0.021, 0.0044, 6, 4), m.edge); clasp.rotation.set(0, s * 0.62, 0); clasp.rotateZ(PI / 4); clasp.scale.y = 0.82; clasp.userData.cut = true; f.bolt("spine_03", clasp, ...c.toArray());
       const stud = new THREE.Mesh(new THREE.SphereGeometry(0.0066, 10, 7), m.edge); stud.userData.cut = true; f.bolt("spine_02", stud, ...breast(s * 1.1, 1.196, 0.0165).toArray());
     }
