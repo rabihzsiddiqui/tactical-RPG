@@ -164,8 +164,8 @@ export const brigand = {
     kit.bind(nails.g.clone(), (i) => share(...nails.roots[i]), m.iron);
     buckle(f, wide, m.iron, big);
 
-    /* one shoulder of iron that he took off somebody, riveted in three pieces, and the strap across him that holds it */
-    strapped(kit, TRUNK, [[0.98, 1.2, 0.012], [0.45, 1.29, 0.014], [-0.1, 1.38, 0.015], [-0.6, 1.455, 0.014], [-1.0, 1.5, 0.012], [-1.7, 1.515, 0.012], [-2.4, 1.47, 0.012], [-2.9, 1.39, 0.012], [-3.5, 1.3, 0.012], [-4.2, 1.21, 0.012], [-4.8, 1.17, 0.012], [-5.3, 1.2, 0.012]], m.strap, { wide: 0.046, n: 90, edge: m.leather, nails: m.iron, spine: STOUT, closed: true });
+    /* one shoulder of iron that he took off somebody, riveted in three pieces, and the strap across him that holds it. Its two ends meet under that */
+    strapped(kit, TRUNK, [[-1.0, 1.5, 0.012], [-1.7, 1.515, 0.012], [-2.4, 1.47, 0.012], [-2.9, 1.39, 0.012], [-3.5, 1.3, 0.012], [-4.2, 1.21, 0.012], [-4.8, 1.17, 0.012], [-5.3, 1.2, 0.012], [-5.83, 1.29, 0.014], [-6.38, 1.38, 0.015], [-6.88, 1.455, 0.014]], m.strap, { wide: 0.046, n: 90, edge: m.leather, nails: m.iron, spine: STOUT, closed: true });
     const shoulder = metal(0xffffff, { map: rusted(6, 0.7), wash: 0.022, sheen: 0.45 }), cap = (k) => (u, v) => { const th = -(u * 2 * PI - PI / 2), ph = mix([0.02, 0.95, 1.3][k], [1.12, 1.45, 1.78][k], v), out = -sin(th), size = 1 + 0.05 * k, x = sin(ph) * sin(th) * mix(0.095, 0.116, 0.5 + 0.5 * out) * size, y = cos(ph) * 0.1 * size - 0.02 * k, z = sin(ph) * cos(th) * 0.122 * size, lean = 0.55; return V(-0.186 + x * cos(lean) - y * sin(lean), 1.45 + y * cos(lean) + x * sin(lean), -0.055 + z); };
     for (const k of [2, 1, 0]) {
       f.bolt("clavicle_r", plate(cap(k), { mat: shoulder, trim: m.iron, edge: "foot", nu: 50, nv: k ? 8 : 16, bead: 0.0058, thick: 0.008 }));

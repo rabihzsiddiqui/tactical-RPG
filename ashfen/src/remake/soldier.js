@@ -276,8 +276,9 @@ export const soldier = {
     // gloves, from the wrist down, and the trousers above his boots, drawn in under the tunic
     const wrist = abs(at("hand_l").x) - 0.02;
     for (const [n, o] of Object.entries(parts)) if (/_Arms_[12]$/.test(n)) { if (n.endsWith("1")) cut(o, (p) => abs(p.x) > wrist); o.visible = true; o.material = m.strap; }
-    cut(legs, (p) => p.y > 0.47 && p.y < 0.93);
-    const seat = legs.geometry.attributes.position, hip = at("thigh_l"), knee = at("calf_l");
+    // of his thighs only what shows where the skirt is open in front. The rest would come through it when he stands with his legs apart
+    const hip = at("thigh_l"), knee = at("calf_l"); cut(legs, (p) => p.y > 0.47 && p.y < 0.93 && (p.y < 0.7 || (abs(p.x) < hip.x && p.z > hip.z - 0.03)));
+    const seat = legs.geometry.attributes.position;
     for (let i = 0; i < seat.count; i++) { const y = seat.getY(i), k = 0.5 * ease(0.48, 0.68, y) + 0.16 * ease(0.68, 0.88, y), t = ease(knee.y, hip.y, y); seat.setX(i, mix(seat.getX(i), sign(seat.getX(i)) * mix(knee.x, hip.x, t), k)); seat.setZ(i, mix(seat.getZ(i), mix(knee.z, hip.z, t), k)); }
     legs.material = cloth(TROUSERS, { normalMap: legs.material.normalMap, normalScale: 1.1 });
 
@@ -336,25 +337,25 @@ export const soldier = {
     wear(tunic, share, cloth(0xffffff, quilted(18, 9, { folds: (x, w, h) => gathered(x, w, h, { n: 10, seed: 4, deep: 0.7, arms: [0.25, 0.75] }) })), { nu: 80, nv: 40, thick: 0.003, round: true });
     /* its skirt is sewn in channels from the belt down, is open in front so that he can take a stride, and ends over the knee. It is too thick with padding
        to fly about, so it is no Cloth but goes with his thighs, each side with the one under it. u goes round him by his right side and the back, and the last of it lies over the first */
-    const waist = 1.115, hemmed = 0.648, turn = (u) => mix(2 * PI + 0.13, -0.07, u);
+    const waist = 1.115, hemmed = 0.648, turn = (u) => mix(2 * PI + 0.13, -0.07, u), lap = (u) => 0.0095 * ease(0.9, 0.985, u), girt = [["pelvis", 0.35], ["spine_01", 0.65]];
     const skirt = (u, v) => {
-      const th = turn(u), y = mix(waist, hemmed, v), low = ease(1.0, 0.62, y), hip = own.trunk(th, max(y, 0.985), 0.007 + (0.012 + 0.009 * max(0, cos(th))) * ease(waist, 0.99, y) + 0.004 * ease(0.9, 1, u)), k = (0.985 - min(y, 0.985)) / 0.337, wave = 0.011 * low * sin(th * 9 + 1.2 * sin(th * 2)) + 0.004 * low * sin(th * 17);
+      const th = turn(u), y = mix(waist, hemmed, v), low = ease(1.0, 0.62, y), hip = own.trunk(th, max(y, 0.985), 0.007 + (0.012 + 0.009 * max(0, cos(th))) * ease(waist, 0.99, y) + lap(u)), k = (0.985 - min(y, 0.985)) / 0.337, wave = 0.011 * low * sin(th * 9 + 1.2 * sin(th * 2)) + 0.004 * low * sin(th * 17);
       return V(hip.x + sin(th) * (0.108 * k + wave), y - 0.012 * low * cos(th * 2), hip.z + cos(th) * (0.098 * k + wave));
     };
-    const strides = (u, v) => { const k = 0.95 * ease(0, 0.34, v), left = 1 - ease(PI - 0.7, PI + 0.7, turn(u)); return [["pelvis", 1 - k], ["thigh_l", k * left], ["thigh_r", k * (1 - left)]]; };
+    const strides = (u, v) => { const k = 0.95 * ease(0, 0.34, v), left = 1 - ease(PI - 0.7, PI + 0.7, turn(u)), high = girt[1][1] * ease(0.13, 0.03, v); return [["pelvis", 1 - k - high], ["spine_01", high], ["thigh_l", k * left], ["thigh_r", k * (1 - left)]]; };
     // a stride pulls it flat behind his legs, which the normals it was made with know nothing of, so it is lit by the way it really lies
     const padded = cloth(0xffffff, { ...channelled(27, { w: 1536, h: 512, band: 0.07, folds: (x, w, h) => hanging(x, w, h, { n: 9, wide: 0.15, seed: 9, deep: 0.8 }) }), lining: LINING });
     padded.flatShading = true;
     own.wear(skirt, strides, padded, { nu: 104, nv: 18, thick: 0 });
     for (const s of [0, 1]) {      // bound with leather down the front and round the foot of it, one half at a time, or where the two lie over each other one would go with the other's leg
-      const edge = [...Array.from({ length: 8 }, (_, i) => [s, 0.12 + i * 0.11]), ...Array.from({ length: 27 }, (_, i) => [abs(s - i / 52), 1])];
-      own.cord(edge.map(([u, v]) => skirt(u, v)), edge.map(([u, v]) => strides(u, v)), 0.0052, m.leather, { n: 76 });
+      const edge = [...Array.from({ length: 12 }, (_, i) => [s, 0.03 + i * 0.08]), ...Array.from({ length: 27 }, (_, i) => [abs(s - i / 52), 1])];
+      own.cord(edge.map(([u, v]) => skirt(u, v)), edge.map(([u, v]) => strides(u, v)), 0.0048, m.leather, { n: 84 });
     }
 
     /* the plate on his chest, beaten to him: from under his collarbones to his waist, with a ridge down the middle, and cut away for his arms */
     const { breast } = measured(own.A, { low: 1.14, at: 1.345, out: 0.02, keel: 0.0065, n: 2.15 });
     const chest = (u, v) => {
-      const th = mix(-1.34, 1.34, u), a = abs(th), top = 1.448 + 0.02 * ease(0.1, 0.55, a) - 0.125 * ease(0.66, 1.3, a), low = 1.168 - 0.034 * max(0, 1 - a / 0.8) + 0.014 * ease(0.6, 1.34, a);
+      const th = mix(-1.34, 1.34, u), a = abs(th), top = 1.448 + 0.02 * ease(0.1, 0.55, a) - 0.125 * ease(0.66, 1.3, a), low = 1.171 - 0.025 * max(0, 1 - a / 0.8) + 0.011 * ease(0.6, 1.34, a);
       return breast(th, mix(top, low, v), 0.009 + 0.007 * ease(0.9, 1, v) + 0.005 * ease(0.08, 0, v) + 0.004 * ease(1.2, 1.34, a));
     };
     // it goes with the cloth behind it, or that would come out from under it whenever he bends
@@ -376,13 +377,13 @@ export const soldier = {
     band([1.2, 1.5, 2, 2.5, PI, 2 * PI - 2.5, 2 * PI - 2, 2 * PI - 1.5, 2 * PI - 1.2].map((th) => own.trunk(th, 1.2 + 0.012 * cos(th), 0.009)), 0.034, m.strap, 0.004, 60);
 
     /* the belt, with the end of it hanging */
-    const belt = (u, v) => own.trunk(back(u), mix(1.143, 1.103, v), 0.011), girt = () => [["pelvis", 0.35], ["spine_01", 0.65]], hung = own.trunk(0, 1.123, 0.02);
-    own.wear(belt, girt, m.leather, { nu: 64, nv: 3, thick: 0.005, round: true });
-    const cutTo = (bone, o, p) => { o.userData.cut = true; f.bolt(bone, o, ...p.toArray()); }, buckle = new THREE.Mesh(new THREE.TorusGeometry(0.0345, 0.0058, 6, 4), m.edge); buckle.rotation.z = PI / 4;
+    const belt = (u, v) => { const th = back(u); return own.trunk(th, mix(1.133, 1.093, v), 0.0115 + 0.007 * ease(0.9, 0.99, cos(th))); }, hung = own.trunk(0, 1.113, 0.0285);
+    own.wear(belt, () => girt, m.leather, { nu: 64, nv: 3, thick: 0.005, round: true });
+    const cutTo = (bone, o, p) => { o.userData.cut = true; o.userData.share = () => girt; f.bolt(bone, o, ...p.toArray()); }, buckle = new THREE.Mesh(new THREE.TorusGeometry(0.0345, 0.0058, 6, 4), m.edge); buckle.rotation.z = PI / 4;
     cutTo("spine_01", buckle, hung);
     cutTo("spine_01", tube([V(0.022, 0, 0.003), V(0, 0, 0.007), V(-0.024, 0, 0.004)], 0.0036, m.edge, { n: 8 }), hung);
-    const tongue = (u, v) => { const p = own.trunk(0.33 + 0.05 * v, max(1.0, mix(1.118, 0.93, v)), 0.017 + 0.012 * v); return V(p.x + (u - 0.5) * 0.032, mix(1.118, 0.93 - 0.012 * (1 - mid(u)), v), p.z); };
-    own.wear(tongue, (u, v) => strides(0.95, max(0, (1.115 - tongue(u, v).y) / 0.467)), m.leather, { nu: 6, nv: 10, thick: 0.004 });
+    const lies = (v) => (waist - mix(1.106, 0.925, v)) / (waist - hemmed), tongue = (u, v) => { const at = (2 * PI + 0.13 - 0.36 - 0.03 * v) / (2 * PI + 0.2), p = skirt(at, lies(v) + 0.02 * mid(u) * ease(0.93, 1, v)), th = turn(at), x = (u - 0.5) * 0.032, out = 0.0035 + 0.006 * ease(0, 0.25, v); return p.add(V(sin(th) * out + cos(th) * x, 0, cos(th) * out - sin(th) * x)); };
+    own.wear(tongue, (u, v) => strides(0.94, lies(v)), m.leather, { nu: 6, nv: 14, thick: 0.004 });
 
     /* his boots, that end over the ankle, and strips of cloth wound round his legs from there to the knee */
     boots(own, { mat: m.boot, under: m.sole, top: 0.17, off: 0.006, long: 0.268, wide: 0.0475, heel: 0.012, cuff: m.strap, cuffs: 0.0042 });

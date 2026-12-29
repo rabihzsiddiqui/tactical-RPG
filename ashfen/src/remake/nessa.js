@@ -384,8 +384,13 @@ export const nessa = {
     hem(stands, neckline, 0, 0.0034, m.gold, { n: 56, round: true });
     { const o = new THREE.Mesh(new THREE.SphereGeometry(0.0115, 14, 10), m.stone), r = new THREE.Mesh(new THREE.TorusGeometry(0.0125, 0.0032, 7, 20), m.gold), g = new THREE.Group(), p = trunk(0, 1.468, 0.024); o.scale.z = 0.5; g.add(o, r); g.rotation.x = -0.35; f.bolt("spine_03", g, p.x, p.y, p.z); }
 
-    /* the coat: its body, its sleeves, and its skirts to the calf */
-    const coat = (u, v) => trunk(round(u), mix(1.565, 1.0, v)), spines = (u, v) => upright(mix(1.565, 1.0, v));
+    /* the coat: its body, its sleeves, and its skirts to the calf. Where there is steel over it, it lies closer to her, and bends as that does. So does all else
+       that is under the steel: a breastplate is stiff, and only gives a little at her waist */
+    const facing = (th) => Math.atan2(sin(th), cos(th)), top = (th) => 1.474 - 0.016 * bump(th, 0.35) - 0.115 * bump(abs(th) - 1.6, 0.6) - 0.012 * bump(abs(th) - PI, 0.8), foot = (th) => 1.238 - 0.062 * bump(th, 0.34) - 0.03 * bump(abs(th) - PI, 0.5);      // of the breastplate
+    const low = (th) => 1.448 - 0.036 * bump(th, 0.55) + 0.034 * bump(abs(th) - 1.57, 0.5);      // and of the gorget
+    const under = (th, y) => max(ease(foot(th) - 0.004, foot(th) + 0.014, y) * ease(top(th) - 0.004, top(th) - 0.02, y), ease(low(th) + 0.002, low(th) + 0.018, y));
+    const bends = (y) => { const k = ease(1.19, 1.33, y), w = ease(1.15, 1.2, y); return upright(y).map(([b, s]) => [b, s * (1 - w) + w * (b === "spine_03" ? 0.12 + 0.88 * k : b === "spine_02" ? 0.88 * (1 - k) : 0)]); };
+    const coat = (u, v) => { const th = round(u), y = mix(1.565, 1.0, v); return trunk(th, y, -0.012 * under(facing(th), y)); }, spines = (u, v) => bends(mix(1.565, 1.0, v));
     wear(coat, spines, m.coat, { nu: 72, nv: 44, thick: 0, round: true });
     for (const s of [1, -1]) {
       const S = s > 0 ? "l" : "r", J = at(`upperarm_${S}`), W = at(`hand_${S}`), end = W.x - s * 0.012, x0 = J.x - s * 0.062, own = () => [[`lowerarm_${S}`, 1]];
@@ -404,13 +409,13 @@ export const nessa = {
         for (const v of [0, 1]) hem(cuff, own, v, 0.0032, m.gold, { n: 28, round: true });
       }
     }
-    // they are sewn all round, short enough in front for a long step and longer behind
-    f.cloths.push(skirt({ bones, trunk, top: 1.0, foot: (th) => 0.36 - 0.1 * pow(0.5 - 0.5 * cos(th), 1.5), wide: 0.262, deep: 0.25, back: 0.3, rows: 13, scale: 1.02, pleats: [11, 0.024], wind: 0.45,
+    // they are sewn all round, to the foot of the leather that is over them, short enough in front for a long step and longer behind
+    f.cloths.push(skirt({ bones, trunk, top: (th) => mix(1.0, 0.975 - 0.014 * cos(th), ease(0.24, 0.45, abs(th))), foot: (th) => 0.36 - 0.1 * pow(0.5 - 0.5 * cos(th), 1.5), wide: 0.262, deep: 0.25, back: 0.3, rows: 13, scale: 1.02, pleats: [11, 0.024], wind: 0.45,
       material: cloth({ matter: "cloth", thread: true, map: stitched({ field: COAT, dark: DUSK, w: 2048, h: 896, deep: 150, front: 60, n: 12, seed: 5, folds: (x, w, h) => hanging(x, w, h, { n: 14, seed: 10 }) }), lining: WINE }) }));
 
     /* over it a waist of leather, laced in front, and a breastplate that comes down to a point on it */
-    const waist = (u, v) => { const th0 = (u - 0.5) * 2, y = mix(1.255 - 0.07 * bump(1 - abs(th0), 0.16), 0.968 + 0.014 * cos(th0 * PI), v), open = 0.085 + 0.2 * ease(1.05, 0.97, y); return trunk(mix(open, 2 * PI - open, u), y, 0.0065); }, bodice = (u, v) => upright(waist(u, v).y);
-    wear((u, v) => trunk((u - 0.5) * 0.7, mix(1.25, 1.0, v), 0.0025), (u, v) => upright(mix(1.25, 1.0, v)), m.wine, { nu: 8, nv: 18, thick: 0 });
+    const waist = (u, v) => { const th0 = (u - 0.5) * 2, y = mix(1.255 - 0.054 * bump(1 - abs(th0), 0.16), 0.968 + 0.014 * cos(th0 * PI), v), open = 0.085 + 0.2 * ease(1.05, 0.97, y); const th = mix(open, 2 * PI - open, u); return trunk(th, y, 0.0065 - 0.012 * under(facing(th), y) + 0.011 * ease(1.0, 0.965, y)); }, bodice = (u, v) => bends(waist(u, v).y);
+    wear((u, v) => { const y = mix(1.2, 1.0, v); return trunk((u - 0.5) * 0.7, y, 0.0025 - 0.012 * ease(1.165, 1.19, y)); }, (u, v) => bends(mix(1.2, 1.0, v)), m.wine, { nu: 8, nv: 14, thick: 0 });
     wear(waist, bodice, cloth({ matter: "leather", leaf: true, color: LEATHER, gilt: 0x8a7040, gild: gilding((x, w, h) => {
       x.lineWidth = 3; for (const k of [0.13, 0.27, 0.42, 0.58, 0.73, 0.87]) { x.beginPath(); x.moveTo(w * k, 0); x.bezierCurveTo(w * (k + (k < 0.5 ? 0.012 : -0.012)), h * 0.4, w * (k + (k < 0.5 ? 0.012 : -0.012)), h * 0.6, w * k, h); x.stroke(); }
       for (const s of [0.07, 0.93]) tooled(x, w * s, h * 0.72, w * 0.026, 1.7);
@@ -419,10 +424,9 @@ export const nessa = {
     hem(waist, bodice, 1, 0.0042, m.gold, { n: 80 });
     for (let i = 0; i < 5; i++) {      // laces, crossing
       const hi = 1.173 - i * 0.027, lo = hi - 0.027, on = (y, s) => trunk(s * 0.115, y, 0.0125);
-      for (const s of [1, -1]) { const a = on(hi, s), b = on(lo, -s), c = a.clone().lerp(b, 0.5); c.z += 0.003 + (s > 0 ? 0.003 : 0); cord([a, c, b], [upright(hi), upright((hi + lo) / 2), upright(lo)], 0.0028, m.lace, { n: 10 }); }
+      for (const s of [1, -1]) { const a = on(hi, s), b = on(lo, -s), c = a.clone().lerp(b, 0.5); c.z += 0.003 + (s > 0 ? 0.003 : 0); cord([a, c, b], [bends(hi), bends((hi + lo) / 2), bends(lo)], 0.0028, m.lace, { n: 10 }); }
     }
-    const top = (th) => 1.474 - 0.016 * bump(th, 0.35) - 0.115 * bump(abs(th) - 1.6, 0.6) - 0.012 * bump(abs(th) - PI, 0.8), foot = (th) => 1.238 - 0.062 * bump(th, 0.34) - 0.03 * bump(abs(th) - PI, 0.5);
-    const cuirass = (u, v) => { const th = round(u), t = Math.atan2(sin(th), cos(th)), y = mix(top(t), foot(t), v); return trunk(th, y, 0.0125 - 0.007 * pow(1 - v, 4) + 0.004 * bump(t, 0.05) + 0.007 * v * v * cos(t) ** 2); }, holds = (u, v) => { const k = ease(1.19, 1.33, cuirass(u, v).y); return [["spine_03", 0.12 + 0.88 * k], ["spine_02", 0.88 * (1 - k)]]; };
+    const cuirass = (u, v) => { const th = round(u), t = facing(th), y = mix(top(t), foot(t), v); return trunk(th, y, 0.0125 - 0.007 * pow(1 - v, 4) + 0.004 * bump(t, 0.05) + 0.007 * v * v * cos(t) ** 2); }, holds = (u, v) => bends(cuirass(u, v).y);
     const chased = (x, w, h) => { for (const o of [0, w]) {      // her front is at the two ends of it
       x.save(); x.scale(1, 3.4); const y = h / 3.4; crest(x, o, y * 0.4, w * 0.046);
       for (const d of [1, -1]) for (const [dx, at, a, k] of [[0.012, 0.62, -0.35, 0.046], [0.05, 0.42, 0.35, 0.042], [0.092, 0.54, -0.4, 0.038], [0.128, 0.38, 0.3, 0.03], [0.02, 0.8, -0.2, 0.034]]) scroll(x, o + d * w * dx, y * at, d > 0 ? a : PI - a, w * k, d * (a < 0 ? 1 : -1), 1);
@@ -432,7 +436,7 @@ export const nessa = {
     hem(cuirass, holds, 1, 0.0046, m.gold, { n: 100, round: true });
     for (const o of [0.25, 0.75]) { const us = Array.from({ length: 31 }, (_, i) => o + (i / 30 - 0.5) * 0.27); cord(us.map((u) => cuirass(u, 0)), us.map((u) => holds(u, 0)), 0.0046, m.gold, { n: 60 }); }      // the rest of that edge is under the gorget
     // and a gorget above it, from the foot of her collar to where the breastplate begins
-    const gorget = (u, v) => { const th = round(u), t = Math.atan2(sin(th), cos(th)), y = mix(1.548 - 0.012 * cos(t), 1.448 - 0.036 * bump(t, 0.55) + 0.034 * bump(abs(t) - 1.57, 0.5), v); return trunk(th, y, 0.007 + 0.013 * v); }, rides = (u, v) => [["spine_03", mix(0.75, 1, v)], ["neck_01", mix(0.25, 0, v)]];
+    const gorget = (u, v) => { const th = round(u), t = facing(th), y = mix(1.548 - 0.012 * cos(t), low(t), v); return trunk(th, y, 0.007 + 0.013 * v); }, rides = (u, v) => [["spine_03", mix(0.75, 1, v)], ["neck_01", mix(0.25, 0, v)]];
     wear(gorget, rides, steel({ gild: gilding((x, w, h) => { x.save(); x.scale(1, 2.4); for (const o of [0, w]) for (const d of [1, -1]) for (const [dx, a, k] of [[0.04, -0.5, 0.04], [0.095, 0.5, 0.036], [0.145, -0.5, 0.03]]) scroll(x, o + d * w * dx, h * (a < 0 ? 0.25 : 0.2), d > 0 ? a : PI - a, w * k, d * (a < 0 ? 1 : -1), 1); x.restore(); }, 2048) }), { nu: 90, nv: 14, thick: 0.004, round: true });
     for (const v of [0, 1]) hem(gorget, rides, v, 0.0042, m.gold, { n: 90, round: true });
 

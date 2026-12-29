@@ -150,14 +150,14 @@ const about = (u) => (u - 0.5) * 2 * PI;
 
 /* the skirt of a robe, all the way round and down to the floor. trunk(th, y,
    off) is the body it hangs from. wide, deep: how far from the middle its hem
-   is, to the side and ahead. foot: how high that is, or how high at each way
-   round, for one that is longer behind */
+   is, to the side and ahead. top, foot: how high it begins and ends, or how high
+   at each way round, for one that is longer behind */
 export function skirt({ bones, trunk, top = 1.07, foot = 0.04, wide = 0.31, deep = 0.3, back = deep, cols = 49, rows = 14, scale = 1.07, material, pleats = [9, 0.02], wind = 0.35, slim = 1 }) {
   const rest = Array.from({ length: rows }, (_, r) => Array.from({ length: cols }, (_, c) => {
-    const th = about(c / (cols - 1)), t = r / (rows - 1), end = typeof foot === "function" ? foot(th) : foot, p = trunk(th, top, -0.006), s = sin(th), k = cos(th), n = 2.3;
+    const th = about(c / (cols - 1)), t = r / (rows - 1), end = foot.call ? foot(th) : foot, from = top.call ? top(th) : top, p = trunk(th, from, -0.006), s = sin(th), k = cos(th), n = 2.3;
     const far = pow(pow(abs(s) / wide, n) + pow(abs(k) / (k > 0 ? deep : back), n), -1 / n);
     const open = 0.15 * pow(t, 0.62) + 0.85 * t;      // straight down from her hips, that are under it already, to the hem
-    return V(mix(p.x, s * far, open), mix(top, end, t), mix(p.z, k * far, open));
+    return V(mix(p.x, s * far, open), mix(from, end, t), mix(p.z, k * far, open));
   }));
   const legs = ["l", "r"].flatMap((s) => [[bones[`thigh_${s}`], bones[`calf_${s}`], 0.104 * slim], [bones[`calf_${s}`], bones[`foot_${s}`], 0.088 * slim]]);
   const pairs = ["thigh", "calf", "foot"].map((n) => [bones[`${n}_l`], bones[`${n}_r`]]);

@@ -159,14 +159,17 @@ export function rooted(neck, foot, nape = 0, at = foot) {
   neck.userData.even();
   return neck;
 }
+/* which bones something goes with that goes down behind a belt(), whose top is at under: from there on it is held by that, or it would come out over it
+   when he bends */
+const tucked = (y, spine, under) => upright(under ? mix(1.06, y, ease(under, under + 0.06, y)) : y, spine);
 /* a sleeveless tunic, down to the belt. neck: how far down its slit goes at his throat.
-   lie(th, y): what stands out from under it */
-export function tunic(kit, trunk, { cloth, edge, slit = 1.4, throat = 0.62, belt = 1.04, lie = () => 0, bare, spine, sink = 0.02 }) {
+   lie(th, y): what stands out from under it. under: see tucked() */
+export function tunic(kit, trunk, { cloth, edge, slit = 1.4, throat = 0.62, belt = 1.04, lie = () => 0, bare, spine, sink = 0.02, under = 0 }) {
   const { wear, hem, cord } = kit;
   const top = (th) => { const a = abs(th); return mix(slit, 1.532, pow(min(1, a / throat), 0.75)) + 0.012 * bump(a - 1.57, 0.6); };
   // folds: drawn in at the belt, and from under the arms toward it
   const fold = (th, y) => 0.0075 * sin(th * 13 + 1.7 * sin(th * 4) + 6 * (y - belt)) * ease(belt + 0.2, belt + 0.02, y) + 0.007 * sin(y * 74 + abs(sin(th)) * 7 + sin(th * 3)) * bump(abs(sin(th)) - 0.85, 0.36) * ease(belt + 0.02, belt + 0.12, y) * ease(1.45, 1.32, y);
-  const on = (u, v) => { const th = (u - 0.5) * 2 * PI, y = mix(top(th), belt, v); return trunk(th, y, 0.007 + fold(th, y) + lie(th, y) + 0.004 * ease(0.06, 0, v)); }, by = (u, v) => upright(on(u, v).y, spine);
+  const on = (u, v) => { const th = (u - 0.5) * 2 * PI, y = mix(top(th), belt, v); return trunk(th, y, 0.007 + fold(th, y) + lie(th, y) + 0.004 * ease(0.06, 0, v)); }, by = (u, v) => tucked(on(u, v).y, spine, under);
   wear(on, by, cloth, { nu: 96, nv: 44, thick: 0.004, round: true });
   hem(on, by, 0, 0.0042, edge, { n: 90, round: true });
   if (bare) outside(wear((u, v) => { const th = (u - 0.5) * 2 * PI, y = mix(1.575, slit - 0.05, v), a = abs(th); return trunk(th, y, -0.002 - sink * ease(1.508, 1.562, y) - 0.075 * ease(1.65, 2.2, a) + 0.012 * bump(y - 1.492, 0.022) * ease(0.42, 0.1, a) + 0.007 * bump(a - 0.42, 0.24) * bump(y - 1.39, 0.05) - 0.003 * bump(a, 0.07) * ease(1.47, 1.42, y) + 0.0045 * bump(y - 1.492 - 0.02 * a, 0.0085) * ease(0.12, 0.3, a) * ease(1.35, 1.0, a) * ease(PI, 2, a)); }, (u, v) => upright(mix(1.575, slit - 0.05, v), spine), bare, { nu: 72, nv: 40, thick: 0, round: true }).geometry);
@@ -181,13 +184,14 @@ export function armhole(kit, arm, s, { cloth, edge, from = -0.05, to = 0.012, of
   if (edge) kit.hem(on, share, 1, 0.0036, edge, { n: 40, round: true });
 }
 
-/* and the rest of it, from the belt to the knee, hanging free */
-export function skirt(f, bones, trunk, { map, lining, top = 1.045, long = 0.49, flare = 0.72, open = 0, legs = [0.132, 0.12], cols = 33, rows = 13, torn = false, ink, wave = 0.05 }) {
+/* and the rest of it, from the belt to the knee, hanging free. room: for what he wears on his thighs and his shins, and ahead: for thighs that are full in front,
+   see the capsules of cloth.js */
+export function skirt(f, bones, trunk, { map, lining, top = 1.045, long = 0.49, flare = 0.72, open = 0, legs = [0.132, 0.12], cols = 33, rows = 13, torn = false, ink, wave = 0.05, room = [0, 0], ahead = 0 }) {
   const rest = Array.from({ length: rows }, (_, r) => Array.from({ length: cols }, (_, c) => {
     const th = open + (c / (cols - 1)) * 2 * (PI - open), t = r / (rows - 1), p = trunk(th, top, -0.004), k = 1 + flare * pow(t, 0.85) + wave * ease(0, 0.7, t) * sin(c * PI / 2.5);
     return V(p.x * k, top - long * t, (p.z + 0.02) * k - 0.02);
   }));
-  const limbs = ["l", "r"].flatMap((s) => [[bones[`thigh_${s}`], bones[`calf_${s}`], legs[0]], [bones[`calf_${s}`], bones[`foot_${s}`], legs[1]]]);
+  const limbs = ["l", "r"].flatMap((s) => [[bones[`thigh_${s}`], bones[`calf_${s}`], legs[0], 0, room[0], ahead], [bones[`calf_${s}`], bones[`foot_${s}`], legs[1], 0, room[1]]]);
   const c = new Cloth({ rest, bones: Array(cols).fill(bones.pelvis), capsules: limbs, wind: 0.3, scale: 0.98, spread: 0.1, about: ["thigh", "calf", "foot"].map((n) => [bones[`${n}_l`], bones[`${n}_r`]]), material: ink({ kind: "cloth", map, lining, alphaTest: torn ? 0.5 : 0 }) });
   f.cloths.push(c);
   return c;
@@ -239,13 +243,19 @@ export function clasp(on, mat, { u = 0.5, wide = 0.05, high = 0.05, r = 0.0055 }
 export const buckle = (f, on, mat, o) => { const g = clasp(on, mat, o); f.bolt("pelvis", g, ...g.position.toArray()); };
 
 /* a strap over his trunk, along places on it, [th, y, how far off]. wide: how wide it is, edge: a bead of that down both
-   sides, nails: heads of that every so many metres */
-export function strapped({ wear, cord, bind }, trunk, line, mat, { wide = 0.036, thick = 0.005, n = 60, edge, nails, every = 0.034, spine, closed = false } = {}) {
+   sides, nails: heads of that every so many metres. under: see tucked() */
+export function strapped({ wear, cord, bind }, trunk, line, mat, { wide = 0.036, thick = 0.005, n = 60, edge, nails, every = 0.034, spine, closed = false, under = 0 } = {}) {
   const c = new THREE.CatmullRomCurve3(line.map(([th, y, off]) => trunk(th, y, off)), closed, "centripetal");
-  const on = (u, v) => { const p = c.getPointAt(min(0.9999, v)), d = c.getTangentAt(min(0.9999, v)), out = V(p.x, max(0, p.y - 1.44) * 1.7, p.z + 0.02).normalize(); return p.addScaledVector(d.cross(out).normalize(), (u - 0.5) * wide); }, by = (u, v) => upright(on(0.5, v).y, spine);
+  // which way is out from him there: over his shoulder more and more up, and before that as his chest or his belly slopes, or one side of it would sink into that
+  const away = ({ x, y, z }) => {
+    const over = V(x, max(0, y - 1.44) * 1.7, z + 0.02).normalize(), k = ease(1.46, 1.38, y); if (!k) return over;
+    const th = Math.atan2(x, z - trunk(PI / 2, y, 0).z), n = trunk(th + 0.02, y, 0).sub(trunk(th - 0.02, y, 0)).cross(trunk(th, y - 0.015, 0).sub(trunk(th, y + 0.015, 0))).normalize();
+    return over.lerp(n.multiplyScalar(n.dot(over) < 0 ? -1 : 1), k).normalize();
+  };
+  const on = (u, v) => { const p = c.getPointAt(min(0.9999, v)), d = c.getTangentAt(min(0.9999, v)), out = away(p); return p.addScaledVector(d.cross(out).normalize(), (u - 0.5) * wide); }, by = (u, v) => tucked(on(under ? u : 0.5, v).y, spine, under);
   wear(on, by, mat, { nu: 3, nv: n, thick });
   if (edge) for (const u of [0, 1]) { const vs = Array.from({ length: n + 1 }, (_, i) => i / n); cord(vs.map((v) => on(u, v)), vs.map((v) => by(u, v)), thick * 0.62, edge, { n: n * 2, sides: 5 }); }
-  if (nails) { const k = Math.floor(c.getLength() / every), at = Array.from({ length: k }, (_, i) => (i + 0.5) / k), balls = at.map((v) => { const g = new THREE.SphereGeometry(0.0056, 7, 5), p = on(0.5, v), q = c.getPointAt(v), out = V(q.x, max(0, q.y - 1.44) * 1.7, q.z + 0.02).normalize(); return g.translate(...p.addScaledVector(out, thick * 0.9).toArray()); }), each = balls[0].attributes.position.count; bind(mergeGeometries(balls), (i) => by(0.5, at[Math.floor(i / each)]), nails); }
+  if (nails) { const k = Math.floor(c.getLength() / every), at = Array.from({ length: k }, (_, i) => (i + 0.5) / k), balls = at.map((v) => { const g = new THREE.SphereGeometry(0.0056, 7, 5), p = on(0.5, v); return g.translate(...p.addScaledVector(away(c.getPointAt(v)), thick * 0.9).toArray()); }), each = balls[0].attributes.position.count; bind(mergeGeometries(balls), (i) => by(0.5, at[Math.floor(i / each)]), nails); }
   return [on, by];
 }
 /* a pouch for his belt, its flap buttoned down: its back against him at the origin, facing +z */

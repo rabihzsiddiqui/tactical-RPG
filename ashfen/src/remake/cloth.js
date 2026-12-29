@@ -37,9 +37,11 @@ export class Cloth {
   /* rest: rows of Vector3, in the figure's own space in its bind pose; row
      0 is pinned. bones: per column, the bone that holds its pin, or several
      that share it: [[bone, how much], ...]
-     capsules: [boneA, boneB, radius] or [boneA, boneB, radius, extend]. On a body of
-     his own each has a lean and a full as well, by which that goes from the one to
-     the other, for a thigh is thicker half way down than at the hip or at the knee
+     capsules: [boneA, boneB, radius] or [boneA, boneB, radius, extend, more, ahead]. On a
+     body of his own each has a lean and a full as well, by which that goes from the one
+     to the other, for a thigh is thicker half way down than at the hip or at the knee.
+     more: how much further it reaches than his body, for what he wears on that. ahead: how
+     far before his bones it runs, for a thigh that is mostly in front of them
      back: [[bone, gap], ...] for a cape, from the hips up to the neck: how far
      off each the wearer's back is, armour and all. The sheet lies on that and
      never passes it. It bends as he does: a flat wall behind his hips, when
@@ -58,7 +60,7 @@ export class Cloth {
      get caught between his legs: it is kept outside both of them, whichever
      way they go, by pushing it off the line half way between each pair */
   constructor({ rest, bones, capsules, material, back = null, sewn = null, quick = false, low = false, wind = 1, scale = 1, spread = 0.03, about = null }) {
-    this.capsules = capsules.map(([A, B, r, ext = 0, more = 0]) => ({ A, B, r: r * scale, lean: 0, full: 0, ext, more, a: new THREE.Vector3(), b: new THREE.Vector3() }));
+    this.capsules = capsules.map(([A, B, r, ext = 0, more = 0, ahead = 0]) => ({ A, B, r: r * scale, lean: 0, full: 0, ext, more, a: new THREE.Vector3(), b: new THREE.Vector3(), ahead: ahead && new THREE.Vector3(0, 0, ahead).applyQuaternion(bearing(A, turn).invert()) }));
     this.scale = scale; this.sewn = sewn; this.floor = 0;   // the height of the ground it may not sink into
     this.spread = spread;
     this.about = about?.map(([A, B]) => ({ A, B, at: new THREE.Vector3() }));
@@ -226,6 +228,7 @@ export class Cloth {
       k.a.setFromMatrixPosition(k.A.matrixWorld);
       k.b.setFromMatrixPosition(k.B.matrixWorld);
       if (k.ext) k.b.addScaledVector(d.subVectors(k.b, k.a), k.ext);
+      if (k.ahead) { d.copy(k.ahead).applyQuaternion(bearing(k.A, turn)).multiplyScalar(k.r / (k.made ?? k.r)); k.a.add(d); k.b.add(d); }
     }
   }
 
@@ -263,12 +266,12 @@ export class Cloth {
         const over = pos[i + 1] - pins[(i / 3) % cols].world.y;
         if (over > 0) this.shove(i, 0, -over, 0);
       }
-      for (const { a: A, b: B, r: real, lean, full } of this.capsules) {
-        const wide = this.few && !back ? real + BETWEEN : real, more = real * lean, most = real * full, ax = A.x, ay = A.y, az = A.z, dx = B.x - ax, dy = B.y - ay, dz = B.z - az, ll = dx * dx + dy * dy + dz * dz || 1e-6;
+      for (const { a: A, b: B, r: real, lean, full, ahead } of this.capsules) {
+        const wide = this.few && !back ? real + BETWEEN : real, more = real * lean, most = real * full, ax = A.x, ay = A.y, az = A.z, dx = B.x - ax, dy = B.y - ay, dz = B.z - az, ll = dx * dx + dy * dy + dz * dz || 1e-6, along = sqrt(ll) / 0.12;
         for (let i = first; i < n; i += 3) {
           const px = pos[i] - ax, py = pos[i + 1] - ay, pz = pos[i + 2] - az, u = min(1, max(0, (px * dx + py * dy + pz * dz) / ll)), r = wide + (more + most * u) * u;
           const x = px - dx * u, y = py - dy * u, z = pz - dz * u, m = x * x + y * y + z * z;
-          if (about) { const slim = r * (0.7 + 0.3 * min(1, max(0, (about[0].at.y - pos[i + 1]) / 0.12 - 0.5))); if (abs(y) < slim) this.clear(i, pos[i] - x, pos[i + 2] - z, slim * slim - y * y); continue; }      // slimmer at the hips, where it goes in under a coat or a belt
+          if (about) { const slim = r * (0.7 + 0.3 * min(1, max(0, max((about[0].at.y - pos[i + 1]) / 0.12, ahead ? u * along : 0) - 0.5))); if (abs(y) < slim) this.clear(i, pos[i] - x, pos[i + 2] - z, slim * slim - y * y); continue; }      // slimmer at the hips, where it goes in under a coat or a belt. One that runs ahead of the bones is only so at the top of the thigh, or that would come through when it is raised
           if (m >= r * r) continue;
           const by = r / (sqrt(m) || 1e-6) - 1;
           this.shove(i, x * by, y * by, z * by);
