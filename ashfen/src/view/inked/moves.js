@@ -23,7 +23,7 @@ import { tween, hitStop, easeOutCubic, easeOutQuart, easeInOutQuad } from "../an
 import { playBowDraw, playBowLoose, playCritCharge, playCritLightning } from "../audio.js";
 import { CAST, MEND, pours, touch } from "./magic.js";
 import { TILE, land } from "./figure.js";
-import { rise, tread } from "./relief.js";
+import { even, rise, tread } from "./relief.js";
 import { LUNGE, Lunge } from "./lunge.js";
 import { add, bend, HEAD, Planted, SPINE } from "./rooted.js";
 import { Stride } from "./stride.js";
@@ -181,6 +181,17 @@ function homeward({ fx }, line, A, D) {
   return back;
 }
 
+/* On a slope or beside steps he does not come to stand there as on a floor. So he is told how he will, before he leaps, or his feet would find that ground only once he is home */
+function footed({ x, out }, A) {
+  if (even(A.root.position.x, A.root.position.z)) return;
+  const f = A.fighter, { position } = f.root, was = position.clone(), yaw = Math.atan2(x.x, x.z);
+  position.setFromMatrixPosition(out);
+  f.feet.lands(f.stance(yaw), position, yaw);
+  position.copy(was); f.root.updateMatrixWorld(true);
+  const { still } = f.feet;
+  f.feet.plant(); f.feet.still = still;      // that took him out of the pose he is in, and this frame has yet to be drawn
+}
+
 /* leaves afterimages behind while something moves */
 const haunt = (fx, f, ms, n, col, bright) => { let next = 0; return tween(ms, (k) => { if (k * n >= next && next < n) { next++; fx.ghost(f, col, 0.3, bright); } }); };
 const puff = (fx, p, way, n) => fx.puff(p.x, p.z, way, n);
@@ -190,9 +201,10 @@ const puff = (fx, p, way, n) => fx.puff(p.x, p.z, way, n);
    and slides to a stop with his weight in the knee, then rises. */
 async function springBack({ fx, cam }, line, A, sw, spear) {
   const f = A.fighter, { feet } = f, S = SWING[A.key], { sink, coil, kick, high, clear, give, rise, arms } = S.back, step = line.up;
-  const world = feet.mark(), prints = world.map((p) => line.local(p)), { push } = feet, near = prints[0].x > prints[1].x ? 0 : 1, far = 1 - near;
+  const world = feet.mark(), prints = world.map((p) => line.local(p)), { push } = feet; footed(line, A);
+  const near = prints[0].x > prints[1].x ? 0 : 1, far = 1 - near;
   const hind = feet.legs[0].own.ball.z < feet.legs[1].own.ball.z ? 0 : 1, fore = 1 - hind;   // as he stands at home
-  const from = line.local(push.hip), stood = line.own(f, feet.stood), way = from.x - stood.x, skid = way * 0.2;
+  const from = line.local(push.hip), stood = line.own(f, push.stood ?? feet.stood), way = from.x - stood.x, skid = way * 0.2;
   const low = V(from.x - way * 0.1, from.y - sink, from.z), up = V(from.x - way * 0.5, Math.max(0.78, from.y - step - 0.06) + step, from.z), touch = V(stood.x + skid, stood.y - give * 0.5, stood.z);
   const pace = 2 * Math.abs(up.x - low.x) / kick;   // metres a millisecond, by the end of the push
   const air = clamp(Math.abs(up.x - touch.x) / pace, 170, 300), slid = clamp(4 * skid / pace, 120, 400);
@@ -242,6 +254,7 @@ async function springBack({ fx, cam }, line, A, sw, spear) {
       rouse(lerp(0.35, 1, back));
     }
     push.hip.copy(hip).applyMatrix4(line.out);
+    if (push.own) push.on = 1 - smoothstep(now, total - 160, total);      // toes on the very edge of a step may be on it or not from one breath to the next
     if (spear) spear.ease(now / 1000, total / 1000);
   });
   bent.stop();
@@ -253,9 +266,9 @@ async function springBack({ fx, cam }, line, A, sw, spear) {
    that; his arms and his blade trail toward the enemy and come down last. */
 async function dashBack({ fx, cam }, line, A, sw) {
   const f = A.fighter, { feet } = f, S = SWING[A.key], { coil, kick, fly, land, rise } = S.back, step = line.up;
-  const world = feet.mark(), start = world.map((p) => line.local(p)), { push } = feet, from = line.local(push.hip);
+  const world = feet.mark(), start = world.map((p) => line.local(p)), { push } = feet, from = line.local(push.hip); footed(line, A);
   const a = start[0].x > start[1].x ? 0 : 1, b = 1 - a;   // the leg that pushes, and the other
-  const end = feet.legs.map((l) => line.own(f, l.own.ball)), stood = line.own(f, feet.stood);
+  const end = (push.own ?? feet.legs.map((l) => l.own)).map(({ ball }) => line.own(f, ball)), stood = line.own(f, push.stood ?? feet.stood);
   const hind = end[0].x < end[1].x ? 0 : 1, fore = 1 - hind;   // as he stands at home
   const T1 = coil, T2 = T1 + kick, T3 = T2 + fly, T4 = T3 + land, T5 = T4 + rise;   // the push, off the floor, the first foot down, the second, standing
 
@@ -271,7 +284,7 @@ async function dashBack({ fx, cam }, line, A, sw) {
   const down = [0, 0], held = [0, 0];   // when each foot comes down, and when it left
   down[fore] = a === fore ? T4 : T3; down[hind] = a === hind ? T4 : T3 + land * 0.4;
   held[a] = T2; held[b] = T1 * 0.5;
-  const skid = -0.12;   // the front one brushes back over the floor a little
+  const skid = push.own ? 0 : -0.12;   // the front one brushes back over the floor a little, but not over the edge of a step
   [a, b].forEach((i) => {
     const [on, off] = [down[i], held[i]], slides = i === fore && a !== fore ? skid : 0;
     const way = i === a ? [ahead(T2 + fly * 0.45, 0.66), ahead(T3, i === hind ? 0.42 : 0.5), ...(i === hind ? [ahead(lerp(T3, T4, 0.5), 0.02)] : [])]

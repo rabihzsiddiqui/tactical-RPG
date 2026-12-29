@@ -397,6 +397,7 @@ export function createExchange({ fx, cast, isEnabled, onHit, onStrike }) {
       /* whoever strikes with what he has in his hand walks right into it, see strike() in moves.js. The rest have to stand for it */
       const on = src.team !== tgt.team && charges(A.key), crit = !!coming[0]?.crit;
       const goal = at.clone().addScaledVector(way, pair.near / (TILE * LIFE));
+      goal.y = rise(goal.x, goal.z);      // on a climb that is lower down or higher up than where they meet, and he leaps back to it, see homeward() in moves.js
       const walk = approach(from, via, goal, A.led, A.stride, on ? RUN : LEFT, on);
       const leaves = on ? setsOut(walk, A, crit) : arrives(walk, A);
       let landed = false, charged = false, go;
