@@ -24,7 +24,7 @@ import { playBowDraw, playBowLoose, playCritCharge, playCritLightning, playFlame
 import { CAST, MEND, pours, touch } from "./magic.js";
 import { TILE, land } from "./figure.js";
 import { even, rise, tread } from "./relief.js";
-import { Closeup } from "./closeups.js";
+import { closeup } from "./closeups.js";
 import { DRIVE, Drive } from "./drive.js";
 import { LUNGE, Lunge } from "./lunge.js";
 import { add, bend, HEAD, Planted, SPINE } from "./rooted.js";
@@ -370,18 +370,18 @@ const nod = ([out, up, ahead], c, s) => [out, up * c - ahead * s, ahead * c + up
 async function closeUp({ fx, cam }, line, A) {
   const f = A.fighter, S = SWING[A.key], h = V(0, 0, 0), right = cam.right(line.x);
   f.gather(); f.step(0);
-  const pic = new Closeup(line, A, cam, right), { glint, sweep = 0.14 } = pic.L;
+  const pic = closeup(line, A, cam, right);
   playCritCharge(RISE);
-  cam.cut(pic.shot({ out: 0.45, down: 0.08, wide: 3, roll: -0.16, round: sweep }));
-  cam.move(pic.shot({ out: 0.32, down: 0.05, wide: 2, roll: -0.12 }), RISE * 1000);
+  cam.cut(pic.view("cut"));
+  cam.move(pic.view("rise"), RISE * 1000);
   await tween(RISE * 1000, (k) => pic.pose(easeOutCubic(Math.min(1, k * 1.1))));
   f.glare();
   playCritLightning();
-  fx.lightning(f.point("Head", h).clone().setY(h.y + 0.07), S.bolt, GLARE / 1000 + 0.2, right);
-  if (f.archery) fx.glint(...f.archery.head(), 1, S.trail, 0.42);      // at the point of the arrow, and no longer than that, or it runs over her face
-  else if (glint) fx.glint(...pic.glint(), 0, S.trail, 0.8);
+  fx.lightning(f.point("Head", h).clone().setY(h.y + 0.07), S.bolt, GLARE / 1000 + 0.2, right, pic.behind);
+  const glint = pic.glint();
+  if (glint) { const [heel, tip, k, size] = glint; fx.glint(heel, tip, k, S.trail, size); }
   cam.shake(0.5);
-  cam.move(pic.shot({ out: 0.05, wide: 2, roll: -0.02 }), 110, easeOutCubic).then(() => cam.move(pic.shot({ nears: 1 }), GLARE - 110));
+  cam.move(pic.view("jump"), 110, easeOutCubic).then(() => cam.move(pic.view("end"), GLARE - 110));
   await tween(GLARE, (k) => { pic.pose(1, easeOutCubic(k)); pic.lit(S.bolt, k * GLARE / 1000); });
   fx.calm();
   pic.release();
