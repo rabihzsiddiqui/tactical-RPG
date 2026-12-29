@@ -101,13 +101,16 @@ export class Lunge extends Rooted {
   }
 
   /* for somebody who does it in another way: what he makes of all that, see drive.js. Then how far his whole body tips forward from his hips and how far they
-     are turned, how far the head of the spear sags, and how far down and out to his side he takes his fist off the line */
+     are turned, how far the head of the spear sags, and how far down and out to his side he takes his fist off the line. lifts: how far his fist is under that line while the
+     point stays on it. guard: how he holds his spear when he stands */
   makes() {}
+  get guard() { return GUARD; }
   tilts() { return 0; }
   hipped() { return 0; }
   sags() { return 0; }
   drops() { return 0; }
   aside() { return 0; }
+  lifts() { return 0; }
 
   /* where the point is, in the world */
   tip(t, out) { return out.copy(this.end).addScaledVector(this.aim(t), this.s(t) - this.far).applyMatrix4(this.line.out); }
@@ -124,10 +127,10 @@ export class Lunge extends Rooted {
     bend(flex, SPINE, lean - slope * 0.5 * this.bent(t), twist * 0.35, 0); bend(flex, HEAD, -(lean + tilt) * 0.75, -twist * 0.35, 0); add(flex, "pelvis", 0, this.hipped(t), 0);
     this.turned?.(t);
     this.place({ x, y: this.y(t) + this.jump(t), lean: tilt, flex }, this.go.map((go, i) => go(t, this.feet[i])));
-    const w = this.grip(t), g = GUARD, sag = this.sags(t), blade = [way.z, way.y - sag, way.x].map((v, i) => lerp(g.blade[i], v, w));
-    this.point = this.end.clone().addScaledVector(way, this.s(t) - this.far - this.long); this.point.y -= this.drops(t); this.point.z += this.aside(t); this.point.applyMatrix4(line.out);
+    const w = this.grip(t), g = this.guard, sag = this.sags(t), up = way.clone().setY(way.y + this.lifts(t) / this.long).normalize(), blade = [up.z, up.y - sag, up.x].map((v, i) => lerp(g.blade[i], v, w));
+    this.point = this.end.clone().addScaledVector(way, this.s(t) - this.far).addScaledVector(up, -this.long); this.point.y -= this.drops(t); this.point.z += this.aside(t); this.point.applyMatrix4(line.out);
     const { upper, fore, thumb } = this.shield(t), { steady } = kind;
-    f.pose = { on: smoothstep(t, 0, kind.draw * (steady ? 0.75 : 0.5)), twist: twist * 0.65, steady: !!steady, l: { upper: level(upper), fore: level(fore), thumb: level(thumb) }, r: { upper: level(g.upper), fore: level(g.fore), blade: level(blade), edge: level([0, -blade[2], blade[1]]), fist: this.point, elbow: level(this.elbow(t)), grip: w, swift: steady } };
+    f.pose = { on: kind.cut ? 1 : smoothstep(t, 0, kind.draw * (steady ? 0.75 : 0.5)), twist: twist * 0.65, steady: !!steady, l: { upper: level(upper), fore: level(fore), thumb: level(thumb) }, r: { upper: level(g.upper), fore: level(g.fore), blade: level(blade), edge: level([0, -blade[2], blade[1]]), fist: this.point, elbow: level(this.elbow(t)), grip: w, swift: steady } };
   }
 
   /* he is on his way home and has it in his guard again by and by. Both arms keep to that until he stands, or his spear and his shield would dip
@@ -135,7 +138,7 @@ export class Lunge extends Rooted {
   ease(t, total) {
     const { f } = this, { push } = f.feet;
     this.was ??= { pose: f.pose, flex: f.flex, off: this.point.clone().sub(push.hip) };
-    const { pose, flex, off } = this.was, e = smoothstep(t, 0, 0.28), g = GUARD, left = 1 - smoothstep(t, 0, 0.25);
+    const { pose, flex, off } = this.was, e = smoothstep(t, 0, 0.28), g = this.guard, left = 1 - smoothstep(t, 0, 0.25);
     if (t >= total) { f.pose = { on: 0 }; f.flex = null; return; }
     /* the leap back tips him over backwards from the hips, and his arms with them. Not what he holds: that stays on the enemy */
     const level = leveled(push.lean);
