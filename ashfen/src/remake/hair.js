@@ -555,6 +555,7 @@ export class Hair {
   draw(pixel = 0) {
     if (this.kept) return;
     out.copy(this.mid).applyMatrix4(this.now);      // the middle of this head, not of whichever was moved last
+    const under = this.collar?.body ? -0.05 * this.size : -Infinity;      // hair that lies on his back has its face turned out from that, where the head would have it look down into him
     const { pos, size, taper } = this, { of, rows, cols, wide, shape } = this.head, P = shape.attributes.position, Q = shape.attributes.normal, p = P.array, q = Q.array, { x: ox, y: oy, z: oz } = out;
     let v = 0;
     for (const k of of) {
@@ -564,7 +565,7 @@ export class Hair {
         // d: along the lock. a: out from the head. n: its face, which is as much of a as is square to d, turned round it
         let dx = pos[m] - pos[h], dy = pos[m + 1] - pos[h + 1], dz = pos[m + 2] - pos[h + 2], f = 1 / (sqrt(dx * dx + dy * dy + dz * dz) || 1);
         dx *= f; dy *= f; dz *= f;
-        let ax = pos[j] - ox, ay = pos[j + 1] - oy, az = pos[j + 2] - oz;
+        let ax = pos[j] - ox, ay = max(under, pos[j + 1] - oy), az = pos[j + 2] - oz;
         f = 1 / (sqrt(ax * ax + ay * ay + az * az) || 1); ax *= f; ay *= f; az *= f;
         f = ax * dx + ay * dy + az * dz;
         let nx = ax - dx * f, ny = ay - dy * f, nz = az - dz * f;
