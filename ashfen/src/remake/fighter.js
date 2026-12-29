@@ -23,6 +23,7 @@ import { carve, neck } from "./face.js";
 import { cut, shamshir } from "./armour.js";
 import { garrick } from "./garrick.js";
 import { bram } from "./bram.js";
+import { Heft } from "./heft.js";
 import { nessa } from "./nessa.js";
 import { ilya } from "./ilya.js";
 import { mira } from "./mira.js";
@@ -203,6 +204,7 @@ export class Fighter {
     this.bow = this.bowTo = 0;       // and how much lower than usual he then holds it
     this.breeze = null;              // the wind, see windward()
     this.pitch = 0;                  // how far he bends forward out of the clip, for a blow at someone who stands lower. Back, if it is below 0
+    this.heft = W.heft ? new Heft(this, W.heft) : null;      // how what he holds hangs back and runs on, see heft.js
     this.pose = { on: 0 };           // where his arms go instead of where the clip has them; see hold()
     this.second = null;              // where on the haft his other hand is while he stands, for a weapon that takes two; see clasp()
     this.flex = null;                // how far some of his bones are bent out of wherever all of that has them; see sway()
@@ -405,16 +407,16 @@ export class Fighter {
      on round the way the weapon was going, until the next move has taken him
      over. He is never quite still, however long he holds it.
      loose: how far his elbow and wrist go with it, for a swing that ends with them bent. */
-  follow({ loose = 0 } = {}) { this.run = { act: this.now, loose, time: 0, on: 0, round: null }; }
+  follow({ loose = 0, jars = 0 } = {}) { if (jars) this.now.time = jars; this.run = { act: this.now, loose, jars, time: 0, on: 0, round: jars ? this.round.clone() : null }; }
   carry(dt) {
     const { run } = this, w = run?.act.getEffectiveWeight();
     if (!run) return;
     if (w < 0.001) { this.run = null; return; }
     run.time += dt;
-    run.act.timeScale = 0.3 + 0.7 * Math.exp(-run.time / 0.035);
+    run.act.timeScale = run.jars ? -0.34 * Math.exp(-run.time / 0.07) : 0.3 + 0.7 * Math.exp(-run.time / 0.035);
     if (!run.round) { if (this.fast > FAST) return; run.round = this.round.clone(); }
     run.on += dt;
-    const by = w * TURNS.reduce((a, [far, soon]) => a + far * (1 - Math.exp(-run.on / soon)), 0);
+    const by = (run.jars ? -0.5 : 1) * w * TURNS.reduce((a, [far, soon]) => a + far * (1 - Math.exp(-run.on / soon)), 0);
     for (const [n, share] of BONES) this.bend(this.bones[n], run.round, by * share);
     if (run.loose) for (const [n, share] of WRIST) this.bend(this.bones[n], run.round, by * share * run.loose);
   }
@@ -504,6 +506,7 @@ export class Fighter {
   settle(soon = false) { this.poise(); for (const c of this.cloths) { this.windward(c); c.floor = this.root.position.y; if (soon && c.drop) c.drop(); else c.settle(); } }
 
   step(dt) {
+    this.heft?.feel(dt);
     this.feet.undo();
     for (const [b, was] of this.held.splice(0).reverse()) b.quaternion.copy(was);      // a bone may have been turned twice
     this.mixer.update(dt);
@@ -517,8 +520,9 @@ export class Fighter {
     this.carry(dt);
     if (this.pitch) for (const n of ["spine_01", "spine_03"]) this.bend(this.bones[n], AHEAD, this.pitch / 2);
     this.sway(TRUNK);
-    this.hold();
+    this.hold(dt);
     this.sway(LIMBS);
+    if (this.heft?.swings) this.heft.lay({ r: 1 - (this.pose.r?.grip ?? 0) * this.pose.on });
     if (this.second || this.braced || this.pose.l?.haft) this.clasp();
     this.poise(dt);
     if (this.now.getClip() !== this.clips[this.restless]) this.swing(dt);
@@ -567,11 +571,13 @@ export class Fighter {
      the pose an arrow, from 0 in the quiver to 1 on the bow. See archery.js.
      The right hand may also have a fist, the place in the world where it is
      to hold what it holds, elbow, which way that points then, and grip, from
-     0 to 1, how much of the arm is worked out from there. See lunge.js */
-  hold() {
+     0 to 1, how much of the arm is worked out from there. swift is how fast
+     that elbow may go round, radians a second. See lunge.js */
+  hold(dt = 0) {
     const { on } = this.pose;
     if (!on || on > 0.999) this.went.clear();
     if (!on || !this.pose.steady) this.rolled = {};
+    if (!on || !this.pose.r?.swift) this.led = null;
     if (!on) return;
     const { rig } = this, off = squared;
     for (const [n, by] of [["spine_02", this.pose.twist], ["neck_01", -this.pose.twist]]) this.bend(this.bones[n], UP, by * on);   // his face stays on the enemy
@@ -588,7 +594,7 @@ export class Fighter {
         const y = along.clone().multiplyScalar(Math.sin(lean)).addScaledVector(sharp, Math.cos(lean)), z = along.multiplyScalar(Math.cos(lean)).addScaledVector(sharp, -Math.sin(lean));
         hand = basis(y.clone().cross(z), y);
       } else hand = basis(fore.clone().cross(off(way(p.thumb), fore)), fore);
-      if (p.fist && p.grip) { this.grasp(p, hand, way(p.elbow), upper, fore); hinge = upper.clone().cross(fore).normalize(); }
+      if (p.fist && p.grip) { this.grasp(p, hand, way(p.elbow), upper, fore, dt); hinge = upper.clone().cross(fore).normalize(); }
       this.lay(s, hinge, upper, fore, hand, on, this.went, this.pose.steady && this.rolled);
     }
   }
@@ -652,7 +658,7 @@ export class Fighter {
 
   /* how his right arm has to lie for his fist to be at p.fist, once his feet have put his hips where push has them. hand: how that is
      turned, pole: which way his elbow points. All in the rig's own space, before anything is stretched, and counted from his hips */
-  grasp({ fist, grip }, hand, pole, upper, fore) {
+  grasp({ fist, grip, swift }, hand, pole, upper, fore, dt) {
     const { rig, bones: { pelvis, upperarm_r, lowerarm_r, hand_r } } = this, { push } = this.feet;
     hand_r.updateWorldMatrix(true, false);
     const into = shape.copy(rig.matrixWorld).invert(), at = (b) => new THREE.Vector3().setFromMatrixPosition(b.matrixWorld).applyMatrix4(into), hip = at(pelvis), s = at(upperarm_r), e = at(lowerarm_r), h = at(hand_r);
@@ -662,9 +668,21 @@ export class Fighter {
     this.short = l - far;                // how much too far off it is for his arm, for the checks
     const on = (a * a + far * far - b * b) / (2 * far), out = Math.sqrt(Math.max(0, a * a - on * on));
     pole.addScaledVector(to, -pole.dot(to)).normalize();
+    if (swift) this.follows(pole, to, swift, dt);
     const elbow = to.clone().multiplyScalar(on).addScaledVector(pole, out);
     upper.lerp(elbow.clone().normalize(), grip).normalize();
     fore.lerp(to.multiplyScalar(far).sub(elbow).normalize(), grip).normalize();
+  }
+
+  /* where his elbow points when it has to get there from where it was: along with the arm as that turns, and round it no faster than an arm goes.
+     Whichever way it should point, that can come close to the way of the arm itself, and then it is on the other side from one frame to the next */
+  follows(pole, to, swift, dt) {
+    const was = this.led;
+    if (was) {
+      const at = was.pole.applyQuaternion(turn.setFromUnitVectors(was.to, to)), far = Math.atan2(face.crossVectors(at, pole).dot(to), at.dot(pole));
+      pole.copy(at).applyAxisAngle(to, THREE.MathUtils.clamp(far * (1 - Math.exp(-dt * 24)), -swift * dt, swift * dt)).addScaledVector(to, -pole.dot(to)).normalize();
+    }
+    this.led = { pole: pole.clone(), to: to.clone() };
   }
 
   point(bone, out = new THREE.Vector3()) { return out.setFromMatrixPosition(this.bones[bone].matrixWorld); }

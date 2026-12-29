@@ -243,10 +243,12 @@ export const bram = {
   build: [1.224, 1.14, 1.224], head: 1.17,
   // thicker in the limbs than the body he is made from
   thick: { upperarm: 1.08, lowerarm: 1.12, hand: 1.14, thigh: 1.12, calf: 1.17, foot: 1.1, ball: 1.1, neck: 1.22 },
-  // behind his shield, the lance level at his hip
+  // a kite shield of oak and steel, and a lance as long as he is and a half
+  heft: { l: { quick: 10.5, tame: 0.45, most: 0.16, firm: 0.7, round: 11, far: 0.4 }, r: { quick: 13, tame: 0.45, most: 0.13, firm: 0.35, round: 8.5, far: 0.6 } },
+  // close behind his shield, and the lance level at his hip. This arm of his is WARD in lunge.js
   stance: { from: "Idle_Shield_Loop", turn: -0.35, arm: {
     upperarm_r: [-0.0401, 0.7656, -0.5611, -0.312], lowerarm_r: [0.7836, 0.0597, 0.0762, 0.6137], hand_r: [-0.4287, 0.0654, 0.0867, 0.8969],
-    upperarm_l: [-0.1531, 0.3722, -0.493, 0.7714], lowerarm_l: [0.614, -0.0981, -0.0773, 0.7794], hand_l: [0, -0.1249, 0, 0.9922],
+    upperarm_l: [-0.238, 0.4784, -0.5196, 0.6667], lowerarm_l: [0.7092, -0.0751, -0.0765, 0.6968], hand_l: [0, -0.1072, 0, 0.9942],
   } },
   // the lance up beside his ear, to be driven down
   brace: { arm: { upperarm_r: [-0.153, -0.007, -0.4856, -0.8607], lowerarm_r: [0.5918, 0.3602, 0.3334, 0.6395], hand_r: [-0.8277, 0.1131, 0.4783, 0.2707] }, lean: 0.06, twist: -0.2 },

@@ -14,7 +14,7 @@
 
 import * as THREE from "three";
 import { track, tracks } from "../../remake/track.js";
-import { HEAD, Rooted, SPINE, bend } from "./rooted.js";
+import { HEAD, Rooted, SPINE, add, bend } from "./rooted.js";
 
 const { clamp, lerp, smoothstep } = THREE.MathUtils;
 
@@ -23,7 +23,7 @@ const { clamp, lerp, smoothstep } = THREE.MathUtils;
    thrust. Its poses are as in hold() */
 const FRONT = { upper: [0.5, -1, 0.5], fore: [-0.3, -0.02, 1], thumb: [0, 1, -0.05] }, FLANK = { upper: [0.55, -1, -0.5], fore: [0.75, 0.05, 0.6], thumb: [0.05, 1, 0] }, BEHIND = { upper: [0.62, -0.8, -0.85], fore: [0.5, -0.8, -0.45], thumb: [0.2, 0.4, 1] };
 /* how he stands when it is over, which is how he holds it in his stance */
-const GUARD = { upper: [0.4, -1, -0.45], fore: [0.12, -0.1, 1], blade: [0.02, 0.16, 1] };
+export const GUARD = { upper: [0.4, -1, -0.45], fore: [0.12, -0.1, 1], blade: [0.02, 0.16, 1], elbow: [0.5, -0.5, -1] };
 
 /* draw: until he has it all the way back. drive: from there until it lands. out: how long after that he begins to pull, and hold: until he has it
    back and kicks himself off home. from: where his fist is when it is drawn back: [ahead, up, off to his right], up from his shoulder and the others from the middle of his hips as he stands.
@@ -39,6 +39,9 @@ export const LUNGE = {
   leap: { draw: 0.16, drive: 0.36, out: 0.2, hold: 0.42, from: [-0.37, 0.1, 0.47], elbow: [[1, 0.05, -0.5], [0.9, -0.4, 0]], deep: 0.42, turn: [-0.7, 0.66], bow: [-0.22, 0.4], sink: 0.24, reach: 0.06, start: -1.15, high: 0.2 },
 };
 
+/* the ways his arms point, for a body that is tipped forward from the hips by so much, and them with it */
+export const leveled = (lean) => { const c = Math.cos(lean), n = Math.sin(lean); return ([out, up, ahead]) => [out, up * c + ahead * n, ahead * c - up * n]; };
+
 /* how long the arm is that these places are meant for, metres. A shorter one does not go back as far */
 const USUAL = 0.53;
 /* how far behind him his hind foot is before he pushes himself off it, metres */
@@ -47,8 +50,8 @@ const BRACE = -0.44;
 const PAST = 0.2, AHEAD = 0.34;
 
 export class Lunge extends Rooted {
-  /* to: the place it is meant for, in the world. stop: whether it is stopped there, by a shield or a blade. near: whether we are on the side of his spear. pace: how fast he comes walking into it, metres a second. long: from his fist to the point, metres */
-  constructor(line, A, kind, { to, stop, near, pace = 0 }) {
+  /* to: the place it is meant for, in the world. ends: what comes of it, see fate() in moves.js. near: whether we are on the side of his spear. pace: how fast he comes walking into it, metres a second. long: from his fist to the point, metres */
+  constructor(line, A, kind, { to, ends, near, pace = 0 }) {
     super(line, A, -1);
     this.hold();
     const { f, hips, prints, hind } = this, fore = 1 - hind;
@@ -57,7 +60,7 @@ export class Lunge extends Rooted {
     const past = pace && prints[fore].x + PAST - hips.x;
     if (pace) kind = { ...kind, draw: clamp(past / (pace * 1.6), 0.2, 0.3) };
     Object.assign(this, { A, kind, steep: Infinity });
-    const { draw, drive, out, hold, from, elbow, deep, turn, bow, sink, reach, start = 0, high = 0 } = kind;
+    const { draw, drive, out, hold, from, elbow, deep, turn, bow, sink, reach, start = 0, high = 0, close } = kind, stop = ends === "block";
     /* long arms and high shoulders go further than short ones */
     const [top, joint, wrist, hip] = ["upperarm_r", "lowerarm_r", "hand_r", "pelvis"].map((n) => f.point(n, new THREE.Vector3())), arm = top.distanceTo(joint) + joint.distanceTo(wrist);
     this.up = top.y - hip.y + from[1]; this.back = (from[0] * arm) / USUAL;
@@ -68,7 +71,7 @@ export class Lunge extends Rooted {
     this.long = f.blade.localToWorld(new THREE.Vector3(...f.reach[1])).distanceTo(f.weapon.getWorldPosition(new THREE.Vector3()));
     const way = b.clone().sub(a), far = way.length() - this.long;
     way.normalize(); this.end = b; this.far = far; this.way = new THREE.Vector3();
-    const lands = a.x + way.x * far, body = lands - arm - reach - (line.local(top).x - hips.x) * 0.56, went = body - hips.x, more = stop ? 0.02 : deep;
+    const lands = a.x + way.x * far, body = close ? lands - close : lands - arm - reach - (line.local(top).x - hips.x) * 0.56, went = body - hips.x, more = stop ? 0.02 : deep;
     this.spot = went;
     /* how far along it his fist is: hardly on at first, for his arm stays back until his body has got going */
     this.s = track([[0, 0.4], [draw * 0.6, 0.12], [draw * 0.97, 0], [draw + drive * 0.5, far * (high ? 0.41 : 0.3)], [at, far], [at + 0.05, far + more * 0.85], [at + out, far + more], [at + out + 0.13, far - 0.62], [all, far - 0.7]]);
@@ -93,8 +96,18 @@ export class Lunge extends Rooted {
       this.go[hind] = foot([[0, 0], [lands, there], [at - drive * 0.2, there], [at + 0.13, drags], [all, drags]], [[0, 0], [lands * 0.5, flat[hind] * 0.5 + 0.1], [lands, flat[hind]], [all, flat[hind]]], [[0, 0], [lands * 0.6, -0.2], [lands, 0], [draw + drive * 0.2, 0], [at, 0.62], [at + out, 0.6], [all, 0.35]]);
       this.turned = (t) => { f.feet.push.like[hind] = smoothstep(t, 0, lands); };
     }
+    this.makes({ ends, a, at, far, lands, went, near, fore, home, heel, pace, past });
     this.feet = [{}, {}];
   }
+
+  /* for somebody who does it in another way: what he makes of all that, see drive.js. Then how far his whole body tips forward from his hips and how far they
+     are turned, how far the head of the spear sags, and how far down and out to his side he takes his fist off the line */
+  makes() {}
+  tilts() { return 0; }
+  hipped() { return 0; }
+  sags() { return 0; }
+  drops() { return 0; }
+  aside() { return 0; }
 
   /* where the point is, in the world */
   tip(t, out) { return out.copy(this.end).addScaledVector(this.aim(t), this.s(t) - this.far).applyMatrix4(this.line.out); }
@@ -105,15 +118,16 @@ export class Lunge extends Rooted {
   }
 
   step(t) {
-    const { f, line, kind } = this, way = this.aim(t), flex = {}, x = this.x(t), twist = this.turns(t), lean = this.leans(t), slope = Math.atan2(way.y, way.x);
+    const { f, line, kind } = this, way = this.aim(t), flex = {}, x = this.x(t), twist = this.turns(t), tilt = this.tilts(t), lean = this.leans(t) - tilt, slope = Math.atan2(way.y, way.x), level = leveled(tilt);
     const ground = line.rise(Math.max(0, x));
     line.put(this.A, x, ground);
-    bend(flex, SPINE, lean - slope * 0.5 * this.bent(t), twist * 0.35, 0); bend(flex, HEAD, -lean * 0.75, -twist * 0.35, 0);
+    bend(flex, SPINE, lean - slope * 0.5 * this.bent(t), twist * 0.35, 0); bend(flex, HEAD, -(lean + tilt) * 0.75, -twist * 0.35, 0); add(flex, "pelvis", 0, this.hipped(t), 0);
     this.turned?.(t);
-    this.place({ x, y: this.y(t) + this.jump(t), flex }, this.go.map((go, i) => go(t, this.feet[i])));
-    const w = this.grip(t), g = GUARD, blade = [way.z, way.y, way.x].map((v, i) => lerp(g.blade[i], v, w));
-    this.point = this.end.clone().addScaledVector(way, this.s(t) - this.far - this.long).applyMatrix4(line.out);
-    f.pose = { on: smoothstep(t, 0, kind.draw * 0.5), twist: twist * 0.65, l: this.shield(t), r: { upper: g.upper, fore: g.fore, blade, edge: [0, -blade[2], blade[1]], fist: this.point, elbow: this.elbow(t), grip: w } };
+    this.place({ x, y: this.y(t) + this.jump(t), lean: tilt, flex }, this.go.map((go, i) => go(t, this.feet[i])));
+    const w = this.grip(t), g = GUARD, sag = this.sags(t), blade = [way.z, way.y - sag, way.x].map((v, i) => lerp(g.blade[i], v, w));
+    this.point = this.end.clone().addScaledVector(way, this.s(t) - this.far - this.long); this.point.y -= this.drops(t); this.point.z += this.aside(t); this.point.applyMatrix4(line.out);
+    const { upper, fore, thumb } = this.shield(t), { steady } = kind;
+    f.pose = { on: smoothstep(t, 0, kind.draw * (steady ? 0.75 : 0.5)), twist: twist * 0.65, steady: !!steady, l: { upper: level(upper), fore: level(fore), thumb: level(thumb) }, r: { upper: level(g.upper), fore: level(g.fore), blade: level(blade), edge: level([0, -blade[2], blade[1]]), fist: this.point, elbow: level(this.elbow(t)), grip: w, swift: steady } };
   }
 
   /* he is on his way home and has it in his guard again by and by. Both arms keep to that until he stands, or his spear and his shield would dip
@@ -124,12 +138,12 @@ export class Lunge extends Rooted {
     const { pose, flex, off } = this.was, e = smoothstep(t, 0, 0.28), g = GUARD, left = 1 - smoothstep(t, 0, 0.25);
     if (t >= total) { f.pose = { on: 0 }; f.flex = null; return; }
     /* the leap back tips him over backwards from the hips, and his arms with them. Not what he holds: that stays on the enemy */
-    const c = Math.cos(push.lean), n = Math.sin(push.lean), level = ([out, up, ahead]) => [out, up * c + ahead * n, ahead * c - up * n];
+    const level = leveled(push.lean);
     const blade = pose.r.blade.map((v, i) => lerp(v, g.blade[i], e)), { l, r } = pose;
     f.pose = {
-      on: 1 - smoothstep(t, total - 0.22, total), twist: pose.twist * left,
+      on: 1 - smoothstep(t, total - 0.22, total), twist: pose.twist * left, steady: pose.steady,
       l: { upper: level(l.upper), fore: level(l.fore), thumb: level(l.thumb) },
-      r: { ...r, upper: level(g.upper), fore: level(g.fore), blade: level(blade), edge: level([0, -blade[2], blade[1]]), fist: off.clone().add(push.hip), grip: r.grip * (1 - e) },
+      r: { ...r, upper: level(g.upper), fore: level(g.fore), blade: level(blade), edge: level([0, -blade[2], blade[1]]), fist: off.clone().add(push.hip), grip: r.grip * (1 - e), elbow: pose.steady ? r.elbow.map((v, i) => lerp(v, g.elbow[i], smoothstep(t, 0, 0.16))) : r.elbow },
     };
     f.flex = Object.fromEntries(Object.entries(flex).map(([bone, v]) => [bone, v.map((a) => a * left)]));
   }
