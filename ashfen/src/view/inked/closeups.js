@@ -6,7 +6,8 @@
    a long one, it would all lie flat on the picture.
 
    lens: how far round him to our side it is, in radians, from where the enemy stands, how far off and how far over his eyes, in metres. sweep: how much
-     further round it is while the weapon comes up. fov, roll as ever, roll being to the side of the enemy. aim: what it looks at, from the middle of his head: so far to the side of the enemy, and up
+     further round it is while the weapon comes up. fov, roll as ever, roll being to the side of the enemy. aim: what it looks at, from the middle of his head: so far to the side of the enemy, and up,
+     and the first of these again for a tall window, if it has to be another one there
    chest: how far his chest is turned to us from the enemy, how far he bends forward, how far over to his right, radians. Without it he keeps the one he has
    head: the same for his face: how far it is turned to us, how far it is bowed, and how far it leans over to the enemy's side
    l, r: his arms, as in Fighter.hold(), but every direction is as the picture has it: [to the side the enemy is on, up, towards us].
@@ -19,7 +20,7 @@ import * as THREE from "three";
 import { inkShared } from "../../remake/ink.js";
 import { fingers } from "../../remake/robes.js";
 
-const UP = new THREE.Vector3(0, 1, 0);
+const UP = new THREE.Vector3(0, 1, 0), { lerp } = THREE.MathUtils;
 const MOON = inkShared.uMoonCol.value.clone(), BOLT = new THREE.Color();
 /* how bright the lightning is, so many seconds after it has struck: it flares up three times. The same as in fx.js, where it is drawn */
 const flares = (t) => Math.max(...[[0, 9], [0.2, 11], [0.4, 7]].map(([from, fades]) => (t < from ? 0 : Math.exp(-(t - from) * fades))));
@@ -46,9 +47,9 @@ export const CLOSE = {
       l: { upper: [0.8, -0.6, 0], fore: [0.3, -0.6, 0.7], thumb: [0, 0.6, 0.8] },
     },
     right: {
-      lens: [0.72, 1.05, -0.28], fov: 44, roll: 0.1, aim: [0.04, 0.07], chest: [0.6, 0.1, 0], head: [0.35, 0.05, 0.05], glint: [0.7, -0.22], open: ["l", [0, 0.45, 0.35], [0, 0.15, 0.25], 0.22],
+      lens: [0.72, 1.05, -0.28], fov: 44, roll: 0.1, aim: [0.04, 0.07], chest: [0.6, 0.1, 0], head: [0.35, 0.05, 0.05], glint: [0.7, -0.22], open: ["l", [-0.05, 0.55, 0.55], [-0.05, 0.12, 0.28], 0.36],
       r: { upper: [0.6, 0.34, 0.48], fore: [-0.3, 0.8, 0.08], blade: [-0.85, 0, -0.32], edge: [0.1, 0.9, 0.1] },
-      l: { upper: [0, -0.65, 0.75], fore: [0.35, 0.1, 0.9], thumb: [0.3, 0.9, 0], fingers: [0.35, 0.45, 0.8] },
+      l: { upper: [0.3, -0.5, 0.78], fore: [0.58, 0.35, 0.72], thumb: [0.25, 0.9, -0.15], fingers: [0.42, 0.82, 0.35] },
       from: { r: { upper: [0.7, 0.25, 0.5], blade: [-0.75, 0.4, 0.05], edge: [0.3, 0.8, 0.1] }, l: { upper: [-0.2, -0.95, 0.3], fore: [0.3, -0.4, 0.8] } },
     },
   },
@@ -145,12 +146,12 @@ export const CLOSE = {
   // the fire in her right hand and the branch in her left. It is behind her on the one side, and before her on the other
   ilya: {
     left: {
-      lens: [0.72, 0.95, -0.12], fov: 38, roll: 0.12, aim: [0.04, -0.03], chest: [0.6, 0.1, 0], head: [0.32, 0.02, 0.06], glint: [0.62, 0],
+      lens: [0.72, 0.95, -0.12], fov: 38, roll: 0.12, aim: [0.04, -0.03, -0.11], chest: [0.6, 0.1, 0], head: [0.32, 0.02, 0.06], glint: [0.62, 0],
       r: { upper: [-0.2, -0.5, 0.8], fore: [0.1, 0.4, 0.9], thumb: [-0.8, 0.5, 0], fingers: [0.1, 0.9, 0.4] },
       l: { upper: [0.7, -0.3, 0.4], fore: [0.2, 0.8, 0.5], blade: [0.35, 0.9, 0.2], edge: [0, -0.1, 0.95], choke: 0.3 },
     },
     right: {
-      lens: [0.72, 0.95, -0.12], fov: 38, roll: 0.12, aim: [-0.05, -0.02], chest: [0.6, 0.1, 0], head: [0.32, 0.02, 0.06], glint: [0.62, 0],
+      lens: [0.72, 0.95, -0.12], fov: 38, roll: 0.12, aim: [-0.05, -0.02, 0.1], chest: [0.6, 0.1, 0], head: [0.32, 0.02, 0.06], glint: [0.62, 0],
       r: { upper: [0.3, -0.6, 0.6], fore: [0.2, 0.3, 0.9], thumb: [0.8, 0.4, 0], fingers: [0.1, 0.8, 0.5] },
       l: { upper: [-0.6, -0.5, 0.5], fore: [-0.2, 0.8, 0.5], blade: [0.3, 0.9, 0.2], edge: [0, -0.1, 0.95], choke: 0.35 },
     },
@@ -211,10 +212,11 @@ export class Closeup {
     axis.normalize().multiplyScalar(by);
     return [-axis.dot(line.z), axis.y, axis.dot(line.x)];
   }
-  /* out, up, wide, roll, round: how much further off it is than the picture is meant to be, higher, wider, rolled and round to our side. down: how much lower it is aimed */
+  /* out, up, wide, roll, round: how much further off it is than the picture is meant to be, higher, wider, rolled and round to our side. down: how much lower it is aimed.
+     In a tall window, where there is so much less to either side of him, it takes in more, with his head in the middle of it and further up */
   shot({ out = 0, up = 0, down = 0, wide = 0, roll = 0, round = 0 } = {}) {
-    const { L, head } = this, [, far, high] = L.lens, [ax, ay] = L.aim;
-    return { pos: head.clone().add(this.way([0, high + up, far + out], round)), at: head.clone().add(this.way([ax, ay - down, 0], round)), fov: L.fov + wide, roll: (L.roll + roll) * this.right };
+    const { L, head, cam: { narrow = 0 } } = this, [, far, high] = L.lens, [ax, ay, slim = 0.75 * ax] = L.aim;
+    return { pos: head.clone().add(this.way([0, high + up, far + out], round)), at: head.clone().add(this.way([lerp(ax, slim, narrow), ay - down - 0.1 * narrow, 0], round)), fov: L.fov * lerp(1, 1.45, narrow) + wide, roll: (L.roll + roll) * this.right };
   }
   /* where the light catches his weapon, and which way that runs there */
   glint() { const { f, L: { glint: [up, out] } } = this; return [0, 0.3].map((far) => f.blade.localToWorld(new THREE.Vector3(0, up + far, out))); }

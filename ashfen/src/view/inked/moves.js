@@ -883,7 +883,7 @@ async function cast(stage, A, D, how) {
     // its tongues go up, and are left behind by a hand that moves
     tail.set(0, 0.26 * big, 0); if (t > 0.05) tail.addScaledVector(on.subVectors(was, p).clampLength(0, 0.12), 3.2);
     was.copy(p);
-    spells.flame(p, lit * lerp(0.05, near && !n ? 0.12 : 0.115, n ? smoothstep(t, sw.loose + 0.2, sw.second - 0.1) : smoothstep(t, near ? sw.loose - 0.4 : sw.take, sw.loose - 0.1)), tail, near && !n ? 0.6 : 1, n);
+    spells.flame(p, lit * lerp(0.05, near && !n ? 0.12 : 0.115, n ? smoothstep(t, sw.loose + 0.2, sw.second - 0.1) : smoothstep(t, near ? sw.loose - 0.4 : sw.take, sw.loose - 0.1)), tail, near && !n ? 0.42 : 1, n);
     const warm = lit * (0.8 + 0.2 * Math.sin(t * 40)) * big; a.flash(0.016 * warm, 0.006 * warm, 0.001 * warm);
     if (t > spark && lit > 0.5) { spark = t + 0.03; spells.scatter(p, { n: 1, spread: 0.05, wild: 0.35, lift: 2.4, life: 0.6 }); }
   });

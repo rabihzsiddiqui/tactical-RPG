@@ -301,7 +301,7 @@ export function createFx(depth, flames, { weather = true, gone = { value: new TH
           float k = step(0.,u)*step(u,1.)*(1.-u); float up = h(f*5.+s)>0. ? 1. : -1.;
           float yy = path(x0,s)+up*u*l*(.55+h(f*9.+s)*.5)+(path(x*1.6+f*11.,s+f)-path(x0*1.6+f*11.,s+f))*.55; b += line(vP.y-yy, up*.8, .009)*k*on*.6; }
         float haze = exp(-vP.y*vP.y*5.)*(.10+.38*strike);
-        float back = clear(.12), dark = .78*smoothstep(0.,.05,uT)*smoothstep(uLen,uLen-.1,uT);
+        float far = clear(40.), back = min(1., far*333.), dark = (.78+.2*smoothstep(.3,1.,far))*smoothstep(0.,.05,uT)*smoothstep(uLen,uLen-.1,uT);     // darkest far off, or the snow on the mountains shines through it
         vec3 c = uCol*(max(b,0.)+haze)*live + vec3(1.)*max(0.,b-1.1)*live*1.3;
         gl_FragColor = vec4(c*back, dark*back); }`,
   }));
