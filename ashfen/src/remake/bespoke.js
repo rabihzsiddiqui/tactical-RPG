@@ -13,6 +13,7 @@ import { CUT } from "./anatomy.js";
 import { through } from "./face.js";
 import { tailor, upright } from "./nessa.js";
 import { canvas, seeded, texture } from "./ornament.js";
+import { kept } from "./tape.js";
 
 const { PI, abs, cos, max, min, pow, sign, sin, sqrt } = Math;
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -67,9 +68,9 @@ export function boots(k, { mat, under, top = 0.4, peak = 0, off = 0.004, long = 
     const skin = (u, v) => set(v < cutAt ? ankle(turn(u), mix(top + peak * cos(turn(u)), ya, v / cutAt)) : shoe(turn(u), pow((v - cutAt) / (1 - cutAt), 0.9)));
     wear(skin, (u, v) => share(skin(u, v)), mat, { nu, nv, thick: 0.002, round: true });
     // the sole, that stands out a little all round, and the heel under it
-    const slab = (y0, y1, t0, t1) => (u, v) => { const a = u * 2 * PI * s, t = mix(t0, t1, (1 - cos(a)) / 2), e = sign(sin(a)), x = B.hip[0] + FOOT.bend(t) + e * (half(min(0.997, max(0.004, t))) + 0.003 * ease(0, 0.02, abs(sin(a)))), l = rises(t); return set(V(x, mix(y0 + l, y1 < 0 ? 0 : y1 + l, v), z0 + (t * (1 + 0.007 / long) - 0.0035 / long) * long)); };
+    const slab = (y0, y1, t0, t1, out = 0.003) => (u, v) => { const a = u * 2 * PI * s, t = mix(t0, t1, (1 - cos(a)) / 2), e = sign(sin(a)), x = B.hip[0] + FOOT.bend(t) + e * (half(min(0.997, max(0.004, t))) + out * ease(0, 0.02, abs(sin(a)))), l = rises(t); return set(V(x, mix(y0 + l, y1 < 0 ? 0 : y1 + l, v), z0 + (t * (1 + 0.007 / long) - 0.0035 / long) * long + (0.003 - out) * cos(a))); };
     wear(slab(sole + 0.004, 0, 0, 1), (u, v) => share(slab(sole, 0, 0, 1)(u, v)), under, { nu: 44, nv: 2, thick: 0 });
-    if (heel) wear(slab(0.004, -1, 0, 0.27), () => [[`foot_${S}`, 1]], under, { nu: 26, nv: 1, thick: 0 });
+    if (heel) wear(slab(0.004, -1, 0, 0.27, 0.0016), () => [[`foot_${S}`, 1]], under, { nu: 26, nv: 1, thick: 0 });
     const shaft = (u, v) => set(ankle(turn(u), mix(top, 0.05, v) < ya ? ya : mix(top, 0.05, v)));
     if (cuff) hem((u) => skin(u, 0), (u) => share(skin(u, 0)), 0, cuffs, cuff, { n: 34, round: true });
     out[s] = { leg: shaft, share: (u, v) => share(shaft(u, v)), shoe: (th, w) => set(shoe(th * s, w)), holds: share };
@@ -85,26 +86,37 @@ export function strapOn(k, s, y, mat, { wide = 0.022, off = 0.008, tip = 0, thic
 
 /* ------------------------------------------------------------------ wraps */
 
-/* a strip of cloth wound round a limb, each turn over the edge of the last. It is one long ribbon, so its edges are edges.
+/* a strip of cloth wound round a limb, each turn over the edge of the last. Every turn is a ring that closes on itself, or there
+   would be a place where the pen sees one turn go over into the next.
      on(th, at, off) is a place on that, and share(p) which bones it goes with. It goes up from to to from
      n     how many turns, and turn which way round they go
-     wide  how much of the one below it each covers, 1 for none
-     step  how far the free edge of a turn stands off the one it lies on
+     step  how far the free edge of a turn, the lower one, stands off the one it lies on
      lean  how much each goes up on one side, and wild how uneven he was about it */
-export function wound(k, on, share, mat, { from, to, n, wide = 1.4, step = 0.0045, lean = 0.012, wild = 0.4, seed = 1, off = 0.001, turn = 1, sides = 22 }) {
+export function wound(k, on, share, mat, { from, to, n, step = 0.0045, lean = 0.012, wild = 0.4, seed = 1, off = 0.001, turn = 1, sides = 22 }) {
   const pitch = (from - to) / n, any = (i) => { const q = sin(i * 12.9898 + seed * 78.233) * 43758.5453; return q - Math.floor(q) - 0.5; };
-  const each = Array.from({ length: n + 2 }, (_, i) => [any(i), any(i + 40)]), soft = (a, j) => { const i = min(n, max(0, Math.floor(a))); return mix(each[i][j], each[i + 1][j], ease(0, 1, a - i)); };
-  const turns = (u) => (turn > 0 ? u : 1 - u) * n;
-  const lies = (u, v) => {
-    const a = turns(u), th = (a * 2 * PI - 2.2) * turn, high = to + pitch * (a - 0.5) + lean * (1 + soft(a, 1) * wild * 2) * cos(th - 0.9) + pitch * wild * soft(a, 0);
-    // the lower edge of it is the free one. Its upper one goes under the turn after it
-    return on(th, min(from, max(to, high + pitch * wide * (0.62 - v))), off + step * (0.12 + 0.88 * ease(0, 0.75, v)));
-  };
-  const m = k.wear(lies, (u, v) => share(lies(u, v)), mat, { nu: n * sides, nv: 3, thick: 0.0012 }), { uv } = m.geometry.attributes, N = uv.count, part = new Float32Array(N), U = new Float32Array(N * 2);
-  // every turn is a piece by itself for the pen, and as much of the picture as any other
-  for (let i = 0; i < N; i++) { const a = turns(uv.getX(i)); part[i] = 1 + Math.floor(a + 1e-6); U[i * 2] = a; U[i * 2 + 1] = uv.getY(i); }
-  m.geometry.setAttribute("part", new THREE.BufferAttribute(part, 1)); m.geometry.setAttribute("uv", new THREE.BufferAttribute(U, 2));
-  return m;
+  const edge = (i, th) => (i < 1 ? to : i >= n ? from : to + pitch * (i + wild * any(i)) + lean * (1 + any(i + 40) * wild * 2) * cos(th - 0.9 - any(i + 80) * wild * 2));
+  // from under the turn above it down to its free edge, and round that back to the limb. How far down, how far off, how high up the picture
+  const rows = [[0, 0.12, 1], [0.38, 0.62, 0.62], [1, 1, 0.02], [1, 0, 0]], w = sides + 1, N = n * rows.length * w;
+  const { pos, nor } = kept(`wound ${N}`, () => {
+    const pos = new Float32Array(N * 3); let c = 0;
+    for (let i = 0; i < n; i++) for (const [down, out] of rows) for (let j = 0; j < w; j++) {
+      const th = (j % sides) / sides * 2 * PI - 2.2, p = on(th, mix(min(from, edge(i + 1, th) + pitch * 0.3), edge(i, th), down), off + step * (i ? out : min(out, 0.3)));      // the lowest goes into his shoe
+      pos[c++] = p.x; pos[c++] = p.y; pos[c++] = p.z;
+    }
+    const g = woven(pos, n, rows.length, w); g.computeVertexNormals(); const nor = g.attributes.normal.array;
+    for (let r = 0; r < n * rows.length; r++) { const a = r * w * 3, b = a + sides * 3, m = V(nor[a] + nor[b], nor[a + 1] + nor[b + 1], nor[a + 2] + nor[b + 2]).normalize(); m.toArray(nor, a); m.toArray(nor, b); }
+    return { pos, nor };
+  });
+  const g = woven(pos, n, rows.length, w), uv = new Float32Array(N * 2), part = new Float32Array(N), p = V(0, 0, 0);
+  for (let i = 0, c = 0; i < n; i++) for (const [, , up] of rows) for (let j = 0; j < w; j++, c++) { uv[c * 2] = i * 0.37 + j / sides * turn * TURN; uv[c * 2 + 1] = up; part[c] = 1 + i; }
+  g.setAttribute("normal", new THREE.BufferAttribute(nor, 3)); g.setAttribute("uv", new THREE.BufferAttribute(uv, 2)); g.setAttribute("part", new THREE.BufferAttribute(part, 1));
+  return k.bind(g, (i) => share(p.fromArray(pos, i * 3)), mat);
+}
+const TURN = 4 / 3;      // how much of the picture's length goes round once: see linen(), of which three quarters are one
+function woven(pos, n, rows, w) {
+  const g = new THREE.BufferGeometry(), idx = [];
+  for (let i = 0; i < n; i++) for (let r = 0; r < rows - 1; r++) for (let j = 0; j < w - 1; j++) { const a = (i * rows + r) * w + j, c = a + w; idx.push(a, c, a + 1, a + 1, c, c + 1); }
+  g.setAttribute("position", new THREE.BufferAttribute(pos, 3)); g.setIndex(idx); return g;
 }
 /* what such a strip looks like: in the shade of the turn above it along its upper edge, and puckered where it was pulled tight. A picture is as long as a turn and a third, so that no two lie alike */
 export function linen({ field, dark, seed = 1, w = 512, h = 64 }) {

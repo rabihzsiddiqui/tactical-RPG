@@ -33,6 +33,18 @@ export function measured(A, chest) {
   return { shell, breast };
 }
 
+/* a plate over the joint of the shoulder, for an arm that hangs: an arch from before him to behind him, carried along a line that leaves his neck, goes over
+   the shoulder and turns down with the arm. path is that line, front and back how far it reaches before and behind z, wide how much of that along the way,
+   deep how far down its sides come, and beak how far it stands up in the middle at the end */
+export function arch({ path, front, back, deep, wide, beak = 0, z = -0.056 }) {
+  const way = new THREE.CatmullRomCurve3(path.map(([x, y]) => V(x, y, 0)), false, "centripetal"), T = V(0, 0, 0), P = V(0, 0, 0);
+  return (u, v) => {
+    const t = min(1, max(0, v)), a = (0.5 - u) * 2 * (1.42 - 0.34 * ease(0.72, 1, t)), ahead = a > 0; way.getPointAt(t, P); way.getTangentAt(t, T);
+    const half = (ahead ? front : back) * wide(t), up = beak * pow(max(0, cos(a)), 7) * pow(t, 5), k = deep(t) * (ahead ? 1.08 : 1.22) * (1 - cos(a));
+    return V(P.x + T.y * k + up * 0.75, P.y - T.x * k + up * 0.9, z + sin(a) * half);
+  };
+}
+
 /* f: the figure, that has f.anatomy by now. m: { breast, belly, back, steel, dark, shoulder, elbow, knee, thigh, greave, hip } metals and { trim, edge } for the rims
    S: what is his own about it
      waist    how high the narrowest of him is
@@ -83,7 +95,7 @@ export function harness(f, m, S) {
 
   /* what hangs from those over his thighs. It goes with the leg, the lower down the more */
   const low = [hoop(fauld.n - 1, 0.55)[0], hoop(fauld.n - 1, 1)[1]];
-  const goes = (y) => { const k = 0.06 + 0.9 * ease(low[0] - 0.005, low[0] - tasset.long * 0.8, y); return [["thigh_", k], ["pelvis", 1 - k]]; };
+  const goes = (y) => { const k = 0.02 + 0.93 * pow(min(1, max(0, (low[0] - y) / (tasset.long + tasset.tip))), 1.35); return [["thigh_", k], ["pelvis", 1 - k]]; };
   for (let k = tasset.n - 1; k >= 0; k--) both("thigh", () => plate((u, v) => {
     const th = mix(tasset.from, tasset.to, u), a = (th - tasset.mid) / (tasset.to - tasset.from) * 2, up = tasset.rise * ease(0.35, 1.15, a), t = tasset.n === 1 ? v : (k + v * 1.22) / tasset.n;
     const y = low[0] - tasset.long * t * (1 - up) - tasset.tip * pow(max(0, 1 - abs(a)), tasset.round) * (tasset.n === 1 ? v * v : (0.3 + 0.7 * t) * v);
@@ -137,14 +149,8 @@ export function harness(f, m, S) {
 
   /* ---- his arms ---- */
   const { shoulder, lames, cop, cuff } = S;
-  /* the great plate over the joint: an arch from before him to behind him, carried along a line that leaves his neck, goes over the shoulder and turns down with the arm.
-     It rides the collarbone, or it would tip over with the arm, and so it is made for one that hangs */
-  const way = new THREE.CatmullRomCurve3(shoulder.path.map(([x, y]) => V(x, y, 0)), false, "centripetal"), T = V(0, 0, 0), P = V(0, 0, 0);
-  const great = (u, v) => {
-    const t = min(1, max(0, v)), a = (0.5 - u) * 2 * (1.42 - 0.34 * ease(0.72, 1, t)), front = a > 0; way.getPointAt(t, P); way.getTangentAt(t, T);
-    const deep = shoulder.deep(t) * (front ? 1.08 : 1.22), half = (front ? shoulder.front : shoulder.back) * shoulder.wide(t), beak = shoulder.beak * pow(max(0, cos(a)), 7) * pow(t, 5), k = deep * (1 - cos(a));
-    return V(P.x + T.y * k + beak * 0.75, P.y - T.x * k + beak * 0.9, -0.056 + sin(a) * half);
-  };
+  /* the great plate over the joint. It rides the collarbone, or it would tip over with the arm, and so it is made for one that hangs */
+  const great = arch(shoulder);
   both("clavicle", () => plate(great, { mat: m.shoulder, trim: m.trim, nu: 40, nv: 30, bead: S.bead * 1.15, thick: 0.009 }));
   // lames under it, down the arm, tiled like a roof
   for (let k = lames.n - 1; k >= 0; k--) both("upperarm", () => plate((u, v) => {

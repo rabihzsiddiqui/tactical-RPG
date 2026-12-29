@@ -104,7 +104,11 @@ export function sew(f) {
   const sets = new Map();
   for (const m of f.rig.children) if (m.isSkinnedMesh && m.visible) { const key = [m.material.uuid, m.skeleton.uuid, !!m.userData.light].join(); sets.set(key, [...(sets.get(key) ?? []), m]); }
   for (const set of sets.values()) if (set.length > 1) {
-    const one = new THREE.SkinnedMesh(mergeGeometries(set.map((m) => m.geometry.setAttribute("part", new THREE.BufferAttribute(new Float32Array(m.geometry.attributes.position.count).fill(m.id % 1000), 1)))), set[0].material);
+    const one = new THREE.SkinnedMesh(mergeGeometries(set.map((m) => {
+      const g = m.geometry, part = new Float32Array(g.attributes.position.count).fill(m.id % 1000), own = g.attributes.part;      // what is made of several, like the turns of a rag, says so itself
+      if (own) for (let i = 0; i < part.length; i++) part[i] += own.getX(i);
+      return g.setAttribute("part", new THREE.BufferAttribute(part, 1));
+    })), set[0].material);
     Object.assign(one.userData, set[0].userData);
     for (const m of set) m.removeFromParent();
     f.rig.add(one); one.bind(set[0].skeleton, new THREE.Matrix4());

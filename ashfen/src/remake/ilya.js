@@ -18,7 +18,7 @@ import { crest, gilding, scroll, seeded } from "./ornament.js";
 import { Petals, armOf, bump, drape, ease, fingers, mix, skirt, trunkOf, upright } from "./robes.js";
 import { Mane } from "./tresses.js";
 
-const { PI, abs, cos, hypot, max, min, pow, sin, sqrt } = Math;
+const { PI, abs, atan2, cos, hypot, max, min, pow, sin, sqrt } = Math;
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 
 const PEACOCK = "#11363b", DEEP = "#0a1e24", NIGHT = "#201d2f", EMBER = 0x93411a, GOLD = 0xb58a38, THREAD = "#cfa552", SHOE = 0x33222a, WOOD = 0x3d2a22, HAIR = 0xa58a55, SKIN = "#e0b797";
@@ -66,8 +66,9 @@ const FRINGE = [
   [-1, [[0.01, 1.706, 5], [0.034, 1.721, 4], [0.05, 1.714, 7], [0.063, 1.702, 7], [0.075, 1.681, 7], [0.085, 1.655, 7]]],
 ];
 const LINE = hairline([[0, 161], [10, 163], [22, 166], [32, 165], [42, 156], [50, 142], [56, 129], [61, 117], [67, 104], [73, 92]], { low: 80, nape: 28 });
-/* the sheet that the long hair behind her is hung on, see Mane in tresses.js: a goes round from one ear over the back of her head to the other, and t down to her waist */
-const behind = (a, t) => { const k = 1 + 0.35 * ease(0.05, 0.5, t) + 0.12 * t; return V(sin(a) * 0.096 * k, mix(1.715, 1.0, t), -0.026 + cos(a) * 0.114 * k - 0.05 * ease(0, 0.35, t)); };
+/* the sheet that the long hair behind her is hung on, see Mane in tresses.js: a goes round from one ear over the back of her head to the other, and t down to her waist.
+   Below her neck it no longer reaches so far round, and lies on her cape with its edges too */
+const behind = (round, t) => { const a = PI + (round - PI) * (1 - 0.32 * ease(0.06, 0.3, t)), k = 1 + 0.35 * ease(0.05, 0.5, t) + 0.12 * t; return V(sin(a) * 0.096 * k, mix(1.715, 1.0, t), -0.026 + cos(a) * 0.114 * k - 0.05 * ease(0, 0.35, t)); };
 function locks(hair, fit) {
   const rnd = seeded(31), out = [], any = (p, q) => p + rnd() * (q - p), { on, over, edge, inside, mid } = hair;
   const add = (path, o) => out.push({ path: new THREE.CatmullRomCurve3(path).getSpacedPoints(N), over: false, brow: null, dip: 0, hold: 0.42, cheek: 0, hang: 1, lee: 0.45, ear: false, twist: any(-0.2, 0.2), tint: rnd() * 3, wide: 0.011, ...o }), laid = (path, o) => { add(path, o); out.at(-1).path = out.at(-1).path.map(fit); };
@@ -78,6 +79,7 @@ function locks(hair, fit) {
       side, layer, end, rise, back: front ? 0.12 : 0.3,
       sway: (d, went, free) => { d.x += bend * sin(went * 17 + ph) * free; d.z += bend * cos(went * 14 + ph) * free; },
       keep: (q, free) => {
+        if (q.y < 1.55 + 0.05 * (ph % 1) && abs(atan2(q.x, q.z - mid.z)) < 2.6) return false;      // her cape is there, and it would go under that
         const low = ease(1.7, 1.63, q.y), t = max(0, (1.715 - q.y) / 0.715), Z = (q.z + 0.026 + 0.05 * ease(0, 0.35, t)) / 0.114, X = q.x / 0.096;
         if (Z < 0.05 && free) {      // over that sheet, and the hair that lies on it
           const k = 1 + 0.35 * ease(0.05, 0.5, t) + 0.12 * t, r = hypot(X, Z), need = k + (0.016 + layer) / 0.1; if (r < need) { const g = mix(1, need / max(0.2, r), low); q.x *= g; q.z = Z * g * 0.114 - 0.026 - 0.05 * ease(0, 0.35, t); }
@@ -91,7 +93,7 @@ function locks(hair, fit) {
     if (path.length > 4) add(path, { wide, hold: max(0.3, hold), cheek: front ? side : 0, hang: front ? 3 : 1, lee: front ? 0.3 : 0.45, ...o });
   };
   /* where it ends: before her collar in front and over her shoulder beside it, and longer and longer behind, some of it far down over the rest, so that nobody can say where the one begins and the other ends */
-  const ends = (th) => mix(any(1.55, 1.615), any(1.33, 1.6), ease(112, 145, abs(th)));
+  const ends = (th) => mix(any(1.55, 1.615), any(1.33, 1.6), ease(148, 166, abs(th)));
   // what lies under, from all over her head
   for (let k = 0, n = 150; k < n; k++) {
     const y = 0.92 - (1.35 * (k + any(0, 1))) / n, th = ((k * 137.508) % 360) - 180, p = over(th, Math.asin(max(-1, y)), 0);
@@ -108,7 +110,7 @@ function locks(hair, fit) {
     for (let i = 0; i < 16; i++) { const z = mix(-0.012, 0.03, (i + any(0, 1)) / 16), x = s * 0.083, end = any(1.6, 1.64); laid([V(x * 0.97, 1.755, z), V(x * 1.02, 1.715, z + 0.002), V(x, mix(1.715, end, 0.5), z), V(x * 0.95, end, z - 0.003)], { hold: 0.4, wide: any(0.005, 0.008), cheek: s, hang: 3, lee: 0.25 }); }
   }
   // the most of it behind, from under the back of her head on to what hangs there
-  for (let i = 0; i < 46; i++) { const u = (i + any(0, 1)) / 46, th = 100 + 160 * u, t = th > 180 ? th - 360 : th; fall(on(t, edge(abs(t)) + any(0.012, 0.07)), { side: t > 0 ? 1 : -1, layer: any(0.006, 0.0115), end: ends(t) - 0.04 * ease(112, 145, abs(t)), wide: any(0.0075, 0.0135), rise: 0.003 }); }
+  for (let i = 0; i < 46; i++) { const u = (i + any(0, 1)) / 46, th = 100 + 160 * u, t = th > 180 ? th - 360 : th; fall(on(t, edge(abs(t)) + any(0.012, 0.07)), { side: t > 0 ? 1 : -1, layer: any(0.006, 0.0115), end: ends(t) - 0.04 * ease(148, 166, abs(t)), wide: any(0.0075, 0.0135), rise: 0.003 }); }
   /* the fringe: up off the peak, over, and down across her forehead */
   const r = SKULL.r.clone().addScalar(0.012), dir = (p) => p.clone().sub(SKULL.c).divide(r).normalize();
   for (const [s, ends] of FRINGE) for (const [j, [x, y, n]] of ends.entries()) for (let i = 0; i < n; i++) {
@@ -235,10 +237,10 @@ export const ilya = {
     const gold = ink({ kind: "hair", loose: true, color: HAIR, shade: 0x6e5548 }), size = () => f.head / ilya.head;
     const grows = growth({ fit, line: LINE, thick: 0.0225, soft: 0.062 }); f.bolt("Head", grows.shell(gold));
     f.cloths.push(f.hair = new Hair({ bone: bones.Head, neck: bones.neck_01, collar: { y: 1.48, z: -0.02, h: 0.1 }, face, material: gold, locks: locks(grows, fit), skull: fit.skull }));
-    const spine = (gaps) => ["pelvis", "spine_01", "spine_02", "spine_03", "neck_01", "Head"].map((n, i) => [bones[n], gaps[i]]);
+    const spine = (gaps, round) => ["pelvis", "spine_01", "spine_02", "spine_03", "neck_01", "Head"].map((n, i) => [bones[n], gaps[i], round[i]]);
     {
       const cols = 13, rows = 18, rest = Array.from({ length: rows }, (_, r) => Array.from({ length: cols }, (_, c) => behind(PI + (c / (cols - 1) * 2 - 1) * 1.62, r / (rows - 1))));
-      const mane = new Mane({ heart: bones.Head, size, rest, bones: Array(cols).fill(bones.Head), skull: [[bones.neck_01, bones.Head, 0.092, 1.15]], back: spine([0.225, 0.2, 0.2, 0.218, 0.135, 0.104]), quick: true, wind: 0.9, material: gold, locks: 128, under: 14, root: [0.085, 0.012], seed: 4 });
+      const mane = new Mane({ heart: bones.Head, size, rest, bones: Array(cols).fill(bones.Head), skull: [[bones.neck_01, bones.Head, 0.092, 1.15]], back: spine([0.225, 0.2, 0.2, 0.218, 0.135, 0.104], [0.08, 0.08, 0.06, 0.04, 0.2, 0.3]), quick: true, wind: 0.9, material: gold, locks: 128, under: 14, root: [0.085, 0.012], seed: 4 });
       mane.held = mane.flare = 0.12;
       f.cloths.push(mane);
     }

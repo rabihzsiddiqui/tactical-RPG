@@ -56,7 +56,7 @@ function shod(f, bones, m, { n, seed, tie = [0.066, 0.078], step = 0.006, off = 
   boots(own, { mat: m.leather, under: m.sole, top: 0.138, off: 0.008, cuff: m.strap, cuffs: 0.0036, ...shoe });
   for (const s of [1, -1]) {
     const S = s > 0 ? "l" : "r", on = (th, y, out) => own.leg(s, th * s, y, out), shank = () => [[`calf_${S}`, 1]];
-    wound(own, on, shank, m.rag, { from: knee - 0.045, to: 0.125, n, step, off, wild: 0.75, lean: 0.016, seed: seed + s, turn: s });
+    wound(own, on, shank, m.rag, { from: knee - 0.045, to: 0.12, n, step, off, wild: 0.75, lean: 0.016, seed: seed + s, turn: s });
     for (const [i, low] of tie.entries()) own.cord(Array.from({ length: 22 }, (_, k) => { const th = k / 22 * 2 * PI; return on(th, knee - low + 0.008 * sin(th * (2 + i)), off + step + 0.004); }), Array(22).fill(shank()), 0.0046, m.strap, { closed: true, n: 40 });
   }
 }

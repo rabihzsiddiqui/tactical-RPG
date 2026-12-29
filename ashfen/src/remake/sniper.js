@@ -317,12 +317,15 @@ export const sniper = {
       const S = s > 0 ? "l" : "r", J = at(`upperarm_${S}`), W = at(`hand_${S}`), end = W.x - s * 0.012, x0 = J.x - s * 0.05, elbow = 0.251;
       const along = (from, to, r) => (u, v) => { const th = s * u * 2 * PI, x = mix(from, to, v), t = (x - J.x) * s, R = r(t, th, v); return V(x, J.y + cos(th) * R - 0.004 * bump(t - elbow - 0.12, 0.1), mix(J.z, W.z, ease(0, 0.49, t)) - 0.004 * bump(t - elbow, 0.1) + sin(th) * R); };
       const by = (from, to) => (u, v) => { const t = (mix(from, to, v) - J.x) * s, a = ease(0.215, 0.285, t), c = 1 - ease(-0.05, 0.045, t); return [[`clavicle_${S}`, c * 0.7], [`upperarm_${S}`, (1 - c * 0.7) * (1 - a)], [`lowerarm_${S}`, a]]; };
-      wear(along(x0, end, (t, th) => mix(mix(0.06, 0.0525, ease(0, 0.2, t)), 0.0385, ease(0.29, 0.46, t)) + 0.006 * bump(t - elbow - 0.025, 0.07) + 0.0042 * sin(t * 150 + 1.6 * cos(th)) * bump(t - elbow, 0.05) + 0.0024 * sin(t * 120 + 1.3 * sin(th + 1)) * ease(0.34, 0.4, t)), by(x0, end), cloth(0xffffff, { matter: "leather", map: coarse({ field: LEATHER, foot: 0.9, w: 512, h: 512, seed: 3, folds: (x, w, h) => rucked(x, w, h, { at: 0.56, n: 11, seed: 8 + s }) }) }), { nu: 30, nv: 60, thick: 0, round: true });
+      const sleeve = (t, th) => mix(mix(0.06, 0.0525, ease(0, 0.2, t)), 0.0385, ease(0.29, 0.46, t)) + 0.006 * bump(t - elbow - 0.025, 0.07) + 0.0042 * sin(t * 150 + 1.6 * cos(th)) * bump(t - elbow, 0.05) + 0.0024 * sin(t * 120 + 1.3 * sin(th + 1)) * ease(0.34, 0.4, t);
+      // the guard presses the left one down, and the right one is drawn in under two straps
+      const held = [0.1, 0.16], strap = (x) => 0.047 + 0.05 * (x - 0.1), far = abs(W.x - J.x), down = s > 0 ? (r, t) => max(0, r - 0.05) * ease(0.24, 0.262, t) : (r, t) => held.reduce((d, x) => max(d, max(0, r + 0.0015 - strap(x)) * ease(0.024, 0.01, abs(t - far + x))), 0);
+      wear(along(x0, end, (t, th) => { const r = sleeve(t, th); return r - down(r, t); }), by(x0, end), cloth(0xffffff, { matter: "leather", map: coarse({ field: LEATHER, foot: 0.9, w: 512, h: 512, seed: 3, folds: (x, w, h) => rucked(x, w, h, { at: 0.56, n: 11, seed: 8 + s }) }) }), { nu: 30, nv: 60, thick: 0, round: true });
       const lower = () => [[`lowerarm_${S}`, 1]];
       const cuff = along(W.x - s * 0.062, W.x + s * 0.008, (t, th, v) => mix(0.0465, 0.042, v) + 0.002 * bump(v - 0.05, 0.1));
       wear(cuff, lower, m.strap, { nu: 28, nv: 6, thick: 0.004, round: true });
-      if (s < 0) for (const x of [0.1, 0.16]) {
-        wear(along(W.x - s * (x + 0.009), W.x - s * (x - 0.009), () => 0.047 + 0.05 * (x - 0.1)), lower, m.strap, { nu: 28, nv: 2, thick: 0.004, round: true });
+      if (s < 0) for (const x of held) {
+        wear(along(W.x - s * (x + 0.009), W.x - s * (x - 0.009), () => strap(x)), lower, m.strap, { nu: 28, nv: 2, thick: 0.004, round: true });
         const b = new THREE.Mesh(new THREE.TorusGeometry(0.0195, 0.0043, 6, 4), m.edge); b.rotation.set(-PI / 2, 0, 0); b.rotateZ(PI / 4); f.bolt(`lowerarm_${S}`, b, W.x - s * x, J.y + 0.052 + 0.05 * (x - 0.1), mix(J.z, W.z, 0.8));
       }
     }

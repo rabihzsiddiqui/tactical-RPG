@@ -13,6 +13,7 @@ import { MOODS, carve, fitted, neck, through } from "./face.js";
 import { NAPE, breadth, eyes, jawline, profile, ridge } from "./features.js";
 import { growth, hairline } from "./growth.js";
 import { Hair, SKULL, crop } from "./hair.js";
+import { arch } from "./harness.js";
 import { tailor } from "./nessa.js";
 import { crest, gilding, scroll } from "./ornament.js";
 import { armhole, arms, axe, beard, belt, buckle, bump, chest, coarse, ease, flesh, hands, knife, laced, lathe, locksOf, loose, mix, pelt, pouch, rooted, sew, skirt, strapped, trousers, trunkOf, tunic } from "./rough.js";
@@ -106,14 +107,15 @@ function vine(x, x0, y, len, high) {
   }
 }
 
-/* a shoulder guard: a blunt round cap over the joint, and another under it.
-   s: 1 for his left. from, to: how far from its top it runs, in radians. It rides his collarbone and not
-   the arm, or it would tip over with it */
-const guard = (s, size, from, to) => (u, v) => {
-  const th = (u * 2 * PI - PI / 2) * s, ph = mix(from, to, v), out = sin(th) * s, x = sin(ph) * sin(th) * mix(0.1, 0.118, 0.5 + 0.5 * out), y = cos(ph) * 0.098 - 0.012 * v * max(0, out), z = sin(ph) * cos(th) * 0.126, lean = 0.6;
-  return V(s * (0.182 + (x * s * cos(lean) + y * sin(lean)) * size), 1.452 + (y * cos(lean) - x * s * sin(lean)) * size, -0.06 + z * size);
+/* his shoulder guards: a cap of hard leather from beside his neck out over the joint, and two lames under that down the arm. It is cut to him as he is
+   once he has his own body, for an arm that hangs. See arch() in harness.js */
+const GUARD = {
+  path: [[0.152, 1.568], [0.172, 1.551], [0.205, 1.532], [0.245, 1.52], [0.285, 1.503], [0.32, 1.474], [0.345, 1.434], [0.357, 1.394]], front: 0.112, back: 0.112, z: -0.074,
+  deep: through([[0, 0.03], [0.15, 0.055], [0.4, 0.09], [0.7, 0.095], [1, 0.08]]), wide: through([[0, 0.3], [0.05, 0.5], [0.15, 0.71], [0.4, 0.93], [0.7, 1], [1, 0.97]]),
 };
-const GUARD = [[0.94, 1.05, 1.92], [1.03, 0.002, 1.4]];
+/* The cap goes with the collarbone, and by k with the arm, or that would come up through it when he lifts it. The figure is put together with his arms
+   straight out: this is where a point has to be then to be at p once the arm is down, by a turn of about 70 degrees */
+const lifts = (p, [x0, y0], k, turn = 1.22) => { const c = 1 - k + k * cos(turn), s = k * sin(turn), d = c * c + s * s, x = p.x - x0, y = p.y - y0; return V(x0 + (c * x - s * y) / d, y0 + (s * x + c * y) / d, p.z); };
 
 /* -------------------------------------------------------------- dressing */
 
@@ -177,10 +179,16 @@ export const doran = {
     { const p = TRUNK(-0.85, 1.0, 0.026), bag = pouch(m.leather, m.strap, m.bronze); bag.rotation.set(-0.1, -0.85, 0, "YXZ"); f.bolt("pelvis", bag, p.x, p.y, p.z); const q = TRUNK(-1.62, 1.03, 0.034), k = knife(m.strap, cloth(0x6b4a2c, { matter: "wood" }), m.bronze, 0.21); k.rotation.set(0.1, -1.62 + PI / 2, 0.16, "YXZ"); f.bolt("pelvis", k, q.x, q.y, q.z); }
 
     /* shoulder guards */
-    const art = (deep) => gilding((x, w, h) => { for (let i = 0; i < 5; i++) tooled(x, w * (0.5 + (i - 2) * 0.2), h * 0.56, h * deep, 1); }, 2048);
-    const tooling = cloth(LEATHER, { matter: "leather", gild: art(0.12), gilt: 0x7d5532 });
-    const pieces = (s) => GUARD.map(([size, from, to], i) => plate(guard(s, size, from, to), { mat: i ? tooling : m.leather, trim: m.bronze, edge: "foot", nu: 60, nv: 18, bead: i ? 0.0072 : 0.006, thick: 0.009 }));
-    for (const s of [1, -1]) for (const p of pieces(s)) f.bolt(`clavicle_${s > 0 ? "l" : "r"}`, p);
+    const A = f.anatomy, [sx] = A.B.shoulder, over = arch(GUARD), goes = 0.35;
+    const tooling = cloth(LEATHER, { matter: "leather", gild: gilding((x, w, h) => {
+      tooled(x, w * 0.5, h * 0.6, h * 0.15, 1); for (const d of [1, -1]) tooled(x, w * (0.5 + d * 0.29), h * 0.55, h * 0.105, 1);
+      vine(x, w * 0.06, h * 0.87, w * 0.88, h * 0.085);
+    }, 1024), gilt: 0x7d5532 });
+    const guard = [
+      [plate((u, v) => lifts(over(u, v), A.B.shoulder, goes), { mat: tooling, trim: m.bronze, nu: 40, nv: 24, bead: 0.0062, thick: 0.009 }), (s) => [[`clavicle_${s}`, 1 - goes], [`upperarm_${s}`, goes]]],
+      ...[1, 0].map((k) => [plate((u, v) => { const th = mix(-1, 1, u) * (k ? 2.05 : 1.72), a = abs(th); return A.on("arm", th, sx + 0.046 + (k + v * 1.4) * 0.037 + 0.008 * v * bump(a, 0.6), (0.008 + 0.012 * v) * ease(2.2, 1.6, a) + 0.002 * (1 - k)); }, { mat: m.leather, trim: m.bronze, edge: "foot", nu: 34, nv: 6, bead: 0.0052, thick: 0.007 }), (s) => [[`upperarm_${s}`, k ? 1 : 0.85], [`clavicle_${s}`, k ? 0 : 0.15]]]),
+    ];
+    for (const s of ["l", "r"]) for (const [p, by] of guard) { const o = new THREE.Group(); o.add(p.clone()); if (s === "r") o.scale.x = -1; o.userData.cut = true; o.userData.share = () => by(s); f.bolt(`clavicle_${s}`, o); }
 
     /* bracers to go with them */
     const cuffs = cloth(LEATHER, { matter: "leather", gild: gilding((x, w, h) => { for (let i = 0; i < 4; i++) tooled(x, w * (i + 0.5) / 4, h * 0.62, h * 0.125, 1.75); for (const y of [0.12, 0.88]) x.fillRect(0, h * y - 3, w, 6); }, 1024), gilt: 0x7d5532 });
@@ -218,6 +226,6 @@ export const doran = {
     f.arm(make(), { edge: 1, turns: true });
     f.reach = [[0, 0.32, 0.03], [0, 0.56, 0.16]];
     sew(f);
-    f.gear = () => { const g = new THREE.Group(); for (const p of pieces(1)) { p.position.set(-0.2, -1.45, 0.06); g.add(p); } const b = loose(worn[0][0], cuffs, m.bronze); b.children[0].applyMatrix4(new THREE.Matrix4().makeRotationZ(-PI / 2)); return { axe: make(), guard: g, bracer: b }; };      // by themselves, for his sheet
+    f.gear = () => { const g = new THREE.Group(); for (const [one] of guard) { const p = one.clone(); p.position.set(-0.2, -1.45, 0.06); g.add(p); } const b = loose(worn[0][0], cuffs, m.bronze); b.children[0].applyMatrix4(new THREE.Matrix4().makeRotationZ(-PI / 2)); return { axe: make(), guard: g, bracer: b }; };      // by themselves, for his sheet
       },
 };

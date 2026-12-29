@@ -113,7 +113,7 @@ const SHAPE = {
   chest: { at: 1.31, low: 1.2, point: 0.03, out: 0.014, keel: 0.006, n: 2.35 },
   belly: { top: 1.33, point: 0.75, flutes: 0 },
   fauld: { n: 3, long: 0.043, out: 0.034, dip: 0.014 },
-  tasset: { n: 1, from: 0.34, to: 2.02, mid: 0.86, long: 0.17, tip: 0.055, round: 1.5, rise: 0.32, out: 0.03 },
+  tasset: { n: 1, from: 0.46, to: 2.02, mid: 0.86, long: 0.17, tip: 0.055, round: 1.5, rise: 0.32, out: 0.03 },
   shoulder: {
     path: [[0.112, 1.592], [0.114, 1.566], [0.136, 1.549], [0.19, 1.552], [0.245, 1.541], [0.296, 1.505], [0.329, 1.45], [0.342, 1.388]], front: 0.134, back: 0.142, beak: 0,
     deep: through([[0, 0.022], [0.12, 0.05], [0.3, 0.105], [0.55, 0.13], [0.8, 0.118], [1, 0.1]]), wide: through([[0, 0.6], [0.12, 0.68], [0.3, 0.86], [0.55, 1], [0.8, 0.98], [1, 0.9]]),
@@ -137,7 +137,7 @@ function own(f, m, { put, shell, breast, low }) {
   }, { mat: m.gorget, trim: m.lip, edge: "foot", nu: 60, nv: 12, bead: 0.005 }));
   // the engraved plate that hangs before him from the belt, coming to a point
   const face = shell(0, low[0], low[1]).z;
-  put("pelvis", plate((u, v) => { const x = (u - 0.5) * 0.16; return V(x * (1 - 0.06 * v), mix(1.06, 0.7 - 0.045 * (1 - mid(u)), v), face + 0.018 - 0.03 * v - pow(mid(u), 2) * 0.026); }, { mat: m.tabard, trim: m.gold, nu: 20, nv: 24, bead: 0.0052, thick: 0.006 }));
+  put("pelvis", plate((u, v) => { const x = (u - 0.5) * 0.16; return V(x * (1 - 0.06 * v), mix(1.06, 0.7 - 0.045 * (1 - mid(u)), v), face + 0.02 - 0.014 * v - pow(mid(u), 2) * 0.012); }, { mat: m.tabard, trim: m.gold, nu: 20, nv: 24, bead: 0.0052, thick: 0.006 }));
   // his belt, and a strap that hangs over it from the buckle
   const girdle = (u, v) => { const th = (u - 0.5) * 2 * PI + PI; return shell(th, SHAPE.waist + mix(0.018, -0.016, v), 0.024); };
   put("spine_01", plate(girdle, { mat: m.leather, trim: m.leather, edge: "none", nu: 60, nv: 3, thick: 0.005 }), [["pelvis", 0.5], ["spine_01", 0.5]]);

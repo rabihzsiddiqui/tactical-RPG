@@ -45,10 +45,11 @@ const wing = (u, v) => {
 const sabaton = (a, b) => (u, v) => {
   const t = mix(a, b, v), th = (u - 0.5) * Math.PI * 1.04, z = mix(-0.142, 0.205, t);
   const heel = Math.sqrt(Math.max(0, 1 - Math.pow(Math.max(0, 1 - t / 0.16), 2)));
-  const wide = 0.053 * Math.sqrt(Math.max(0.01, 1 - Math.pow(Math.max(0, (t - 0.6) / 0.4), 2.2))) * heel;
-  const high = mix(0.118, 0.045, ease(0.22, 0.8, t)) * mix(1, 0.4, ease(0.78, 1, t)) * mix(0.7, 1, heel);
+  const wide = 0.053 * Math.sqrt(Math.max(0, 1 - Math.pow(Math.max(0, (t - 0.6) / 0.4), 2.2))) * heel;
+  const shut = Math.sqrt(Math.max(0, 1 - Math.pow(Math.max(0, (t - 0.9) / 0.1), 3)));      // closed at the toe, or one could look in there
+  const high = mix(0.118, 0.045, ease(0.22, 0.8, t)) * mix(1, 0.4, ease(0.78, 1, t)) * mix(0.7, 1, heel) * shut;
   const step = 0.006 * ((t * 9) % 1) * ease(0.25, 0.4, t);
-  return V(0.091 + Math.sin(th) * (wide + step), Math.max(0.002, Math.cos(th) * (high + step)), z);
+  return V(0.091 + Math.sin(th) * (wide + step), Math.max(0.002 + 0.05 * Math.min(u, 1 - u) * ease(0.86, 0.94, t) * shut, Math.cos(th) * (high + step)), z);
 };
 
 /* the gauntlet: three lames over the back of the hand, and one plate to

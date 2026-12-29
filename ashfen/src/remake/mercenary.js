@@ -9,14 +9,15 @@
 
 import * as THREE from "three";
 import { cut, moulded, plate, sheet } from "./armour.js";
+import { bespoke, boots, strapOn } from "./bespoke.js";
 import { Cloth } from "./cloth.js";
-import { girt, hanging, seam } from "./drapery.js";
+import { girt, hanging, rucked, seam } from "./drapery.js";
 import { MOODS, carve, fitted, neck, own, through } from "./face.js";
 import { NAPE, breadth, eyes, jawline, profile, ridge } from "./features.js";
 import { CAP, Hair, SKULL, cap, crop } from "./hair.js";
 import { tailor, upright } from "./nessa.js";
-import { briar, canvas, seeded, texture } from "./ornament.js";
-import { beard, locksOf } from "./rough.js";
+import { briar, canvas, gilding, seeded, texture } from "./ornament.js";
+import { beard, coarse, locksOf } from "./rough.js";
 
 const { PI, abs, atan2, cos, max, min, pow, sin } = Math;
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -246,9 +247,9 @@ export const mercenary = {
   chin: -0.3,
   dress(f, { ink, body, legs, parts, bones }) {
     const part = (end) => Object.entries(parts).find(([n]) => n.endsWith(end))[1];
-    for (const n of ["_Belt_1", "_Belt_2", "_Bracer"]) part(n).visible = false;
+    for (const n of ["_Belt_1", "_Belt_2", "_Bracer", "_Boots"]) part(n).visible = false;
     const iron = (o = {}) => ink({ kind: "metal", matter: "iron", lit: true, color: IRON, gilt: SILVER, gloss: 1.1, sheen: 0.36, ...o }), cloth = (color, o = {}) => ink({ kind: "cloth", color, ...o });
-    const m = { iron: iron(), cap: iron({ gild: thorned() }), silver: iron({ color: SILVER, sheen: 1 }), coat: cloth(CRIMSON), facing: cloth(LINING), leather: cloth(LEATHER, { matter: "leather" }), strap: cloth(0x231a1d, { matter: "leather" }), scarf: cloth(0x2b242e), sole: cloth(0x4a383a, { matter: "leather" }) };
+    const m = { iron: iron(), cap: iron({ gild: thorned() }), shin: iron({ gild: gilding((x, w, h) => { briar(x, w * 0.5, h * 0.9, -PI / 2, h * 0.74, 60); }, 512) }), silver: iron({ color: SILVER, sheen: 1 }), coat: cloth(CRIMSON), facing: cloth(LINING), leather: cloth(LEATHER, { matter: "leather" }), strap: cloth(0x231a1d, { matter: "leather" }), scarf: cloth(0x2b242e), sole: cloth(0x4a383a, { matter: "leather" }) };
 
     /* what he is made from: the tunic becomes the coat, its sleeves end under the elbow, and from there his arms are bare down to the gloves */
     cut(body, (v) => v.y > 1.05 && v.y < 1.46);
@@ -323,6 +324,18 @@ export const mercenary = {
     for (const [at, size, tip] of [[belt(0.5, 0.5), 0.029, 0], [slung(0.44, 0.5), 0.0245, -0.17]]) {
       const b = new THREE.Mesh(new THREE.TorusGeometry(size, 0.0046, 6, 4), m.silver), turn = new THREE.Group(); b.rotation.z = PI / 4; turn.add(b); turn.scale.set(1.15, 1, 1); turn.rotation.set(0, atan2(at.x, at.z), tip);
       f.bolt("pelvis", turn, at.x * 1.04, at.y, at.z + 0.005);
+    }
+
+    /* riding boots to under the knee, and over each shin a plate like those on his shoulders, held by three straps */
+    const his = bespoke(f, bones), { knee, ankle } = his.B, high = knee - 0.055;
+    boots(his, { mat: cloth(0xffffff, { matter: "leather", map: coarse({ field: 0x2a2023, foot: 0.95, w: 512, h: 512, seed: 7, folds: (x, w, h) => rucked(x, w, h, { at: 0.52, n: 8, seed: 5 }) }) }), under: m.strap, top: high, peak: 0.03, off: 0.0055, long: 0.283, wide: 0.0485, toe: 2.1, heel: 0.016, sole: 0.014, cuff: m.strap, lie: (th, y) => 0.004 * sin(y * 160 + 2 * sin(th + 0.4)) * bump(y - ankle - 0.038, 0.026) });
+    for (const s of [1, -1]) {
+      const S = s > 0 ? "l" : "r", shin = (u, v) => { const a = mix(-1, 1, u), th = a * 0.92 * s, tip = pow(1 - abs(a), 1.4); return his.leg(s, th, mix(high + 0.012 + 0.034 * tip, ankle + 0.092 - 0.03 * tip, v), 0.0125 + 0.007 * bump(a, 0.14) + 0.005 * ease(0.94, 1, v)); }, o = plate(shin, { mat: m.shin, trim: m.silver, nu: 26, nv: 20, bead: 0.0036, thick: 0.004 });
+      o.userData.cut = true; f.bolt(`calf_${S}`, o);
+      for (const y of [high - 0.06, (high + ankle) / 2 - 0.002, ankle + 0.075]) {
+        strapOn(his, s, y, m.strap, { wide: 0.021, off: 0.009 });
+        const clasp = new THREE.Mesh(new THREE.TorusGeometry(0.0185, 0.0042, 6, 4), m.silver); clasp.rotation.set(0, s * 1.5, 0); clasp.rotateZ(PI / 4); clasp.userData.cut = true; f.bolt(`calf_${S}`, clasp, ...his.leg(s, s * 1.5, y, 0.0135).toArray());
+      }
     }
 
     /* his head */

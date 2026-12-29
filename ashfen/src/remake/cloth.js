@@ -44,6 +44,7 @@ export class Cloth {
      off each the wearer's back is, armour and all. The sheet lies on that and
      never passes it. It bends as he does: a flat wall behind his hips, when
      he bowed, held the cape out from his shoulders like the lid of a box
+     A third number is how far its edges come round his sides there, 0.3 for a cape
      quick: for the cape of someone who springs backward fast. It goes with him
      more as a whole, or it would be pressed against him and crumple up to his
      waist, and the wind of the dash before that leaves it sooner
@@ -72,7 +73,7 @@ export class Cloth {
        breeze from in front of him, which stood for it before */
     this.air = new THREE.Vector3(); this.calmer = 1;
     if (back) {
-      this.back = back.map(([bone, gap]) => ({ bone, gap: gap * scale, fwd: new THREE.Vector3(0, 0, -1).applyQuaternion(bearing(bone, turn).invert()), n: new THREE.Vector3(), at: new THREE.Vector3() }));
+      this.back = back.map(([bone, gap, wrap = 0.3]) => ({ bone, gap: gap * scale, wrap, fwd: new THREE.Vector3(0, 0, -1).applyQuaternion(bearing(bone, turn).invert()), n: new THREE.Vector3(), at: new THREE.Vector3() }));
       this.level = new THREE.Vector3(); this.go = new THREE.Vector3();   // straight back from him, and how he is moving, a step
     }
     Object.assign(this, this.weave(rest, rest[0].map((v, c) => ({ holds: (Array.isArray(bones[c]) ? bones[c] : [[bones[c], 1]]).map(([bone, k]) => ({ bone, k, local: bone.worldToLocal(v.clone()) })), world: new THREE.Vector3() }))));
@@ -331,7 +332,7 @@ export class Cloth {
       const l = sqrt(nx * nx + ny * ny + nz * nz) || 1;
       nx /= l; ny /= l; nz /= l;
       const c = (i / 3) % cols, u = abs(c / (cols - 1) * 2 - 1);
-      const want = A.gap + (B.gap - A.gap) * t - max(0, u - 0.55) * 0.3     // the edges may wrap a little round the sides
+      const want = A.gap + (B.gap - A.gap) * t - max(0, u - 0.55) * (A.wrap + (B.wrap - A.wrap) * t)     // the edges may wrap a little round the sides
         + (end ? flare * max(0, A.at.y - py) : 0);
       const s = (A.at.x + (B.at.x - A.at.x) * t - px) * nx + (A.at.y + (B.at.y - A.at.y) * t - py) * ny + (A.at.z + (B.at.z - A.at.z) * t - pz) * nz + want;
       if (s > 0) this.shove(i, nx * s, ny * s, nz * s);
