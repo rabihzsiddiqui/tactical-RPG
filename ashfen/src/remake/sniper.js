@@ -12,6 +12,7 @@
 import * as THREE from "three";
 import { Archery } from "./archery.js";
 import { cut, plate, sheet } from "./armour.js";
+import { bespoke, boots, strapOn } from "./bespoke.js";
 import { fallen, girt, hanging, rucked } from "./drapery.js";
 import { MIDDLE, MOODS, carve, cast, fitted, neck, through } from "./face.js";
 import { NAPE, breadth, eyes, jawline, profile, ridge } from "./features.js";
@@ -21,7 +22,7 @@ import { arrow, guardOf, lift, mantleOf, tailor, upright } from "./nessa.js";
 import { briar, canvas, gilding, seeded, texture } from "./ornament.js";
 import { cropped } from "./soldier.js";
 
-const { PI, abs, cos, hypot, max, min, pow, sign, sin, sqrt } = Math;
+const { PI, abs, cos, hypot, max, min, pow, sign, sin } = Math;
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const mix = (a, b, t) => a + (b - a) * t, bump = (x, w) => Math.exp(-(x / w) * (x / w));
 const ease = (a, b, x) => { const t = min(1, max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -334,26 +335,12 @@ export const sniper = {
       f.bolt("upperarm_l", plate(lame, { mat: m.iron, trim: m.edge, edge: "foot", nu: 44, nv: 8, bead: 0.0028, thick: 0.005 }));
     }
 
-    /* his boots: soft, to under the knee, with a strap at the top and one round the ankle */
+    /* his boots: soft, to under the knee and cut higher in front, with a strap at the top and one round the ankle */
+    const his = bespoke(f, bones), high = his.B.knee - 0.075;
+    boots(his, { mat: m.boot, under: m.sole, top: high, peak: 0.022, off: 0.004, long: 0.27, wide: 0.0435, toe: 2.15, heel: 0.006, sole: 0.011, cuff: m.strap, cuffs: 0.0042, lie: (th, y) => 0.0045 * sin(y * 170 + 2 * sin(th + 0.5)) * bump(y - 0.155, 0.035) + 0.0015 * sin(y * 60 + th * 2) });
     for (const s of [1, -1]) {
-      const S = s > 0 ? "l" : "r", K = at(`calf_${S}`), A = at(`foot_${S}`), tall = 0.45, bottom = 0.06, z = (y) => mix(A.z + 0.004, K.z - 0.004, ease(0.08, 0.52, y)), calf = through([[0.05, 0.03], [0.08, 0.041], [0.1, 0.045], [0.16, 0.047], [0.26, 0.057], [0.36, 0.0655], [0.45, 0.067]]);
-      const by = (y) => { const k = ease(0.15, 0.06, y); return [[`calf_${S}`, 1 - k], [`foot_${S}`, k]]; };
-      const shaft = (off, y0, y1, wrinkles = 1) => (u, v) => { const th = u * 2 * PI * s, y = mix(y0, y1, v), r = calf(y) + off + 0.007 * max(0, -cos(th)) * bump(y - 0.33, 0.1) + wrinkles * (0.0048 * sin(y * 170 + 2 * sin(th + 0.5)) * bump(y - 0.13, 0.05) + 0.002 * sin(y * 60 + th * 2)); return V(K.x + sin(th) * r, y, z(y) + cos(th) * r * 1.06); };
-      const up = shaft(0, tall, bottom), lip = (u, v) => { const p = up(u, v); p.y += 0.022 * (1 - v) * cos(u * 2 * PI); return p; };      // cut higher in front
-      wear(lip, (u, v) => by(mix(tall, bottom, v)), m.boot, { nu: 36, nv: 50, thick: 0.003, round: true });
-      hem(lip, () => [[`calf_${S}`, 1]], 0, 0.0042, m.strap, { n: 36, round: true });
-      for (const [y, tip] of [[0.405, 0], [0.118, 0.012]]) wear((u, v) => { const p = shaft(0.0055, y + 0.011, y - 0.011, 0.6)(u, v); p.y += tip * cos(u * 2 * PI); return p; }, () => by(y), m.strap, { nu: 34, nv: 3, thick: 0.004, round: true });
-      const clasp = new THREE.Mesh(new THREE.TorusGeometry(0.0195, 0.0043, 6, 4), m.edge), far = calf(0.405) + 0.0125; clasp.rotation.set(0, s * 0.95, 0); clasp.rotateZ(PI / 4); f.bolt(`calf_${S}`, clasp, K.x + sin(s * 0.95) * far, 0.405, z(0.405) + cos(0.95) * far * 1.06);
-      // the foot, one skin from heel to toe
-      const foot = (u, v) => {
-        const th = (u - 0.5) * PI * 1.03, zed = mix(-0.147, 0.192, v), heel = sqrt(max(0, 1 - pow(max(0, 1 - v / 0.17), 2))), shut = min(1, v * 44), toe = max(0, (v - 0.6) / 0.4);
-        const wide = (0.043 + 0.006 * bump(v - 0.68, 0.2)) * sqrt(max(0.01, 1 - pow(toe, 2.1))) * mix(0.75, 1, heel) * shut, high = mix(0.112, 0.05, ease(0.2, 0.74, v)) * mix(1, 0.5, ease(0.78, 1, v)) * mix(0.72, 1, heel) * shut;
-        return V(K.x - 0.007 * s * bump(v - 0.95, 0.3) + sin(th) * wide, max(0.009, 0.009 + cos(th) * high + 0.002 * sin(v * 60) * bump(v - 0.62, 0.1) * cos(th)), zed);
-      };
-      const step = (zed) => { const k = ease(0.03, 0.085, zed); return [[`foot_${S}`, 1 - k], [`ball_${S}`, k]]; };
-      wear(foot, (u, v) => step(mix(-0.147, 0.192, v)), m.boot, { nu: 26, nv: 44, thick: 0.002 });
-      const slab = (u, v) => { const a = u * 2 * PI, t = (1 - cos(a)) / 2, over = a < PI ? 1 : -1, p = foot(over > 0 ? 1 : 0, min(0.997, max(0.003, t))); return V(p.x + over * 0.002, mix(0.012, 0, v), mix(-0.149, 0.194, t)); };
-      wear(slab, (u, v) => step(slab(u, v).z), m.sole, { nu: 60, nv: 2, thick: 0 });
+      strapOn(his, s, high - 0.05, m.strap); strapOn(his, s, 0.142, m.strap, { tip: 0.012, off: 0.0095 });
+      const clasp = new THREE.Mesh(new THREE.TorusGeometry(0.0195, 0.0043, 6, 4), m.edge); clasp.rotation.set(0, s * 0.95, 0); clasp.rotateZ(PI / 4); clasp.userData.cut = true; f.bolt(`calf_${s > 0 ? "l" : "r"}`, clasp, ...his.leg(s, s * 0.95, high - 0.05, 0.013).toArray());
     }
 
     const gear = { iron: m.iron, edge: m.edge, gold: iron(0x55555c), wood: cloth(WOOD, { matter: "wood" }), cord: m.seam, grip: m.leather, hide: m.strap, dark: cloth(0x120e10, { matter: "leather" }), string: cloth(0xb9ae9c), shaft: cloth(0x4a382c, { matter: "wood" }), steel: iron(0x85868a, { matter: "blade" }), feather: cloth(0x1d1c24, { matter: "feather" }), feather2: cloth(0x2f2d3a, { matter: "feather" }),

@@ -139,7 +139,7 @@ const SPINE = [["pelvis", 1.03, 1.1], ["spine_01", 1.12, 1.2], ["spine_02", 1.23
 export const upright = (y) => { let left = 1; return SPINE.map(([b, from, to]) => { const k = left * (1 - ease(from, to, y)); left -= k; return [b, k]; }); };
 
 /* what a garment is made with: her bones as they are now, and a way to bind to them */
-export function tailor(f, bones) {
+export function tailor(f, bones, seat = null) {
   const names = Object.keys(bones), skeleton = new THREE.Skeleton(Object.values(bones)), at = (n) => bones[n].getWorldPosition(V(0, 0, 0));
   const bind = (g, share, mat) => {
     const n = g.attributes.position.count;
@@ -153,6 +153,7 @@ export function tailor(f, bones) {
     });
     g.setAttribute("skinIndex", new THREE.BufferAttribute(idx, 4)); g.setAttribute("skinWeight", new THREE.BufferAttribute(w, 4));
     const m = new THREE.SkinnedMesh(g, mat);
+    if (seat) m.userData.seats = [{ from: 0, to: n, seat }];
     f.rig.add(m); m.bind(skeleton, new THREE.Matrix4());
     return m;
   };

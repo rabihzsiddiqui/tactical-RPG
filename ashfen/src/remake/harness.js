@@ -20,6 +20,19 @@ const mix = (a, b, t) => a + (b - a) * t, mid = (u) => abs(u * 2 - 1), bump = (x
 const ease = (a, b, x) => { const t = min(1, max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const PAD = 0.006;      // how thick what he has on under it is, over the cloth that bodies.js counts
 
+/* his trunk as a smith would take the measure of it: how broad he is at each height, how deep before and behind, and round from the one to the other.
+   shell(th, y, off) is a hoop at that height, breast(th, y, off) the same with a chest to it: see chest, below */
+export function measured(A, chest) {
+  const [wide, fore, rear] = [(y) => max(...[1.2, 1.4, 1.57, 1.75, 1.95].map((th) => A.on("trunk", th, y).x)), (y) => A.on("trunk", 0, y).z, (y) => A.on("trunk", PI, y).z].map((g) => through(Array.from({ length: 19 }, (_, i) => [0.8 + i * 0.04, g(0.8 + i * 0.04)])));
+  const shell = (th, y, off, n = 2.3, ahead = 0) => {
+    const s = sin(th), c = cos(th), z = (fore(y) + rear(y)) / 2, a = wide(y) + PAD + off, b = (fore(y) - rear(y)) / 2 + PAD + off + (c > 0 ? ahead : 0), e = c > 0 ? n : 2.3, r = pow(pow(abs(s) / a, e) + pow(abs(c) / b, e), -1 / e);
+    return V(s * r, y, z + c * r);
+  };
+  const full = (y) => chest.out * bump(y - chest.at, 0.13) + chest.out * 0.45 * ease(chest.at, chest.low, y);
+  const breast = (th, y, off) => { const a = abs(th); return shell(th, y, off, chest.n, full(y) * cos(min(PI / 2, a * 0.9)) + chest.keel * bump(a, 0.1)); };
+  return { shell, breast };
+}
+
 /* f: the figure, that has f.anatomy by now. m: { breast, belly, back, steel, dark, shoulder, elbow, knee, thigh, greave, hip } metals and { trim, edge } for the rims
    S: what is his own about it
      waist    how high the narrowest of him is
@@ -37,18 +50,10 @@ export function harness(f, m, S) {
   /* the same on both sides of him */
   const both = (bone, make, share) => { for (const s of ["l", "r"]) { const o = new THREE.Group(), own = (all) => all.map(([b, k]) => [/_$/.test(b) ? b + s : b, k]); o.add(make()); if (s === "r") o.scale.x = -1; put(`${bone}_${s}`, o, share && (share.call ? (y) => own(share(y)) : own(share))); } };
 
-  /* his trunk as a smith would take the measure of it: how broad he is at each height, how deep before and behind, and round from the one to the other */
-  const [wide, fore, rear] = [(y) => max(...[1.2, 1.4, 1.57, 1.75, 1.95].map((th) => A.on("trunk", th, y).x)), (y) => A.on("trunk", 0, y).z, (y) => A.on("trunk", PI, y).z].map((g) => through(Array.from({ length: 19 }, (_, i) => [0.8 + i * 0.04, g(0.8 + i * 0.04)])));
-  const shell = (th, y, off, n = 2.3, ahead = 0) => {
-    const s = sin(th), c = cos(th), z = (fore(y) + rear(y)) / 2, a = wide(y) + PAD + off, b = (fore(y) - rear(y)) / 2 + PAD + off + (c > 0 ? ahead : 0), e = c > 0 ? n : 2.3, r = pow(pow(abs(s) / a, e) + pow(abs(c) / b, e), -1 / e);
-    return V(s * r, y, z + c * r);
-  };
-
   const leg = (th, y, off) => { const p = A.on("leg", th, y, PAD + off); if (p.x < 0.005) p.x = 0.005; return p; }, arm = (th, x, off) => A.on("arm", th, x, PAD + off);
 
   /* ---- the trunk ---- */
-  const { chest, belly, fauld, tasset, waist } = S, full = (y) => chest.out * bump(y - chest.at, 0.13) + chest.out * 0.45 * ease(chest.at, chest.low, y);
-  const breast = (th, y, off) => { const a = abs(th); return shell(th, y, off, chest.n, full(y) * cos(min(PI / 2, a * 0.9)) + chest.keel * bump(a, 0.1)); };
+  const { chest, belly, fauld, tasset, waist } = S, { shell, breast } = measured(A, chest);
   const hole = (a) => 0.12 * ease(0.74, 1.42, a);      // how far down the sides of it are cut away for his arms
   put("spine_03", plate((u, v) => {
     const th = mix(-1.5, 1.5, u), a = abs(th), y = mix((chest.top ?? 1.482) - hole(a), chest.low - chest.point * max(0, 1 - a / 0.9) + 0.034 * ease(0.5, 1.4, a), v);

@@ -7,18 +7,19 @@
 
 import * as THREE from "three";
 import { plate, sheet } from "./armour.js";
+import { bespoke, boots, linen, wound } from "./bespoke.js";
 import { girt, hanging } from "./drapery.js";
 import { MIDDLE, MOODS, carve, cast, fitted, neck, through } from "./face.js";
 import { NAPE, breadth, eyes, jawline, profile } from "./features.js";
 import { CAP, Hair, SKULL, bodyOf, cap, crop } from "./hair.js";
 import { tailor } from "./nessa.js";
 import { briar, canvas, gilding, seeded, texture } from "./ornament.js";
-import { arms, axe, beard, belt, boots, buckle, chest, clasp, coarse, ease, flesh, hairline, hands, knife, locksOf, loose, mix, pelt, rooted, scalp, sew, skirt, strapped, trousers, trunkOf, tunic, upright } from "./rough.js";
+import { arms, axe, beard, belt, buckle, chest, clasp, coarse, ease, flesh, hairline, hands, knife, locksOf, loose, mix, pelt, rooted, scalp, sew, skirt, strapped, trousers, trunkOf, tunic, upright } from "./rough.js";
 
 const { PI, abs, cos, hypot, max, min, sin } = Math;
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 
-const CRIMSON = 0x4f141a, HEM = 0x2c0b10, LEATHER = 0x35231a, STRAP = 0x21150f, TROUSERS = 0x2f2622, RAG = 0x6b5a46, WOOD = 0x4a3222, IRON = 0x54545a, SOLE = 0x17100d;
+const CRIMSON = 0x4f141a, HEM = 0x2c0b10, LEATHER = 0x35231a, STRAP = 0x21150f, TROUSERS = 0x2f2622, WOOD = 0x4a3222, IRON = 0x54545a, SOLE = 0x17100d;
 
 /* ------------------------------------------------------- what both have */
 
@@ -48,8 +49,16 @@ const scrap = (color, thread = "#a08a6c") => texture(canvas(256, 256, (x, w, h) 
   for (let i = 0; i < 9; i++) for (const e of [0, 1]) { const t = (i + 0.5) / 9 * w, d = e ? w - 14 : 14, j = (rnd() - 0.5) * 10; x.beginPath(); x.moveTo(t, d - 13); x.lineTo(t + j, d + 13); x.stroke(); x.beginPath(); x.moveTo(d - 13, t); x.lineTo(d + 13, t + j); x.stroke(); }
 }));
 
-/* strips of cloth wound round and round a boot, each over the last */
-const bound = (turns, thick) => (u, v) => { const t = v * turns + u + 0.12 * sin(v * 17), k = t - Math.floor(t); return 0.002 + thick * ease(0, 0.12, k) * (1 - 0.72 * k); };
+/* low shoes, and rags wound round his legs from there to the knee and tied. n: how many turns of them */
+function shod(f, bones, m, { n, seed, tie = [0.066, 0.078], step = 0.006, off = 0.003, ...shoe }) {
+  const own = bespoke(f, bones), { knee } = own.B;
+  boots(own, { mat: m.leather, under: m.sole, top: 0.138, off: 0.008, cuff: m.strap, cuffs: 0.0036, ...shoe });
+  for (const s of [1, -1]) {
+    const S = s > 0 ? "l" : "r", on = (th, y, out) => own.leg(s, th * s, y, out), shank = () => [[`calf_${S}`, 1]];
+    wound(own, on, shank, m.rag, { from: knee - 0.045, to: 0.125, n, step, off, wild: 0.75, lean: 0.016, seed: seed + s, turn: s });
+    for (const [i, low] of tie.entries()) own.cord(Array.from({ length: 22 }, (_, k) => { const th = k / 22 * 2 * PI; return on(th, knee - low + 0.008 * sin(th * (2 + i)), off + step + 0.004); }), Array(22).fill(shank()), 0.0046, m.strap, { closed: true, n: 40 });
+  }
+}
 
 /* thorns scratched into leather with the point of a knife */
 const thorned = (n, tall) => gilding((x, w, h) => { for (const [y, d] of [[0.3, 0], [0.68, 0.5]]) for (let i = 0; i < n; i++) briar(x, w * (i + d + 0.03) / n, h * y, 0.1 * (i % 2 ? -1 : 1), w * 0.9 / n, h * tall, i % 2 ? -1 : 1); }, 1024);
@@ -138,7 +147,7 @@ export const brigand = {
   dress(f, { ink, legs, parts, bones }) {
     for (const [n, o] of Object.entries(parts)) if (!/_Legs$|_Arms_[12]$/.test(n)) o.visible = false;
     const kit = tailor(f, bones), { at, hem } = kit, cloth = (color, o = {}) => ink({ kind: "cloth", color, ...o }), metal = (color, o = {}) => ink({ kind: "metal", matter: "rust", lit: true, color, gloss: 0.7, ...o }), pale = (o) => ink({ kind: "skin", drawn: true, facing: f.facing, ...o });
-    const m = { crimson: cloth(CRIMSON), edge: cloth(HEM), leather: cloth(LEATHER, { matter: "leather" }), strap: cloth(STRAP, { matter: "leather" }), sole: cloth(SOLE, { matter: "leather" }), rag: cloth(RAG), iron: metal(0xffffff, { map: rusted(4) }) };
+    const m = { crimson: cloth(CRIMSON), edge: cloth(HEM), leather: cloth(LEATHER, { matter: "leather" }), strap: cloth(STRAP, { matter: "leather" }), sole: cloth(SOLE, { matter: "leather" }), rag: cloth(0xffffff, { map: linen({ field: "#6b5a46", dark: "#43362b", seed: 21 }) }), iron: metal(0xffffff, { map: rusted(4) }) };
     hands(parts, pale({ color: BARE }));
     const build = { size: 1.2, muscle: 0.8 }, bare = flesh(build, { skin: SKIN }), arm = arms(kit, build, (s) => pale({ map: bare(s < 0) }));
 
@@ -167,7 +176,7 @@ export const brigand = {
     const scored = cloth(LEATHER, { matter: "leather", gild: thorned(2, 0.2), gilt: 0x6e563c }), cuffs = [1, -1].map((s) => arm.wrap(s, 0.33, 0.476, (u, v) => 0.006 + 0.003 * ease(0.15, 0, v), scored, { nu: 40, nv: 16, thick: 0.005 }));
     for (const [on, by] of cuffs) for (const v of [0, 1]) hem(on, by, v, 0.0045, m.strap, { n: 40, round: true });
 
-    boots(kit, f, { mat: m.leather, sole: m.sole, shaft: m.rag, top: 0.43, wide: 1.1, calf: 1.08, round: bound(8, 0.0085) });
+    shod(f, bones, m, { n: 7, seed: 4, long: 0.285, wide: 0.053, toe: 3 });
 
     /* his head */
     const spot = at("Head"), { head, face } = carve({ at: spot, skin: SKIN, ink: "#120d10", moods: glower, make: (map, crease) => pale({ map, crease }) });
@@ -294,7 +303,7 @@ export const brigand2 = {
   dress(f, { ink, legs, parts, bones }) {
     for (const [n, o] of Object.entries(parts)) if (!/_Legs$|_Arms_[12]$/.test(n)) o.visible = false;
     const kit = tailor(f, bones), { at, wear, cord } = kit, cloth = (color, o = {}) => ink({ kind: "cloth", color, ...o }), metal = (color, o = {}) => ink({ kind: "metal", matter: "rust", lit: true, color, gloss: 0.7, ...o }), pale = (o) => ink({ kind: "skin", drawn: true, facing: f.facing, ...o });
-    const m = { crimson: cloth(CRIMSON), edge: cloth(HEM), leather: cloth(LEATHER, { matter: "leather" }), strap: cloth(STRAP, { matter: "leather" }), sole: cloth(SOLE, { matter: "leather" }), rag: cloth(0x4d4238), hemp: cloth(HEMP), hide: cloth(0x3a383d, { matter: "suede" }) };
+    const m = { crimson: cloth(CRIMSON), edge: cloth(HEM), leather: cloth(LEATHER, { matter: "leather" }), strap: cloth(STRAP, { matter: "leather" }), sole: cloth(SOLE, { matter: "leather" }), rag: cloth(0xffffff, { map: linen({ field: "#4d4238", dark: "#2c2521", seed: 5 }) }), hemp: cloth(HEMP), hide: cloth(0x3a383d, { matter: "suede" }) };
     hands(parts, pale({ color: THIN }));
     const build = { size: 0.86, muscle: 1.05 }, bare = flesh(build, { skin: SALLOW }), arm = arms(kit, build, (s) => pale({ map: bare(s < 0) }));
 
@@ -321,7 +330,7 @@ export const brigand2 = {
 
     /* strips of leather wound round his forearms */
     for (const s of [1, -1]) for (let i = 0; i < 6; i++) { const t = 0.292 + i * 0.031; arm.wrap(s, t, t + 0.029, (u, v) => 0.0035 + 0.0022 * v, i % 2 ? m.leather : m.strap, { nu: 30, nv: 4, thick: 0.003, skew: (i % 2 ? 1 : -1) * 0.007 }); }
-    boots(kit, f, { mat: m.leather, sole: m.sole, shaft: m.rag, top: 0.455, calf: 0.93, wide: 0.95, round: bound(10, 0.0075) });
+    shod(f, bones, m, { n: 9, seed: 9, step: 0.005, tie: [0.07, 0.17, 0.3], long: 0.268, wide: 0.045, toe: 2.3, top: 0.13 });
 
     /* his head, with the one ear */
     const spot = at("Head"), fit = fitted(leer.calm, spot, SKULL), { head, face } = carve({ at: spot, skin: SALLOW, ink: "#120f12", moods: leer, make: (map, crease) => pale({ map, crease }) });

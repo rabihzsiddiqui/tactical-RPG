@@ -7,13 +7,14 @@
 
 import * as THREE from "three";
 import { plate } from "./armour.js";
+import { bespoke, boots } from "./bespoke.js";
 import { girt, hanging, rucked } from "./drapery.js";
 import { MOODS, carve, fitted, neck, through } from "./face.js";
 import { NAPE, breadth, eyes, jawline, profile, ridge } from "./features.js";
 import { CAP, Hair, SKULL, cap, crop } from "./hair.js";
 import { tailor } from "./nessa.js";
 import { crest, gilding, scroll } from "./ornament.js";
-import { armhole, arms, axe, beard, belt, boots, buckle, bump, chest, coarse, ease, flesh, hairline, hands, knife, laced, lathe, locksOf, loose, mix, pelt, pouch, rooted, scalp, sew, skirt, strapped, trousers, trunkOf, tunic } from "./rough.js";
+import { armhole, arms, axe, beard, belt, buckle, bump, chest, coarse, ease, flesh, hairline, hands, knife, laced, lathe, locksOf, loose, mix, pelt, pouch, rooted, scalp, sew, skirt, strapped, trousers, trunkOf, tunic } from "./rough.js";
 
 const { PI, abs, cos, hypot, max, min, pow, sin } = Math;
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -193,10 +194,10 @@ export const doran = {
     for (const [on, by] of worn) for (const v of [0, 1]) hem(on, by, v, 0.0048, m.bronze, { n: 40, round: true });
 
     /* boots, laced up the front */
-    const shod = boots(kit, f, { mat: m.boot, shaft: cloth(0xffffff, { matter: "leather", map: coarse({ field: BOOT, foot: 0.85, w: 512, h: 512, seed: 3, folds: (x, w, h) => rucked(x, w, h, { at: 0.75, n: 8, seed: 2 }) }) }), sole: m.sole, top: 0.47, cuff: m.strap, round: () => 0.003 });
-    for (const s of [1, -1]) laced(kit, shod[s], 0.15, 0.4, 0.47, m.lace, m.strap);
+    const own = bespoke(f, bones), tops = 0.478, shod = boots(own, { mat: cloth(0xffffff, { matter: "leather", map: coarse({ field: BOOT, foot: 0.95, w: 512, h: 512, seed: 3, folds: (x, w, h) => rucked(x, w, h, { at: 0.5, n: 8, seed: 2 }) }) }), under: m.sole, top: tops, off: 0.007, long: 0.288, wide: 0.053, toe: 3, heel: 0.014, sole: 0.016, cuff: m.strap });
+    for (const s of [1, -1]) laced(own, shod[s], 0.17, 0.4, tops, m.lace, m.strap);
     // and turned down at the top, fur outward
-    for (const s of [1, -1]) { const { leg, share } = shod[s]; pelt(kit, fur, { on: (u, v) => leg(u, v * 0.13), by: (u, v) => share(u, v * 0.13), rows: 4, n: 44, long: 0.05, wide: 0.0062, seed: 12 + s, lie: () => down, lift: 0.42 }); }
+    for (const s of [1, -1]) { const { leg, share } = shod[s]; pelt(own, fur, { on: (u, v) => leg(u, v * 0.13), by: (u, v) => share(u, v * 0.13), rows: 4, n: 44, long: 0.05, wide: 0.0062, seed: 12 + s, lie: () => down, lift: 0.42 }); }
 
     /* his head */
     const spot = at("Head");
