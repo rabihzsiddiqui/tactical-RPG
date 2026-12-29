@@ -488,7 +488,9 @@ export const nessa = {
         const r = calf(y) + off + 0.009 * back * bump(y - 0.34, 0.1) + 0.005 * front * bump(y - 0.535, 0.045) + wrinkles * 0.003 * sin(y * 175 + 2 * sin(th + 0.5)) * bump(y - 0.115, 0.035);
         return V(c.x + sin(th) * r, y, c.z + cos(th) * r * mix(1.05, 1.02, ease(0.5, 0.8, y)));
       }, share = (on) => (u, v) => by(on(u, v).y);
-      const hose = tube(0, 0.92, 0.5); wear(hose, share(hose), m.under, { nu: 30, nv: 26, thick: 0, round: true });
+      // drawn in toward the hip, where only the skirt is ever seen, or the top of it comes out over her belt when she lifts the knee
+      const leg = tube(0, 0.92, 0.5), hose = (u, v) => { const p = leg(u, v), c = axis(p.y); return p.lerp(c, 0.68 * ease(0.66, 0.86, p.y)); };
+      wear(hose, share(hose), m.under, { nu: 30, nv: 26, thick: 0, round: true });
       const peak = (th) => 0.612 + 0.05 * pow(max(0, cos(th)), 3) - 0.012 * max(0, -cos(th)), shaft = tube(0.0055, peak, low, 1);
       wear(shaft, share(shaft), cloth({ matter: "leather", map: plain(HIDE, 512, 512, (x, w, h) => rucked(x, w, h, { at: 0.8, n: 8, seed: 6 + s, deep: 0.8 })) }), { nu: 40, nv: 60, thick: 0.002, round: true });
       hem(shaft, share(shaft), 0, 0.0036, m.gold, { n: 44, round: true });

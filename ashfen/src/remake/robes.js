@@ -30,6 +30,8 @@ class Sewn extends Cloth {
     const w = this.cols * 3;
     for (let i = w; i < q.length; i += w) for (let k = i; k < i + 3; k++) q[k] = q[k + w - 3] = (q[k] + q[k + w - 3]) / 2;
   }
+  // each time its threads have pulled, or each side of the seam is pushed out past a leg by itself, and half way between the two is inside it
+  join() { this.sew(this.pos); }
   substep() { super.substep(); this.sew(this.pos); this.sew(this.old); }
   shade() {
     super.shade();
@@ -151,7 +153,7 @@ const about = (u) => (u - 0.5) * 2 * PI;
 /* the skirt of a robe, all the way round and down to the floor. trunk(th, y,
    off) is the body it hangs from. wide, deep: how far from the middle its hem
    is, to the side and ahead. top, foot: how high it begins and ends, or how high
-   at each way round, for one that is longer behind */
+   at each way round, for one that is longer behind. */
 export function skirt({ bones, trunk, top = 1.07, foot = 0.04, wide = 0.31, deep = 0.3, back = deep, cols = 49, rows = 14, scale = 1.07, material, pleats = [9, 0.02], wind = 0.35, slim = 1 }) {
   const rest = Array.from({ length: rows }, (_, r) => Array.from({ length: cols }, (_, c) => {
     const th = about(c / (cols - 1)), t = r / (rows - 1), end = foot.call ? foot(th) : foot, from = top.call ? top(th) : top, p = trunk(th, from, -0.006), s = sin(th), k = cos(th), n = 2.3;

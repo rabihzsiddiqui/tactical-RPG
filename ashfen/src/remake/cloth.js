@@ -276,6 +276,7 @@ export class Cloth {
         pos[i] += dx * f; pos[i + 1] += dy * f; pos[i + 2] += dz * f;
         pos[j] -= dx * f; pos[j + 1] -= dy * f; pos[j + 2] -= dz * f;
       }
+      this.join();
       if (low) for (let i = first; i < n; i += 3) {
         const over = pos[i + 1] - pins[(i / 3) % cols].world.y;
         if (over > 0) this.shove(i, 0, -over, 0);
@@ -302,6 +303,8 @@ export class Cloth {
       for (let i = first + 1; i < n; i += 3) if (pos[i] < floor + 0.03) pos[i] = floor + 0.03;
     }
   }
+
+  join() {}      // for a sheet that is sewn to itself: brings the two sides of its seam together
 
   /* moves a point out of something, and stops it dead against it. Being
      pushed must not count as speed, or he would kick his own cape into the

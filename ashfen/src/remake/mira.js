@@ -13,7 +13,7 @@ import { fallen, girt, hanging, rucked } from "./drapery.js";
 import { MIDDLE, MOODS, WOMAN, carve, cast, neck, through } from "./face.js";
 import { NAPE, breadth, eyes, jawline, profile, ridge } from "./features.js";
 import { stitched, tailor, wrap } from "./nessa.js";
-import { coarse } from "./rough.js";
+import { coarse, trousers } from "./rough.js";
 import { crest, gilding, scroll, seeded } from "./ornament.js";
 import { Petals, Train, armOf, bell, bump, drape, ease, fingers, mix, skirt, trunkOf, upright } from "./robes.js";
 
@@ -188,7 +188,8 @@ export const mira = {
     };
     const bare = ink({ kind: "skin", color: 0xb58863, shade: 0x6b3f48 }), wrist = abs(at("hand_l").x) - 0.02;
     for (const [n, o] of Object.entries(parts)) { o.visible = /_Arms_[12]$|_Legs$/.test(n); if (/_Arms/.test(n)) { if (/_Arms_1$/.test(n)) cut(o, (p) => abs(p.x) > wrist); o.material = bare; } }
-    cut(legs, (p) => p.y < 0.6); legs.material = cloth({ color: TROUSERS, normalMap: legs.material.normalMap, normalScale: 1.1 });
+    // two skirts hide them down to her boots. So they are made thinner, or her knee comes through when she bends it
+    cut(legs, (p) => p.y < 0.6); trousers(legs, { at }, cloth({ color: TROUSERS, normalMap: legs.material.normalMap, normalScale: 1.1 }), { low: 2, high: 0, full: [0.72, 0.72, 0.7, 0.72] });
 
     /* her head, the scarf close about it, and the long cloth over that */
     const head = at("Head"), pale = (o) => ink({ kind: "skin", drawn: true, facing: f.facing, ...o });
@@ -272,7 +273,7 @@ export const mira = {
 
     /* boots, bound with cord, and the trousers gathered into them */
     for (const s of [1, -1]) {
-      const S = s > 0 ? "l" : "r", K = at(`calf_${S}`), A = at(`foot_${S}`), leg = (off) => (u, v) => { const a = u * 2 * PI, y = mix(0.55, 0.36, v), t = (y - A.y) / (K.y - A.y), r = 0.066 + 0.02 * sin(PI * pow(v, 0.7)) + 0.003 * sin(a * 5 + v * 4) + off; return V(mix(A.x, K.x, t) + sin(a) * r, y, mix(A.z, K.z, t) + cos(a) * r); };
+      const S = s > 0 ? "l" : "r", K = at(`calf_${S}`), A = at(`foot_${S}`), leg = (off) => (u, v) => { const a = u * 2 * PI, y = mix(0.55, 0.36, v), t = (y - A.y) / (K.y - A.y), r = 0.056 + 0.016 * sin(PI * pow(v, 0.7)) + 0.003 * sin(a * 5 + v * 4) + off; return V(mix(A.x, K.x, t) + sin(a) * r, y, mix(A.z, K.z, t) + cos(a) * r); };
       wear(leg(0), (u, v) => { const k = ease(0.2, 0.7, v); return [[`thigh_${S}`, 1 - k], [`calf_${S}`, k]]; }, cloth({ color: TROUSERS }), { nu: 28, nv: 12, thick: 0.002, round: true });
     }
     const own = bespoke(f, bones), high = 0.385;
@@ -292,7 +293,10 @@ export const mira = {
     const leather = { leather: cloth({ matter: "leather", color: LEATHER }), hide: m.hide, silver: m.silver, linen: m.linen, herb: cloth({ color: 0x3f5a34 }), herb2: cloth({ color: 0x5b6d44 }),
       tooled: cloth({ matter: "leather", color: LEATHER, gilt: 0x2e1e12, gild: gilding((x, w, h) => { x.save(); x.scale(1, 1.1); crest(x, w / 2, h * 0.36, w * 0.085); for (const d of [1, -1]) scroll(x, w / 2 + d * w * 0.1, h * 0.4, d > 0 ? -0.4 : PI + 0.4, w * 0.12, -d, 1); x.restore(); x.lineWidth = 3; x.setLineDash([9, 7]); x.strokeRect(w * 0.05, h * 0.05, w * 0.9, h * 0.66); }, 1024) }) };
     const HIP = 1.12, bag = satchel(leather), p = trunk(HIP, 0.9, 0.085);
-    bag.scale.setScalar(1.08); bag.rotation.set(-0.14, HIP, 0, "YXZ"); f.bolt("pelvis", bag, p.x, p.y, p.z);
+    bag.scale.setScalar(1.08); bag.rotation.set(-0.14, HIP, 0, "YXZ");
+    // it lies against her thigh and comes up with it, the foot of it all the way, or her coat would close over it when she lifts the knee
+    bag.userData.share = (x, y) => { const k = 0.42 * ease(1.0, 0.84, y); return [["pelvis", 1 - k], ["thigh_l", k]]; };
+    f.bolt("pelvis", bag, p.x, p.y, p.z);
     const strap = (u, v) => {      // round her in a loop that slopes, from the bag up over the far shoulder
       const t = HIP + 0.16 + u * (2 * PI - 0.32), far = (1 + cos(t - HIP)) / 2, y = mix(1.5, 0.965, pow(far, 0.9)) + (0.5 - v) * 0.04;
       return trunk(t, y, 0.0175 + 0.016 * ease(1.16, 1.06, y) + 0.022 * ease(1.05, 0.97, y));
