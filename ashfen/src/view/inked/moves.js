@@ -354,8 +354,9 @@ async function closeUp({ fx, cam }, line, A) {
    shield or on his weapon, if he has either */
 const fate = (D, { hit, dmg }) => (!hit ? "slip" : dmg === 0 && !SWING[D.key].bare ? "block" : "hurt");
 
-/* a shield he fails to get past keeps him that much further off */
-const bars = (ends, d) => (ends === "block" && d.shield ? 0.32 : 0);
+/* a shield he fails to get past keeps him that much further off, and a blow that is slipped falls short, so that the longest blades go by
+   before the other and not through his coat. Metres */
+const bars = (ends, d) => (ends === "slip" ? 0.2 : ends === "block" && d.shield ? 0.32 : 0);
 /* bends him forward or back, for someone who stands lower or higher */
 const tip = (f, to, ms) => { const was = f.pitch; return tween(ms, (k) => { f.pitch = lerp(was, to, easeInOutQuad(k)); }); };
 
@@ -457,7 +458,7 @@ async function lands(stage, line, A, foe, sw, { dmg, crit, dead, next, then, onI
    which finds the other still reeling from it, or still on the way out of it. So the second begins before scene.js asks for
    it. By the time it does, the number of the first is up, and it only has to say what to do when the second lands. If that is a critical one,
    the picture jumps to his face from where the first has left him, and he is home again before it is back on the two of them */
-const CLEARS = 0.75;                // how much further off from someone who will slip the second one it is struck. He has no room to leap as far as he does from a first one, metres
+const CLEARS = 0.55;                // how much further off from someone who will slip the second one it is struck. He has no room to leap as far as he does from a first one, metres
 const READS = 190, HEARD = 60;      // how long the first is to be seen before a close-up cuts in, and before scene.js goes on, ms
 async function flow(stage, line, A, foe, { crit, then, next, spot }) {
   const { fx, cam } = stage, { D } = foe, a = A.fighter, slide = (ms) => tween(ms, (k) => { const x = spot + SLIP * easeOutCubic(k); line.put(A, x, line.rise(x)); });
@@ -556,13 +557,13 @@ function crash({ fx, cam }, line, A, { hold, leap: { sink } }, spot) {
 
 /* what a blow does to whoever it was meant for, from the frame of contact on: the light and the noise of it, struck.js has the
    rest. at: where it lands, spray: which way the sparks go, way: which way the weapon does, force: how hard, against a sword */
-const SLIPS = 190, GUARDS = 170;      // how long before the blow lands someone who slips it is on the way out of it, and someone who stops it has his shield on the way up, ms
+const SLIPS = 250, GUARDS = 170;      // how long before the blow lands someone who slips it is on the way out of it, and someone who stops it has his shield on the way up, ms
 /* what he does about it before it is there. due: how long that is, ms. shot: whether it is something that flies */
 function ready({ fx, cam }, line, foe, ends, due, shot = false) {
   if (!foe.feet) foe.wary(due);      // not while he still has to do with the one before
   if (ends === "slip") {
     const lead = Math.min(SLIPS, due);
-    wait(due - lead).then(() => { foe.slip({ lead, aside: -cam.right(line.x), shot }); haunt(fx, foe.f, lead + 130, 5, SWING[foe.D.key].ghost, 0.9); });      // away from the lens, so that he is seen past whoever comes by
+    wait(due - lead).then(() => { const ghosts = (ms, n) => haunt(fx, foe.f, ms, n, SWING[foe.D.key].ghost, 0.9); foe.slip({ lead, aside: -cam.right(line.x), shot, ghosts }); ghosts(lead + 130, 5); });      // away from the lens, so that he is seen past whoever comes by
   }
   if (ends === "block") { const lead = Math.min(GUARDS, due); wait(due - lead).then(() => foe.guard(lead)); }
 }
