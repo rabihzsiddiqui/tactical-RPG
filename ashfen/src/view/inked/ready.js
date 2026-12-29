@@ -102,8 +102,32 @@ READY.nessa = {
   ring: 0.1, round: 3,
 };
 READY.soldier = READY.bram;
-/* but his front foot is not turned in, for he stands wider */
-READY.bram = { ...READY.bram, body: { ...READY.bram.body, add: (s) => ({ ...READY.soldier.body.add(s), thigh_l: [0, -0.3, -0.15], foot_l: [0, 0, 0.15] }) } };
+/* His front foot is not turned in, for he stands wider. And he does not twirl a thing like that. While he waits it stands on the ground beside him. To have it up he gets
+   his back under it, hauls it over his shoulder and lets it fall into his guard, and it goes on down further than he would like before he has it where he wants it */
+READY.bram = {
+  ...READY.bram, body: { ...READY.bram.body, add: (s) => ({ ...READY.soldier.body.add(s), thigh_l: [0, -0.3, -0.15], foot_l: [0, 0, 0.15] }) },
+  stands: { foot: [0.5, 0.16], elbow: [1, -0.6, -0.5], pose: { twist: 0, l: SHIELD.low, r: { upper: [1, -0.8, -0.15], fore: [0.9, -0.1, 0.7], blade: [0.04, 1, -0.04], edge: [0, 0, 1] } } },
+  // his back meanwhile, as bends in fighter.js: forward, round to his left, over onto his right side
+  back: [[0, [0, 0, 0]], [0.2, [0.17, -0.06, 0.13]], [0.62, [-0.2, -0.12, -0.12]], [0.78, [-0.14, -0.06, -0.06]], [1, [0.24, 0.12, 0.05]], [1.2, [0.07, 0.03, 0]], [1.55, [0, 0, 0]]],
+  toward: [
+    [0, post],
+    [0.2, { twist: -0.05, l: SHIELD.low, r: { upper: [1, -0.75, -0.1], fore: [0.85, 0, 0.6], blade: [0.12, 1, -0.12], edge: [0, 0.1, 1] } }],
+    [0.62, { twist: -0.22, l: SHIELD.low, r: { upper: [1, 0.4, 0], fore: [0.7, 1, 0.1], blade: [0.2, 1, -0.5], edge: [0, 0.4, 1] } }],
+    [0.76, { twist: -0.22, l: SHIELD.low, r: { upper: [1, 0.42, 0], fore: [0.7, 1, 0.2], blade: [0.35, 1, -0.15], edge: [0, 0.1, 1] } }],
+    [1, { twist: -0.05, l: SHIELD.up, r: { upper: [1, -0.75, -0.25], fore: [0.6, -0.15, 0.9], blade: [0.6, 0.55, 0.75], edge: [0, -0.7, 0.6] } }],
+    [1.2, { twist: -0.15, l: SHIELD.up, r: { upper: [1, -0.5, -0.3], fore: [0.6, 0.14, 0.9], blade: [0.48, 0.98, 0.4], edge: [0, -0.4, 1] } }],
+    [1.55, { twist: -0.15, l: SHIELD.up, r: { upper: [1, -0.55, -0.3], fore: [0.6, 0.1, 0.9], blade: [0.5, 0.9, 0.45], edge: [0, -0.45, 1] } }],
+  ],
+  across: [
+    [0, post],
+    [0.2, { twist: -0.05, l: SHIELD.low, r: { upper: [1, -0.75, -0.1], fore: [0.85, 0, 0.6], blade: [0.08, 1, -0.12], edge: [0, 0.1, 1] } }],
+    [0.62, { twist: -0.24, l: SHIELD.low, r: { upper: [1, 0.45, 0.05], fore: [0.35, 1, 0.1], blade: [0.12, 1, -0.55], edge: [0, 0.5, 1] } }],
+    [0.76, { twist: -0.24, l: SHIELD.low, r: { upper: [1, 0.45, 0], fore: [0.3, 1, 0.25], blade: [0.12, 1, -0.05], edge: [0, 0, 1] } }],
+    [1, { twist: 0, l: SHIELD.up, r: { upper: [1, -0.95, -0.25], fore: [0.5, -0.38, 1], blade: [0.12, -0.12, 1], edge: [0, -1, -0.12] } }],
+    [1.2, { twist: -0.1, l: SHIELD.up, r: { upper: [1, -0.78, -0.35], fore: [0.5, 0, 1], blade: [0.12, 0.38, 1], edge: [0, -1, 0.38] } }],
+    [1.55, { twist: -0.1, l: SHIELD.up, r: { upper: [1, -0.8, -0.35], fore: [0.5, -0.05, 1], blade: [0.12, 0.3, 1], edge: [0, -1, 0.3] } }],
+  ],
+};
 READY.sniper = { ...READY.nessa, ...bowUp(ARCHER) };
 
 /* her branch goes up over her head and comes down before her, its coal to the front, and her free hand opens beside it */
@@ -199,26 +223,65 @@ const circle = (pose, s, wide) => {
   return { ...pose, twist: twist - f * 0.5, l: l.blade ? lead(l) : other(l), r: r.blade ? lead(r) : other(r) };
 };
 
+const LIFTS = 0.28, SETS = 0.4;      // seconds for him to have a weapon that stands on the ground off it, and back there
+const BACK = [["spine_01", 0.3], ["spine_02", 0.3], ["spine_03", 0.4]];
+const foot = new THREE.Vector3(), fist = new THREE.Vector3(), out = new THREE.Vector3(), ahead = new THREE.Vector3();
+
 export class Ready {
   constructor(fighter) {
     const R = (this.row = READY[fighter.key]);
     this.f = fighter;
     this.toward = tracks(R.toward); this.across = tracks(R.across);
     this.last = R.toward.at(-1)[0];
+    if (R.back) this.back = tracks(R.back);
+    if (R.stands) this.low = lowest(fighter.weapon);
     mapClip(fighter, "Ready", R.body);
     this.reset();
   }
-  reset() { this.on = this.t = 0; }
+  /* on: how far his arms are in all this. up: how much of that is his guard, and the rest of it is that he has his weapon on the ground. t: how long ago he was picked */
+  reset() { this.on = this.t = 0; this.up = this.row.stands ? 0 : 1; }
 
-  /* picked: whether he is. rush: whether a blow is about to have his arms. yaw: which way he is turned, 0 when it is to us */
-  step(dt, picked, rush, yaw) {
-    if (picked && !this.on) this.t = 0;
-    if (!picked && !this.on) return;
-    this.on = THREE.MathUtils.clamp(this.on + (picked ? dt / UP_IN : -dt / (rush ? CUT_IN : DOWN_IN)), 0, 1);
-    this.t += dt;
-    if (!this.on) { this.f.pose = { on: 0 }; return; }
-    const { ring, round } = this.row, { t, last } = this, pose = mix(this.across(this.t), this.toward(this.t), smoothstep(Math.cos(yaw), 0.3, 0.9));
-    // the ring begins while the weapon is still on its way down, and goes the same way it does, so that the one runs over into the other
-    this.f.pose = { ...circle(pose, (t - last) / round, ring * smoothstep(t, last * 0.4, last)), on: smoothstep(this.on, 0, 1) };
+  /* where his fist has to be, in the world, for the foot of his weapon to stand on the ground where it should */
+  planted() {
+    const { f: { root, weapon, feet }, row: { stands: { foot: [side, front], pose: { r: { blade } } } } } = this, { position: p, quaternion: q } = root;
+    const long = foot.set(0, this.low, 0).applyMatrix4(weapon.matrixWorld).distanceTo(fist.setFromMatrixPosition(weapon.matrixWorld)) / Math.hypot(...blade);
+    out.set(-1, 0, 0).applyQuaternion(q); ahead.set(0, 0, 1).applyQuaternion(q);
+    foot.copy(p).addScaledVector(out, side).addScaledVector(ahead, front); foot.y += THREE.MathUtils.clamp(feet.slope(foot.x, foot.z) - feet.slope(p.x, p.z), -0.3, 0.3);
+    return foot.addScaledVector(out, blade[0] * long).addScaledVector(ahead, blade[2] * long).setY(foot.y + blade[1] * long).clone();
   }
+
+  /* picked: whether he is. rush: whether a blow is about to have his arms. yaw: which way he is turned, 0 when it is to us. waits: whether he only stands about on the map */
+  step(dt, picked, rush, yaw, waits) {
+    const { f, row: { ring, round, stands } } = this, there = picked || !!(stands && waits);
+    if (picked && !(this.on && this.up)) this.t = 0;
+    if (!there && !this.on) return;
+    this.on = THREE.MathUtils.clamp(this.on + (there ? dt / UP_IN : -dt / (rush ? CUT_IN : DOWN_IN)), 0, 1);
+    if (stands && there) this.up = THREE.MathUtils.clamp(this.up + (picked ? dt / LIFTS : -dt / SETS), 0, 1);
+    this.t += dt;
+    if (this.back && !rush) f.flex = this.up && this.on ? this.bends() : null;
+    if (!this.on) { f.pose = { on: 0 }; return; }
+    const { t, last } = this, up = smoothstep(this.up, 0, 1), on = smoothstep(this.on, 0, 1);
+    let pose = stands?.pose;
+    if (up) {
+      const guard = mix(this.across(this.t), this.toward(this.t), smoothstep(Math.cos(yaw), 0.3, 0.9));
+      // the ring begins while the weapon is still on its way down, and goes the same way it does, so that the one runs over into the other
+      const whole = circle(guard, (t - last) / round, ring * smoothstep(t, last * 0.4, last));
+      pose = up < 1 ? mix(pose, whole, up) : whole;
+    }
+    f.pose = { ...pose, on, ...(up < 1 && { r: { ...pose.r, fist: this.planted(), elbow: stands.elbow, grip: 1 - up } }) };
+  }
+
+  bends() {
+    const v = this.back(this.t), k = smoothstep(this.on, 0, 1) * smoothstep(this.up, 0, 1);
+    return Object.fromEntries(BACK.map(([bone, share]) => [bone, v.map((x) => x * share * k)]));
+  }
+}
+
+/* how far down a weapon goes from the middle of the fist it is in, by its own measure */
+function lowest(weapon) {
+  let low = 0;
+  weapon.updateWorldMatrix(true, true);
+  const into = weapon.matrixWorld.clone().invert(), p = new THREE.Vector3(), m = new THREE.Matrix4();
+  weapon.traverse((o) => { const at = o.geometry?.attributes.position; if (!at) return; m.multiplyMatrices(into, o.matrixWorld); for (let i = 0; i < at.count; i++) low = Math.min(low, p.fromBufferAttribute(at, i).applyMatrix4(m).y); });
+  return low;
 }

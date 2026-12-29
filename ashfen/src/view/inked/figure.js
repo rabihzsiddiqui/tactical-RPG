@@ -292,7 +292,8 @@ export class Figure {
     this.place();
     this.carry(dt); this.faced = this.root.rotation.y;
     if (this.fallen) this.build.lie(); else this.build.regard(this.root.rotation.y);
-    this.ready.step(dt, this.picked && this.gait === "idle" && !this.busy, this.busy, this.root.rotation.y);
+    const waits = this.gait === "idle" && !this.busy;
+    this.ready.step(dt, this.picked && waits, this.busy, this.root.rotation.y, waits && !this.fallen && this.build.k < 0.02);
     this.fighter.breeze = 0.25 + 0.75 * gust(this.root.position.x, this.root.position.z);
     this.fighter.step(dt);
   }

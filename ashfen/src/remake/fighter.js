@@ -407,16 +407,16 @@ export class Fighter {
      on round the way the weapon was going, until the next move has taken him
      over. He is never quite still, however long he holds it.
      loose: how far his elbow and wrist go with it, for a swing that ends with them bent. */
-  follow({ loose = 0 } = {}) { this.run = { act: this.now, loose, time: 0, on: 0, round: null }; }
+  follow({ loose = 0, jars = 0 } = {}) { if (jars) this.now.time = jars; this.run = { act: this.now, loose, jars, time: 0, on: 0, round: jars ? this.round.clone() : null }; }
   carry(dt) {
     const { run } = this, w = run?.act.getEffectiveWeight();
     if (!run) return;
     if (w < 0.001) { this.run = null; return; }
     run.time += dt;
-    run.act.timeScale = 0.3 + 0.7 * Math.exp(-run.time / 0.035);
+    run.act.timeScale = run.jars ? -0.34 * Math.exp(-run.time / 0.07) : 0.3 + 0.7 * Math.exp(-run.time / 0.035);
     if (!run.round) { if (this.fast > FAST) return; run.round = this.round.clone(); }
     run.on += dt;
-    const by = w * TURNS.reduce((a, [far, soon]) => a + far * (1 - Math.exp(-run.on / soon)), 0);
+    const by = (run.jars ? -0.5 : 1) * w * TURNS.reduce((a, [far, soon]) => a + far * (1 - Math.exp(-run.on / soon)), 0);
     for (const [n, share] of BONES) this.bend(this.bones[n], run.round, by * share);
     if (run.loose) for (const [n, share] of WRIST) this.bend(this.bones[n], run.round, by * share * run.loose);
   }
