@@ -37,11 +37,16 @@ export class Cloth {
   /* rest: rows of Vector3, in the figure's own space in its bind pose; row
      0 is pinned. bones: per column, the bone that holds its pin, or several
      that share it: [[bone, how much], ...]
-     capsules: [boneA, boneB, radius] or [boneA, boneB, radius, extend]
+     capsules: [boneA, boneB, radius] or [boneA, boneB, radius, extend, more, ahead]. On a
+     body of his own each has a lean and a full as well, by which that goes from the one
+     to the other, for a thigh is thicker half way down than at the hip or at the knee.
+     more: how much further it reaches than his body, for what he wears on that. ahead: how
+     far before his bones it runs, for a thigh that is mostly in front of them
      back: [[bone, gap], ...] for a cape, from the hips up to the neck: how far
      off each the wearer's back is, armour and all. The sheet lies on that and
      never passes it. It bends as he does: a flat wall behind his hips, when
      he bowed, held the cape out from his shoulders like the lid of a box
+     A third number is how far its edges come round his sides there, 0.3 for a cape
      quick: for the cape of someone who springs backward fast. It goes with him
      more as a whole, or it would be pressed against him and crumple up to his
      waist, and the wind of the dash before that leaves it sooner
@@ -49,12 +54,18 @@ export class Cloth {
      and it would hang there in a bunch, so it stays below that and falls fast
      spread: how much wider each row is let down than the one above when it is
      hung on him. A long skirt has to start out wide, or it falls between his legs
+     sewn: { at(c), off } for a cape that lies on a harness, which is cut to his own body and not drawn over with it: where on that each
+     thread is sewn on, and how far behind each bone of back it reaches. See refit()
+     under: for a skirt that hangs out from under a harness: under(p) is, for a place p on it, one on the inside of the plate that lies over that, { at, n } with n the
+     way out, or nothing where it is free. When he drops into a lunge the skirt stays behind in the air, and would come up and out through his plates
      about: [[bone, bone], ...] from the hips down, for a skirt long enough to
      get caught between his legs: it is kept outside both of them, whichever
-     way they go, by pushing it off the line half way between each pair */
-  constructor({ rest, bones, capsules, material, back = null, quick = false, low = false, wind = 1, scale = 1, spread = 0.03, about = null }) {
-    this.capsules = capsules.map(([A, B, r, ext = 0]) => ({ A, B, r: r * scale, ext, a: new THREE.Vector3(), b: new THREE.Vector3() }));
-    this.scale = scale; this.floor = 0;   // the height of the ground it may not sink into
+     way they go, by pushing it off the line half way between each pair
+     over: { from, to, deep, off, material }, for something that is tied round him over it, as a hide is. It lies on the sheet from so far across
+     that to so far, and so far down, both as parts of all of it, and goes wherever that goes, so neither can come through the other */
+  constructor({ rest, bones, capsules, material, back = null, sewn = null, quick = false, low = false, wind = 1, scale = 1, spread = 0.03, about = null, under = null, over = null }) {
+    this.capsules = capsules.map(([A, B, r, ext = 0, more = 0, ahead = 0]) => ({ A, B, r: r * scale, lean: 0, full: 0, ext, more, a: new THREE.Vector3(), b: new THREE.Vector3(), ahead: ahead && new THREE.Vector3(0, 0, ahead).applyQuaternion(bearing(A, turn).invert()) }));
+    this.scale = scale; this.sewn = sewn; this.under = under; this.over = over; this.lid = []; this.floor = 0;   // the height of the ground it may not sink into
     this.spread = spread;
     this.about = about?.map(([A, B]) => ({ A, B, at: new THREE.Vector3() }));
     this.calm = false;   // and while he only stands there: longer steps
@@ -70,7 +81,7 @@ export class Cloth {
        breeze from in front of him, which stood for it before */
     this.air = new THREE.Vector3(); this.calmer = 1;
     if (back) {
-      this.back = back.map(([bone, gap]) => ({ bone, gap: gap * scale, fwd: new THREE.Vector3(0, 0, -1).applyQuaternion(bearing(bone, turn).invert()), n: new THREE.Vector3(), at: new THREE.Vector3() }));
+      this.back = back.map(([bone, gap, wrap = 0.3]) => ({ bone, gap: gap * scale, wrap, fwd: new THREE.Vector3(0, 0, -1).applyQuaternion(bearing(bone, turn).invert()), n: new THREE.Vector3(), at: new THREE.Vector3() }));
       this.level = new THREE.Vector3(); this.go = new THREE.Vector3();   // straight back from him, and how he is moving, a step
     }
     Object.assign(this, this.weave(rest, rest[0].map((v, c) => ({ holds: (Array.isArray(bones[c]) ? bones[c] : [[bones[c], 1]]).map(([bone, k]) => ({ bone, k, local: bone.worldToLocal(v.clone()) })), world: new THREE.Vector3() }))));
@@ -79,6 +90,7 @@ export class Cloth {
     this.mesh.frustumCulled = false;
     this.mesh.castShadow = true;
     this.mesh.receiveShadow = true;
+    if (over) { this.coat = new THREE.Mesh(this.layer.shape, over.material); this.coat.frustumCulled = false; this.coat.receiveShadow = true; this.mesh.add(this.coat); }
   }
 
   /* everything about it that goes by how many threads it has. rest: where its points are in the bind pose, and pins: what holds the first row of them.
@@ -113,7 +125,29 @@ export class Cloth {
     }
     shape.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
     shape.setIndex(idx);
-    return { rows, cols, rest, pins, pos, old: pos.slice(), hang, far, attr, shape, links: { from: Uint16Array.from(from), to: Uint16Array.from(to), long: Float64Array.from(long), stiff: Float64Array.from(stiff), push: Float64Array.from(push) } };
+    return { ...(this.over ? { layer: this.cover(down, across) } : {}), rows, cols, rest, pins, pos, old: pos.slice(), hang, far, attr, shape, links: { from: Uint16Array.from(from), to: Uint16Array.from(to), long: Float64Array.from(long), stiff: Float64Array.from(stiff), push: Float64Array.from(push) } };
+  }
+
+  /* what lies over it: each point of that is somewhere between four of the sheet's. at: the first of them, by: how far on from there it is, down and across */
+  cover(down, across) {
+    const { from, to, deep } = this.over, cols = across.length, at = [], by = [], uv = [], idx = [], shape = new THREE.BufferGeometry();
+    const steps = (all, a, b) => [a, ...all.filter((x) => x > a + 0.01 && x < b - 0.01), b].map((x) => { let i = 0; while (i + 2 < all.length && all[i + 1] <= x) i++; return [i, (x - all[i]) / (all[i + 1] - all[i]), (x - a) / (b - a)]; });
+    const R = steps(down, 0, deep), C = steps(across, from, to), n = C.length;
+    R.forEach(([r, s, v], i) => C.forEach(([c, t, u], j) => {
+      at.push(r * cols + c); by.push(s, t); uv.push(u, 1 - v);
+      if (i && j) { const k = i * n + j; idx.push(k - n - 1, k - 1, k - n, k - n, k - 1, k); }
+    }));
+    for (const k of ["position", "normal"]) shape.setAttribute(k, new THREE.BufferAttribute(new Float32Array(at.length * 3), 3));
+    shape.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); shape.setIndex(idx);
+    return { shape, at: Uint16Array.from(at), by: Float32Array.from(by) };
+  }
+  lay() {
+    const { layer: { shape: { attributes: { position, normal } }, at, by }, over: { off }, cols } = this, from = this.attr.array, face = this.shape.attributes.normal.array, P = position.array, N = normal.array;
+    for (let i = 0; i < at.length; i++) {
+      const s = by[i * 2], t = by[i * 2 + 1], a = at[i] * 3, b = a + 3, d = a + cols * 3, e = d + 3, ka = (1 - s) * (1 - t), kb = (1 - s) * t, kd = s * (1 - t), ke = s * t;
+      for (let q = 0; q < 3; q++) { const n = N[i * 3 + q] = face[a + q] * ka + face[b + q] * kb + face[d + q] * kd + face[e + q] * ke; P[i * 3 + q] = from[a + q] * ka + from[b + q] * kb + from[d + q] * kd + from[e + q] * ke + n * off; }
+    }
+    position.needsUpdate = normal.needsUpdate = true;
   }
 
   /* On the map he is a hand high, and a tenth of the threads will do. Those
@@ -139,7 +173,7 @@ export class Cloth {
       }));
       Object.assign(this, to);
     }
-    this.lying().geometry = this.shape; this.was = null;
+    this.lying().geometry = this.shape; this.was = null; if (this.coat) this.coat.geometry = this.layer.shape;
     if (this.fitted) this.tailor(...this.fitted);      // only the one he has on is cut over while he grows
   }
   pick(rs, cs) { return this.weave(rs.map((r) => cs.map((c) => this.rest[r][c])), cs.map((c) => this.pins[c]), rs.map((r) => r / rs.at(-1)), cs.map((c) => c / cs.at(-1)), this.fewest.folds); }
@@ -151,13 +185,24 @@ export class Cloth {
      that. What it gives back is for when his joints have been moved as well,
      for the pins go with those */
   refit(A) {
-    const at = this.rest.map((row) => row.map((p, c) => A.sheet(p, this.pins[c].holds, !!this.back)));
-    for (const k of this.capsules) { k.r *= A.stout(k.A); k.made = undefined; }
-    this.back?.forEach((k) => { k.gap *= A.stout(k.bone, true); k.made = undefined; });
+    const { sewn } = this, at = this.rest.map((row) => row.map((p, c) => A.sheet(p, this.pins[c].holds, this.back && this.rest[0][c])));
+    if (sewn) {      // the rows below it hang flat, however far round him it goes itself, or there would be more cloth in them than there is room for
+      const by = this.pins.map((_, c) => sewn.at(c).sub(at[0][c])), back = by.reduce((sum, d) => sum + d.z, 0) / by.length;
+      at.forEach((row, r) => row.forEach((p, c) => p.add(by[c]).setZ(r ? p.z - by[c].z + back : p.z)));
+    }
+    for (const k of this.capsules) { Object.assign(k, A.clear(k.A, k.B, k.r)); k.r += k.more; k.made = undefined; }
+    this.back?.forEach((k, i) => { k.gap = sewn ? sewn.off[i] * A.was[2] : A.behind(k.bone, k.gap); k.made = undefined; });
     return () => {
       this.pins.forEach((q, c) => { for (const h of q.holds) h.local = h.bone.worldToLocal(at[0][c].clone()); });
-      this.rest = at.map((row) => row.map((p, c) => A.cut(p, this.pins[c].holds)));
+      this.rest = at.map((row) => row.map((p, c) => A.cut(p, this.pins[c].holds, !!this.back)));
       this.tailor(1, 1, 1);
+      if (this.under) {      // it goes no higher there than it hangs, and what is below that no higher than the plates end
+        const { bone } = this.pins[0].holds[0], back = bearing(bone, new THREE.Quaternion()).invert(), foot = at[0].map((p) => p.y), up = new THREE.Vector3(0, 1, 0).applyQuaternion(back);
+        this.lid = at.slice(1).flatMap((row, r) => row.map((p, c) => {
+          const q = this.under(p); if (q) foot[c] = p.y;
+          return { i: ((r + 1) * this.cols + c) * 3, bone, at: q ? bone.worldToLocal(q.at) : null, n: q?.n.applyQuaternion(back), high: bone.worldToLocal(p.clone().setY(foot[c] + (q ? 0.015 : -0.02))), up, out: new THREE.Vector3(), over: new THREE.Vector3(), far: 0, top: 0 };
+        }));
+      }
       return at;
     };
   }
@@ -194,6 +239,18 @@ export class Cloth {
     this.write();
   }
 
+  /* the same in the middle of a battle, for someone who comes back into the picture or is all at once somewhere else, where
+     a tenth of a second would be missed. A few of the threads find out how it hangs, and the rest only lie down between them */
+  drop() {
+    const all = !this.few;
+    this.thin(true); this.settle(90);
+    if (!all) return;
+    this.thin(false); this.readBones();
+    for (let i = 0; i < 12; i++) { if (i % 3 === 0) this.old.set(this.pos); this.substep(); }      // and stopped again and again, or it would swing from being laid out
+    this.old.set(this.pos);
+    this.write();
+  }
+
   readBones() {
     this.centre = this.centre || new THREE.Vector3();
     this.centre.set(0, 0, 0);
@@ -212,11 +269,17 @@ export class Cloth {
       });
       this.level.copy(this.back[0].n).setY(0).normalize();   // below the hips it hangs, however far he leans
     }
+    if (!this.few && this.lid.length) bearing(this.lid[0].bone, turn);
+    if (!this.few) for (const k of this.lid) {
+      if (k.at) k.far = k.out.copy(k.n).applyQuaternion(turn).dot(a.copy(k.at).applyMatrix4(k.bone.matrixWorld));      // where it is free, that way stays no way at all
+      k.top = k.over.copy(k.up).applyQuaternion(turn).dot(a.copy(k.high).applyMatrix4(k.bone.matrixWorld));
+    }
     for (const k of this.about ?? []) k.at.setFromMatrixPosition(k.A.matrixWorld).add(a.setFromMatrixPosition(k.B.matrixWorld)).multiplyScalar(0.5);
     for (const k of this.capsules) {
       k.a.setFromMatrixPosition(k.A.matrixWorld);
       k.b.setFromMatrixPosition(k.B.matrixWorld);
       if (k.ext) k.b.addScaledVector(d.subVectors(k.b, k.a), k.ext);
+      if (k.ahead) { d.copy(k.ahead).applyQuaternion(bearing(k.A, turn)).multiplyScalar(k.r / (k.made ?? k.r)); k.a.add(d); k.b.add(d); }
     }
   }
 
@@ -250,20 +313,25 @@ export class Cloth {
         pos[i] += dx * f; pos[i + 1] += dy * f; pos[i + 2] += dz * f;
         pos[j] -= dx * f; pos[j + 1] -= dy * f; pos[j + 2] -= dz * f;
       }
+      this.join();
       if (low) for (let i = first; i < n; i += 3) {
         const over = pos[i + 1] - pins[(i / 3) % cols].world.y;
         if (over > 0) this.shove(i, 0, -over, 0);
       }
-      for (const { a: A, b: B, r: real } of this.capsules) {
-        const r = this.few && !back ? real + BETWEEN : real, ax = A.x, ay = A.y, az = A.z, dx = B.x - ax, dy = B.y - ay, dz = B.z - az, ll = dx * dx + dy * dy + dz * dz || 1e-6;
+      for (const { a: A, b: B, r: real, lean, full, ahead } of this.capsules) {
+        const wide = this.few && !back ? real + BETWEEN : real, more = real * lean, most = real * full, ax = A.x, ay = A.y, az = A.z, dx = B.x - ax, dy = B.y - ay, dz = B.z - az, ll = dx * dx + dy * dy + dz * dz || 1e-6, along = sqrt(ll) / 0.12;
         for (let i = first; i < n; i += 3) {
-          const px = pos[i] - ax, py = pos[i + 1] - ay, pz = pos[i + 2] - az, u = min(1, max(0, (px * dx + py * dy + pz * dz) / ll));
+          const px = pos[i] - ax, py = pos[i + 1] - ay, pz = pos[i + 2] - az, u = min(1, max(0, (px * dx + py * dy + pz * dz) / ll)), r = wide + (more + most * u) * u;
           const x = px - dx * u, y = py - dy * u, z = pz - dz * u, m = x * x + y * y + z * z;
-          if (about) { const slim = r * (0.7 + 0.3 * min(1, max(0, (about[0].at.y - pos[i + 1]) / 0.12 - 0.5))); if (abs(y) < slim) this.clear(i, pos[i] - x, pos[i + 2] - z, slim * slim - y * y); continue; }      // slimmer at the hips, where it goes in under a coat or a belt
+          if (about) { const slim = r * (0.7 + 0.3 * min(1, max(0, max((about[0].at.y - pos[i + 1]) / 0.12, ahead ? u * along : 0) - 0.5))); if (abs(y) < slim) this.clear(i, pos[i] - x, pos[i + 2] - z, slim * slim - y * y); continue; }      // slimmer at the hips, where it goes in under a coat or a belt. One that runs ahead of the bones is only so at the top of the thigh, or that would come through when it is raised
           if (m >= r * r) continue;
           const by = r / (sqrt(m) || 1e-6) - 1;
           this.shove(i, x * by, y * by, z * by);
         }
+      }
+      if (!this.few) for (const { i, out: { x: ox, y: oy, z: oz }, far, over: { x: ux, y: uy, z: uz }, top } of this.lid) {
+        const out = pos[i] * ox + pos[i + 1] * oy + pos[i + 2] * oz - far; if (out > 0) this.shove(i, -ox * out, -oy * out, -oz * out);
+        const up = pos[i] * ux + pos[i + 1] * uy + pos[i + 2] * uz - top; if (up > 0) this.shove(i, -ux * up, -uy * up, -uz * up);
       }
       if (back) {
         this.taut();
@@ -272,6 +340,8 @@ export class Cloth {
       for (let i = first + 1; i < n; i += 3) if (pos[i] < floor + 0.03) pos[i] = floor + 0.03;
     }
   }
+
+  join() {}      // for a sheet that is sewn to itself: brings the two sides of its seam together
 
   /* moves a point out of something, and stops it dead against it. Being
      pushed must not count as speed, or he would kick his own cape into the
@@ -329,7 +399,7 @@ export class Cloth {
       const l = sqrt(nx * nx + ny * ny + nz * nz) || 1;
       nx /= l; ny /= l; nz /= l;
       const c = (i / 3) % cols, u = abs(c / (cols - 1) * 2 - 1);
-      const want = A.gap + (B.gap - A.gap) * t - max(0, u - 0.55) * 0.3     // the edges may wrap a little round the sides
+      const want = A.gap + (B.gap - A.gap) * t - max(0, u - 0.55) * (A.wrap + (B.wrap - A.wrap) * t)     // the edges may wrap a little round the sides
         + (end ? flare * max(0, A.at.y - py) : 0);
       const s = (A.at.x + (B.at.x - A.at.x) * t - px) * nx + (A.at.y + (B.at.y - A.at.y) * t - py) * ny + (A.at.z + (B.at.z - A.at.z) * t - pz) * nz + want;
       if (s > 0) this.shove(i, nx * s, ny * s, nz * s);
@@ -346,7 +416,7 @@ export class Cloth {
     this.readBones();
     // a cut or a teleport is not wind: carry the whole sheet with the pins
     const jump = Math.hypot(this.pos[0] - this.pins[0].world.x, this.pos[1] - this.pins[0].world.y, this.pos[2] - this.pins[0].world.z);
-    if (jump > 0.8) { this.rush = 0; this.settle(60); this.was = null; return; }
+    if (jump > 0.8) { this.rush = 0; this.drop(); this.was = null; return; }
     /* half of any dash is taken by the sheet as a whole and only the rest
        is felt as wind, or a sprint would throw a cape over its owner's head */
     if (this.was) {
@@ -379,6 +449,7 @@ export class Cloth {
     }
     this.attr.needsUpdate = true;
     this.shade();
+    if (this.coat) this.lay();
   }
 
   /* the normals: each point's is the sum of those of the triangles round it, the large ones counting for more */

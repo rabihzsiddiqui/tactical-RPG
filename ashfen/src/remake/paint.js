@@ -56,6 +56,10 @@ export const BRUSHED = `
               itself, so a plane seen edge on does not fill with ink.
      crease   the two sides face different ways.
 
+   A neck has none of its own, only those painted on it. But where it meets
+   the face the least step makes one, so that the line of the jaw goes
+   unbroken up to the ear.
+
    CREASES. A fold can be finer than the mesh, like the parting of the lips.
    A material may carry a map of them: how far the skin tips across (red)
    and up (green) on its way in, with half meaning flat. It bends the normals
@@ -79,6 +83,8 @@ const PAINT = `
   ${BRUSHED}
   // a head of hair has no lines of its own. Where it meets something else, the line belongs to that, and is drawn only if that is in front
   bool loose(vec4 f){ return f.w > .5 && fract(f.w) > .6; }
+  // a neck, which has its folds painted on it
+  bool plain(vec4 f){ return f.w > .5 && abs(fract(f.w) - .25) < .1; }
   bool before(vec4 f, vec4 o){ return loose(f) != loose(o) && (loose(f) ? f.z - o.z : o.z - f.z) > .012; }
 
   vec3 facing(vec4 f){ return vec3(f.xy, sqrt(max(0., 1.-dot(f.xy,f.xy)))); }
@@ -111,11 +117,12 @@ const PAINT = `
         if (strand || loose(a) || loose(b)) { if (r < 2 && (before(f, a) || before(f, b))) inner = max(inner, k*.9); continue; }
         float bend = 1. - dot(facing(a), facing(b)), jump = a.z + b.z - 2.*f.z;
         if (fig) {
-          if (!hair) inner = max(inner, (r==2 ? .6 : k)*smoothstep(.95, 1.2, bend));        // past a right angle, press harder
+          bool still = hair || (plain(f) && plain(a) && plain(b)), jaw = plain(a) != plain(b);
+          if (!still) inner = max(inner, (r==2 ? .6 : k)*smoothstep(.95, 1.2, bend));        // past a right angle, press harder
           if (r > 1) continue;
           if (abs(a.w-f.w) > .5 || abs(b.w-f.w) > .5) inner = max(inner, k*.9);
-          inner = max(inner, k*smoothstep(.8, 1.6, jump/((hair ? .012 : .0035) + reach*.9)));
-          if (!hair) inner = max(inner, k*.8*smoothstep(.34, .75, bend));     // hair is all creases
+          inner = max(inner, k*smoothstep(.8, 1.6, jump/((still ? .012 : jaw ? .0008 : .0035) + reach*(jaw ? .5 : .9))));
+          if (!still) inner = max(inner, k*.8*smoothstep(.34, .75, bend));     // hair is all creases
         } else if (r < 2 && f.w < -.5) {
           float far = 1. - smoothstep(1., 9., f.z);
           float s = max(step(.5, abs(a.w-f.w)) + step(.5, abs(b.w-f.w)), smoothstep(.8, 1.8, jump/(.03 + reach*1.5)));
@@ -179,10 +186,10 @@ const GRADE = `
   }`;
 
 /* the number a piece of a figure goes by in pass 2, or the one it shares with another it is not to be told apart from. Hair has a part more, to be
-   told from the rest, and loose hair another */
-const numberOf = (o) => 1 + ((o.userData.as ?? o.id) % 500), hairy = ({ userData }) => (!userData.hair ? 0 : userData.loose ? 0.75 : 0.5);
+   told from the rest, and loose hair another. What is plain, a neck, has less of one than either */
+const numberOf = (o) => 1 + ((o.userData.as ?? o.id) % 500), hairy = ({ userData: { plain }, material: { userData: { hair, loose } } }) => (hair ? (loose ? 0.75 : 0.5) : plain ? 0.25 : 0);
 /* and what the shader makes of that, for each part of the piece. For pieces that have been put together into one: see view/inked/bundle.js */
-export const tagOf = (o) => (part) => 1 + ((numberOf(o) * 37 + part * 11) % 509) + hairy(o.material);
+export const tagOf = (o) => (part) => 1 + ((numberOf(o) * 37 + part * 11) % 509) + hairy(o);
 
 /* pass 2's material, put over the whole scene: which way each point faces,
    how far off it is, and which piece of what it belongs to */
@@ -236,7 +243,7 @@ export function pieces() {
     figMat.uniforms.uHasCrease.value = obj.material.userData.crease ? 1 : 0;
     if (obj.material.userData.facing) figMat.uniforms.uFacing.value.copy(obj.material.userData.facing);
     figMat.uniforms.uId.value = obj.userData.bundle ? 0 : obj.userData.figure ? numberOf(obj) : -1 - (obj.id % 1000);
-    figMat.uniforms.uHair.value = hairy(obj.material);
+    figMat.uniforms.uHair.value = hairy(obj);
     figMat.uniforms.uGone.value = obj.material.userData.gone?.value ?? here;   // what has been lifted out of the picture has no lines either: see uGone in view/inked/gouache.js
     const going = obj.material.defines?.ASH ? 1 : 0, faint = faintU.uFaint.value < 1;
     figMat.uniforms.uBurns.value = faint ? 0 : going;       // nor has what has fallen to ash

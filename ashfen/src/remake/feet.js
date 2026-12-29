@@ -15,6 +15,7 @@ import * as THREE from "three";
 const V = (x, y, z) => new THREE.Vector3(x, y, z), Q = () => new THREE.Quaternion();
 const { clamp, lerp, smoothstep } = THREE.MathUtils;
 const FLEX = 1.1;   // the furthest toes bend up, radians
+const HINGE = 0.02;   // how much of the toes, from their joint on, is still part of the foot where it treads, metres
 const CLEAR = 0.012;   // how far off the floor a weapon is kept, metres
 const STEP = [-0.08, 0.14];      // the furthest one of his feet stands below or above where he does, metres. Up is one step of a stair. Past that he takes a shorter stance
 const RAMP = 0.14;     // and the same for one who is on the move
@@ -85,7 +86,8 @@ export class Feet {
     this.stand = null;   // how far the clips have to be raised for this figure to stand on the floor. Until level() finds out, plant() leaves him as he was made
     this.legs = ["l", "r"].map((s) => {
       const joints = JOINTS.map((n) => bones[`${n}_${s}`]), [, , foot, ball] = joints;
-      const [heel, toes] = soles(rig, [foot.name, ball.name]);
+      const [heel, tips] = soles(rig, [foot.name, ball.name]), by = ball.getWorldPosition(t).z + HINGE, toes = tips.filter((p) => p.z > by);
+      for (const p of tips) if (p.z <= by) heel.push(p);      // no bending of the toes lifts what is right under their joint or behind it. It comes up with the foot
       for (const p of heel) foot.worldToLocal(p);
       for (const p of toes) ball.worldToLocal(p);
       return {

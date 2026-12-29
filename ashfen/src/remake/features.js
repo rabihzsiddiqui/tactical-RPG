@@ -16,14 +16,16 @@ const table = (from, to, step, f) => through(Array.from({ length: Math.round((to
 export const breadth = ({ chin = 1, jaw = 1, cheek = 1, temple = 1 }, base = WIDE) => { const by = through([[-20, chin], [22, jaw], [72, cheek], [122, temple]]); return table(-24, 152, 4, (y) => base(y) * by(y)); };
 /* his profile, so many millimetres further forward than base's at the chin, the mouth, under the eyes, the brow and the top of the forehead */
 export const profile = ({ chin = 0, mouth = 0, eyes = 0, brow = 0, top = 0 }, base = FORE) => { const by = through([[-14, chin], [26, mouth], [66, eyes], [108, brow], [140, top]]); return table(-26, 162, 4, (y) => base(y) + by(y)); };
-/* the lower edge of the jaw: how much lower it is under the ear, and at the chin */
-export const jawline = ({ ear = 0, chin = 0 }, base = JAW) => table(-26, 92, 6, (z) => base(z) - mix(ear, chin, (z + 26) / 118));
+/* the lower edge of the jaw: how much lower it is under the ear, and at the chin. corner: how much of a corner it has, from 0, where it runs from the
+   lobe of the ear to the chin in one slant, to 1, where it comes straight down behind the cheek as far as the mouth and only there turns forward: a grown man's */
+const CORNER = through([[-26, 62], [-21, 45], [-15, 27], [-8, 13.5], [2, 5.6], [15, 0.6], [32, -4.6], [52, -10.6], [74, -17], [92, -20.5]]);
+export const jawline = ({ ear = 0, chin = 0, corner = 0 }, base = JAW) => table(-26, 92, corner ? 4 : 6, (z) => mix(base(z), CORNER(z), corner) - mix(ear, chin, (z + 26) / 118));
 /* the ridge of the nose: further forward at the tip, half way up it, where a hump would be, and between the eyes */
 export const ridge = ({ tip = 0, hump = 0, root = 0 }, base = RIDGE) => { const by = through([[42, tip], [56, tip], [78, hump], [96, root], [118, root * 0.5]]); return table(40, 118, 3, (y) => base(y) + by(y)); };
 
 /* the back of a head as it is from behind, for whoever has short hair or none: broad above the ears, and rounded in under
    the skull to where the neck goes up into it. [y, z, half its width, its height and its depth], as an egg */
-export const NAPE = [96, -36, 60, 58, 50];
+export const NAPE = [101, -41, 61, 60, 56];
 
 /* An eye. inner, outer: its corners. top, low: how far the lids stand above
    and below the line between them, peak, sag: how far along it that is most, and
@@ -65,3 +67,16 @@ function shut(e, high = 0.16) {
     lash: [[x0, k(0), 0.3], [x(0.22), k(0.22), ink[1] * 0.6], [x(0.5), k(0.5), ink[1] * 0.85], [x(0.78), k(0.78), ink[2] * 0.85], [x1, k(1) + 0.2, ink[2] * 0.6], [x1 + wing[0], k(1) + wing[1] * 0.4, 0.2]],
     crease: [[x(0.08), over(0.1) + 0.4, 0.2], [x(0.45), over(0.45) - 0.6, 0.5], [x(1), over(1) + 1.6, 0.2]], low: null };
 }
+
+/* how the pen and the shade go on a face, see paint() and umbra() in drawn.js: a man's, lean and dark in the hollow of the cheek, and a
+   woman's, where there is only the side of the nose and a narrow shade along the cheek. Everyone changes some of it */
+export const man = (o = {}) => ({
+  lashes: [3, 4.6, 2], socket: 0.62, bristle: 0.9, lip: 1, tuft: 1, feather: 4,
+  cheek: [[52, 150, 1], [58, 128], [62.5, 112], [65, 101], [64, 90], [60, 79], [52, 68], [43, 58], [33, 49, 1], [42, 47], [49, 39], [51, 27], [46, 13], [36, 1], [24, -9, 1], [16, -22]],
+  nose: [[8, 107, 1], [5.4, 97], [3.4, 82], [2.2, 66], [2.2, 55], [4.5, 49.5, 1], [10, 44.5], [22, 40, 1], [18.5, 49], [15.5, 56], [12.4, 66], [11.6, 77], [13.6, 87], [19, 93, 1], [14.5, 101]], ...o,
+});
+export const woman = (o = {}) => ({
+  soft: true, lashes: [5, 8, 3], socket: 0.42, bristle: 0.3, lip: 0.62, tuft: 1, feather: 0,
+  cheek: [[60, 150, 1], [66, 126], [70, 108], [71, 92], [70, 76], [66, 60], [60, 46], [52, 32], [42, 18], [31, 4], [20, -8, 1], [14, -20]],
+  nose: [[7.6, 100, 1], [5, 90], [3, 76], [1.6, 62], [2, 52.5, 1], [6, 47], [14, 43.5, 1], [11.5, 50], [9.6, 58], [8, 70], [8.4, 82], [12, 92, 1]], ...o,
+});

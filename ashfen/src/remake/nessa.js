@@ -12,8 +12,9 @@ import { Archery } from "./archery.js";
 import { cut, plate, sheet } from "./armour.js";
 import { hanging, rucked } from "./drapery.js";
 import { MIDDLE, MOODS, WOMAN, carve, cast, fitted, neck, through } from "./face.js";
-import { NAPE, breadth, eyes, jawline, profile, ridge } from "./features.js";
-import { Hair, SKULL, cap } from "./hair.js";
+import { NAPE, breadth, eyes, jawline, profile, ridge, woman } from "./features.js";
+import { growth, hairline as edges } from "./growth.js";
+import { Hair, SKULL } from "./hair.js";
 import { border, canvas, crest, gilding, scroll, seeded, texture } from "./ornament.js";
 import { Ponytail } from "./ponytail.js";
 import { skirt } from "./robes.js";
@@ -34,17 +35,18 @@ export const COLLARED = [GOLD, 0xffffff].map((c) => new THREE.Color(c).getHexStr
 /* a keen face, like a fox's: high cheekbones, a narrow jaw, a straight fine nose, and long green eyes
    that run up to their outer corners under brows with an angle in them */
 const { calm: keen, lowered: closed, fierce: aiming, glad } = eyes({
-  inner: [16.5, 92.6], outer: [68, 101.4], top: 8.8, low: 4, peak: 0.6, sag: 0.4, square: 0.62, ink: [0.9, 3.3, 4.2], wing: [10, 4], fold: 3.8, iris: 12, tall: 1.2, veil: 2.4,
-  brow: [[12, 106.4, 0.2], [15, 107.6, 1.7], [30, 114, 2.4], [47, 120, 2.1], [59, 120.6, 1.3], [74, 116, 0.2]],
+  inner: [19, 93.6], outer: [66, 99], top: 9, low: 4.2, peak: 0.58, sag: 0.42, square: 0.66, ink: [0.4, 2.6, 3.6], wing: [8, 2.6], fold: 4.6, iris: 11.6, tall: 1.22, veil: 2.4,
+  brow: [[13, 112.4, 0.5], [17, 113.8, 1.6], [29, 118, 1.8], [43, 122, 1.5], [56, 123.4, 1], [67, 121, 0.6], [79, 114, 0.1]],
   /* taking aim: brows down, eyes narrowed on the mark, lips parted on a held breath */
   beam: 1, glad: { brow: [[13, 111.4, 0.2], [16, 112.6, 1.6], [30, 117.6, 2.3], [46, 120.8, 2], [59, 119.8, 1.2], [74, 114.4, 0.2]] },
   fierce: { top: 7.4, low: 3.6, iris: 11, veil: 1, ink: [0.8, 2.8, 3.8] },
 });
 const shape = {
-  ...WOMAN, blush: 0.1, hues: ["#0f1c14", "#28523c", "#82b47c"], white: "#d2bea4", size: [1.03, 0.87, 1.12, 1], back: NAPE,
+  ...WOMAN, blush: 0.1, hues: ["#07140e", "#17653f", "#7fdc94"], size: [1.03, 0.87, 1.12, 1], back: NAPE,
   wide: breadth({ chin: 1, jaw: 1, cheek: 1.01, temple: 0.99 }, WOMAN.wide), fore: profile({ chin: 0.6 }, WOMAN.fore), jawline: jawline({ ear: 1 }, WOMAN.jawline), cheek: [37, 86, 50, 19, 21, 27],
   nose: ridge({ tip: -0.6, hump: 2.2, root: 1.2 }, WOMAN.nose), drop: 0.4, wall: through([[42, 1.6], [56, 2], [80, 2.05], [100, 1.35]]),
-  mouth: 15.5, raise: 3, rouge: 0.24, parting: through([[0, 31.6], [4, 31.9], [10, 31.4], [18, 31.8]]), lips: [[[0, 34.6, 97.4], [12, 32, 85.8], 2.8, 0.6], [[0, 28.2, 96.8], [10.5, 29.6, 86], 3.4, 0.6]],
+  mouth: 15.5, raise: 3, rouge: 0.38, parting: through([[0, 31.6], [4, 31.9], [10, 31.4], [18, 31.8]]), lips: [[[0, 34.6, 97.4], [12, 32, 85.8], 2.8, 0.6], [[0, 28.2, 96.8], [10.5, 29.6, 86], 3.4, 0.6]],
+  hand: woman({ crown: [[-80, 112], [-60, 122], [-46, 136], [-30, 118, 1], [-26, 142], [-14, 124, 1], [-8, 146], [6, 132, 1], [14, 148], [26, 126, 1], [34, 146], [50, 136], [62, 122], [80, 112]], hatch: [[64, 87, -13, -17, 9, -3.4, -0.6, 0.48], [11, 84, -8, -15, 5, 2.6, 0.5, 0.42]] }),
 };
 const moods = {
   calm: { ...MOODS.calm, ...shape, ...keen },
@@ -66,28 +68,34 @@ const crown = (d, fat) => V(d.x, d.y, d.z).multiply(SKULL.r.clone().addScalar(fa
 const TIE = V(0, cos(KNOT), -sin(KNOT));
 /* where her hair begins, going round from the brow to the nape on one side: high over the brow, down before the ear, and low behind */
 const hairline = (a, s) => { let z = cos(a), y = 0; for (let i = 0; i < 6; i++) { y = 0.6 - 0.72 * ease(0.8, 0.3, z) - 0.62 * ease(-0.1, -0.5, z); z = cos(a) * sqrt(max(0, 1 - y * y)); } return V(s * sin(a) * sqrt(max(0, 1 - y * y)), y, z).normalize(); };
-function swept() {
-  const rnd = seeded(17), out = [], any = (a, b) => a + rnd() * (b - a);
-  const add = (path, o) => out.push({ path: new THREE.CatmullRomCurve3(path).getSpacedPoints(N), over: false, brow: null, dip: 0, hold: 1, cheek: 0, hang: 1, lee: 0, ear: false, twist: any(-0.2, 0.2), tint: rnd() * 3, wide: 0.01, ...o });
+const LINE = edges([[0, 163], [10, 165], [21, 167], [31, 165], [41, 156], [49, 143], [55, 130], [60, 118], [66, 106], [72, 96]], { low: 84, nape: 31 });
+function swept(hair, knot, fit) {
+  const rnd = seeded(17), out = [], any = (a, b) => a + rnd() * (b - a), { on, over, edge, inside, mid, drawn } = hair;
+  const add = (path, o) => out.push({ path: new THREE.CatmullRomCurve3(path).getSpacedPoints(N), over: false, brow: null, dip: 0, hold: 1, cheek: 0, hang: 1, lee: 0, ear: false, twist: any(-0.2, 0.2), tint: rnd() * 3, wide: 0.01, ...o }), laid = (path, o) => { add(path, o); out.at(-1).path = out.at(-1).path.map(fit); };
   const slerp = (a, b, t) => { const w = Math.acos(min(1, a.dot(b))), k = sin(w) || 1; return w < 1e-3 ? a.clone() : a.clone().multiplyScalar(sin((1 - t) * w) / k).addScaledVector(b, sin(t * w) / k); };
-  /* back to the tie from a place on the scalp. lift: how far it stands off the skull on its way */
-  const back = (from, { lift, wide, start = 0.004, veer = 0 }) => {      // grain: short as they are, the strands drawn on them run their whole length
-    const across = from.clone().cross(TIE).normalize();
-    add(Array.from({ length: 9 }, (_, i) => { const t = i / 8, d = slerp(from, TIE, t * 0.985).addScaledVector(across, veer * sin(PI * t)).normalize(); return crown(d, start + 0.0085 * ease(0, 0.12, t) + lift * pow(sin(PI * min(1, pow(t, 0.75))), 0.8)); }), { wide, grain: 0.3 });
+  /* back to the tie, from a place on her skin */
+  const back = (from, { high, wide, root, veer = 0 }) => {
+    const p = [...drawn(from, knot, { high, root, last: 0.7, soon: 0.6 }), knot.clone().add(V(any(-0.009, 0.009), any(-0.008, 0.008), 0.002))], across = from.clone().sub(mid).cross(knot.clone().sub(mid)).normalize();
+    p.forEach((q, i) => q.addScaledVector(across, veer * sin(PI * i / 9))); add(p, { wide, grain: 0.45 });      // grain: short as they are, the strands drawn on them run their whole length
   };
+  const beside = (th) => Math.exp(-(((th - 78) / 34) ** 2));      // fuller over the ears, so that it is round from in front
   for (const s of [1, -1]) {
-    for (const [row, n, lift, wide] of [[0, 62, 0.008, 0.0085], [0.16, 48, 0.0125, 0.01], [0.36, 36, 0.0155, 0.0115], [0.58, 22, 0.0165, 0.012]]) for (let i = 0; i < n; i++) {
-      const a = PI * (i + any(0, 0.8)) / n, high = 1 + 0.55 * ease(1.1, 0.2, a);      // fuller over the brow
-      back(slerp(hairline(a, s), TIE, row + any(0, 0.08)), { lift: 1.3 * lift * high * any(0.8, 1.15), wide: wide * any(0.75, 1.2), start: row ? 0.009 : 0.003, veer: any(-0.05, 0.05) });
-    }
-    for (let i = 0; i < 16; i++) back(slerp(hairline(any(0.1, 3), s), TIE, any(0, 0.5)), { lift: any(0.016, 0.022), wide: any(0.0016, 0.0035), start: 0.01, veer: any(-0.12, 0.12) });      // fine ones that lie over the rest
+    // all along the edge of it, from the middle of her brow round to the nape, with fine ones between
+    for (let i = 0; i < 96; i++) { const u = (i + any(0, 1)) / 96, th = 180 * u, fine = i % 3 === 0, front = ease(75, 20, th); back(on(s * th, edge(th) + any(-0.0005, 0.005)), { high: (mix(0.007, 0.032, front) + 0.012 * beside(th) + 0.011 * Math.exp(-((th / 30) ** 2))) * any(0.72, 1.12), wide: fine ? any(0.0014, 0.0026) : any(0.0034, 0.0066), root: 0.1, veer: any(-0.002, 0.002) }); }
+    // and more of them behind and over the ear, where the edge of it is seen most
+    for (let i = 0; i < 34; i++) { const th = mix(86, 180, (i + any(0, 1)) / 34); back(on(s * th, edge(th) + any(0.001, 0.012)), { high: any(0.003, 0.007), wide: any(0.0024, 0.005), root: 0.3 }); }
+  }
+  // the mass of it, all over
+  for (let k = 0, n = 300; k < n; k++) {
+    const y = 1 - (1.7 * (k + any(0, 1))) / n, th = ((k * 137.508) % 360) - 180, p = over(th, Math.asin(max(-1, y)), 0);
+    if (inside(p) > 0.008) back(p, { high: (mix(0.011, 0.032, ease(-0.35, 0.6, (p.z - mid.z) / 0.1) * ease(-0.2, 0.5, y)) + 0.011 * beside(abs(th)) * ease(1, 0.6, y) + 0.014 * Math.exp(-(((p.x - mid.x) / 0.042) ** 2)) * ease(0.25, 0.7, y)) * any(0.78, 1.08), wide: any(0.005, 0.0098), root: 0.55, veer: any(-0.004, 0.004) });
   }
   /* the fringe. A lock rises off the hairline, turns over and lies across her forehead on its way to a point at `to`.
      a: where it is rooted, round from the middle of her brow on side s. rise: how far it stands up there */
   const fringe = (s, a, to, { rise, wide, lie = 0.012, ...o }) => {
     const from = slerp(hairline(abs(a), a < 0 ? -s : s), TIE, 0.075), end = to.clone().sub(SKULL.c), r = SKULL.r.clone().addScalar(lie), d1 = V(end.x / r.x, end.y / r.y, end.z / r.z), far = d1.length();
     d1.normalize();
-    add(Array.from({ length: 10 }, (_, i) => { const t = i / 9, d = slerp(from, d1, pow(t, 1.12)), p = crown(d.normalize(), mix(0.01, lie, ease(0, 0.15, t)) + rise * pow(sin(PI * min(1, pow(t, 0.62))), 1.2)); return p.sub(SKULL.c).multiplyScalar(mix(1, far, ease(0.45, 1, t))).add(SKULL.c); }), { hold: 0.42, lee: 0.2, hang: 3, wide, ...o });
+    laid(Array.from({ length: 10 }, (_, i) => { const t = i / 9, d = slerp(from, d1, pow(t, 1.12)), p = crown(d.normalize(), mix(0.01, lie, ease(0, 0.15, t)) + rise * pow(sin(PI * min(1, pow(t, 0.62))), 1.2)); return p.sub(SKULL.c).multiplyScalar(mix(1, far, ease(0.45, 1, t))).add(SKULL.c); }), { hold: 0.42, lee: 0.2, hang: 3, wide, ...o });
   };
   const PART = 0.24, sweep = (s, n, a0, a1, near, wideEnd) => { for (let i = 0; i < n; i++) {
     const u = (i + any(0, 0.7)) / n, k = pow(u, 0.8), to = near.clone().lerp(wideEnd, k).add(V(any(-0.003, 0.003), any(-0.013, 0.011), any(-0.004, 0.004)));
@@ -98,15 +106,15 @@ function swept() {
   // a few that have fallen forward, between her brows and beside one eye
   for (const [a, x, y, wide] of [[-0.16, -0.004, 1.71, 0.0044], [-0.1, -0.015, 1.7, 0.0032], [-0.2, 0.007, 1.717, 0.0026], [0.02, -0.029, 1.707, 0.0038], [0.05, -0.041, 1.712, 0.003]]) fringe(-1, a, V(x, y, 0.094 - 9 * x * x), { rise: 0.013, wide, lie: 0.013 });
   for (const [a, x, y, wide] of [[0.25, 0.034, 1.712, 0.0034], [0.3, 0.046, 1.705, 0.0028]]) fringe(1, a, V(x, y, 0.094 - 9 * x * x), { rise: 0.013, wide, lie: 0.013 });
-  /* and the locks before her ears, down past her jaw to the collar */
-  for (const s of [1, -1]) for (let i = 0; i < 22; i++) {
-    const u = (i + any(0, 0.7)) / 22, z = mix(0.034, -0.008, u), end = (s > 0 ? 1.545 : 1.56) + any(-0.02, 0.045) + 0.02 * u, w = any(-0.002, 0.004);
-    add([V(s * 0.076, 1.77, z - 0.004), V(s * (0.091 + w), 1.745, z + 0.004), V(s * (0.09 + w), 1.705, z + 0.004), V(s * (0.0855 + w), 1.655, z + 0.006), V(s * (0.079 + w), mix(1.655, end, 0.55), z + 0.004), V(s * (0.074 + any(-0.006, 0.01)), end, mix(z, 0.02, 0.5) + any(-0.004, 0.006))], { hold: 0.34, wide: any(0.0035, 0.008), cheek: s, hang: 3, lee: 0.3, twist: any(-0.4, 0.4) });
+  /* and the locks before her ears, off the edge of it there and down past her jaw to the collar */
+  for (const s of [1, -1]) for (let i = 0; i < 24; i++) {
+    const u = (i + any(0, 0.7)) / 24, th = s * mix(55, 85, u), top = edge(abs(th)), z = mix(0.034, -0.008, u), end = (s > 0 ? 1.545 : 1.56) + any(-0.02, 0.045) + 0.02 * u, w = any(-0.002, 0.004);
+    add([on(th, top + 0.003, 0.0006), on(th, top + 0.0085, any(0.008, 0.012)), on(th + s, top - any(0.004, 0.012), any(0.012, 0.016)), ...[V(s * (0.09 + w), 1.7, z + 0.004), V(s * (0.0855 + w), 1.655, z + 0.006), V(s * (0.079 + w), mix(1.655, end, 0.55), z + 0.004), V(s * (0.074 + any(-0.006, 0.01)), end, mix(z, 0.02, 0.5) + any(-0.004, 0.006))].map(fit)], { hold: 0.34, wide: any(0.0035, 0.008), cheek: s, hang: 3, lee: 0.3, twist: any(-0.4, 0.4) });
   }
   // the short hair on the skin there, so that her temples are never bare
-  for (const s of [1, -1]) for (let i = 0; i < 18; i++) { const z = mix(-0.014, 0.036, (i + any(0, 1)) / 18), end = mix(1.66, 1.7, ease(0, 0.036, z)) + any(-0.01, 0.01); add([V(s * 0.08, 1.762, z - 0.003), V(s * 0.0825, 1.735, z), V(s * 0.0805, mix(1.735, end, 0.5), z), V(s * 0.078, end, z - 0.002)], { wide: any(0.003, 0.0055) }); }
+  for (const s of [1, -1]) for (let i = 0; i < 18; i++) { const z = mix(-0.014, 0.036, (i + any(0, 1)) / 18), end = mix(1.66, 1.7, ease(0, 0.036, z)) + any(-0.01, 0.01); laid([V(s * 0.08, 1.762, z - 0.003), V(s * 0.0825, 1.735, z), V(s * 0.0805, mix(1.735, end, 0.5), z), V(s * 0.078, end, z - 0.002)], { wide: any(0.003, 0.0055) }); }
   // short wisps low on her neck that were too short to tie
-  for (let i = 0; i < 12; i++) { const a = any(-0.6, 0.6), x = sin(a) * 0.066, z = -0.028 - cos(a) * 0.07; add([V(x, 1.655, z), V(x * 1.04, 1.64, z - 0.006), V(x * 1.02, 1.62, z - 0.004), V(x * 0.94, any(1.585, 1.605), z + 0.008)], { hold: 0.3, lee: 0.3, wide: any(0.002, 0.005) }); }
+  for (let i = 0; i < 12; i++) { const a = any(-0.6, 0.6), x = sin(a) * 0.066, z = -0.028 - cos(a) * 0.07; laid([V(x, 1.655, z), V(x * 1.04, 1.64, z - 0.006), V(x * 1.02, 1.62, z - 0.004), V(x * 0.94, any(1.585, 1.605), z + 0.008)], { hold: 0.3, lee: 0.3, wide: any(0.002, 0.005) }); }
   return out;
 }
 
@@ -139,7 +147,7 @@ const SPINE = [["pelvis", 1.03, 1.1], ["spine_01", 1.12, 1.2], ["spine_02", 1.23
 export const upright = (y) => { let left = 1; return SPINE.map(([b, from, to]) => { const k = left * (1 - ease(from, to, y)); left -= k; return [b, k]; }); };
 
 /* what a garment is made with: her bones as they are now, and a way to bind to them */
-export function tailor(f, bones) {
+export function tailor(f, bones, seat = null) {
   const names = Object.keys(bones), skeleton = new THREE.Skeleton(Object.values(bones)), at = (n) => bones[n].getWorldPosition(V(0, 0, 0));
   const bind = (g, share, mat) => {
     const n = g.attributes.position.count;
@@ -153,20 +161,27 @@ export function tailor(f, bones) {
     });
     g.setAttribute("skinIndex", new THREE.BufferAttribute(idx, 4)); g.setAttribute("skinWeight", new THREE.BufferAttribute(w, 4));
     const m = new THREE.SkinnedMesh(g, mat);
+    if (seat) m.userData.seats = [{ from: 0, to: n, seat }];
     f.rig.add(m); m.bind(skeleton, new THREE.Matrix4());
     return m;
   };
   /* cloth or leather that bends with more than one bone. on(u, v) is where it
      lies, v from its upper edge down, and by(u, v) how much each bone has of
-     it, as [[name, share], ...]. round: it closes on itself, u = 1 on u = 0 */
-  const wear = (on, by, mat, { nu = 40, nv = 20, thick = 0.004, round = false } = {}) => {
+     it, as [[name, share], ...]. round: it closes on itself, u = 1 on u = 0. tent: it is a cape
+     from her collar, and goes straight over the hollows of her chest: see tent() in anatomy.js.
+     few: [every, ...rows], what is drawn of it on the map: every so many of its columns, at
+     those rows counted from its hem up. For one with a hem in points, for a point of it may
+     lie so flat that no more than its three corners would be left, with the paint of the hem all over it */
+  const wear = (on, by, mat, { nu = 40, nv = 20, thick = 0.004, round = false, tent, few } = {}) => {
     const g = sheet((u, v) => on(u, 1 - v), nu, nv, thick), N = g.attributes.normal, w = nu + 1, S = w * (nv + 1), a = V(0, 0, 0), b = V(0, 0, 0);
     if (round) for (const from of [0, S]) for (let j = 0; j <= nv; j++) {
       const p = from + j * w, q = p + nu;
       a.fromBufferAttribute(N, p).add(b.fromBufferAttribute(N, q)).normalize(); N.setXYZ(p, a.x, a.y, a.z); N.setXYZ(q, a.x, a.y, a.z);
     }
     const UV = g.attributes.uv;
-    return bind(g, (i) => by(UV.getX(i), 1 - UV.getY(i)), mat);
+    const m = bind(g, (i) => by(UV.getX(i), 1 - UV.getY(i)), mat); if (tent) m.userData.tent = tent;
+    if (few) { const [k, ...rows] = few; m.userData.few = rows.slice(1).flatMap((up, r) => Array.from({ length: nu / k }, (_, i) => { const a = rows[r] * w + i * k, b = up * w + i * k; return [a, a + k, b, a + k, b + k, b]; }).flat()); }
+    return m;
   };
   /* a cord or a rolled edge along some points, each with its share of the bones */
   const cord = (pts, shares, r, mat, { closed = false, n = pts.length * 2, sides = 6 } = {}) => {
@@ -179,7 +194,7 @@ export function tailor(f, bones) {
     return bind(g, (i) => shares[near[Math.floor(i / (sides + 1))]], mat);
   };
   /* the rolled edge of a garment, at v */
-  const hem = (on, by, v, r, mat, { n = 48, round = false } = {}) => { const us = Array.from({ length: round ? n : n + 1 }, (_, i) => i / n); return cord(us.map((u) => on(u, v)), us.map((u) => by(u, v)), r, mat, { closed: round }); };
+  const hem = (on, by, v, r, mat, { n = 48, round = false, tent } = {}) => { const us = Array.from({ length: round ? n : n + 1 }, (_, i) => i / n), m = cord(us.map((u) => on(u, v)), us.map((u) => by(u, v)), r, mat, { closed: round }); if (tent) m.userData.tent = tent; return m; };
   return { at, wear, cord, hem, bind };
 }
 
@@ -327,7 +342,7 @@ export const nessa = {
   skin: 0xd8ab8c, skinShade: 0x6b3f48,
   dye: { cloth: COAT, leather: LEATHER, metal: 0x8a8a80 },
   build: [0.86, 1.03, 0.88], head: 1.03,
-  thick: { hand: 0.82, neck: 0.8 },
+  thick: { hand: 0.82 },
   // at her ease, the bow before her and low: ARCHER.rest in archery.js, as it is on her
   stance: { from: "Idle_Loop", turn: -0.5, arm: {
     upperarm_l: [-0.2809, 0.4785, -0.4063, 0.726], lowerarm_l: [0.3574, -0.1444, -0.056, 0.921], hand_l: [0.046, -0.157, -0.0756, 0.9836],
@@ -352,15 +367,15 @@ export const nessa = {
     const head = at("Head"), pale = (o) => ink({ kind: "skin", drawn: true, facing: f.facing, ...o });
     const fit = fitted(moods.calm, head, SKULL), { head: skull, face } = carve({ at: head, skin: SKIN, ink: "#1d1210", moods, make: (map, crease) => pale({ map, crease }) });
     f.bolt("Head", skull);
-    f.rig.add(neck({ bones: [bones.neck_01, bones.Head], foot: at("neck_01"), at: head, make: (map) => pale({ map }), skin: SKIN, nape: 0.016, tuck: 0.003, girth: 0.95, of: skull, thick: f.thick.neck }));
+    f.rig.add(neck({ bones: [bones.neck_01, bones.Head], foot: at("neck_01"), at: head, make: (map) => pale({ map }), skin: SKIN, nape: 0.016, tuck: 0.003, girth: 1.05, soft: true, of: skull }));
     const hair = ink({ kind: "hair", loose: true, color: HAIR, shade: 0x3a2440 });
-    f.bolt("Head", cap(hair, fit));
-    f.cloths.push(f.hair = new Hair({ bone: bones.Head, neck: bones.neck_01, collar: { y: 1.48, z: -0.02, h: 0.1 }, face, material: hair, locks: swept().map((l) => ({ ...l, path: l.path.map(fit) })), skull: fit.skull }));
-    const knot = fit(crown(TIE, 0.012)), rise = [[0, 0], [0.006, -0.019], [-0.004, -0.039], [-0.027, -0.056], [-0.064, -0.066], [-0.115, -0.07]].map(([y, z]) => V(0, y, z).add(knot));
+    const knot = fit(crown(TIE, 0.021)), grows = growth({ fit, line: LINE, thick: 0.0085 }); f.bolt("Head", grows.shell(hair));
+    f.cloths.push(f.hair = new Hair({ bone: bones.Head, neck: bones.neck_01, collar: { y: 1.48, z: -0.02, h: 0.1 }, face, material: hair, locks: swept(grows, knot, fit), skull: fit.skull }));
+    const rise = [[0, 0], [0.006, -0.019], [-0.004, -0.039], [-0.027, -0.056], [-0.064, -0.066], [-0.115, -0.07]].map(([y, z]) => V(0, y, z).add(knot));
     for (let i = 1; i <= 12; i++) rise.push(V(0, rise[5].y - i * 0.056, rise[5].z - 0.002 * i));
     f.cloths.push(new Ponytail({ bone: bones.Head, path: rise, radius: (t) => 0.016 + 0.017 * ease(0, 0.1, t) + 0.04 * ease(0.1, 0.42, t) - 0.034 * ease(0.6, 1, t), flat: 0.8, wind: 0.8, curl: 0.04, bow: 0.034, material: hair,
       back: [[bones.pelvis, 0.2], [bones.spine_01, 0.17], [bones.spine_03, 0.175], [bones.neck_01, 0.115]] }));
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.0185, 0.0062, 8, 28), m.gold); ring.quaternion.setFromUnitVectors(V(0, 0, 1), V(0, 0.55, -0.83).normalize()); f.bolt("Head", ring, knot.x, knot.y + 0.008, knot.z - 0.01);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.0185, 0.0062, 8, 28), m.gold); ring.quaternion.setFromUnitVectors(V(0, 0, 1), V(0, 0.55, -0.83).normalize()); f.bolt("Head", ring, knot.x, knot.y + 0.006, knot.z - 0.006);
     // a drop of green glass at each ear
     for (const s of [1, -1]) {
       const g = new THREE.Group(), hook = new THREE.Mesh(new THREE.TorusGeometry(0.0062, 0.0013, 6, 16), m.gold), cup = lathe([[0.0008, 0.006], [0.0036, 0], [0.0042, -0.004]], m.gold, 10), drop = lathe([[0.0002, -0.003], [0.0042, -0.006], [0.0052, -0.014], [0.0038, -0.024], [0.0002, -0.034]], m.stone, 12);
@@ -369,14 +384,19 @@ export const nessa = {
 
     /* her collar: it stands to her jaw, and is closed with a stone at the throat */
     const round = (u) => (u - 0.5) * 2 * PI - PI;      // its seam is behind
-    const collar = (u, v) => { const th = round(u), c = cos(th), r = mix(0.079, 0.074, ease(0, 0.6, v)) + 0.005 * v; return V(sin(th) * r, mix(1.578 - 0.012 * c, 1.5 - 0.012 * c, 1 - v), -0.034 - 0.006 * v + c * r * 0.98); };
+    const collar = (u, v) => { const th = round(u), c = cos(th), k = ease(0, 0.85, v); return V(sin(th) * mix(0.081, 0.0615, k), mix(1.5 - 0.012 * c, 1.586 - 0.008 * c, v), mix(-0.032, -0.0245, k) + c * mix(0.086, 0.0735, k)); };
     const stands = (u, v) => collar(u, 1 - v), neckline = (u, v) => [["neck_01", mix(0.75, 0.3, v)], ["spine_03", mix(0.25, 0.7, v)]];
     wear(stands, neckline, cloth({ matter: "cloth", leaf: true, color: COAT, gilt: 0xb99a58, gild: gilding((x, w, h) => { for (let i = 0; i < 12; i++) scroll(x, (i + 0.4) * w / 12, h * 0.2, i % 2 ? 0.5 : -0.5, 17, i % 2 ? 1 : -1, 1); }) }), { nu: 60, nv: 10, thick: 0.0035, round: true });
     hem(stands, neckline, 0, 0.0034, m.gold, { n: 56, round: true });
     { const o = new THREE.Mesh(new THREE.SphereGeometry(0.0115, 14, 10), m.stone), r = new THREE.Mesh(new THREE.TorusGeometry(0.0125, 0.0032, 7, 20), m.gold), g = new THREE.Group(), p = trunk(0, 1.468, 0.024); o.scale.z = 0.5; g.add(o, r); g.rotation.x = -0.35; f.bolt("spine_03", g, p.x, p.y, p.z); }
 
-    /* the coat: its body, its sleeves, and its skirts to the calf */
-    const coat = (u, v) => trunk(round(u), mix(1.565, 1.0, v)), spines = (u, v) => upright(mix(1.565, 1.0, v));
+    /* the coat: its body, its sleeves, and its skirts to the calf. Where there is steel over it, it lies closer to her, and bends as that does. So does all else
+       that is under the steel: a breastplate is stiff, and only gives a little at her waist */
+    const facing = (th) => Math.atan2(sin(th), cos(th)), top = (th) => 1.474 - 0.016 * bump(th, 0.35) - 0.115 * bump(abs(th) - 1.6, 0.6) - 0.012 * bump(abs(th) - PI, 0.8), foot = (th) => 1.238 - 0.062 * bump(th, 0.34) - 0.03 * bump(abs(th) - PI, 0.5);      // of the breastplate
+    const low = (th) => 1.448 - 0.036 * bump(th, 0.55) + 0.034 * bump(abs(th) - 1.57, 0.5);      // and of the gorget
+    const under = (th, y) => max(ease(foot(th) - 0.004, foot(th) + 0.014, y) * ease(top(th) - 0.004, top(th) - 0.02, y), ease(low(th) + 0.002, low(th) + 0.018, y));
+    const bends = (y) => { const k = ease(1.19, 1.33, y), w = ease(1.15, 1.2, y); return upright(y).map(([b, s]) => [b, s * (1 - w) + w * (b === "spine_03" ? 0.12 + 0.88 * k : b === "spine_02" ? 0.88 * (1 - k) : 0)]); };
+    const coat = (u, v) => { const th = round(u), y = mix(1.565, 1.0, v); return trunk(th, y, -0.012 * under(facing(th), y)); }, spines = (u, v) => bends(mix(1.565, 1.0, v));
     wear(coat, spines, m.coat, { nu: 72, nv: 44, thick: 0, round: true });
     for (const s of [1, -1]) {
       const S = s > 0 ? "l" : "r", J = at(`upperarm_${S}`), W = at(`hand_${S}`), end = W.x - s * 0.012, x0 = J.x - s * 0.062, own = () => [[`lowerarm_${S}`, 1]];
@@ -395,13 +415,13 @@ export const nessa = {
         for (const v of [0, 1]) hem(cuff, own, v, 0.0032, m.gold, { n: 28, round: true });
       }
     }
-    // they are sewn all round, short enough in front for a long step and longer behind
-    f.cloths.push(skirt({ bones, trunk, top: 1.0, foot: (th) => 0.36 - 0.1 * pow(0.5 - 0.5 * cos(th), 1.5), wide: 0.262, deep: 0.25, back: 0.3, rows: 13, scale: 1.02, pleats: [11, 0.024], wind: 0.45,
+    // they are sewn all round, to the foot of the leather that is over them, short enough in front for a long step and longer behind
+    f.cloths.push(skirt({ bones, trunk, top: (th) => mix(1.0, 0.975 - 0.014 * cos(th), ease(0.24, 0.45, abs(th))), foot: (th) => 0.36 - 0.1 * pow(0.5 - 0.5 * cos(th), 1.5), wide: 0.262, deep: 0.25, back: 0.3, rows: 13, scale: 1.02, pleats: [11, 0.024], wind: 0.45,
       material: cloth({ matter: "cloth", thread: true, map: stitched({ field: COAT, dark: DUSK, w: 2048, h: 896, deep: 150, front: 60, n: 12, seed: 5, folds: (x, w, h) => hanging(x, w, h, { n: 14, seed: 10 }) }), lining: WINE }) }));
 
     /* over it a waist of leather, laced in front, and a breastplate that comes down to a point on it */
-    const waist = (u, v) => { const th0 = (u - 0.5) * 2, y = mix(1.255 - 0.07 * bump(1 - abs(th0), 0.16), 0.968 + 0.014 * cos(th0 * PI), v), open = 0.085 + 0.2 * ease(1.05, 0.97, y); return trunk(mix(open, 2 * PI - open, u), y, 0.0065); }, bodice = (u, v) => upright(waist(u, v).y);
-    wear((u, v) => trunk((u - 0.5) * 0.7, mix(1.25, 1.0, v), 0.0025), (u, v) => upright(mix(1.25, 1.0, v)), m.wine, { nu: 8, nv: 18, thick: 0 });
+    const waist = (u, v) => { const th0 = (u - 0.5) * 2, y = mix(1.255 - 0.054 * bump(1 - abs(th0), 0.16), 0.968 + 0.014 * cos(th0 * PI), v), open = 0.085 + 0.2 * ease(1.05, 0.97, y); const th = mix(open, 2 * PI - open, u); return trunk(th, y, 0.0065 - 0.012 * under(facing(th), y) + 0.011 * ease(1.0, 0.965, y)); }, bodice = (u, v) => bends(waist(u, v).y);
+    wear((u, v) => { const y = mix(1.2, 1.0, v); return trunk((u - 0.5) * 0.7, y, 0.0025 - 0.012 * ease(1.165, 1.19, y)); }, (u, v) => bends(mix(1.2, 1.0, v)), m.wine, { nu: 8, nv: 14, thick: 0 });
     wear(waist, bodice, cloth({ matter: "leather", leaf: true, color: LEATHER, gilt: 0x8a7040, gild: gilding((x, w, h) => {
       x.lineWidth = 3; for (const k of [0.13, 0.27, 0.42, 0.58, 0.73, 0.87]) { x.beginPath(); x.moveTo(w * k, 0); x.bezierCurveTo(w * (k + (k < 0.5 ? 0.012 : -0.012)), h * 0.4, w * (k + (k < 0.5 ? 0.012 : -0.012)), h * 0.6, w * k, h); x.stroke(); }
       for (const s of [0.07, 0.93]) tooled(x, w * s, h * 0.72, w * 0.026, 1.7);
@@ -410,10 +430,9 @@ export const nessa = {
     hem(waist, bodice, 1, 0.0042, m.gold, { n: 80 });
     for (let i = 0; i < 5; i++) {      // laces, crossing
       const hi = 1.173 - i * 0.027, lo = hi - 0.027, on = (y, s) => trunk(s * 0.115, y, 0.0125);
-      for (const s of [1, -1]) { const a = on(hi, s), b = on(lo, -s), c = a.clone().lerp(b, 0.5); c.z += 0.003 + (s > 0 ? 0.003 : 0); cord([a, c, b], [upright(hi), upright((hi + lo) / 2), upright(lo)], 0.0028, m.lace, { n: 10 }); }
+      for (const s of [1, -1]) { const a = on(hi, s), b = on(lo, -s), c = a.clone().lerp(b, 0.5); c.z += 0.003 + (s > 0 ? 0.003 : 0); cord([a, c, b], [bends(hi), bends((hi + lo) / 2), bends(lo)], 0.0028, m.lace, { n: 10 }); }
     }
-    const top = (th) => 1.474 - 0.016 * bump(th, 0.35) - 0.115 * bump(abs(th) - 1.6, 0.6) - 0.012 * bump(abs(th) - PI, 0.8), foot = (th) => 1.238 - 0.062 * bump(th, 0.34) - 0.03 * bump(abs(th) - PI, 0.5);
-    const cuirass = (u, v) => { const th = round(u), t = Math.atan2(sin(th), cos(th)), y = mix(top(t), foot(t), v); return trunk(th, y, 0.0125 - 0.007 * pow(1 - v, 4) + 0.004 * bump(t, 0.05) + 0.007 * v * v * cos(t) ** 2); }, holds = (u, v) => { const k = ease(1.19, 1.33, cuirass(u, v).y); return [["spine_03", 0.12 + 0.88 * k], ["spine_02", 0.88 * (1 - k)]]; };
+    const cuirass = (u, v) => { const th = round(u), t = facing(th), y = mix(top(t), foot(t), v); return trunk(th, y, 0.0125 - 0.007 * pow(1 - v, 4) + 0.004 * bump(t, 0.05) + 0.007 * v * v * cos(t) ** 2); }, holds = (u, v) => bends(cuirass(u, v).y);
     const chased = (x, w, h) => { for (const o of [0, w]) {      // her front is at the two ends of it
       x.save(); x.scale(1, 3.4); const y = h / 3.4; crest(x, o, y * 0.4, w * 0.046);
       for (const d of [1, -1]) for (const [dx, at, a, k] of [[0.012, 0.62, -0.35, 0.046], [0.05, 0.42, 0.35, 0.042], [0.092, 0.54, -0.4, 0.038], [0.128, 0.38, 0.3, 0.03], [0.02, 0.8, -0.2, 0.034]]) scroll(x, o + d * w * dx, y * at, d > 0 ? a : PI - a, w * k, d * (a < 0 ? 1 : -1), 1);
@@ -423,7 +442,7 @@ export const nessa = {
     hem(cuirass, holds, 1, 0.0046, m.gold, { n: 100, round: true });
     for (const o of [0.25, 0.75]) { const us = Array.from({ length: 31 }, (_, i) => o + (i / 30 - 0.5) * 0.27); cord(us.map((u) => cuirass(u, 0)), us.map((u) => holds(u, 0)), 0.0046, m.gold, { n: 60 }); }      // the rest of that edge is under the gorget
     // and a gorget above it, from the foot of her collar to where the breastplate begins
-    const gorget = (u, v) => { const th = round(u), t = Math.atan2(sin(th), cos(th)), y = mix(1.548 - 0.012 * cos(t), 1.448 - 0.036 * bump(t, 0.55) + 0.034 * bump(abs(t) - 1.57, 0.5), v); return trunk(th, y, 0.007 + 0.013 * v); }, rides = (u, v) => [["spine_03", mix(0.75, 1, v)], ["neck_01", mix(0.25, 0, v)]];
+    const gorget = (u, v) => { const th = round(u), t = facing(th), y = mix(1.548 - 0.012 * cos(t), low(t), v); return trunk(th, y, 0.007 + 0.013 * v + 0.0125 * (1 - v) * pow(max(0, cos(t)), 0.8)); }, rides = (u, v) => [["spine_03", mix(0.75, 1, v)], ["neck_01", mix(0.25, 0, v)]];
     wear(gorget, rides, steel({ gild: gilding((x, w, h) => { x.save(); x.scale(1, 2.4); for (const o of [0, w]) for (const d of [1, -1]) for (const [dx, a, k] of [[0.04, -0.5, 0.04], [0.095, 0.5, 0.036], [0.145, -0.5, 0.03]]) scroll(x, o + d * w * dx, h * (a < 0 ? 0.25 : 0.2), d > 0 ? a : PI - a, w * k, d * (a < 0 ? 1 : -1), 1); x.restore(); }, 2048) }), { nu: 90, nv: 14, thick: 0.004, round: true });
     for (const v of [0, 1]) hem(gorget, rides, v, 0.0042, m.gold, { n: 90, round: true });
 
@@ -470,14 +489,16 @@ export const nessa = {
         const r = calf(y) + off + 0.009 * back * bump(y - 0.34, 0.1) + 0.005 * front * bump(y - 0.535, 0.045) + wrinkles * 0.003 * sin(y * 175 + 2 * sin(th + 0.5)) * bump(y - 0.115, 0.035);
         return V(c.x + sin(th) * r, y, c.z + cos(th) * r * mix(1.05, 1.02, ease(0.5, 0.8, y)));
       }, share = (on) => (u, v) => by(on(u, v).y);
-      const hose = tube(0, 0.92, 0.5); wear(hose, share(hose), m.under, { nu: 30, nv: 26, thick: 0, round: true });
+      // drawn in toward the hip, where only the skirt is ever seen, or the top of it comes out over her belt when she lifts the knee
+      const leg = tube(0, 0.92, 0.5), hose = (u, v) => { const p = leg(u, v), c = axis(p.y); return p.lerp(c, 0.68 * ease(0.66, 0.86, p.y)); };
+      wear(hose, share(hose), m.under, { nu: 30, nv: 26, thick: 0, round: true });
       const peak = (th) => 0.612 + 0.05 * pow(max(0, cos(th)), 3) - 0.012 * max(0, -cos(th)), shaft = tube(0.0055, peak, low, 1);
       wear(shaft, share(shaft), cloth({ matter: "leather", map: plain(HIDE, 512, 512, (x, w, h) => rucked(x, w, h, { at: 0.8, n: 8, seed: 6 + s, deep: 0.8 })) }), { nu: 40, nv: 60, thick: 0.002, round: true });
       hem(shaft, share(shaft), 0, 0.0036, m.gold, { n: 44, round: true });
       // a plate on the shin, from the knee to the instep
       const shin = (u, v) => { const th = (u - 0.5) * 1.9 * s, e = abs(u - 0.5) * 2, y = mix(0.55 - 0.035 * e * e, 0.125 + 0.05 * e * e, v), p = tube(0.0125 + 0.003 * bump(e, 0.12), y, y)(0, 0), c = axis(y), r = p.z - c.z; return V(c.x + sin(th) * r * 0.98, y, c.z + cos(th) * r); };
       const greave = plate((u, v) => shin(s > 0 ? u : 1 - u, v), { mat: steel({ gild: gilding((x, w, h) => { tooled(x, w * 0.5, h * 0.2, w * 0.13, 0.5); x.lineWidth = 6; x.beginPath(); x.moveTo(w * 0.5, h * 0.36); x.lineTo(w * 0.5, h * 0.95); x.stroke(); }) }), trim: m.gold, nu: 24, nv: 34, thick: 0.004, bead: 0.0034 }); f.bolt(`calf_${S}`, greave, 0, 0, 0);
-      const cop = (u, v) => { const th = (u - 0.5) * 2.1 * s, e = abs(u - 0.5) * 2, y = mix(0.598 - 0.03 * e * e, 0.508 + 0.03 * e * e, v), c = axis(y), r = calf(y) + 0.02 + 0.009 * bump(v - 0.5, 0.35) * (1 - e * e); return V(c.x + sin(th) * r, y, c.z + cos(th) * r); };
+      const cop = (u, v) => { const th = (u - 0.5) * 2.1 * s, e = abs(u - 0.5) * 2, y = mix(0.59 - 0.03 * e * e, 0.508 + 0.03 * e * e, v), c = axis(y), r = calf(y) + mix(0.009, 0.018, ease(0, 0.4, v)) + 0.004 * bump(v - 0.5, 0.35) * (1 - e * e); return V(c.x + sin(th) * r, y, c.z + cos(th) * r); };
       f.bolt(`calf_${S}`, plate((u, v) => cop(s > 0 ? u : 1 - u, v), { mat: m.steel, trim: m.gold, nu: 24, nv: 12, thick: 0.004, bead: 0.0034 }), 0, 0, 0);
       // the foot, one skin from heel to toe, narrow and with a low heel
       const sole = (u, v) => {

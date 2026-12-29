@@ -40,7 +40,7 @@ export class Tail {
   }
 
   /* its wearer's back has been drawn over, see anatomy.js. It hangs from his head, which has not */
-  refit(A) { for (const k of this.back) k.gap *= A.stout(k.bone, true); }
+  refit(A) { for (const k of this.back) k.gap = A.behind(k.bone, k.gap); }
 
   /* on a chibi the head is three times its size, and this would trail on the ground */
   tailor(wide, tall) { this.short = min(1, tall / max(wide, 1e-3) * 1.05); }

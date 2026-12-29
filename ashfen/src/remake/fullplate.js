@@ -45,11 +45,49 @@ const wing = (u, v) => {
 const sabaton = (a, b) => (u, v) => {
   const t = mix(a, b, v), th = (u - 0.5) * Math.PI * 1.04, z = mix(-0.142, 0.205, t);
   const heel = Math.sqrt(Math.max(0, 1 - Math.pow(Math.max(0, 1 - t / 0.16), 2)));
-  const wide = 0.053 * Math.sqrt(Math.max(0.01, 1 - Math.pow(Math.max(0, (t - 0.6) / 0.4), 2.2))) * heel;
-  const high = mix(0.118, 0.045, ease(0.22, 0.8, t)) * mix(1, 0.4, ease(0.78, 1, t)) * mix(0.7, 1, heel);
+  const wide = 0.053 * Math.sqrt(Math.max(0, 1 - Math.pow(Math.max(0, (t - 0.6) / 0.4), 2.2))) * heel;
+  const shut = Math.sqrt(Math.max(0, 1 - Math.pow(Math.max(0, (t - 0.9) / 0.1), 3)));      // closed at the toe, or one could look in there
+  const high = mix(0.118, 0.045, ease(0.22, 0.8, t)) * mix(1, 0.4, ease(0.78, 1, t)) * mix(0.7, 1, heel) * shut;
   const step = 0.006 * ((t * 9) % 1) * ease(0.25, 0.4, t);
-  return V(0.091 + Math.sin(th) * (wide + step), Math.max(0.002, Math.cos(th) * (high + step)), z);
+  return V(0.091 + Math.sin(th) * (wide + step), Math.max(0.002 + 0.05 * Math.min(u, 1 - u) * ease(0.86, 0.94, t) * shut, Math.cos(th) * (high + step)), z);
 };
+
+/* the gauntlet: three lames over the back of the hand, and one plate to
+   each joint of each finger. The palm stays leather. */
+function gauntlet(p, m, bones) {
+  const at = (n) => bones[n].getWorldPosition(new THREE.Vector3());
+  const finger = (bone, a, b, r, up) => {
+    const d = b.clone().sub(a), side = d.clone().normalize().cross(up).normalize(), top = side.clone().cross(d).normalize();
+    p(bone.slice(0, -1), (u, v) => {
+      const th = (0.5 - u) * 3.5, R = r * (1.12 - 0.16 * v);
+      return a.clone().addScaledVector(d, mix(-0.12, 1, v)).addScaledVector(top, Math.cos(th) * R).addScaledVector(side, Math.sin(th) * R);
+    }, m.steel, m.edge, { edge: "none", nu: 8, nv: 3, thick: 0.002 });
+  };
+  for (const [name, r] of [["index", 0.0125], ["middle", 0.0128], ["ring", 0.0122], ["pinky", 0.011], ["thumb", 0.0145]]) {
+    const j = ["01", "02", "03", "04_leaf"].map((k) => at(`${name}_${k}_l`)), up = name === "thumb" ? V(0.3, 1, 0.5) : V(0, 1, 0);
+    for (let k = 0; k < 3; k++) finger(`${name}_0${k + 1}_l`, j[k], j[k + 1], r - k * 0.0008, up);
+  }
+  const wrist = at("hand_l"), first = at("index_01_l"), last = at("pinky_01_l");
+  p("hand_", (u, v) => {
+    const over = Math.cos((u - 0.5) * 2.9), z = mix(first.z + 0.016, last.z - 0.014, u), step = 0.004 * ((v * 2.999) % 1);
+    return V(mix(wrist.x - 0.012, mix(first.x, last.x, u) + 0.006, v), wrist.y - 0.008 + (0.03 + step) * Math.sqrt(Math.max(0, over)), mix(mix(wrist.z, z, 0.72), z, v));
+  }, m.steel, m.edge, { edge: "foot", bead: 0.0026, nu: 18, nv: 18, thick: 0.003 });
+}
+
+/* what is made once and goes on both sides of him, as [bone, piece] */
+const mirrored = (both) => both.flatMap(([bone, g]) => {
+  const r = new THREE.Group();
+  r.scale.x = -1;
+  r.add(g.clone());
+  return [[bone + "l", g], [bone + "r", r]];
+});
+
+/* only his hands, for a harness that is made elsewhere */
+export function gauntlets(m, bones) {
+  const both = [];
+  gauntlet((bone, f, mat, trim, o) => both.push([bone, plate(f, { mat, trim, ...o })]), m, bones);
+  return mirrored(both);
+}
 
 /* m: { steel, dark, breast, wing, elbow, knee, greave, collar } metals and
       { gold, edge } for the rims, { leather } for the sword belt
@@ -121,25 +159,7 @@ export function fullPlate(m, src, bones) {
   }), m.steel, m.edge, { edge: "foot", bead: 0.0034, nu: 32, nv: 20 });
   arm("lowerarm_", turned({ from: -1.5, to: 1.5, top: () => WRIST + 0.045, bottom: (u) => WRIST - 0.052 * bump(mid(u), 0.75), r: (u, v) => 0.05 + 0.012 * v }), m.dark, m.gold, { edge: "foot", bead: 0.003, nu: 24, nv: 8 });
 
-  /* the gauntlet: three lames over the back of the hand, and one plate to
-     each joint of each finger. The palm stays leather. */
-  const at = (n) => bones[n].getWorldPosition(new THREE.Vector3());
-  const finger = (bone, a, b, r, up) => {
-    const d = b.clone().sub(a), side = d.clone().normalize().cross(up).normalize(), top = side.clone().cross(d).normalize();
-    p(bone.slice(0, -1), (u, v) => {
-      const th = (0.5 - u) * 3.5, R = r * (1.12 - 0.16 * v);
-      return a.clone().addScaledVector(d, mix(-0.12, 1, v)).addScaledVector(top, Math.cos(th) * R).addScaledVector(side, Math.sin(th) * R);
-    }, m.steel, m.edge, { edge: "none", nu: 8, nv: 3, thick: 0.002 });
-  };
-  for (const [name, r] of [["index", 0.0125], ["middle", 0.0128], ["ring", 0.0122], ["pinky", 0.011], ["thumb", 0.0145]]) {
-    const j = ["01", "02", "03", "04_leaf"].map((k) => at(`${name}_${k}_l`)), up = name === "thumb" ? V(0.3, 1, 0.5) : V(0, 1, 0);
-    for (let k = 0; k < 3; k++) finger(`${name}_0${k + 1}_l`, j[k], j[k + 1], r - k * 0.0008, up);
-  }
-  const wrist = at("hand_l"), first = at("index_01_l"), last = at("pinky_01_l");
-  p("hand_", (u, v) => {
-    const over = Math.cos((u - 0.5) * 2.9), z = mix(first.z + 0.016, last.z - 0.014, u), step = 0.004 * ((v * 2.999) % 1);
-    return V(mix(wrist.x - 0.012, mix(first.x, last.x, u) + 0.006, v), wrist.y - 0.008 + (0.03 + step) * Math.sqrt(Math.max(0, over)), mix(mix(wrist.z, z, 0.72), z, v));
-  }, m.steel, m.edge, { edge: "foot", bead: 0.0026, nu: 18, nv: 18, thick: 0.003 });
+  gauntlet(p, m, bones);
 
   /* the hips and legs */
   p("thigh_", turned({
@@ -171,13 +191,7 @@ export function fullPlate(m, src, bones) {
   p("foot_", sabaton(0, 0.6), m.steel, m.edge, { edge: "none", nu: 22, nv: 30 });
   p("ball_", sabaton(0.56, 1), m.steel, m.edge, { edge: "none", nu: 22, nv: 20 });
 
-  for (const [bone, g] of both) {
-    out.push([bone + "l", g]);
-    const r = new THREE.Group();
-    r.scale.x = -1;
-    r.add(g.clone());
-    out.push([bone + "r", r]);
-  }
+  out.push(...mirrored(both));
   return out;
 }
 

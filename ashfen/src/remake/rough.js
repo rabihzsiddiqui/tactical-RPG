@@ -10,8 +10,7 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { cut, moulded, sheet } from "./armour.js";
 import { Cloth } from "./cloth.js";
-import { MOODS, heightOn, own, through } from "./face.js";
-import { CAP, SKULL } from "./hair.js";
+import { MOODS, heightOn, through } from "./face.js";
 import { canvas, seeded, texture } from "./ornament.js";
 
 const { PI, abs, cos, hypot, max, min, pow, sign, sin, sqrt } = Math;
@@ -99,19 +98,6 @@ export function arms({ wear, at }, build, skin) {
    there, one on the other, light.js could make nothing simpler of it either */
 const outside = (g) => { const { index: { array: I }, attributes: { uv: { array: U } } } = g, n = U.length / 4, seen = []; for (let k = 0; k < I.length; k += 3) if (I[k] < n && I[k + 1] < n && I[k + 2] < n) seen.push(I[k], I[k + 1], I[k + 2]); g.setIndex(seen); };
 
-/* all he wears that is of one stuff and moves with his bones in one, so that it costs one draw and not one for each lace
-   and strip. Each keeps a number of its own for the ink, or there would be no line between them. The last thing in dress() */
-export function sew(f) {
-  const sets = new Map();
-  for (const m of f.rig.children) if (m.isSkinnedMesh && m.visible) { const key = [m.material.uuid, m.skeleton.uuid, !!m.userData.light].join(); sets.set(key, [...(sets.get(key) ?? []), m]); }
-  for (const set of sets.values()) if (set.length > 1) {
-    const one = new THREE.SkinnedMesh(mergeGeometries(set.map((m) => m.geometry.setAttribute("part", new THREE.BufferAttribute(new Float32Array(m.geometry.attributes.position.count).fill(m.id % 1000), 1)))), set[0].material);
-    Object.assign(one.userData, set[0].userData);
-    for (const m of set) m.removeFromParent();
-    f.rig.add(one); one.bind(set[0].skeleton, new THREE.Matrix4());
-  }
-}
-
 /* his hands, which are the kit's: gloves made of skin, and the fingertips that go with them */
 export function hands(parts, skin, wrist = 0.655) {
   for (const [n, o] of Object.entries(parts)) if (/_Arms_[12]$/.test(n)) { if (n.endsWith("1")) cut(o, (p) => abs(p.x) > wrist); o.material = skin; o.visible = true; }
@@ -121,7 +107,7 @@ export function hands(parts, skin, wrist = 0.655) {
 
 /* coarse cloth: long uneven threads, darker toward the hem. frayed: how far up the edge
    is torn, against its height; rents: [across, how wide, how high] torn out of the edge;
-   patches: [x, y, wide, high, colour], sewn on; draw: anything more; folds: what lays the folds in, from drapery.js */
+   patches: [x, y, wide, high, colour], sewn on; draw: anything more; folds: what lays the folds in, from drapery.js. */
 export function coarse({ field, foot = 0.6, w = 1024, h = 512, frayed = 0, rents = [], patches = [], seed = 1, draw, folds }) {
   const rnd = seeded(seed), css = (k) => `#${new THREE.Color(field).multiplyScalar(k).getHexString()}`;
   return texture(canvas(w, h, (x) => {
@@ -165,41 +151,61 @@ export function chest({ skin, slit = 1.385, shade = "#7a3b22", ink = "#4a2318", 
    top, by so much, where no hair hides how it goes up into his skull. at: the head's joint */
 export function rooted(neck, foot, nape = 0, at = foot) {
   const P = neck.geometry.attributes.position;
-  for (let i = 0; i < P.count; i++) { const k = mix(0.5, 1, ease(foot.y - 0.03, foot.y + 0.045, P.getY(i))); P.setX(i, P.getX(i) * mix(k, 1, 0.35)); if (P.getZ(i) > foot.z) P.setZ(i, foot.z + (P.getZ(i) - foot.z) * k);
+  for (let i = 0; i < P.count; i++) { const k = mix(0.5, 1, ease(foot.y - 0.03, foot.y + 0.045, P.getY(i))); P.setX(i, P.getX(i) * mix(k, 1, 0.35)); P.setZ(i, foot.z + (P.getZ(i) - foot.z) * (P.getZ(i) > foot.z ? k : mix(0.45, 1, ease(foot.y - 0.035, foot.y + 0.012, P.getY(i)))));
     const up = nape * ease(at.y - 0.025, at.y + 0.03, P.getY(i)); if (up && P.getZ(i) < at.z + 0.01) { P.setZ(i, mix(P.getZ(i), at.z + 0.01, up)); P.setX(i, P.getX(i) * (1 - up * 0.6)); } }
   neck.geometry.computeVertexNormals();
+  neck.userData.even();
   return neck;
 }
+/* which bones something goes with that goes down behind a belt(), whose top is at under: from there on it is held by that, or it would come out over it
+   when he bends */
+const tucked = (y, spine, under) => upright(under ? mix(1.06, y, ease(under, under + 0.06, y)) : y, spine);
 /* a sleeveless tunic, down to the belt. neck: how far down its slit goes at his throat.
-   lie(th, y): what stands out from under it */
-export function tunic(kit, trunk, { cloth, edge, slit = 1.4, throat = 0.62, belt = 1.04, lie = () => 0, bare, spine, sink = 0.02 }) {
+   lie(th, y): what stands out from under it. under: see tucked() */
+export function tunic(kit, trunk, { cloth, edge, slit = 1.4, throat = 0.62, belt = 1.04, lie = () => 0, bare, spine, sink = 0.02, under = 0 }) {
   const { wear, hem, cord } = kit;
   const top = (th) => { const a = abs(th); return mix(slit, 1.532, pow(min(1, a / throat), 0.75)) + 0.012 * bump(a - 1.57, 0.6); };
   // folds: drawn in at the belt, and from under the arms toward it
   const fold = (th, y) => 0.0075 * sin(th * 13 + 1.7 * sin(th * 4) + 6 * (y - belt)) * ease(belt + 0.2, belt + 0.02, y) + 0.007 * sin(y * 74 + abs(sin(th)) * 7 + sin(th * 3)) * bump(abs(sin(th)) - 0.85, 0.36) * ease(belt + 0.02, belt + 0.12, y) * ease(1.45, 1.32, y);
-  const on = (u, v) => { const th = (u - 0.5) * 2 * PI, y = mix(top(th), belt, v); return trunk(th, y, 0.007 + fold(th, y) + lie(th, y) + 0.004 * ease(0.06, 0, v)); }, by = (u, v) => upright(on(u, v).y, spine);
+  const on = (u, v) => { const th = (u - 0.5) * 2 * PI, y = mix(top(th), belt, v); return trunk(th, y, 0.007 + fold(th, y) + lie(th, y) + 0.004 * ease(0.06, 0, v)); }, by = (u, v) => tucked(on(u, v).y, spine, under);
   wear(on, by, cloth, { nu: 96, nv: 44, thick: 0.004, round: true });
   hem(on, by, 0, 0.0042, edge, { n: 90, round: true });
-  if (bare) outside(wear((u, v) => { const th = (u - 0.5) * 2 * PI, y = mix(1.575, slit - 0.05, v), a = abs(th); return trunk(th, y, -0.002 - sink * ease(1.508, 1.562, y) + 0.012 * bump(y - 1.492, 0.022) * ease(0.42, 0.1, a) + 0.007 * bump(a - 0.42, 0.24) * bump(y - 1.39, 0.05) - 0.003 * bump(a, 0.07) * ease(1.47, 1.42, y) + 0.0045 * bump(y - 1.492 - 0.02 * a, 0.0085) * ease(0.12, 0.3, a) * ease(1.35, 1.0, a) * ease(PI, 2, a)); }, (u, v) => upright(mix(1.575, slit - 0.05, v), spine), bare, { nu: 72, nv: 40, thick: 0, round: true }).geometry);
+  if (bare) outside(wear((u, v) => { const th = (u - 0.5) * 2 * PI, y = mix(1.575, slit - 0.05, v), a = abs(th); return trunk(th, y, -0.002 - sink * ease(1.508, 1.562, y) - 0.075 * ease(1.65, 2.2, a) + 0.012 * bump(y - 1.492, 0.022) * ease(0.42, 0.1, a) + 0.007 * bump(a - 0.42, 0.24) * bump(y - 1.39, 0.05) - 0.003 * bump(a, 0.07) * ease(1.47, 1.42, y) + 0.0045 * bump(y - 1.492 - 0.02 * a, 0.0085) * ease(0.12, 0.3, a) * ease(1.35, 1.0, a) * ease(PI, 2, a)); }, (u, v) => upright(mix(1.575, slit - 0.05, v), spine), bare, { nu: 72, nv: 40, thick: 0, round: true }).geometry);
   return { on, by, cord };
 }
-/* the hole his arm comes out of: a band of the tunic's cloth, standing off it a little. lifts is how far it goes up with his
-   shoulder: all the way under a guard, or it comes through the top of it */
-export function armhole(kit, arm, s, { cloth, edge, from = -0.05, to = 0.012, off = 0.011, lifts = 0.5 }) {
-  const S = s > 0 ? "l" : "r", share = () => [["spine_03", 1 - lifts], [`clavicle_${S}`, lifts]];
-  const on = (u, v) => arm.on(s, s * u * 2 * PI, mix(from, to, v) - 0.018 * cos(u * 2 * PI) * v, off + 0.003 * v);
+/* the hole his arm comes out of: a band of the tunic's cloth, standing off it a little. lifts is how far it goes up with his shoulder: all the way under a guard, or
+   it comes through the top of it. And with(x) is how far such a guard goes with his arm there: so does what lies under it, and it lies closer there, or it comes through the front of it */
+export function armhole(kit, arm, s, { cloth, edge, from = -0.05, to = 0.012, off = 0.011, lifts = 0.5, with: goes }) {
+  const S = s > 0 ? "l" : "r", share = (u, v) => { const k = goes ? goes(on(u, v).x) : 0; return [["spine_03", 1 - lifts], [`clavicle_${S}`, lifts - k], [`upperarm_${S}`, k]]; };
+  const on = (u, v) => arm.on(s, s * u * 2 * PI, mix(from, to, v) - 0.018 * cos(u * 2 * PI) * v, off + 0.003 * v - (goes ? 0.011 * ease(-0.2, 0.7, cos((u - 0.1) * 2 * PI)) : 0));
   kit.wear(on, share, cloth, { nu: 40, nv: 5, thick: 0.004, round: true });
   if (edge) kit.hem(on, share, 1, 0.0036, edge, { n: 40, round: true });
 }
 
-/* and the rest of it, from the belt to the knee, hanging free */
-export function skirt(f, bones, trunk, { map, lining, top = 1.045, long = 0.49, flare = 0.72, open = 0, legs = [0.132, 0.12], cols = 33, rows = 13, torn = false, ink, wave = 0.05 }) {
+/* a hide with the fur outward: tufts one over the other from the lower edge up, each of a few strokes that come to a point, and nothing where there is none.
+   tones: its colours from the undercoat to the tips. foot(u): how far down it goes there, before the last row of tufts, as a part of the picture */
+export const furry = ({ tones, seed = 1, w = 1024, h = 384, foot = () => 0.8, rows = 10, n = 60 }) => texture(canvas(w, h, (x) => {
+  const rnd = seeded(seed), any = (a, b) => a + rnd() * (b - a), [deep, dark, mid, pale, tip] = tones;
+  const lick = (cx, cy, long, wide, lean, tone, much = 1) => { x.globalAlpha = much; x.fillStyle = tone; x.beginPath(); x.moveTo(cx - wide / 2, cy); x.quadraticCurveTo(cx - wide * 0.5 + lean * 0.3, cy + long * 0.6, cx + lean, cy + long); x.quadraticCurveTo(cx + wide * 0.6 + lean * 0.4, cy + long * 0.5, cx + wide / 2, cy); x.fill(); };
+  x.fillStyle = deep; x.beginPath(); x.moveTo(w * 0.012, 0); for (let i = 0; i <= 40; i++) x.lineTo(w * mix(0.012, 0.988, i / 40), h * foot(i / 40)); x.lineTo(w * 0.988, 0); x.fill();
+  for (let r = rows; r >= 0; r--) for (let i = 0; i < n; i++) {
+    const u = min(0.985, max(0.015, (i + (r % 2) * 0.5 + any(0.1, 0.6)) / n)), all = h * foot(u), step = all / rows, cx = u * w, cy = r * step - any(0.4, 1.1) * step, long = step * any(1.7, 3), wide = w / n * any(0.9, 1.7), lean = any(-0.6, 0.6) * wide + (u < 0.04 ? -0.7 : u > 0.96 ? 0.7 : 0) * wide;
+    lick(cx + 1.5, cy + step * 0.22, long, wide * 1.12, lean, deep);
+    lick(cx, cy, long, wide, lean, rnd() > 0.4 ? dark : mid);
+    for (let k = 0; k < 6; k++) { const o = any(-0.42, 0.42) * wide; lick(cx + o, cy + any(0, 0.35) * long, long * any(0.45, 0.8), wide * any(0.1, 0.2), lean * 0.8 - o * 0.5, k < 2 ? deep : k < 5 ? mid : pale, 0.85); }
+    if (rnd() > 0.7) lick(cx + any(-0.2, 0.1) * wide, cy + long * 0.3, long * 0.6, wide * 0.13, lean * 0.7, tip, 0.8);
+  }
+}));
+
+/* and the rest of it, from the belt to the knee, hanging free. room: for what he wears on his thighs and his shins, and ahead: for thighs that are full in front,
+   see the capsules of cloth.js. over: what is tied round him over it, see there too */
+export function skirt(f, bones, trunk, { map, lining, top = 1.045, long = 0.49, flare = 0.72, open = 0, legs = [0.132, 0.12], cols = 33, rows = 13, torn = false, ink, wave = 0.05, room = [0, 0], ahead = 0, under, over }) {
   const rest = Array.from({ length: rows }, (_, r) => Array.from({ length: cols }, (_, c) => {
     const th = open + (c / (cols - 1)) * 2 * (PI - open), t = r / (rows - 1), p = trunk(th, top, -0.004), k = 1 + flare * pow(t, 0.85) + wave * ease(0, 0.7, t) * sin(c * PI / 2.5);
     return V(p.x * k, top - long * t, (p.z + 0.02) * k - 0.02);
   }));
-  const limbs = ["l", "r"].flatMap((s) => [[bones[`thigh_${s}`], bones[`calf_${s}`], legs[0]], [bones[`calf_${s}`], bones[`foot_${s}`], legs[1]]]);
-  const c = new Cloth({ rest, bones: Array(cols).fill(bones.pelvis), capsules: limbs, wind: 0.3, scale: 0.98, spread: 0.1, about: ["thigh", "calf", "foot"].map((n) => [bones[`${n}_l`], bones[`${n}_r`]]), material: ink({ kind: "cloth", map, lining, alphaTest: torn ? 0.5 : 0 }) });
+  const limbs = ["l", "r"].flatMap((s) => [[bones[`thigh_${s}`], bones[`calf_${s}`], legs[0], 0, room[0], ahead], [bones[`calf_${s}`], bones[`foot_${s}`], legs[1], 0, room[1]]]);
+  const c = new Cloth({ rest, bones: Array(cols).fill(bones.pelvis), capsules: limbs, wind: 0.3, scale: 0.98, spread: 0.1, under, over, about: ["thigh", "calf", "foot"].map((n) => [bones[`${n}_l`], bones[`${n}_r`]]), material: ink({ kind: "cloth", map, lining, alphaTest: torn ? 0.5 : 0 }) });
   f.cloths.push(c);
   return c;
 }
@@ -223,7 +229,7 @@ function fill(legs, hip, knee, full) {
   const back = new THREE.Matrix4().multiplyMatrices(bones[b].matrixWorld, boneInverses[b]).multiply(legs.bindMatrix).premultiply(legs.bindMatrixInverse).invert();
   for (let i = 0; i < P.count; i++) {
     legs.getVertexPosition(i, p); n.fromBufferAttribute(N, i);
-    const s = sign(p.x), up = ease(knee.y, hip.y, p.y), dx = p.x * s - mix(knee.x, hip.x, up), dz = p.z - mix(knee.z, hip.z, up), much = ease(knee.y - 0.03, knee.y + 0.22, p.y) * (1 - 0.65 * ease(0.65, 0.84, p.y));
+    const s = sign(p.x), up = ease(knee.y, hip.y, p.y), dx = p.x * s - mix(knee.x, hip.x, up), dz = p.z - mix(knee.z, hip.z, up), much = ease(knee.y - 0.03, knee.y + 0.22, p.y) * (1 - 0.65 * ease(0.65, 0.84, p.y) - 0.35 * ease(0.84, 0.92, p.y));      // and slim again where they go up under his belt
     const wide = mix(0.8, full[dx < 0 ? 0 : 1], much), deep = mix(0.8, full[dz > 0 ? 2 : 3], much);      // below the knee they are in his boots
     p.x += s * dx * (wide - 1); p.z += dz * (deep - 1); p.applyMatrix4(back).toArray(P.array, i * 3);
     n.set(n.x / wide, n.y, n.z / deep).normalize(); N.setXYZ(i, n.x, n.y, n.z);
@@ -231,10 +237,12 @@ function fill(legs, hip, knee, full) {
   g.setAttribute("position", P);
 }
 
-/* a belt round him between two heights */
-export const belt = ({ wear, hem }, trunk, y0, y1, mat, { off = 0.016, edge, tip = 0, thick = 0.005, sag = 0, spine } = {}) => {
+/* a belt round him between two heights. seam: where its two ends meet, 0 behind him and 0.5 in front. The shine on it breaks off there, so it is best
+   where something hangs from it */
+export const belt = ({ wear, hem }, trunk, y0, y1, mat, { off = 0.016, edge, tip = 0, thick = 0.005, sag = 0, spine, seam = 0 } = {}) => {
   const on = (u, v) => { const th = (u - 0.5) * 2 * PI, y = mix(y0, y1, v) + tip * sin(th) - sag * max(0, cos(th)); return trunk(th, y, off + 0.002 * sin(v * PI)); }, by = (u, v) => upright(min(1.06, on(u, v).y), spine);
-  wear(on, by, mat, { nu: 72, nv: 6, thick, round: true });
+  const from = (f) => (u, v) => f((u + seam) % 1, v);
+  wear(from(on), from(by), mat, { nu: 72, nv: 6, thick, round: true });
   if (edge) for (const v of [0, 1]) hem(on, by, v, 0.0034, edge, { n: 72, round: true });
   return on;
 };
@@ -248,13 +256,19 @@ export function clasp(on, mat, { u = 0.5, wide = 0.05, high = 0.05, r = 0.0055 }
 export const buckle = (f, on, mat, o) => { const g = clasp(on, mat, o); f.bolt("pelvis", g, ...g.position.toArray()); };
 
 /* a strap over his trunk, along places on it, [th, y, how far off]. wide: how wide it is, edge: a bead of that down both
-   sides, nails: heads of that every so many metres */
-export function strapped({ wear, cord, bind }, trunk, line, mat, { wide = 0.036, thick = 0.005, n = 60, edge, nails, every = 0.034, spine, closed = false } = {}) {
+   sides, nails: heads of that every so many metres. under: see tucked() */
+export function strapped({ wear, cord, bind }, trunk, line, mat, { wide = 0.036, thick = 0.005, n = 60, edge, nails, every = 0.034, spine, closed = false, under = 0 } = {}) {
   const c = new THREE.CatmullRomCurve3(line.map(([th, y, off]) => trunk(th, y, off)), closed, "centripetal");
-  const on = (u, v) => { const p = c.getPointAt(min(0.9999, v)), d = c.getTangentAt(min(0.9999, v)), out = V(p.x, max(0, p.y - 1.44) * 1.7, p.z + 0.02).normalize(); return p.addScaledVector(d.cross(out).normalize(), (u - 0.5) * wide); }, by = (u, v) => upright(on(0.5, v).y, spine);
+  // which way is out from him there: over his shoulder more and more up, and before that as his chest or his belly slopes, or one side of it would sink into that
+  const away = ({ x, y, z }) => {
+    const over = V(x, max(0, y - 1.44) * 1.7, z + 0.02).normalize(), k = ease(1.46, 1.38, y); if (!k) return over;
+    const th = Math.atan2(x, z - trunk(PI / 2, y, 0).z), n = trunk(th + 0.02, y, 0).sub(trunk(th - 0.02, y, 0)).cross(trunk(th, y - 0.015, 0).sub(trunk(th, y + 0.015, 0))).normalize();
+    return over.lerp(n.multiplyScalar(n.dot(over) < 0 ? -1 : 1), k).normalize();
+  };
+  const on = (u, v) => { const p = c.getPointAt(min(0.9999, v)), d = c.getTangentAt(min(0.9999, v)), out = away(p); return p.addScaledVector(d.cross(out).normalize(), (u - 0.5) * wide); }, by = (u, v) => tucked(on(under ? u : 0.5, v).y, spine, under);
   wear(on, by, mat, { nu: 3, nv: n, thick });
   if (edge) for (const u of [0, 1]) { const vs = Array.from({ length: n + 1 }, (_, i) => i / n); cord(vs.map((v) => on(u, v)), vs.map((v) => by(u, v)), thick * 0.62, edge, { n: n * 2, sides: 5 }); }
-  if (nails) { const k = Math.floor(c.getLength() / every), at = Array.from({ length: k }, (_, i) => (i + 0.5) / k), balls = at.map((v) => { const g = new THREE.SphereGeometry(0.0056, 7, 5), p = on(0.5, v), q = c.getPointAt(v), out = V(q.x, max(0, q.y - 1.44) * 1.7, q.z + 0.02).normalize(); return g.translate(...p.addScaledVector(out, thick * 0.9).toArray()); }), each = balls[0].attributes.position.count; bind(mergeGeometries(balls), (i) => by(0.5, at[Math.floor(i / each)]), nails); }
+  if (nails) { const k = Math.floor(c.getLength() / every), at = Array.from({ length: k }, (_, i) => (i + 0.5) / k), balls = at.map((v) => { const g = new THREE.SphereGeometry(0.0056, 7, 5), p = on(0.5, v); return g.translate(...p.addScaledVector(away(c.getPointAt(v)), thick * 0.9).toArray()); }), each = balls[0].attributes.position.count; bind(mergeGeometries(balls), (i) => by(0.5, at[Math.floor(i / each)]), nails); }
   return [on, by];
 }
 /* a pouch for his belt, its flap buttoned down: its back against him at the origin, facing +z */
@@ -270,31 +284,6 @@ export function knife(sheath, grip, metal, long = 0.2) {
   const g = new THREE.Group(), blade = sheet((u, v) => { const a = u * 2 * PI, w = 0.0185 * (1 - 0.7 * pow(v, 3)); return V(cos(a) * w, -long * v, sin(a) * 0.009 * (1 - 0.6 * v * v)); }, 16, 14, 0.0002);
   g.add(new THREE.Mesh(blade, sheath), lathe([[0.0105, 0.012], [0.012, 0.05], [0.0125, 0.085], [0.0095, 0.105], [0.0002, 0.112]], grip, 12), lathe([[0.02, -0.006], [0.022, 0.004], [0.02, 0.012], [0.011, 0.014]], metal, 14), lathe([[0.0002, -long - 0.012], [0.0085, -long + 0.004], [0.0115, -long + 0.03]], metal, 12));
   return g;
-}
-
-/* his boots: a foot in one skin from heel to toe on a sole, and a shaft up to top. round(u, v) is
-   anything that goes round the shaft, by how much it stands off it: strips of cloth, or laces */
-export function boots({ at, wear, hem }, f, { mat, sole, size = 1, wide = 1, top = 0.44, shaft, calf = 1, round = () => 0, cuff }) {
-  const out = {};
-  for (const [s, S] of [[1, "l"], [-1, "r"]]) {
-    const A = at(`foot_${S}`), K = at(`calf_${S}`);
-    const foot = (u, v) => {
-      const th = (u - 0.5) * PI * 1.03, zed = mix(-0.15, 0.178, v) * size, heel = sqrt(max(0, 1 - pow(max(0, 1 - v / 0.17), 2))), toe = max(0, (v - 0.64) / 0.36);
-      const w = (0.046 + 0.0085 * bump(v - 0.7, 0.2)) * wide * sqrt(max(0.01, 1 - pow(toe, 2.7))) * mix(0.75, 1, heel), high = mix(0.118, 0.056, ease(0.2, 0.74, v)) * mix(1, 0.55, ease(0.8, 1, v)) * mix(0.72, 1, heel);
-      return V(A.x - 0.006 * s * bump(v - 0.95, 0.3) + sin(th) * w, max(0.012, 0.012 + cos(th) * high + 0.0022 * sin(v * 62) * bump(v - 0.6, 0.12) * cos(th)), zed);
-    };
-    const step = (zed) => { const k = ease(0.03, 0.085, zed); return [[`foot_${S}`, 1 - k], [`ball_${S}`, k]]; };
-    wear(foot, (u, v) => step(foot(u, v).z), mat, { nu: 26, nv: 44, thick: 0.002 });
-    const slab = (u, v) => { const a = u * 2 * PI, t = (1 - cos(a)) / 2, edge = a < PI ? 1 : -1, p = foot(edge > 0 ? 1 : 0, min(0.997, max(0.003, t))); return V(p.x + edge * 0.0025, mix(0.016, 0, v), mix(-0.153, 0.181, t) * size); };
-    wear(slab, (u, v) => step(slab(u, v).z), sole, { nu: 60, nv: 2, thick: 0 });
-    const R = through([[0.04, 0.05], [0.09, 0.0475], [0.15, 0.047], [0.24, 0.0545], [0.33, 0.0635], [0.42, 0.0625], [0.5, 0.0615], [0.56, 0.064]]);
-    const leg = (u, v) => { const th = (u - 0.5) * 2 * PI, y = mix(top, 0.05, v), c = cos(th), r = (R(y) + 0.009 * max(0, -c) * bump(y - 0.33, 0.1)) * calf + round(s > 0 ? u : 1 - u, v); return V(A.x + sin(th) * r, y, mix(A.z + 0.004, K.z - 0.004, ease(0.06, 0.5, y)) + c * r * 1.04); };
-    const share = (u, v) => { const k = ease(0.13, 0.06, mix(top, 0.05, v)); return [[`calf_${S}`, 1 - k], [`foot_${S}`, k]]; };
-    wear(leg, share, shaft ?? mat, { nu: 44, nv: 80, thick: 0.002, round: true });
-    if (cuff) hem(leg, share, 0, 0.0055, cuff, { n: 36, round: true });
-    out[s] = { foot, leg, share };
-  }
-  return out;
 }
 
 /* a boot laced up the front: a cord from side to side between two heights, over a tongue */
@@ -322,9 +311,10 @@ export function loose(on, mat, edge, { nu = 48, nv = 16, thick = 0.005, r = 0.00
 
 /* tufts of fur, each a flat curved blade, all over a surface, on(u, v), which goes with the
    bones by(u, v) says. lie(u, v): the way the fur lies there, only(u, v): whether there is any,
-   lift: how much it stands up. Without a kit it is only the shape of it, for his sheet */
+   lift: how much it stands up. Without a kit it is only the shape of it, for his sheet. few: three
+   triangles of each tuft, which is all there is to see of one on the map; see lighten() in view/inked/light.js */
 export function pelt(kit, mat, { on, by, rows, n, long = 0.05, wide = 0.012, seed = 2, lie, only = () => true, lift = 0.35 }) {
-  const rnd = seeded(seed), pos = [], uv = [], idx = [], roots = [], e = 1e-2, N = 5;
+  const rnd = seeded(seed), pos = [], uv = [], idx = [], few = [], roots = [], e = 1e-2, N = 5;
   for (let r = 0; r < rows; r++) for (let i = 0; i < n; i++) {
     const u = min(1, max(0, (i + 0.5 + (r % 2 ? 0.5 : 0) + (rnd() - 0.5) * 0.7) / n)), v = min(1, max(0, (r + 0.5 + (rnd() - 0.5) * 0.7) / rows));
     if (!only(u, v)) continue;
@@ -336,12 +326,13 @@ export function pelt(kit, mat, { on, by, rows, n, long = 0.05, wide = 0.012, see
       for (const q of [-1, 0, 1]) { const o = c.clone().addScaledVector(side, q * w).addScaledVector(nrm, q ? 0 : w * 0.45); pos.push(o.x, o.y, o.z); uv.push((q + 1) * 0.17 + (i * 7 + r) % 3, t); roots.push([u, v]); }
       if (k < N) for (const q of [0, 1]) { const a = b + k * 3 + q; idx.push(a, a + 3, a + 1, a + 1, a + 3, a + 4); }
     }
+    few.push(b, b + 9, b + 2, b + 2, b + 9, b + 11, b + 9, b + 16, b + 11);
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
   if (!kit) return g;
   const m = kit.bind(g, (i) => by(...roots[i]), mat);
-  m.userData.light = true;      // or it would lie in its own shadow
+  Object.assign(m.userData, { light: true, few });      // or it would lie in its own shadow
   return m;
 }
 
@@ -349,38 +340,61 @@ export function pelt(kit, mat, { on, by, rows, n, long = 0.05, wide = 0.012, see
 
 const lock = (rnd) => (path, o = {}) => ({ path: new THREE.CatmullRomCurve3(path).getSpacedPoints(18), over: false, brow: null, dip: 0, hold: 1, cheek: 0, hang: 1, lee: 0, ear: false, twist: (rnd() - 0.5) * 0.5, tint: rnd() * 3, wide: 0.003, ...o });
 export const locksOf = (seed) => { const rnd = seeded(seed); return { rnd, any: (a, b) => a + rnd() * (b - a), lock: lock(rnd) }; };
-/* a place on the scalp: a is how far down the side, b how far from straight up toward the nape. Less than 0 is toward the brow */
-export const scalp = (a, b, fat = CAP) => V(sin(a), cos(a) * cos(b), -cos(a) * sin(b)).multiply(SKULL.r.clone().addScalar(fat)).add(SKULL.c);
-/* where the hair begins at a, as a b for scalp(). It follows the edge of cap() in hair.js */
-export const hairline = (a, drop = 0) => {
-  for (let b = -1.5; b < 0; b += 0.01) { const y = cos(a) * cos(b), z = -cos(a) * sin(b); if (y - (0.53 - drop - 0.62 * ease(0.74, 0.26, z) + 0.04 * bump(abs(a) - 0.52, 0.16)) > 0) return b; }
-  return 0;
-};
-
-/* a beard: hairs all over the lower part of his face, between two lines that
-   go round it from the chin to the ear, in millimetres above the head bone. long: how long they are,
-   by how far round the face and how far up between the two; out: how much they stand off it; droop: how
-   straight down they go. mood: the calm one of his faces. As in bram.js, on() is a place on the skin */
-export function beard({ at, face, mood = MOODS.calm, seed = 9, upper, lower, long, out = 0.5, around = 90, up = 11, wide = [0.0017, 0.0036], reach = 1.66, moustache = 1, strands = 22, bristle = [0.0022, 0.004], ends = [0, 0], wave = 0, gather = 0 }) {
+/* a beard, in locks that run the way a beard grows: down before the ear, along the jaw and in toward the chin, and off the edge of it in tufts that come to a
+   point. It covers the lower part of his face between two lines that go round that from the chin to the ear, in millimetres above the head bone.
+     hang     how far below the jaw it reaches, by how far round the face, in metres
+     fat      how thick it is on the jaw
+     long     how long one lock of it is, and wide how wide
+     n        how many there are
+     tufts    how many it ends in on each side, and gather how much it draws in toward the chin
+     front    how far round from the chin it begins, for chops. shell() then takes one side at a time
+     flare    how much its ends stand away from the jaw
+     spare    whether nothing grows at a place, as where he has been cut
+     tint     which part of its picture a lock is painted with, by how far round the face it starts and how far up, 0 at the lower edge
+   mood: the calm one of his faces. on() is a place on the skin, by how far round the face it is, in radians, and how high */
+export function beard({ at, face, mood = MOODS.calm, seed = 9, upper, lower, hang, fat = 0.0085, long = 0.042, wide = [0.0016, 0.0034], n = 330, tufts = 7, gather = 0.35, reach = 1.66, moustache = 1, strands = 22, bristle = [0.0022, 0.004], ends = [0, 0], wave = 0, tint = null, spare = null, front = 0, flare = 0 }) {
   const { any, lock, rnd } = locksOf(seed), locks = [], [U, L] = [through(upper), through(lower)], high = heightOn(mood, 115), low = heightOn(mood, -12);
   const skins = Object.fromEntries([1, -1].map((s) => [s, moulded(face, { z: -0.01, from: 0, to: s * 1.75, top: () => at.y + high / 1000, bottom: () => at.y + low / 1000, lift: () => 0, reach: 0.16, nu: 60, nv: 50, smooth: 1 })]));
   const on = (th, y, off) => { const p = skins[th < 0 ? -1 : 1](min(1, abs(th) / 1.75), min(1, max(0, (high - heightOn(mood, y)) / (high - low)))); return p.addScaledVector(V(p.x, 0, p.z + 0.01).normalize(), off); };
-  const keep = (q, off) => { const y = own(mood, 0, (q.y - at.y) * 1000, 0)[1], th = Math.atan2(q.x, q.z + 0.01); if (y < -10 || abs(th) > 1.74) return; const f = on(th, y, off); if (hypot(q.x, q.z + 0.01) < hypot(f.x, f.z + 0.01)) { q.x = f.x; q.z = f.z; } };      // over the skin and never through it
-  for (let r = 0; r < up; r++) for (let i = 0; i < around; i++) {
-    const th = mix(-reach, reach, (i + any(0, 1)) / around), a = abs(th), t = min(1, max(0, r / (up - 1) + any(-0.06, 0.06))), y = mix(L(a), U(a), t), burn = ease(1.2, 1.45, a), l = long(a, t) * any(0.75, 1.2);
-    const root = on(th, y, 0.001), n = V(root.x, 0, root.z + 0.01).normalize(), side = V(n.z, 0, -n.x), stand = mix(out, 0.12, burn), lean = any(-0.18, 0.18) - sin(th) * 0.12 - gather * sin(th), ph = any(0, 6);
-    const p = [0, 0.2, 0.4, 0.6, 0.8, 1].map((k) => root.clone().add(V(0, -l * k, 0)).addScaledVector(n, l * (stand * k * (1 - 0.55 * k))).addScaledVector(side, l * (lean * k) + wave * sin(k * 7 + ph) * k));
-    p.forEach((q, j) => { if (j) keep(q, mix(0.002, mix(0.0095, 0.004, burn), min(1, l * k6(j) / 0.02))); });
-    locks.push(lock(p, { wide: any(...wide) * mix(1, 0.8, burn), hair: "beard" }));
+  const thin = (a) => ease(1.15, 1.5, a), pads = (a, s) => fat * ease(-0.05, 0.6, s) * mix(1, 0.4, thin(a));      // how thick it is, from its upper edge to its lower
+  const wide0 = reach * 0.8, seat = Array.from({ length: tufts }, (_, i) => ((i + 0.5) / tufts) * wide0), deep = hang ? mix(0.8, 0.5, min(1, hang(0) / 0.08)) : 1;
+  if (hang) for (let i = 0; i < n; i++) {
+    // where it starts: evenly over all of it, more of them low down the longer it is, and one in five right on the upper edge
+    const side = i % 2 ? 1 : -1, a0 = mix(front, reach, (i * 0.618034) % 1), s0 = i % 5 === 0 ? any(0, 0.06) : pow(any(0, 1), deep) * 0.96, ph = any(0, 6), out = any(0.7, 1.08), kin = min(wide0 - 0.01, a0 * 0.85), tip = seat[min(tufts - 1, Math.floor((kin / wide0) * tufts))], off = abs(tip - kin) / (wide0 / tufts / 2);
+    const jaw = ((U(a0) - L(a0)) * (1 - s0)) / 1000, falls = hang(a0) * (1 - 0.45 * off) * any(0.7, 1.05), all = jaw < long * 0.8 || i % 3 === 0 ? jaw + falls : long * any(0.8, 1.15), K = min(10, max(4, Math.round(all / 0.007))), step = all / K;
+    let a = a0, y = mix(U(a0), L(a0), s0), p = on(side * a, y, 0.0006 + pads(a, s0) * 0.35), below = 0, from = null;
+    const path = [p];
+    for (let k = 1; k <= K; k++) {
+      const s = (U(a) - y) / (U(a) - L(a));
+      if (s < 0.97) {      // along the jaw, and more and more straight down it
+        const by = gather * (1 - 0.5 * thin(a)) * ease(0.02, 0.25, a) * (1 - ease(0.5, 1, s));
+        a = max(front, a - (step * by) / 0.07); y = max(L(a), y - step * 1000 * sqrt(1 - by * by)); p = on(side * a, y, 0.0006 + pads(a, min(1, (U(a) - y) / (U(a) - L(a)))) * out);
+      } else {             // and off it, in toward the end of its tuft
+        from ??= p.clone(); below += step;
+        const t = min(1, below / max(0.004, falls)), n = V(sin(a) * side, 0, cos(a)), r = 0.062;
+        p = from.clone().add(V(0, -below, 0)).addScaledVector(n, 0.0035 * sin(min(1, below / 0.05) * PI) - 0.09 * below * t + flare * below * (1 - 0.4 * t)).addScaledVector(V(n.z * side, 0, -n.x * side), (tip - a) * r * 0.8 * ease(0, 1.05, t) + wave * sin(below * 90 + ph * 0.3 + tip * 9) * t);
+      }
+      path.push(p);
+    }
+    if (!spare || !path.some(spare)) locks.push(lock(path, { wide: any(...wide) * mix(1, 0.7, thin(a0)), hair: "beard", ...(tint && { tint: tint(side * a0, 1 - s0) }) }));
   }
   // the moustache, out from under the nose and down past the corners of the mouth
   if (moustache) for (const s of [1, -1]) for (let i = 0; i < strands; i++) {
     const u = (i + any(0, 0.8)) / strands, x0 = mix(0.015, 0.27, u) * s, y0 = mix(40.5, 37.5, u) + any(-2.5, 1.5), up = ends[s > 0 ? 0 : 1], end = mix(28, 15, u) - (moustache - 1) * 9 + up;
-    locks.push(lock([on(x0, y0, 0.0015), on(mix(x0, 0.3 * s, 0.4), y0 - 4, 0.005), on(mix(x0, 0.37 * s, 0.75), mix(y0, 25 + up, 0.55), 0.006), on(mix(x0, 0.44 * s, mix(0.8, 1, u)), end, 0.004)], { wide: any(...bristle) }));
+    locks.push(lock([on(x0, y0, 0.0015), on(mix(x0, 0.3 * s, 0.4), y0 - 4, 0.005), on(mix(x0, 0.37 * s, 0.75), mix(y0, 25 + up, 0.55), 0.006), on(mix(x0, 0.44 * s, mix(0.8, 1, u)), end, 0.004)], { wide: any(...bristle), ...(tint && { tint: tint(0.35 * s, 1) }) }));
   }
-  return { locks, on, U, L, shell: (mat, gap = 0.0022) => { const m = new THREE.Mesh(sheet((u, v) => { const th = mix(-reach - 0.02, reach + 0.02, u), a = abs(th); return on(th, mix(L(a) + 1, U(a) - 3, v), gap); }, 90, 24, 0.0002), mat); Object.assign(m.userData, { light: true, grown: true }); return m; }, rnd };
+  /* the dark under it, so that no skin shows between the locks. It goes on a little way below the jaw. from, to: which part of it, by how far round the
+     face at every height, 0 at the lower edge and 1 at the upper */
+  const shell = (mat, gap = 0.0022, { from = () => -reach - 0.02, to = () => reach + 0.02, nu = 72 } = {}) => {
+    const m = new THREE.Mesh(sheet((u, v) => {
+      const k = (v - 0.24) / 0.76, th = mix(from(max(0, k)), to(max(0, k)), u), a = abs(th);
+      if (k >= 0) return on(th, mix(L(a) + 1, U(a) - 2, k), gap);
+      const t = -k * 3.17, n = V(sin(th), 0, cos(th)); return on(th, L(a) + 1, gap + pads(a, 1) * 0.3 * min(1, t * 3)).add(V(0, -t * hang(a) * 0.5 * (1 - 0.25 * pow(sin(a * PI / (wide0 / tufts)), 2)), 0)).addScaledVector(n, -0.12 * t * hang(a));
+    }, nu, 22, 0.0002), mat);
+    Object.assign(m.userData, { light: true, grown: true }); return m;
+  };
+  return { locks, on, U, L, shell, rnd };
 }
-const k6 = (j) => j / 5;
 
 /* ------------------------------------------------------------------- axe */
 

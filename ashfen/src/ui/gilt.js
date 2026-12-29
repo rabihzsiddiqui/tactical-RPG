@@ -12,6 +12,7 @@ export const INK = "#050308";
 /* light above, the metal itself, deep below */
 export const GILT = ["#dcc48c", "#9a7640", "#553a1c"];
 export const BLOOD = ["#e09a8c", "#9c3436", "#4c131c"];
+export const BALM = ["#d9ffe9", "#62cf9b", "#1d6a4c"];      // the light Mira heals with, see BALM in view/inked/moves.js
 
 const n = (v) => String(Math.round(v * 10) / 10);
 const spot = ([x, y]) => n(x) + " " + n(y);
@@ -138,4 +139,28 @@ export function brocade(thread) {
   const net = `M${x} 0C${x} 20 0 28 0 48S${x} 76 ${x} 96M${x} 0C${x} 20 ${W} 28 ${W} 48S${x} 76 ${x} 96`;
   const bud = facets([0, -15], [0, 9], 4.6, 0.62).join("") + [1, -1].map((s) => curl({ at: [s * 2, 13], turn: s > 0 ? -28 : 208, run: 5, winds: 1.2, wide: 11, hand: -s, thick: [0.8, 2.2, 0.8] }, 1.2)).join("");
   return sheet(W, H, `<path d="${net}" fill="none" stroke="${thread}" stroke-width="1.4"/><g fill="${thread}">${[[x, 47], [0, -1], [W, -1], [0, 95], [W, 95]].map(([u, v]) => `<use href="#b" x="${u}" y="${v}"/>`).join("")}</g>`, `<path id="b" d="${bud}"/>`);
+}
+
+/* half of the wreath round a healing number: a sprig that sets out from the
+   stone under it and grows up along its side. The other half is its mirror */
+export const SPRIG = [104, 92];
+export function sprig(metal, lit) {
+  const [W, H] = SPRIG, from = [3, 74], to = [88, 10], by = [[34, 92], [92, 72]];
+  const at = (t) => { const r = 1 - t, f = (i) => r * r * r * from[i] + 3 * r * r * t * by[0][i] + 3 * r * t * t * by[1][i] + t * t * t * to[i]; return [f(0), f(1)]; };
+  const turn = (t) => { const [a, b] = [at(t - 0.01), at(t + 0.01)]; return Math.atan2(b[1] - a[1], b[0] - a[0]); };
+  const L = [], R = [];
+  for (let i = 0; i <= 16; i++) { const t = i / 16, [x, y] = at(t), a = turn(t), w = 0.5 + 1.5 * Math.sin(Math.PI * Math.min(1, t * 0.8 + 0.2)); L.push([x + Math.sin(a) * w, y - Math.cos(a) * w]); R.push([x - Math.sin(a) * w, y + Math.cos(a) * w]); }
+  /* one leaf in, one out, smaller toward the tip, and the last goes on where the stem ends */
+  const leaves = [0.2, 0.34, 0.47, 0.6, 0.72, 0.83, 0.92].map((t, i) => { const out = i % 2 ? 1 : -1, [x, y] = at(t); return leaf(x, y, turn(t) * 180 / Math.PI + out * 34, 27 - i * 1.6, out * 6.2, -0.06); });
+  const [cx, cy] = at(0.1), scroll = curl({ at: [cx, cy], turn: 40, run: 7, winds: 1.3, wide: 12, hand: -1, thick: [1.2, 2.6, 0.9], bend: 24 }, 1.3);
+  const [x, y] = at(1), tip = leaf(x, y + 2, turn(1) * 180 / Math.PI, 13, 3.4, 0.05);
+  return sheet(W, H, `<g ${inked(2.6)} fill="url(#t)"><path d="${smooth([...L, ...R.reverse()])}"/>${paths([scroll, ...leaves, tip])}</g>`,
+    `<linearGradient id="t" gradientUnits="userSpaceOnUse" x1="10" y1="${H}" x2="70" y2="0"><stop stop-color="${metal[1]}"/><stop offset=".5" stop-color="${metal[0]}"/><stop offset="1" stop-color="${lit[0]}"/></linearGradient>`);
+}
+
+/* and the stone they grow from */
+export const GEM = [28, 40];
+export function gem([light, mid, deep], metal) {
+  const [W, H] = GEM, x = W / 2, y = H / 2, [l0, d0] = facets([x, 4], [x, H - 4], 8, 0.42), [l1, d1] = facets([x, 11], [x, H - 13], 4, 0.42);
+  return sheet(W, H, `<g ${inked(2.6)}><path d="${d0}" fill="${metal[0]}"/><path d="${l0}" fill="${metal[1]}"/></g><path d="${d1}" fill="${light}"/><path d="${l1}" fill="${mid}"/><path d="M${x} ${y - 9}V${y + 7}" stroke="${deep}" stroke-width=".8"/>`);
 }

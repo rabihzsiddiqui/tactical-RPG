@@ -42,14 +42,19 @@ if it cannot keep up.
 | `spells.js` | the light of magic: a flame, a burst of fire, sparks and motes, and the ring and shafts of a healing. `fx.js` has it as `fx.spells` |
 | `soldier.js` | The Soldier: his face, stubble and cropped hair, his kettle hat, mail and quilted tunic, chest plate, spear and round shield |
 | `sniper.js` | The Sniper: his hood and face veil, ragged mantle, the iron on his bow arm, buckled coat, bow and quiver. He shoots as Nessa does |
-| `mercenary.js` | the Mercenary: his face with the cut on it, close beard and combed back hair, his coat, shoulder plates and longsword. He fights in the test battle only |
-| `rough.js` | what the axe fighters share: bare arms muscle by muscle, sleeveless tunic, belts, boots, beards, long hair, pelts and an axe |
-| `doran.js` | Doran: his face and red beard, tied back hair, shoulder guards, bracers, the hide about his hips and his axe. He fights in the test battle only |
+| `mercenary.js` | the Mercenary: his clean shaven face with the cut on it and combed back hair, his coat, shoulder plates and longsword. He fights in the test battle only |
+| `rough.js` | what the axe fighters share: bare arms muscle by muscle, sleeveless tunic, belts, beards, long hair, pelts and an axe |
+| `doran.js` | Doran: his square face and red chops, tied back hair, shoulder guards, bracers, the hide about his hips and his axe. He fights in the test battle only |
 | `brigands.js` | the two Brigands, `brigand` heavy and bald and `brigand2` thin and long haired, each with his own chipped and rusted axe. They fight in the test battle only |
-| `fullplate.js` | Kaelen's harness and circlet, after his character sheet. Bram and Garrick wear the same in other steel |
-| `face.js` | his head, sculpted from solid forms after the sheet, once for each expression in `MOODS`. Only colour is painted on it; its lines come from `paint.js` |
+| `fullplate.js` | Kaelen's harness and circlet, after his character sheet |
+| `harness.js` | plate for Bram and Garrick, cut to their own bodies: chest, collar, hip plates that go with the thigh, arms and legs |
+| `bespoke.js` | boots, leg wraps and straps cut to whoever wears them, and how such a piece is laid on his own body |
+| `face.js` | his head, sculpted from solid forms after the sheet, once for each expression in `MOODS`. The outlines round it come from `paint.js` |
+| `drawn.js` | what is painted on everyone's face, the way the cels of an old fantasy film are: one shade with a hard edge, eyes, lashes, brows and the strokes of the pen. `hand` in a character's file says which of those they have |
 | `features.js` | what the shape of a face is given with: how broad it is, its profile, jaw, nose and the back of the skull, and `eyes()`, which makes an eye open, shut and angry from a few numbers. Everyone but Kaelen is made with it |
-| `anatomy.js` | gives a figure a body of its own once it is dressed: moves its joints and draws every point of it over again, clothes and armour included |
+| `ear.js` | an ear as one is built, hollow, ridge and rim. Everyone has a pair, and Ilya's are long |
+| `growth.js` | where hair that is cropped or combed back grows: its hairline, and how locks are combed over the skin inside it |
+| `anatomy.js` | gives a figure a body of its own once it is dressed: moves its joints and draws every point of it over again, what is worn as well. What is cut to that body already stays as it is |
 | `bodies.js` | everyone's body in numbers, for `anatomy.js`: where the joints are and how full each side of the trunk, legs and arms is. Kaelen has the kit's own |
 | `bearing.js` | which way a bone is turned in the world, without the figure's stretch getting into it |
 | `feet.js` | keeps boots and weapons on the floor and out of it, whatever the clip does, and holds a foot on its print while someone kicks off it |

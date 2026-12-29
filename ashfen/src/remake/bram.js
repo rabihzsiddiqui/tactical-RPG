@@ -6,16 +6,18 @@
    home are made here as well. fighter.js has him in its WARDROBE. */
 
 import * as THREE from "three";
-import { cut, moulded, plate, sheet } from "./armour.js";
+import { cut, plate, sheet } from "./armour.js";
 import { hanging } from "./drapery.js";
-import { MOODS, carve, fitted, heightOn, neck, own as onKaelen, through } from "./face.js";
-import { NAPE, breadth, eyes, jawline, profile, ridge } from "./features.js";
-import { fullPlate } from "./fullplate.js";
-import { CAP, SKULL, cap, crop } from "./hair.js";
+import { MOODS, carve, fitted, neck, through } from "./face.js";
+import { NAPE, breadth, eyes, jawline, profile, ridge, man } from "./features.js";
+import { gauntlets } from "./fullplate.js";
+import { growth, hairline } from "./growth.js";
+import { SKULL, crop } from "./hair.js";
+import { harness } from "./harness.js";
 import { canvas, crest, gilding, scroll, seeded, texture } from "./ornament.js";
-import { coarse, skirt, trousers } from "./rough.js";
+import { beard, coarse, skirt, trousers } from "./rough.js";
 
-const { PI, abs, cos, hypot, max, min, pow, sin } = Math;
+const { PI, abs, cos, floor, hypot, max, min, pow, sin } = Math;
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const mix = (a, b, t) => a + (b - a) * t, mid = (u) => abs(u * 2 - 1), bump = (x, w) => Math.exp(-(x / w) * (x / w));
 const ease = (a, b, x) => { const t = min(1, max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -29,15 +31,16 @@ export const GORGET = 0x65686c;      // near enough to the rest of his steel, bu
 /* a big square head: broad in the jaw, blunt in the chin and low in the brow, with a heavy ridge over
    eyes that sit deep and turn down at their outer corners, and a nose that has come down in the world */
 const { calm: grave, lowered: closed, fierce: hard, glad } = eyes({
-  inner: [22, 96.4], outer: [59, 94.2], top: 4.5, low: 2.8, peak: 0.36, square: 0.6, ink: [0.7, 2.5, 2.8], wing: [5, -1.6], fold: 3.2, iris: 8.6, under: 0.9,
-  brow: [[11, 101.4, 0.3], [13.5, 102.6, 3], [21, 105.4, 4.8], [33, 107.8, 5.1], [46, 108, 4.4], [58, 105.8, 2.7], [68, 101.6, 0.3]],
+  inner: [21, 95.8], outer: [60, 94.4], top: 6, low: 3.2, peak: 0.38, square: 0.6, ink: [0.8, 2.8, 3.2], wing: [6, -1.6], fold: 3.4, iris: 9.4, under: 0.9,
+  brow: [[10, 101.8, 0.8], [14, 103.4, 3.4], [21, 106.6, 4.6], [32, 110, 4.6], [45, 111.4, 3.8], [57, 109, 2.4], [70, 102.6, 0.2]],
   fierce: { top: 4.2, low: 2.6, iris: 7.6, outer: [60, 95.4] },
 });
 const shape = {
   size: [1.07, 0.96, 1.02, 1.02], skull: [130, 0, 77, 69, 91], back: NAPE,
-  wide: breadth({ chin: 1.36, jaw: 1.1, cheek: 1.01, temple: 1 }), fore: profile({ chin: 4.5, mouth: 2, brow: 3, top: -3 }), jawline: jawline({ ear: 3, chin: 2 }),
+  wide: breadth({ chin: 1.36, jaw: 1.1, cheek: 1.01, temple: 1 }), fore: profile({ chin: 4.5, mouth: 2, brow: 3, top: -3 }), jawline: jawline({ ear: 3, chin: 2, corner: 0.7 }),
   nose: ridge({ tip: -2.5, hump: 1.9, root: -3.5 }), drop: 4, wall: through([[42, 1.3], [56, 1.6], [80, 1.65], [100, 1.25]]), wings: 16.5, flank: 1.1,
-  socket: [34, 98, 101, 21, 10, 15], deepset: -1, ear: { big: 1.12, low: 3 }, hues: ["#11161d", "#2f4356", "#7892a6"], white: "#b8a68e",
+  socket: [34, 98, 101, 21, 10, 15], deepset: -1, ear: { big: 1.12, low: 3 }, hues: ["#0c121b", "#2c4f78", "#86b6e0"],
+  hand: man({ crown: [[-80, 121], [-60, 128], [-46, 146], [-28, 160, 1], [-18, 150], [0, 152], [18, 150], [28, 160, 1], [46, 146], [60, 128], [80, 121]], hatch: [[62, 80, -19, -9, 6, -2, -2.9, 0.46], [8.6, 92, -1.2, -16, 3, 2.7, -1.2, 0.42]], lines: [[[21, 62, 0.1], [28, 54, 0.8], [33, 44, 0.75], [35, 36, 0.1]]] }),
 };
 /* the lines of a man near fifty: under the eyes, at their corners, and between the brows */
 const age = [[[25, 88.5, 0.1], [36, 86.2, 0.5], [50, 87.4, 0.5], [58, 90, 0.1]], [[65, 96, 0.1], [70, 98, 0.45], [75, 100.6, 0.1]], [[65.5, 93, 0.1], [71, 92, 0.45], [76, 90.6, 0.1]], [[5, 103, 0.1], [5.6, 108, 0.5], [7.4, 114, 0.1]]];
@@ -53,60 +56,44 @@ const moods = {
 const BLACK = 0.06, GREY = 0.56;
 const twoTone = (a, b) => { const t = texture(canvas(64, 4, (x) => { x.fillStyle = a; x.fillRect(0, 0, 32, 4); x.fillStyle = b; x.fillRect(32, 0, 32, 4); }), { repeat: true }); t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; return t; };
 
-function locks(at, face, fit) {
-  const rnd = seeded(5), out = [], any = (a, b) => a + rnd() * (b - a), v = V(0, 0, 0);
-  const add = (path, wide, grey = 0, twist = any(-0.25, 0.25)) => out.push({ path: curve(path), wide, twist, over: false, brow: null, dip: 0, hold: 1, cheek: 0, hang: 1, lee: 0, ear: false, tint: Math.floor(rnd() * 3) + (rnd() < grey ? GREY : BLACK) + rnd() * 0.07 });
-  /* a place on the scalp: out is how far down the side, back how far from straight up toward the nape */
-  const scalp = (a, b, fat = CAP) => V(sin(a), cos(a) * cos(b), -cos(a) * sin(b)).multiply(SKULL.r.clone().addScalar(fat)).add(SKULL.c);
-  const outward = (p) => p.clone().sub(SKULL.c).divide(SKULL.r).divide(SKULL.r).normalize();
-  /* a short lock: off the scalp the way it is combed, standing up at the root and laid over by its own spring */
-  const short = (a, b, long, { stand, comb, lie = 0.25, wide, grey, top = 0.03 }) => {
-    const p = [scalp(a, b, CAP - 0.003)], d = comb.clone().addScaledVector(outward(p[0]), stand).normalize(), n = 6;
-    for (let i = 0; i < n; i++) {
-      d.addScaledVector(outward(p.at(-1)), -lie * (0.4 + i / n)).normalize();
-      const q = p.at(-1).clone().addScaledVector(d, long / n), k = v.copy(q).sub(SKULL.c).divide(SKULL.r.clone().addScalar(CAP + 0.002)).length(), far = v.copy(q).sub(SKULL.c).divide(SKULL.r.clone().addScalar(CAP + top)).length();
-      if (k < 1) q.sub(SKULL.c).divideScalar(k).add(SKULL.c);
-      if (far > 1) q.sub(SKULL.c).divideScalar(far).add(SKULL.c);
-      p.push(q);
-    }
-    add(p.map(fit), wide, grey);
-  };
-  // the top, in rows from the crown to the brow, each lying over the one behind it: combed up off the brow and back
-  for (let r = 0; r < 15; r++) for (let i = 0, n = 25; i < n; i++) {
-    const t = r / 14, a = mix(-0.92, 0.92, (i + any(0.1, 0.9)) / n), b = mix(0.85, -(1.12 - 0.17 * bump(abs(a) - 0.5, 0.2)) / max(0.75, cos(a * 0.8)), t) + any(-0.05, 0.05), front = ease(0.55, 1, t);
-    short(a, max(b, -Math.acos(min(1, 0.44 / cos(a)))), any(0.045, 0.066) * mix(1, 0.92, front), { stand: mix(0.4, 1.05, front) * mix(1, 0.45, ease(0.45, 0.85, abs(a))), comb: V(sin(a) * mix(0.35, 0.8, front) * mix(1, 0.1, ease(0.4, 0.8, abs(a))) + any(-0.25, 0.25) * mix(1, 0.4, abs(a)), mix(-sin(max(b, 0)) * 0.5, 0.35, front), mix(-1, -0.75, front)), lie: mix(0.2, 0.36, front), wide: any(0.0024, 0.0048), grey: mix(0.04, 0.5, front) * mix(1, 0.75, abs(a)), top: mix(0.022, 0.032, front) + any(-0.004, 0.004) });
-  }
-  // the sides and the back, cropped close, combed back and down
-  for (const s of [1, -1]) for (let r = 0; r < 9; r++) for (let i = 0; i < 52; i++) {
-    const t = (i + any(0.1, 0.9)) / 52, back = mix(-1.35, 1.95, t), a = s * mix(0.8, 1.52, r / 8) * mix(1, 0.94, ease(0.5, 1, t)) + any(-0.03, 0.03), p = scalp(a, back);
-    if (p.y < (p.z > -0.05 ? 1.722 : mix(1.722, 1.63, ease(-0.045, -0.1, p.z))) || p.z > 0.066) continue;
-    short(a, back, any(0.026, 0.038), { stand: 0.12, comb: V(0, mix(-0.55, -1, ease(0.4, 0.82, t)), mix(-1, -0.35, ease(0.4, 0.9, t))), lie: 0.1, wide: any(0.0018, 0.0034), grey: mix(0.55, 0.18, ease(0.35, 0.66, t)), top: 0.012 });
-  }
-  for (let i = 0; i < 200; i++) { const a = any(-1.0, 1.0), b = any(1.1, 2.3); if (scalp(a, b).y > 1.63) short(a, b, any(0.026, 0.04), { stand: 0.12, comb: V(any(-0.2, 0.2), -1, -0.2), lie: 0.1, wide: any(0.002, 0.004), grey: 0.12, top: 0.012 }); }
+/* where his hair begins, as growth() wants it: a soft peak, drawn back on either side of it, a corner behind the tail of the brow, and down before the
+   ear into the beard; then over the ear and down behind it to the nape */
+const LINE = hairline([[0, 159.5], [11, 161], [22, 166], [32, 169], [41, 163.5], [49, 151], [56, 137], [61, 125], [66, 111], [72, 95]], { ear: shape.ear });
 
-  /* the beard. on() is a place on the skin, by how far round the face it is and how high, in millimetres above the head bone */
-  const skins = new Map(), high = heightOn(moods.calm, 115), low = heightOn(moods.calm, -12), up = (q) => onKaelen(moods.calm, 0, (q.y - at.y) * 1000, 0)[1], on = (th, y, off) => {
-    const s = Math.sign(th) || 1; if (!skins.has(s)) skins.set(s, moulded(face, { z: -0.01, from: 0, to: s * 1.75, top: () => at.y + high / 1000, bottom: () => at.y + low / 1000, lift: () => 0, reach: 0.16, nu: 60, nv: 50, smooth: 1 }));
-    const p = skins.get(s)(min(1, abs(th) / 1.75), min(1, max(0, (high - heightOn(moods.calm, y)) / (high - low)))), n = V(p.x, 0, p.z + 0.01).normalize();
-    return p.addScaledVector(n, off);
-  };
-  const upper = through([[0, 13], [0.16, 14.5], [0.3, 22], [0.44, 33], [0.62, 37], [0.9, 43], [1.15, 58], [1.35, 84], [1.5, 100], [1.75, 104]]);      // how high it grows
-  const lower = through([[0, -13], [0.5, -11], [0.8, -7], [1.1, 0], [1.4, 12], [1.6, 28], [1.75, 48]]);
-  for (let r = 0; r < 11; r++) for (let i = 0; i < 90; i++) {
-    const th = mix(-1.66, 1.66, (i + any(0, 1)) / 90), a = abs(th), t = r / 10, y = mix(lower(a), upper(a), min(1, t + any(-0.06, 0.06))) , burn = ease(1.2, 1.45, a);
-    const long = mix(mix(0.022, 0.022, t) * mix(1.05, 0.62, ease(0.35, 1.0, a)) * any(0.8, 1.15), 0.014, burn), root = on(th, y, 0.001), n = V(root.x, 0, root.z + 0.01).normalize(), side = V(n.z, 0, -n.x);
-    const fall = V(0, -1, 0).addScaledVector(n, mix(0.62, 0.12, burn)).addScaledVector(side, any(-0.18, 0.18) - sin(th) * 0.12);
-    const p = [root, 0.35, 0.7, 1].map((k) => (k.x === undefined ? root.clone().addScaledVector(fall, long * k).addScaledVector(n, -long * 0.3 * k * k * mix(1, 0.2, burn)) : root));
-    if (y > -8) for (const [j, q] of p.entries()) if (j && up(q) > -11) { const f = on(th, up(q), mix(0.0095, 0.004, burn)); if (hypot(q.x, q.z + 0.01) < hypot(f.x, f.z + 0.01)) q.set(f.x, q.y, f.z); }
-    add(p, any(0.0017, 0.0036) * mix(1, 0.8, burn), mix(0.1, 0.45, burn) + (a < 0.3 ? 0.18 : 0));
+function combed(hair) {
+  const rnd = seeded(5), out = [], any = (a, b) => a + rnd() * (b - a), { on: skin, over, edge, deep, comb, inside, mid, turn } = hair;
+  const add = (path, wide, grey) => out.push({ path: curve(path), wide, twist: any(-0.25, 0.25), over: false, brow: null, dip: 0, hold: 1, cheek: 0, hang: 1, lee: 0, ear: false, tint: floor(rnd() * 3) + (rnd() < grey ? GREY : BLACK) });
+  /* all of it is combed back: up off the brow and over, from the temples over the ears, and down behind */
+  const back = (up, a) => (q, t) => { const n = q.clone().sub(mid).normalize(), b = ease(0.05, -0.8, n.z), d = V(n.x * 0.12, max(0, up * (1 - t * 3)) - mix(0.04 + 0.2 * abs(n.x), 1.5, b), -mix(1, 0.25, b)); return d.add(V(d.z * a, d.z * a * 0.6, -d.x * a)); };
+  /* how it lies: out of the skin at the root, up over what grows behind it, and down on that again. lift: how high, and flick: how far its end stands off */
+  const lies = (lift, root, flick = 0) => (t, q) => (t ? deep(q) * min(1, root + t * 3) + 0.0012 + lift * sin(PI * pow(t, 0.78)) + flick * t * t * t * t : deep(q) * root + 0.0003);
+  const ends = (low) => (q) => q.y < edge(turn(q)) - low;
+  // grey comes in streaks, that run back from the edge
+  const streak = Array.from({ length: 100 }, () => rnd());
+  for (const s of [1, -1]) {
+    // all along the edge, from the middle of the brow to the corner behind it, and fine ones between
+    for (let i = 0; i < 100; i++) {
+      const u = (i + any(0, 1)) / 100, th = u * 64, front = ease(56, 26, th), fine = i % 3 === 0;
+      add(comb(skin(s * th, edge(th) + any(-0.0005, 0.005)), mix(any(0.075, 0.1), any(0.1, 0.14), front) * (fine ? 0.7 : 1), back(0.8 * front, any(-0.1, 0.1)), lies(mix(any(0.002, 0.0045), any(0.008, 0.0135), front), 0.1), { n: 9, until: ends(0.012) }), fine ? any(0.0012, 0.0022) : any(0.0026, 0.0052), streak[floor(u * 22) + (s > 0 ? 0 : 50)] < mix(0.6, 0.4, front) ? 0.85 : 0.08);
+    }
+    // down before the ear, short, into the beard
+    for (let i = 0; i < 44; i++) { const th = any(62, 88), y = edge(th) + any(0.0005, 0.017); if (y < mid.y + 0.004) add(comb(skin(s * th, y), any(0.015, 0.024), () => V(0, -1, -0.25), (t, q) => max(0.0004, deep(q)) * (0.4 + 0.6 * t) + 0.001 * t, { n: 4 }), any(0.0016, 0.003), 0.42); }
   }
-  // the moustache, out from under the nose and down past the corners of the mouth into the rest
-  for (const s of [1, -1]) for (let i = 0; i < 22; i++) {
-    const u = (i + any(0, 0.8)) / 22, x0 = mix(0.015, 0.26, u) * s, y0 = mix(40.5, 38, u) + any(-2.5, 1.5);
-    add([on(x0, y0, 0.0015), on(mix(x0, 0.3 * s, 0.4), y0 - 4, 0.005), on(mix(x0, 0.36 * s, 0.75), mix(y0, 25, 0.55), 0.005), on(mix(x0, 0.42 * s, mix(0.8, 1, u)), mix(28, 17, u), 0.003)], any(0.0022, 0.0038), 0.2);
+  // the rest of it, all over
+  for (let k = 0, n = 420; k < n; k++) {
+    const y = 1 - (1.7 * (k + any(0, 1))) / n, th = ((k * 137.508) % 360) - 180, p = over(th, Math.asin(max(-1, y)), 0), far = inside(p);
+    if (far > 0.004) add(comb(p, any(0.06, 0.1), back(0, any(-0.12, 0.12)), lies(any(0.001, 0.0045), 0.5), { until: ends(any(0.004, 0.012)) }), any(0.0028, 0.0058), 0.04);
   }
-  return { locks: out, on, upper, lower };
+  // and the ends of it over the nape, that do not all lie down
+  for (let i = 0; i < 70; i++) { const th = (i % 2 ? 1 : -1) * any(112, 180), p = skin(th, edge(th) + any(0.004, 0.03)); add(comb(p, any(0.026, 0.044), back(0, any(-0.2, 0.2)), lies(any(0.001, 0.002), 0.6, any(0.001, 0.006)), { n: 5 }), any(0.0014, 0.0036), 0.06); }
+  return out;
 }
+/* short and square, grey before the ears and in a streak on either side of the chin */
+const BEARD = {
+  upper: [[0, 13], [0.16, 14.5], [0.3, 22], [0.44, 33], [0.62, 37], [0.9, 43], [1.15, 58], [1.35, 84], [1.5, 100], [1.75, 104]],
+  lower: [[0, -13], [0.5, -11], [0.8, -7], [1.1, 0], [1.4, 12], [1.6, 28], [1.75, 48]],
+  hang: (a) => mix(0.024, 0.009, ease(0.5, 1.3, a)), fat: 0.0095, long: 0.042, gather: 0.3, tufts: 8,
+};
 
 /* ----------------------------------------------------------------- plates */
 
@@ -120,47 +107,48 @@ const engrave = (x, cx, cy, s, tall = 1, turn = 0) => {
 /* where he has been hit: how deep a plate is beaten in at u, v */
 const dents = (list) => (u, v) => list.reduce((d, [a, b, r, deep]) => d - deep * bump(hypot((u - a) * 1.7, v - b), r), 0);
 
-/* what he wears that Kaelen does not. m as in fullPlate */
-function own(f, m, body) {
-  // a breastplate with a belly to it, down to the belt, keeled down the middle
-  f.bolt("spine_03", plate(moulded(body, {
-    from: -1.36, to: 1.36, z: -0.01, smooth: 60,
-    top: (u) => 1.446 + 0.02 * mid(u) - 0.16 * pow(max(0, mid(u) - 0.48) / 0.52, 1.5), bottom: (u) => 1.085 + 0.045 * pow(mid(u), 1.2),
-    lift: (u, v) => 0.006 + ease(0, 0.16, v) * (0.014 + 0.036 * (1 - 0.75 * mid(u)) * sin(min(1, 0.06 + v * 0.8) * PI) + 0.012 * bump(mid(u), 0.05)),
-  }), { mat: m.chest, trim: m.gold, bead: 0.0062, nu: 60, nv: 44 }));
-  const knocks = dents([[0.42, 0.62, 0.07, 0.09], [0.62, 0.8, 0.05, 0.06]]);
+/* his harness, rounder and thicker than Kaelen's: a barrel of a chest over a waist, a collar that stands up out of each shoulder, and one great plate over
+   each hip. See harness.js */
+const SHAPE = {
+  bead: 0.0056, waist: 1.112,
+  chest: { at: 1.31, low: 1.2, point: 0.03, out: 0.014, keel: 0.006, n: 2.35 },
+  belly: { top: 1.33, point: 0.75, flutes: 0 },
+  fauld: { n: 3, long: 0.043, out: 0.034, dip: 0.014 },
+  tasset: { n: 1, from: 0.46, to: 2.02, mid: 0.86, long: 0.17, tip: 0.055, round: 1.5, rise: 0.32, out: 0.03 },
+  shoulder: {
+    path: [[0.112, 1.592], [0.114, 1.566], [0.136, 1.549], [0.19, 1.552], [0.245, 1.541], [0.296, 1.505], [0.329, 1.45], [0.342, 1.388]], front: 0.134, back: 0.142, beak: 0,
+    deep: through([[0, 0.022], [0.12, 0.05], [0.3, 0.105], [0.55, 0.13], [0.8, 0.118], [1, 0.1]]), wide: through([[0, 0.6], [0.12, 0.68], [0.3, 0.86], [0.55, 1], [0.8, 0.98], [1, 0.9]]),
+  },
+  lames: { n: 3, at: 0.085, long: 0.036, out: 0.013 },
+  cop: { out: 0.024, spike: 0, wing: 0.05, barb: 0 }, cuff: { long: 0.08, point: 0.014, out: 0.026 },
+  thigh: { keel: 0.006 }, knee: { tall: 0.058, out: 0.018, keel: 0.006, peak: 0.008, wing: 0.062, barb: 0 }, greave: 0.007, foot: { wide: 0.054, from: 0.62, round: 2.4, blunt: 0.5, end: 0.2 },
+};
+
+/* what he wears that nobody else does. m as in harness() */
+function own(f, m, { put, shell, breast, low }) {
   // the throat: a ring with a rolled lip, lower in front, standing on two broad lames
   const ring = (y0, y1, r, lean = 0.5) => (u, v) => { const th = (u - 0.5) * 2 * PI, [R, dz] = r(v, th); return V(sin(th) * R, mix(y0 - 0.03 * cos(th) * lean + 0.024 * lean * max(0, -cos(th)), y1, v), cos(th) * R * 0.98 + dz); };
   const throat = ring(1.566, 1.47, (v) => [0.087 + 0.012 * v + 0.009 * bump(v, 0.14), -0.03 + 0.014 * v], 1);
   f.bolt("neck_01", plate(throat, { mat: m.gorget, trim: m.lip, edge: "none", nu: 48, nv: 12, thick: 0.005 }));
   f.bolt("neck_01", new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(Array.from({ length: 40 }, (_, i) => throat(i / 40, 0)), true), 90, 0.0058, 7, true), m.lip));
-  for (const [k, y0, y1, a, b] of [[0, 1.52, 1.476, 0.0, 0.6], [1, 1.49, 1.444, 0.5, 1]]) f.bolt("spine_03", plate(ring(y0, y1, (v, th) => { const w = mix(a, b, v); return [0.092 + 0.062 * pow(w, 1.4) + 0.05 * w * sin(th) ** 2 - k * 0.004 + 0.02 * w * max(0, cos(th)) ** 2, -0.028 + 0.016 * w]; }), { mat: m.gorget, trim: m.lip, edge: "foot", nu: 48, nv: 10, bead: 0.005 }));
-  for (const s of [1, -1]) {
-    const S = s > 0 ? "l" : "r";
-    /* the shoulders: a round cap over the joint and a lame under it. They ride the collarbone and not the arm, or they
-       would tip over with it. An upright guard for his neck stands on each */
-    const cap = (size, from, to) => (u, v) => {
-      let grow = size;
-      const th = (u * 2 * PI - PI / 2) * s, ph = mix(from, to, v), x = sin(ph) * sin(th) * 0.112, y = cos(ph) * 0.105, z = sin(ph) * cos(th) * 0.128, lean = 0.62;
-      const hit = s > 0 && grow > 1 ? 1 + knocks(u, v) : 1; grow *= hit;
-      return V(s * (0.186 + (x * s * cos(lean) + y * sin(lean)) * grow), 1.452 + (y * cos(lean) - x * s * sin(lean)) * grow, -0.052 + z * grow);
-    };
-    f.bolt(`clavicle_${S}`, plate(cap(1.0, 1.25, 1.95), { mat: m.plain, trim: m.gold, edge: "foot", nu: 44, nv: 8, bead: 0.0058 }));
-    f.bolt(`clavicle_${S}`, plate(cap(1.07, 0.06, 1.5), { mat: m.shoulder, trim: m.gold, edge: "foot", nu: 44, nv: 18, bead: 0.0066 }));
-    const stud = new THREE.Mesh(new THREE.SphereGeometry(0.017, 16, 10), m.gold); stud.scale.y = 0.5; stud.rotation.z = -s * 0.62;
-    f.bolt(`clavicle_${S}`, stud, ...cap(1.08, 0, 0)(0, 0).toArray());
-    const guard = (u, v) => { const th = (u - 0.5) * 2.3, c = 1 - cos(th); return V(s * (0.156 - 0.03 * v + 0.075 * c), 1.525 + 0.068 * (1 - v) * pow(max(0.02, cos(th * 0.95)), 0.35) - 0.07 * c, -0.05 - sin(th) * 0.115 * s); };
-    f.bolt(`clavicle_${S}`, plate(guard, { mat: m.plain, trim: m.gold, nu: 28, nv: 8, bead: 0.0058 }));
-  }
-  // three lames round the back of his hips, each standing off the one above
-  for (let k = 2; k >= 0; k--) f.bolt("pelvis", plate((u, v) => { const th = mix(1.55, 2 * PI - 1.55, u), w = 0.012 * k + 0.018 * v + 0.022 * bump(th - PI, 0.7); return V(sin(th) * (0.168 + w), mix(1.055 - k * 0.062, 0.975 - k * 0.064 - 0.012 * bump(mid(u), 0.3), v), cos(th) * (0.156 + w) - 0.012); }, { mat: m.plain, trim: m.gold, edge: "foot", nu: 40, nv: 6, bead: 0.0052 }));
+  /* and below it two that spread from there over his collarbones, the lower one down to a point on his chest. Before him they lie on the breastplate, and over
+     the rim of it, and behind him they go under the backplate */
+  const over = (x, y, off) => { let a = 0, b = 1.5; for (let i = 0; i < 11; i++) { const c = (a + b) / 2; if (breast(c, y, off).x < x) a = c; else b = c; } return breast(a, y, off).z; };
+  for (const [far, up, lift] of [[0.74, 0, 0.0215], [0.62, 0.034, 0.0285]]) put("spine_03", plate((u, v) => {
+    const th = (u - 0.5) * 2 * PI, a = abs(th), off = lift + 0.008 * ease(0.35, 0.85, a), y = up + 1.462 - 0.062 * bump(a, 0.4) + 0.012 * bump(a - 1.57, 0.6) - 0.02 * bump(a - PI, 0.5), p = a < PI / 2 ? breast(th, y, off) : shell(th, y, mix(off, 0.002, ease(1.6, 2.1, a))), r = 0.0735 + lift; p.x *= far;
+    p.lerp(V(sin(th) * r, 1.535 - 0.012 * cos(th), -0.031 + cos(th) * r), pow(1 - v, 1.25)).add(V(0, 0.012 * sin(v * PI) * bump(a - 1.57, 0.8), 0));
+    return a < PI / 2 ? p.setZ(mix(p.z, max(p.z, over(abs(p.x), p.y, off)), ease(PI / 2, PI / 2 - 0.3, a) * ease(1.53, 1.495, p.y))) : p;
+  }, { mat: m.gorget, trim: m.lip, edge: "foot", nu: 60, nv: 12, bead: 0.005 }));
   // the engraved plate that hangs before him from the belt, coming to a point
-  f.bolt("pelvis", plate((u, v) => { const x = (u - 0.5) * 0.17; return V(x * (1 - 0.06 * v), mix(1.035, 0.665 - 0.045 * (1 - mid(u)), v), 0.2 - 0.062 * v - pow(mid(u), 2) * 0.034); }, { mat: m.tabard, trim: m.gold, nu: 20, nv: 24, bead: 0.0052, thick: 0.006 }));
-  // a strap hangs over it from the buckle
-  const strap = (u, v) => V((u - 0.5) * 0.036 + 0.018 + 0.01 * v, mix(1.06, 0.9 - 0.014 * (1 - mid(u)), v), 0.207 - 0.02 * v);
-  f.bolt("pelvis", plate(strap, { mat: m.leather, trim: m.leather, edge: "none", nu: 6, nv: 10, thick: 0.005 }));
-  const buckle = new THREE.Mesh(new THREE.TorusGeometry(0.026, 0.0052, 6, 4), m.gold);
-  buckle.rotation.z = PI / 4; f.bolt("pelvis", buckle, 0.018, 1.05, 0.202);
+  const face = shell(0, low[0], low[1]).z;
+  put("pelvis", plate((u, v) => { const x = (u - 0.5) * 0.16; return V(x * (1 - 0.06 * v), mix(1.06, 0.7 - 0.045 * (1 - mid(u)), v), face + 0.02 - 0.014 * v - pow(mid(u), 2) * 0.012); }, { mat: m.tabard, trim: m.gold, nu: 20, nv: 24, bead: 0.0052, thick: 0.006 }));
+  // his belt, and a strap that hangs over it from the buckle
+  const girdle = (u, v) => { const th = (u - 0.5) * 2 * PI + PI; return shell(th, SHAPE.waist + mix(0.018, -0.016, v), 0.0275); };
+  put("spine_01", plate(girdle, { mat: m.leather, trim: m.leather, edge: "none", nu: 60, nv: 3, thick: 0.005 }), [["pelvis", 0.5], ["spine_01", 0.5]]);
+  const front = shell(0, SHAPE.waist, 0.0335).z;
+  put("pelvis", plate((u, v) => V((u - 0.5) * 0.034 + 0.018 + 0.01 * v, mix(SHAPE.waist, 0.93 - 0.014 * (1 - mid(u)), v), mix(front + 0.004, face + 0.03, ease(0, 0.4, v))), { mat: m.leather, trim: m.leather, edge: "none", nu: 6, nv: 10, thick: 0.005 }));
+  const buckle = new THREE.Mesh(new THREE.TorusGeometry(0.025, 0.0052, 6, 4), m.gold); buckle.geometry.rotateZ(PI / 4).translate(0.018, SHAPE.waist, front + 0.006);
+  put("spine_01", buckle, [["pelvis", 0.5], ["spine_01", 0.5]]);
 }
 
 /* ------------------------------------------------------------------- gear */
@@ -259,7 +247,7 @@ export const bram = {
       belt: ink({ kind: "cloth", matter: "leather", color: OLIVE }), leather: ink({ kind: "cloth", matter: "leather", color: OLIVE }),
       breast: steel(), wing: steel(), collar: steel(),      // none of these are left on him, see drop
       gorget: steel({ color: GORGET }), lip: steel({ color: 0x9f9b90 }),
-      chest: steel({ gild: gilding((x, w, h) => engrave(x, w * 0.655, h * 0.4, w * 0.105, 1.45), 1024) }),
+      chest: steel({ gild: gilding((x, w, h) => engrave(x, w * 0.69, h * 0.37, w * 0.085, 1.45), 1024) }),
       tabard: steel({ gild: gilding((x, w, h) => { x.save(); x.scale(1, 0.5); engrave(x, w / 2, h * 1.0, w * 0.2, 1); for (const d of [1, -1]) for (let i = 0; i < 3; i++) scroll(x, w / 2 + d * w * 0.04, h * (1.8 - i * 0.2), d > 0 ? -0.7 : PI + 0.7, w * 0.17, d, 1); x.restore(); }, 1024) }),
       elbow: cut3(5, 0.2, 0.74), knee: cut3(5, 0.22, 0.7), shoulder: cut3(11, 0.2, 0.76), back: cut3(7, 0.12, 0.84),
       greave: steel({ gild: gilding((x, w, h) => { banded(6, 0.09, 0.12)(x, w, h); for (const d of [1, -1]) { for (let i = 0; i < 6; i++) scroll(x, w / 2 + d * 8, h * (0.3 + i * 0.075), d > 0 ? -0.6 : PI + 0.6, 54 - i * 5, d, 1); } x.fillRect(w / 2 - 2, h * 0.24, 4, h * 0.6); }, 1024) }),
@@ -271,17 +259,13 @@ export const bram = {
       for (let k = 0; k < I.count; k += 3) { const t = [0, 1, 2].map((n) => I.getX(k + n)); (t.every(tip) ? tips : rest).push(...t); }
       const twin = o.clone(); twin.geometry = o.geometry.clone().setIndex(tips); twin.material = bare; o.geometry = o.geometry.clone().setIndex(rest); o.parent.add(twin); twin.bind(o.skeleton, o.bindMatrix);
     }
-    /* Kaelen's harness, less what Bram has his own of */
-    const drop = new Set([m.breast, m.wing, m.collar, m.leather]), metal = (g) => { let k; g.traverse((o) => { k ??= o.material; }); return k; };
-    for (const [bone, piece] of fullPlate(m, { body, legs }, bones)) {
-      if (drop.has(metal(piece)) || bone === "spine_02" || /^(thumb|index|middle|ring|pinky)_/.test(bone) || (bone === "spine_03" && metal(piece) === m.dark)) continue;
-      f.bolt(bone, piece, ...piece.position.toArray());
-    }
-    own(f, m, body);
+    for (const [bone, piece] of gauntlets(m, bones)) if (bone.startsWith("hand")) f.bolt(bone, piece);      // his fingers are bare
+    const worn = harness(f, { ...m, trim: silver, breast: m.chest, belly: rimmed, back: m.back, thigh: cut3(6, 0.12, 0.86), hip: cut3(9, 0.13, 0.8) }, SHAPE);
+    own(f, m, worn);
     cut(body, (v) => v.z > -0.05 || v.y < 1.27);      // his shoulder blades would come through the back plate
     /* and under the plates about his hips a padded skirt, to the knee, sewn through in long ridges */
     skirt(f, bones, (th, y) => V(sin(th) * 0.158, y, cos(th) * 0.128), {
-      ink, lining: 0x1c1f2c, top: 1.0, long: 0.42, flare: 0.5, open: 0.5, cols: 29, rows: 9, legs: [0.142, 0.122],
+      ink, lining: 0x1c1f2c, under: worn.roof, top: 1.0, long: 0.42, flare: 0.5, open: 0.5, cols: 29, rows: 9, legs: [0.142, 0.122],
       map: coarse({ field: GAMBESON, foot: 0.75, w: 1536, seed: 5, folds: (x, w, h) => hanging(x, w, h, { n: 12, seed: 6, wide: 0.17 }), draw: (x, w, h) => {
         x.fillStyle = "rgba(8,10,24,0.55)"; for (let i = 0; i < 36; i++) x.fillRect(w * i / 36, 0, 5, h);
         x.fillStyle = "#171b2b"; x.fillRect(0, h - 78, w, 78); x.fillStyle = x.strokeStyle = "#8d8a80"; x.fillRect(0, h - 82, w, 5); x.fillRect(0, h - 9, w, 9);
@@ -295,12 +279,11 @@ export const bram = {
     f.rig.add(neck({ bones: [bones.neck_01, bones.Head], foot: bones.neck_01.getWorldPosition(V(0, 0, 0)), at, make: (map) => pale({ map }), skin: "#c08f69", nape: 0.02, girth: 1.08, of: head, thick: f.thick.neck }));
     f.bolt("Head", head);
     const under = ink({ kind: "hair", loose: true, color: 0x211c22, shade: 0x352f48 }), hair = ink({ kind: "hair", loose: true, map: twoTone("#2b262b", "#7b7980"), shade: 0x352f48 });
-    f.bolt("Head", cap(under, fit)).userData.grown = true;
-    const { locks: grown, on, upper, lower } = locks(at, face, fit);
-    // the dark under his beard, so that no skin shows between the hairs
-    const shell = new THREE.Mesh(sheet((u, v) => { const th = mix(-1.68, 1.68, u), a = abs(th); return on(th, mix(lower(a) + 1, upper(a) - 3, v), 0.0022); }, 90, 24, 0.0002), under);
-    f.bolt("Head", Object.assign(shell, { userData: { light: true, grown: true } }));
-    f.bolt("Head", crop({ bone: bones.Head, neck: bones.neck_01, material: hair, locks: grown }));
+    const line = growth({ fit, line: LINE });
+    f.bolt("Head", line.shell(under));
+    const grey = seeded(12), grown = beard({ at, face, mood: moods.calm, seed: 5, ...BEARD, tint: (th) => floor(grey() * 3) + (grey() < 0.05 + 0.5 * ease(1.15, 1.45, abs(th)) + 0.75 * bump(abs(th) - 0.42, 0.09) ? GREY : BLACK) });
+    f.bolt("Head", grown.shell(under));      // the dark under his beard, so that no skin shows between the hairs
+    for (const locks of [combed(line), grown.locks]) f.bolt("Head", crop({ bone: bones.Head, neck: bones.neck_01, material: hair, locks }));
 
     const gear = { plain: m.steel, gold: silver, bright: steel({ matter: "blade", color: 0x9a9ca0 }), wood: ink({ kind: "cloth", matter: "wood", color: 0x3a2c28 }), feather: ink({ kind: "cloth", matter: "feather", color: BLUE }), feather2: ink({ kind: "cloth", matter: "feather", color: 0x26406f }), quill: ink({ kind: "cloth", matter: "feather", color: 0x8fa6cc }),
       shield: steel({ gild: gilding((x, w, h) => {

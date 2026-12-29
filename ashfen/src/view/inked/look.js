@@ -209,6 +209,14 @@ export function createLook({ renderer, scene, isEnabled }) {
        than the enemy's he has less far to go from there */
     leave: (at, foe) => (climb(at, foe) ? 0.08 : 0.35),
     over: (v, lift, out) => { land.place(v.root.position, out).y += lift * TILE; },    // a point so many tiles above a unit's feet, in the scene
+    /* the top of their head, in the scene, over their chest and not over the middle of the tile: they step about in a fight. It nods with them, so `high` is
+       how far above their feet it was at the most, and gives back how far that is by now */
+    crown(v, out, high = 0) {
+      const { fighter: f } = v, feet = land.place(v.root.position, onto).y;
+      high = Math.max(high, f.point("Head", out).y + 0.26 * f.rig.scale.y - feet);
+      f.point("spine_03", out).y = feet + high;
+      return high;
+    },
     reach, mark: marks.mark,
     /* where he is on his way over the edge between two tiles, k from 0 to 1: how high, and how far to the right of the straight line */
     way(from, to, k, out) {
@@ -293,13 +301,14 @@ export function createLook({ renderer, scene, isEnabled }) {
       f.settle(); for (let i = 0; i < 40; i++) f.step(1 / 60);      // until he has turned his head and his hair has come to rest
       f.point("Head", head);
       for (const o of carried) o.visible = !P.bare;
+      v.one.apart = !!P.bare;
       lens.position.set(head.x + P.from[0] * side, head.y + P.from[1], head.z + P.from[2]); lens.lookAt(head.x + P.at[0] * side, head.y + P.at[1], head.z); lens.updateMatrixWorld();
       wall.material.color.set(u.team === "player" ? 0x1c2436 : 0x361a20); wall.position.copy(head);
-      light(1, { mid: head.clone().setY(head.y - 1.5), yaw: 0, glow: 1 }, 3);
+      light(1, { mid: head.clone().setY(head.y - 1.5), yaw: 0, glow: 1, flip: side < 0 }, 3);      // whichever way he looks, the lamp is on his face
       f.hair?.draw(2 * lens.position.distanceTo(head) * Math.tan(lens.fov * Math.PI / 360) / PX);
       paper.render(scene, null, lens, { dist: lens.position.distanceTo(head), near: 1, plain: true });
       keepPortrait(u, side > 0, renderer.domElement.toDataURL("image/jpeg", 0.92));
-      f.look = null; for (const o of carried) o.visible = true; if (f.hair) f.hair.posed = 0;
+      f.look = null; v.one.apart = false; for (const o of carried) o.visible = true; if (f.hair) f.hair.posed = 0;
       if (!own) v.reset();      // the second is taken from where he stood for the first
       wall.removeFromParent(); back();
     },

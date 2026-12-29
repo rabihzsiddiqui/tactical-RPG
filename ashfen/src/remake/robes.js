@@ -30,17 +30,23 @@ class Sewn extends Cloth {
     const w = this.cols * 3;
     for (let i = w; i < q.length; i += w) for (let k = i; k < i + 3; k++) q[k] = q[k + w - 3] = (q[k] + q[k + w - 3]) / 2;
   }
+  // each time its threads have pulled, or each side of the seam is pushed out past a leg by itself, and half way between the two is inside it
+  join() { this.sew(this.pos); }
   substep() { super.substep(); this.sew(this.pos); this.sew(this.old); }
   shade() {
     super.shade();
+    this.even();
     if (this.pleats && !this.few) {      // too fine for the few threads there are on the map
       const [n, deep] = this.pleats, { rows, cols } = this, at = this.attr.array, N = this.mesh.geometry.attributes.normal.array;
       for (let r = 1, i = cols * 3; r < rows; r++) for (let c = 0; c < cols; c++, i += 3) {
         const t = r / (rows - 1), th = c / (cols - 1) * 2 * PI, out = deep * pow(t, 0.8) * (0.7 * cos(th * n + 0.8 + 0.7 * sin(th)) + 0.45 * cos(th * (n - 3) + 2 - t));
         for (let k = 0; k < 3; k++) at[i + k] += N[i + k] * out;
       }
-      super.shade();
+      super.shade(); this.even();
     }
+  }
+  /* both sides of the seam face the same way, or a pleat would part them and let the dark inside show */
+  even() {
     const N = this.mesh.geometry.attributes.normal.array, w = this.cols * 3;
     for (let i = 0; i < N.length; i += w) {
       const j = i + w - 3, x = N[i] + N[j], y = N[i + 1] + N[j + 1], z = N[i + 2] + N[j + 2], l = sqrt(x * x + y * y + z * z) || 1;
@@ -86,7 +92,7 @@ class Skirt extends Sewn {
   }
   refit(A) {
     const then = super.refit(A);
-    this.stout = A.stout(this.trail[0].A); for (const k of this.trail) k.y = A.high(k.y);
+    this.stout = max(1, A.clear(this.trail[0].A, this.trail[1].A, 0.125).r / 0.125); for (const k of this.trail) k.y = A.high(k.y);
     return () => { then(); this.place(); };
   }
   tailor(wide, tall, thick) { super.tailor(wide, tall, thick); this.thick = thick * this.stout; }
@@ -146,16 +152,18 @@ const about = (u) => (u - 0.5) * 2 * PI;
 
 /* the skirt of a robe, all the way round and down to the floor. trunk(th, y,
    off) is the body it hangs from. wide, deep: how far from the middle its hem
-   is, to the side and ahead. foot: how high that is, or how high at each way
-   round, for one that is longer behind */
-export function skirt({ bones, trunk, top = 1.07, foot = 0.04, wide = 0.31, deep = 0.3, back = deep, cols = 49, rows = 14, scale = 1.07, material, pleats = [9, 0.02], wind = 0.35, slim = 1 }) {
+   is, to the side and ahead. top, foot: how high it begins and ends, or how high
+   at each way round, for one that is longer behind. shin: how much
+   further than her legs are thick it is held off them below the knee, for one that
+   comes down to the floor and has to lie over her shoes */
+export function skirt({ bones, trunk, top = 1.07, foot = 0.04, wide = 0.31, deep = 0.3, back = deep, cols = 49, rows = 14, scale = 1.07, material, pleats = [9, 0.02], wind = 0.35, slim = 1, shin = 0 }) {
   const rest = Array.from({ length: rows }, (_, r) => Array.from({ length: cols }, (_, c) => {
-    const th = about(c / (cols - 1)), t = r / (rows - 1), end = typeof foot === "function" ? foot(th) : foot, p = trunk(th, top, -0.006), s = sin(th), k = cos(th), n = 2.3;
+    const th = about(c / (cols - 1)), t = r / (rows - 1), end = foot.call ? foot(th) : foot, from = top.call ? top(th) : top, p = trunk(th, from, -0.006), s = sin(th), k = cos(th), n = 2.3;
     const far = pow(pow(abs(s) / wide, n) + pow(abs(k) / (k > 0 ? deep : back), n), -1 / n);
-    const open = 0.62 * pow(t, 0.62) + 0.38 * t;      // out over the hips first, then more slowly
-    return V(mix(p.x, s * far, open), mix(top, end, t), mix(p.z, k * far, open));
+    const open = 0.15 * pow(t, 0.62) + 0.85 * t;      // straight down from her hips, that are under it already, to the hem
+    return V(mix(p.x, s * far, open), mix(from, end, t), mix(p.z, k * far, open));
   }));
-  const legs = ["l", "r"].flatMap((s) => [[bones[`thigh_${s}`], bones[`calf_${s}`], 0.104 * slim], [bones[`calf_${s}`], bones[`foot_${s}`], 0.088 * slim]]);
+  const legs = ["l", "r"].flatMap((s) => [[bones[`thigh_${s}`], bones[`calf_${s}`], 0.104 * slim], [bones[`calf_${s}`], bones[`foot_${s}`], 0.088 * slim, 0, shin]]);
   const pairs = ["thigh", "calf", "foot"].map((n) => [bones[`${n}_l`], bones[`${n}_r`]]);
   return new Skirt({ rest, bones: Array(cols).fill(bones.pelvis), capsules: legs, wind, scale, spread: 0.08, pleats, about: pairs, pelvis: bones.pelvis, trail: pairs, material });
 }
@@ -317,7 +325,7 @@ export class Train extends Cloth {
 /* ------------------------------------------------------- what lies close */
 
 /* which of the spine a point at that height goes with */
-const SPINE = [["pelvis", 1.03, 1.1], ["spine_01", 1.12, 1.2], ["spine_02", 1.23, 1.34], ["spine_03", 9, 10]];
+const SPINE = [["pelvis", 1.03, 1.1], ["spine_01", 1.1, 1.2], ["spine_02", 1.15, 1.37], ["spine_03", 9, 10]];
 export const upright = (y) => { let left = 1; return SPINE.map(([n, from, to]) => { const k = left * (1 - ease(from, to, y)); left -= k; return [n, k]; }); };
 
 /* a body as an outline at every height: half its width, how far it comes

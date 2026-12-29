@@ -24,6 +24,7 @@
    from the normals and depth of the figures alone. */
 
 import * as THREE from "three";
+import { ROUND, SHADE } from "./drawn.js";
 import { grain, grains } from "./grain.js";
 import { MATTER, SHINE, about } from "./matter.js";
 
@@ -90,7 +91,7 @@ export function inkMaterial(o) {
     ...(o.orm ? { INK_ORM: 1 } : {}),
     ...(o.gild ? { INK_GILD: 1 } : {}),
     ...(o.lining !== undefined ? { INK_LINING: 1 } : {}),
-    ...(o.drawn ? { INK_DRAWN: 1 } : {}),
+    ...(o.drawn ? { INK_DRAWN: 1, UMBRA_FROM: ROUND.a0.toFixed(1), UMBRA_WIDE: (ROUND.a1 - ROUND.a0).toFixed(1), UMBRA_TONE: `vec3(${SHADE})` } : {}),
     ...(o.all ? { INK_ALL: 1, INK_RIM: (0.5 / o.fine).toFixed(6) } : {}),
   };
   /* what sort of thing it is goes to the shader in numbers as well. As defines they would make for twice as many programs, and the game loads as long as those take */
@@ -107,6 +108,7 @@ export function inkMaterial(o) {
     uGloss: { value: o.gloss ?? 1 }, uSheen: { value: o.sheen ?? 1 },
     uWash: { value: o.wash ?? 0.06 },
     uFacing: { value: o.facing || null },
+    ...(o.drawn ? { uUmbra: { value: null }, uShaped: { value: false }, uWhole: { value: 0 }, uSkin: { value: new THREE.Color() } } : {}),
     ...o.all,
   };
   known.set(m, { o, own });
@@ -115,11 +117,17 @@ export function inkMaterial(o) {
     sh.vertexShader = sh.vertexShader
       .replace("#include <common>", `#include <common>
         varying vec2 vInkUv;
+        #ifdef INK_DRAWN
+          attribute vec2 turn; varying vec2 vTurn;
+        #endif
         #ifdef INK_ALL
           attribute float ink; flat varying float vInkOf;
         #endif`)
       .replace("#include <begin_vertex>", `#include <begin_vertex>
         vInkUv = uv;
+        #ifdef INK_DRAWN
+          vTurn = turn;
+        #endif
         #ifdef INK_ALL
           vInkOf = ink;
         #endif`);
@@ -142,6 +150,7 @@ export function inkMaterial(o) {
           uniform vec3 uGilt, uShade; uniform float uGloss, uSheen, uWash, uWear; uniform vec4 uMatter; uniform vec2 uGold;
           #ifdef INK_DRAWN
             const bool inkDrawn = true;
+            varying vec2 vTurn; uniform sampler2D uUmbra; uniform bool uShaped; uniform float uWhole; uniform vec3 uSkin;
           #else
             const bool inkDrawn = false;
           #endif
@@ -183,6 +192,9 @@ export function inkMaterial(o) {
         }
         #define RE_Direct inkDirect`)
       .replace("#include <lights_physical_fragment>", `
+        #ifdef INK_DRAWN
+          if (uWhole > 0.) normal = normalize(mix(normal, (viewMatrix*vec4(uFacing, 0.)).xyz, uWhole));      // the light is for the whole of a face at once
+        #endif
         Matter material; float rough = 1.;
         vec3 bend = max(abs(dFdx(nonPerturbedNormal)), abs(dFdy(nonPerturbedNormal)));
         if (inkShiny) {
@@ -288,8 +300,16 @@ export function inkMaterial(o) {
           else {
             // thin warm colour down one side of the nose and under the jaw, wherever you stand: the planes
             // turned from a light over the viewer's shoulder, always on the side he is looking to
-            float to = mix(-.45, .45, smoothstep(-.6, -.25, (viewMatrix*vec4(uFacing, 0.)).x));
-            c *= mix(vec3(1.), vec3(.93,.74,.62), full*(1. - smoothstep(.02, .20, dot(normal, vec3(to,.40,.80)) + brush*.3)));
+            float to = smoothstep(-.6, -.25, (viewMatrix*vec4(uFacing, 0.)).x)*2. - 1.;
+            #ifdef INK_DRAWN
+            if (uShaped) {
+              // and on a face, as it is drawn on umbra() in drawn.js: that is his left side, and the right is its reflection
+              float round = (vTurn.x*-sign(to)*180. - UMBRA_FROM)/UMBRA_WIDE;
+              // what is painted in shade already gets no darker
+              c *= mix(vec3(1.), max(alb*UMBRA_TONE, min(alb, uSkin*UMBRA_TONE))/max(alb, 1e-4), texture2D(uUmbra, vec2(round, vTurn.y)).r*abs(to)*mix(.6, 1., full));
+            } else
+            #endif
+            c *= mix(vec3(1.), vec3(.74,.54,.46), full*(1. - smoothstep(.10, .16, dot(normal, vec3(to*.45,.40,.80)) + brush*.3)));
           }
 
           vec3 R = reflect(-Vw, N);
@@ -335,6 +355,12 @@ export function inkMaterial(o) {
   m.customProgramCacheKey = () => "ink" + JSON.stringify(m.defines);
   return m;
 }
+
+/* how much of the light on bare skin is that of the face over it, 0 none and 1 all: a neck that catches the light under a face in the dark looks like somebody
+   else's. Cloth wound round it keeps its own */
+export function whole(m, k) { const { own } = known.get(m); if (own.uWhole) own.uWhole.value = k; return m; }
+/* gives the paint of a face the shade that is drawn for it: see umbra() in drawn.js. Its light is for all of it at once, then */
+export function shaped(m, round, skin) { const { own } = known.get(m); own.uUmbra.value = round; own.uShaped.value = true; own.uSkin.value.set(skin); return whole(m, 0.8); }
 
 /* one paint that does the work of many, for whoever is so small that all of
    him can be drawn at once: see view/inked/bundle.js. What the others are

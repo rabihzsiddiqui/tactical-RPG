@@ -69,7 +69,11 @@ function beyond(p, { y, z, h }) {
 const ROUND = 32, DOWN = 24;
 export function bodyOf(trunk, { from: high = 1.57, to: low = 1.15, z = -0.037 } = {}) {
   const r = new Float32Array((ROUND + 1) * (DOWN + 1));
-  for (let j = 0; j <= DOWN; j++) for (let i = 0; i <= ROUND; i++) { const p = trunk((i / ROUND) * 2 * PI - PI, mix(high, low, j / DOWN)); r[j * (ROUND + 1) + i] = hypot(p.x, p.z - z); }
+  for (let j = 0; j <= DOWN; j++) {
+    // its middle need not be where theirs is, so the ring is read again by how far round it is from there
+    const ring = Array.from({ length: 2 * ROUND + 1 }, (_, i) => { const p = trunk((i / ROUND - 1) * PI, mix(high, low, j / DOWN)); return [i === 0 ? -PI : i === 2 * ROUND ? PI : Math.atan2(p.x, p.z - z), hypot(p.x, p.z - z)]; });
+    for (let i = 0, k = 0; i <= ROUND; i++) { const th = (i / ROUND) * 2 * PI - PI; while (k < 2 * ROUND - 1 && ring[k + 1][0] < th) k++; const [a, b] = [ring[k], ring[k + 1]]; r[j * (ROUND + 1) + i] = mix(a[1], b[1], min(1, max(0, (th - a[0]) / (b[0] - a[0])))); }
+  }
   return { high, low, z, r };
 }
 const outside = ({ high, low, z, r }, p) => {
@@ -469,8 +473,12 @@ export class Hair {
     through(this.unbody.elements, at, own);
     const lies = this.collar.body;
     if (lies) {
-      const r = hypot(own[0], own[2] - lies.z), need = (outside(lies, own) + 0.014) * eased(lies.high + 0.05, lies.high - 0.03, own[1]);
-      if (r < need) { const k = need / max(0.02, r); own[0] *= k; own[2] = lies.z + (own[2] - lies.z) * k; through(this.body.elements, own, at); }
+      const z = own[2] - lies.z, r = hypot(own[0], z), need = (outside(lies, own) + 0.014) * eased(lies.high + 0.05, lies.high - 0.03, own[1]);
+      if (r < need) {
+        // behind him it only goes back, and stays where it is from side to side, or it would part down the middle of his neck
+        const k = need / max(0.02, r), back = eased(0.01, -0.05, z);
+        own[0] *= mix(k, 1, back); own[2] = lies.z + mix(z * k, -sqrt(max(0, need * need - own[0] * own[0])), back); through(this.body.elements, own, at);
+      }
       return;
     }
     if (own[2] >= 0.05) return;
@@ -481,7 +489,8 @@ export class Hair {
     through(this.body.elements, own, at);
   }
 
-  settle() { if (this.kept) { this.was = null; this.swing(1 / 60); return; } this.gust = this.gustTo; this.readBones(); this.pos.set(this.to); this.old.set(this.to); this.was = null; settled(this, () => { for (let i = 0; i < 40; i++) this.substep(); }); this.draw(); }
+  settle(steps = 40) { if (this.kept) { this.was = null; this.swing(1 / 60); return; } this.gust = this.gustTo; this.readBones(); this.pos.set(this.to); this.old.set(this.to); this.was = null; settled(this, () => { for (let i = 0; i < steps; i++) this.substep(); }); this.draw(); }
+  drop() { this.settle(12); }      // in the middle of a battle, as in cloth.js
 
   substep() {
     const { pos, old, to, locks, bend, late, long, posed, size, pace } = this, bx = this.blow.x, bz = this.blow.z, { air: { x: ax, z: az }, calmer } = this;
@@ -525,7 +534,7 @@ export class Hair {
     if (ratio !== 1) { for (let i = 0; i < old.length; i++) old[i] = pos[i] + (old[i] - pos[i]) * ratio; this.pace = pace; }      // how fast each point goes is counted in steps
     this.readBones();
     const jump = hypot(this.pos[0] - this.to[0], this.pos[1] - this.to[1], this.pos[2] - this.to[2]);
-    if (jump > 0.8) { this.settle(); return; }
+    if (jump > 0.8) { this.drop(); return; }
     // most of a dash is taken by the hair as a whole, or it would stand out behind him like wire. Going backward,
     // nearly all of it is, or it would lie across his eyes
     if (this.was) {
@@ -547,6 +556,7 @@ export class Hair {
   draw(pixel = 0) {
     if (this.kept) return;
     out.copy(this.mid).applyMatrix4(this.now);      // the middle of this head, not of whichever was moved last
+    const under = this.collar?.body ? -0.05 * this.size : -Infinity;      // hair that lies on his back has its face turned out from that, where the head would have it look down into him
     const { pos, size, taper } = this, { of, rows, cols, wide, shape } = this.head, P = shape.attributes.position, Q = shape.attributes.normal, p = P.array, q = Q.array, { x: ox, y: oy, z: oz } = out;
     let v = 0;
     for (const k of of) {
@@ -556,7 +566,7 @@ export class Hair {
         // d: along the lock. a: out from the head. n: its face, which is as much of a as is square to d, turned round it
         let dx = pos[m] - pos[h], dy = pos[m + 1] - pos[h + 1], dz = pos[m + 2] - pos[h + 2], f = 1 / (sqrt(dx * dx + dy * dy + dz * dz) || 1);
         dx *= f; dy *= f; dz *= f;
-        let ax = pos[j] - ox, ay = pos[j + 1] - oy, az = pos[j + 2] - oz;
+        let ax = pos[j] - ox, ay = max(under, pos[j + 1] - oy), az = pos[j + 2] - oz;
         f = 1 / (sqrt(ax * ax + ay * ay + az * az) || 1); ax *= f; ay *= f; az *= f;
         f = ax * dx + ay * dy + az * dz;
         let nx = ax - dx * f, ny = ay - dy * f, nz = az - dz * f;

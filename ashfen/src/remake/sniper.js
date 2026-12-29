@@ -12,16 +12,18 @@
 import * as THREE from "three";
 import { Archery } from "./archery.js";
 import { cut, plate, sheet } from "./armour.js";
+import { bespoke, boots, strapOn } from "./bespoke.js";
 import { fallen, girt, hanging, rucked } from "./drapery.js";
 import { MIDDLE, MOODS, carve, cast, fitted, neck, through } from "./face.js";
-import { NAPE, breadth, eyes, jawline, profile, ridge } from "./features.js";
-import { SKULL, cap, crop } from "./hair.js";
-import { coarse } from "./rough.js";
+import { NAPE, breadth, eyes, jawline, profile, ridge, man } from "./features.js";
+import { growth } from "./growth.js";
+import { SKULL, crop } from "./hair.js";
+import { coarse, locksOf } from "./rough.js";
 import { arrow, guardOf, lift, mantleOf, tailor, upright } from "./nessa.js";
 import { briar, canvas, gilding, seeded, texture } from "./ornament.js";
-import { cropped } from "./soldier.js";
+import { LINE, cropped } from "./soldier.js";
 
-const { PI, abs, cos, hypot, max, min, pow, sign, sin, sqrt } = Math;
+const { PI, abs, cos, hypot, max, min, pow, sign, sin } = Math;
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const mix = (a, b, t) => a + (b - a) * t, bump = (x, w) => Math.exp(-(x / w) * (x / w));
 const ease = (a, b, x) => { const t = min(1, max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -38,13 +40,14 @@ export const SCARF = 0x25202a, MANTLE = 0xfefefe;
 /* narrow, the cheeks fallen in under the bone, a long chin and a beak of a nose. All that shows of it is
    the eyes, and those are a hawk's: the upper lid straight as a rule, the iris small and pale, with white under it */
 const { calm: watching, lowered: closed, fierce: struck } = eyes({
-  inner: [17.5, 93.2], outer: [65, 98], top: 4.4, low: 3.8, peak: 0.6, sag: 0.42, square: 0.45, ink: [1, 3, 3.5], wing: [7, 1.4], fold: 2.8, iris: 7.6, up: 1, veil: 0.8, under: 1.1,
-  brow: [[9, 98.6, 0.3], [11.5, 99.6, 2.2], [24, 103.6, 3.1], [41, 109.4, 2.7], [56, 113.6, 1.7], [71, 114.4, 0.2]],
+  inner: [18.5, 93.4], outer: [64, 97.6], top: 5.4, low: 3.9, peak: 0.6, sag: 0.42, square: 0.46, ink: [0.8, 3, 3.6], wing: [8, 1.6], fold: 3, iris: 8.2, up: 0.8, veil: 0.9, under: 1.1,
+  brow: [[8.5, 98.6, 0.7], [12, 100, 2.7], [24, 104.4, 3.5], [41, 110.8, 3], [56, 114.8, 1.8], [74, 113.6, 0.2]],
   fierce: { top: 5, low: 4.2, iris: 6.8, veil: 0.4 },
 });
 const shape = {
-  size: [0.94, 1.06, 1.01, 0.99], back: NAPE, wide: breadth({ chin: 0.78, jaw: 0.86, cheek: 0.99, temple: 0.97 }), fore: profile({ chin: 4.5, mouth: 2, brow: 1.4 }), jawline: jawline({ ear: -2, chin: 3 }), cheek: [38, 86, 50, 20, 21, 28],
-  nose: ridge({ tip: -2.5, hump: 2.5, root: -3 }), drop: 3, wall: through([[42, 1.7], [56, 2.1], [80, 2.1], [100, 1.4]]), wings: 12, flank: 0.92, socket: [35, 98, 101, 21, 10, 14], hues: ["#262d33", "#8596a0", "#cdd8da"], white: "#c3b4a0",
+  size: [0.94, 1.06, 1.01, 0.99], back: NAPE, wide: breadth({ chin: 0.78, jaw: 0.86, cheek: 0.99, temple: 0.97 }), fore: profile({ chin: 4.5, mouth: 2, brow: 1.4 }), jawline: jawline({ ear: -1, chin: 3, corner: 0.5 }), ear: { big: 0.86, low: -3 }, cheek: [38, 86, 50, 20, 21, 28],
+  nose: ridge({ tip: -2.5, hump: 2.5, root: -3 }), drop: 3, wall: through([[42, 1.7], [56, 2.1], [80, 2.1], [100, 1.4]]), wings: 12, flank: 0.92, socket: [35, 98, 101, 21, 10, 14], hues: ["#0e151b", "#5f8096", "#d6ecf5"],
+  hand: man({ crown: [[-80, 100], [-66, 108], [-56, 118], [-46, 106, 1], [-40, 122], [-28, 110, 1], [-22, 126], [-8, 114, 1], [0, 127], [9, 112, 1], [18, 125], [30, 108, 1], [38, 121], [49, 105, 1], [58, 116], [68, 104], [80, 98]], hatch: [[62, 82, -21, -7, 6, -2, -2.8, 0.46], [8.4, 92, -1, -14, 3, 2.6, -1, 0.42]] }),
 };
 const age = [[[22, 88.6, 0.1], [33, 85.2, 0.5], [47, 85.4, 0.5], [57, 88.4, 0.1]], [[60, 70, 0.1], [51, 58, 0.7], [44, 44, 0.8], [40, 30, 0.1]], [[19, 47, 0.1], [23, 40, 0.4], [25, 33, 0.1]]];
 const thin = [[[0, 31.8, 99.4], [19, 26.2, 83], 2.3, 0.5], [[0, 26.4, 98.6], [17, 25, 83], 2.5, 0.5]], parting = through([[0, 29], [5, 28.9], [15, 27.4], [26, 24.6]]);
@@ -237,15 +240,14 @@ export const sniper = {
     const head = at("Head"), pale = (o) => ink({ kind: "skin", drawn: true, facing: f.facing, ...o });
     const fit = fitted(moods.calm, head, SKULL), { head: skull } = carve({ at: head, skin: SKIN, ink: "#130d10", moods, make: (map, crease) => pale({ map, crease }) });
     f.rig.add(neck({ bones: [bones.neck_01, bones.Head], foot: at("neck_01"), at: head, make: (map) => pale({ map }), skin: "#ad8a72", nape: 0.02, of: skull, thick: f.thick.neck }));
-    // his jaw is so narrow that the ears would hang in the air beside it, so they are shorter and lie closer
-    for (const [i, ear] of skull.children.filter((o) => o.userData.light).entries()) { ear.scale.y = 0.72; ear.position.set(i ? 0.006 : -0.006, (head.y + 0.088) * 0.28, 0); }
     f.bolt("Head", skull);
-    const black = ink({ kind: "hair", loose: true, color: 0x1e1b21, shade: 0x322d46 }), locks = cropped({ seed: 5, long: 1.3 });
-    // a few that hang into his eyes
-    for (const [x, long, wide, over] of [[-0.03, 0.062, 0.0034, -0.012], [-0.021, 0.074, 0.0042, 0.004], [-0.009, 0.056, 0.003, 0.012], [0.012, 0.066, 0.0036, 0.016], [0.024, 0.05, 0.003, 0.02], [0.036, 0.06, 0.0034, 0.017]])
-      locks.push({ path: new THREE.CatmullRomCurve3([V(x * 0.8, 1.792, 0.052), V(x * 0.9 + over * 0.2, 1.785, 0.077), V(x + over * 0.6, 1.785 - long * 0.5, 0.0895), V(x + over, 1.785 - long, 0.088)]).getSpacedPoints(18), wide, twist: 0, over: false, brow: null, dip: 0, hold: 1, cheek: 0, hang: 1, lee: 0, ear: false, tint: abs(x) * 60 });
-    f.bolt("Head", cap(black, fit)).userData.grown = true;
-    f.bolt("Head", crop({ bone: bones.Head, neck: bones.neck_01, material: black, locks: locks.map((l) => ({ ...l, path: l.path.map(fit) })) }));
+    const black = ink({ kind: "hair", loose: true, color: 0x1e1b21, shade: 0x322d46 }), grows = growth({ fit, line: LINE }), locks = cropped(grows, { seed: 5, long: 1.35 }).filter((l) => l.path[0].z > 0.004);      // the hood has the rest
+    // his fringe, that has been swept to one side and hangs into his eyes
+    const { any, lock } = locksOf(31), falls = (th, long, drift, wide, high = 0.009) => locks.push(lock([0, 0.12, 0.35, 0.65, 1].map((t) => grows.on(th + drift * t * t, grows.edge(th) + 0.009 - (long + 0.009) * pow(t, 1.25), 0.003 + high * sin(PI * pow(min(1, t + 0.04), 0.6)) + 0.0035 * t)), { wide, twist: any(-0.3, 0.3) }));
+    for (let i = 0; i < 46; i++) { const u = (i + any(0, 1)) / 46, th = mix(-52, 50, u); falls(th, any(0.016, 0.034) * (1 + 0.45 * bump(th - 14, 16)), any(3, 12), any(0.0022, 0.0048)); }
+    for (const [th, long, wide] of [[-27, 0.044, 0.0036], [-17, 0.056, 0.0044], [-9, 0.047, 0.0034], [3, 0.06, 0.0046], [11, 0.052, 0.0036], [20, 0.062, 0.0044], [31, 0.049, 0.0036]]) falls(th, long, 9, wide, 0.012);
+    f.bolt("Head", grows.shell(black));
+    f.bolt("Head", crop({ bone: bones.Head, neck: bones.neck_01, material: black, locks }));
     const mask = veil(head), line = (g, v, n = 60) => Array.from({ length: n }, (_, i) => g(i / n, v)), rim = (pts, r, mat, closed = true) => f.bolt("Head", new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, closed), 140, r, 7, closed), mat));
     f.bolt("Head", new THREE.Mesh(sheet(mask, 90, 50, 0.0002), m.veil));
     rim(line(mask, 0), 0.0017, m.veil, false);
@@ -316,12 +318,15 @@ export const sniper = {
       const S = s > 0 ? "l" : "r", J = at(`upperarm_${S}`), W = at(`hand_${S}`), end = W.x - s * 0.012, x0 = J.x - s * 0.05, elbow = 0.251;
       const along = (from, to, r) => (u, v) => { const th = s * u * 2 * PI, x = mix(from, to, v), t = (x - J.x) * s, R = r(t, th, v); return V(x, J.y + cos(th) * R - 0.004 * bump(t - elbow - 0.12, 0.1), mix(J.z, W.z, ease(0, 0.49, t)) - 0.004 * bump(t - elbow, 0.1) + sin(th) * R); };
       const by = (from, to) => (u, v) => { const t = (mix(from, to, v) - J.x) * s, a = ease(0.215, 0.285, t), c = 1 - ease(-0.05, 0.045, t); return [[`clavicle_${S}`, c * 0.7], [`upperarm_${S}`, (1 - c * 0.7) * (1 - a)], [`lowerarm_${S}`, a]]; };
-      wear(along(x0, end, (t, th) => mix(mix(0.06, 0.0525, ease(0, 0.2, t)), 0.0385, ease(0.29, 0.46, t)) + 0.006 * bump(t - elbow - 0.025, 0.07) + 0.0042 * sin(t * 150 + 1.6 * cos(th)) * bump(t - elbow, 0.05) + 0.0024 * sin(t * 120 + 1.3 * sin(th + 1)) * ease(0.34, 0.4, t)), by(x0, end), cloth(0xffffff, { matter: "leather", map: coarse({ field: LEATHER, foot: 0.9, w: 512, h: 512, seed: 3, folds: (x, w, h) => rucked(x, w, h, { at: 0.56, n: 11, seed: 8 + s }) }) }), { nu: 30, nv: 60, thick: 0, round: true });
+      const sleeve = (t, th) => mix(mix(0.06, 0.0525, ease(0, 0.2, t)), 0.0385, ease(0.29, 0.46, t)) + 0.006 * bump(t - elbow - 0.025, 0.07) + 0.0042 * sin(t * 150 + 1.6 * cos(th)) * bump(t - elbow, 0.05) + 0.0024 * sin(t * 120 + 1.3 * sin(th + 1)) * ease(0.34, 0.4, t);
+      // the guard presses the left one down, and the right one is drawn in under two straps
+      const held = [0.1, 0.16], strap = (x) => 0.047 + 0.05 * (x - 0.1), far = abs(W.x - J.x), down = s > 0 ? (r, t) => max(0, r - 0.05) * ease(0.24, 0.262, t) : (r, t) => held.reduce((d, x) => max(d, max(0, r + 0.0015 - strap(x)) * ease(0.024, 0.01, abs(t - far + x))), 0);
+      wear(along(x0, end, (t, th) => { const r = sleeve(t, th); return r - down(r, t); }), by(x0, end), cloth(0xffffff, { matter: "leather", map: coarse({ field: LEATHER, foot: 0.9, w: 512, h: 512, seed: 3, folds: (x, w, h) => rucked(x, w, h, { at: 0.56, n: 11, seed: 8 + s }) }) }), { nu: 30, nv: 60, thick: 0, round: true });
       const lower = () => [[`lowerarm_${S}`, 1]];
       const cuff = along(W.x - s * 0.062, W.x + s * 0.008, (t, th, v) => mix(0.0465, 0.042, v) + 0.002 * bump(v - 0.05, 0.1));
       wear(cuff, lower, m.strap, { nu: 28, nv: 6, thick: 0.004, round: true });
-      if (s < 0) for (const x of [0.1, 0.16]) {
-        wear(along(W.x - s * (x + 0.009), W.x - s * (x - 0.009), () => 0.047 + 0.05 * (x - 0.1)), lower, m.strap, { nu: 28, nv: 2, thick: 0.004, round: true });
+      if (s < 0) for (const x of held) {
+        wear(along(W.x - s * (x + 0.009), W.x - s * (x - 0.009), () => strap(x)), lower, m.strap, { nu: 28, nv: 2, thick: 0.004, round: true });
         const b = new THREE.Mesh(new THREE.TorusGeometry(0.0195, 0.0043, 6, 4), m.edge); b.rotation.set(-PI / 2, 0, 0); b.rotateZ(PI / 4); f.bolt(`lowerarm_${S}`, b, W.x - s * x, J.y + 0.052 + 0.05 * (x - 0.1), mix(J.z, W.z, 0.8));
       }
     }
@@ -334,26 +339,12 @@ export const sniper = {
       f.bolt("upperarm_l", plate(lame, { mat: m.iron, trim: m.edge, edge: "foot", nu: 44, nv: 8, bead: 0.0028, thick: 0.005 }));
     }
 
-    /* his boots: soft, to under the knee, with a strap at the top and one round the ankle */
+    /* his boots: soft, to under the knee and cut higher in front, with a strap at the top and one round the ankle */
+    const his = bespoke(f, bones), high = his.B.knee - 0.075;
+    boots(his, { mat: m.boot, under: m.sole, top: high, peak: 0.022, off: 0.004, long: 0.27, wide: 0.0435, toe: 2.15, heel: 0.006, sole: 0.011, cuff: m.strap, cuffs: 0.0042, lie: (th, y) => 0.0045 * sin(y * 170 + 2 * sin(th + 0.5)) * bump(y - 0.155, 0.035) + 0.0015 * sin(y * 60 + th * 2) });
     for (const s of [1, -1]) {
-      const S = s > 0 ? "l" : "r", K = at(`calf_${S}`), A = at(`foot_${S}`), tall = 0.45, bottom = 0.06, z = (y) => mix(A.z + 0.004, K.z - 0.004, ease(0.08, 0.52, y)), calf = through([[0.05, 0.03], [0.08, 0.041], [0.1, 0.045], [0.16, 0.047], [0.26, 0.057], [0.36, 0.0655], [0.45, 0.067]]);
-      const by = (y) => { const k = ease(0.15, 0.06, y); return [[`calf_${S}`, 1 - k], [`foot_${S}`, k]]; };
-      const shaft = (off, y0, y1, wrinkles = 1) => (u, v) => { const th = u * 2 * PI * s, y = mix(y0, y1, v), r = calf(y) + off + 0.007 * max(0, -cos(th)) * bump(y - 0.33, 0.1) + wrinkles * (0.0048 * sin(y * 170 + 2 * sin(th + 0.5)) * bump(y - 0.13, 0.05) + 0.002 * sin(y * 60 + th * 2)); return V(K.x + sin(th) * r, y, z(y) + cos(th) * r * 1.06); };
-      const up = shaft(0, tall, bottom), lip = (u, v) => { const p = up(u, v); p.y += 0.022 * (1 - v) * cos(u * 2 * PI); return p; };      // cut higher in front
-      wear(lip, (u, v) => by(mix(tall, bottom, v)), m.boot, { nu: 36, nv: 50, thick: 0.003, round: true });
-      hem(lip, () => [[`calf_${S}`, 1]], 0, 0.0042, m.strap, { n: 36, round: true });
-      for (const [y, tip] of [[0.405, 0], [0.118, 0.012]]) wear((u, v) => { const p = shaft(0.0055, y + 0.011, y - 0.011, 0.6)(u, v); p.y += tip * cos(u * 2 * PI); return p; }, () => by(y), m.strap, { nu: 34, nv: 3, thick: 0.004, round: true });
-      const clasp = new THREE.Mesh(new THREE.TorusGeometry(0.0195, 0.0043, 6, 4), m.edge), far = calf(0.405) + 0.0125; clasp.rotation.set(0, s * 0.95, 0); clasp.rotateZ(PI / 4); f.bolt(`calf_${S}`, clasp, K.x + sin(s * 0.95) * far, 0.405, z(0.405) + cos(0.95) * far * 1.06);
-      // the foot, one skin from heel to toe
-      const foot = (u, v) => {
-        const th = (u - 0.5) * PI * 1.03, zed = mix(-0.147, 0.192, v), heel = sqrt(max(0, 1 - pow(max(0, 1 - v / 0.17), 2))), shut = min(1, v * 44), toe = max(0, (v - 0.6) / 0.4);
-        const wide = (0.043 + 0.006 * bump(v - 0.68, 0.2)) * sqrt(max(0.01, 1 - pow(toe, 2.1))) * mix(0.75, 1, heel) * shut, high = mix(0.112, 0.05, ease(0.2, 0.74, v)) * mix(1, 0.5, ease(0.78, 1, v)) * mix(0.72, 1, heel) * shut;
-        return V(K.x - 0.007 * s * bump(v - 0.95, 0.3) + sin(th) * wide, max(0.009, 0.009 + cos(th) * high + 0.002 * sin(v * 60) * bump(v - 0.62, 0.1) * cos(th)), zed);
-      };
-      const step = (zed) => { const k = ease(0.03, 0.085, zed); return [[`foot_${S}`, 1 - k], [`ball_${S}`, k]]; };
-      wear(foot, (u, v) => step(mix(-0.147, 0.192, v)), m.boot, { nu: 26, nv: 44, thick: 0.002 });
-      const slab = (u, v) => { const a = u * 2 * PI, t = (1 - cos(a)) / 2, over = a < PI ? 1 : -1, p = foot(over > 0 ? 1 : 0, min(0.997, max(0.003, t))); return V(p.x + over * 0.002, mix(0.012, 0, v), mix(-0.149, 0.194, t)); };
-      wear(slab, (u, v) => step(slab(u, v).z), m.sole, { nu: 60, nv: 2, thick: 0 });
+      strapOn(his, s, high - 0.05, m.strap); strapOn(his, s, 0.142, m.strap, { tip: 0.012, off: 0.0095 });
+      const clasp = new THREE.Mesh(new THREE.TorusGeometry(0.0195, 0.0043, 6, 4), m.edge); clasp.rotation.set(0, s * 0.95, 0); clasp.rotateZ(PI / 4); clasp.userData.cut = true; f.bolt(`calf_${s > 0 ? "l" : "r"}`, clasp, ...his.leg(s, s * 0.95, high - 0.05, 0.013).toArray());
     }
 
     const gear = { iron: m.iron, edge: m.edge, gold: iron(0x55555c), wood: cloth(WOOD, { matter: "wood" }), cord: m.seam, grip: m.leather, hide: m.strap, dark: cloth(0x120e10, { matter: "leather" }), string: cloth(0xb9ae9c), shaft: cloth(0x4a382c, { matter: "wood" }), steel: iron(0x85868a, { matter: "blade" }), feather: cloth(0x1d1c24, { matter: "feather" }), feather2: cloth(0x2f2d3a, { matter: "feather" }),
