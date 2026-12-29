@@ -206,6 +206,7 @@ export class Fighter {
     this.pose = { on: 0 };           // where his arms go instead of where the clip has them; see hold()
     this.second = null;              // where on the haft his other hand is while he stands, for a weapon that takes two; see clasp()
     this.regard = null;              // which way his face is turned for good; see lookTo()
+    this.open = null;                // how the fingers of his empty hand lie, if not as the clip has them: { to: { bone: quaternion }, on }. See fingers() in robes.js
     this.posing = null;              // the close-up he is in, which has the last word on all of these; see view/inked/closeups.js
     this.flex = null;                // how far some of his bones are bent out of wherever all of that has them; see sway()
     this.held = []; this.went = new Map(); this.clung = new Map();
@@ -522,6 +523,7 @@ export class Fighter {
     if (this.regard) this.lookTo();
     this.hold();
     this.sway(LIMBS);
+    if (this.open) for (const [n, to] of Object.entries(this.open.to)) { const b = this.bones[n]; this.held.push([b, b.quaternion.clone()]); b.quaternion.slerp(qh.fromArray(to), this.open.on); }
     if (this.second || this.braced || this.pose.l?.haft) this.clasp();
     this.poise(dt);
     if (this.now.getClip() !== this.clips[this.restless]) this.swing(dt);
@@ -730,8 +732,8 @@ export function skirtRest({ cols, rows, y, rx, rz, len, flare, gap }) {
 
 export const WARDROBE = {
   kaelen: {
-    skin: 0xcb9f79, skinShade: 0x6b3f48,
-    dye: { cloth: 0x1a2a5c, leather: 0x141826, metal: 0x7d9cd0 },
+    skin: 0xcb9f79, skinShade: 0x6b3f48, gloves: 0x2c2a3c,
+    dye: { cloth: 0x1a2a5c, leather: 0x2a3050, metal: 0x7d9cd0 },
     build: [0.93, 1.1, 0.94], head: 1,
     // at his ease: upright, the point lowered, his fist a hand's breadth out from the hip plate, which sways toward it
     stance: { from: "Idle_Loop", turn: -0.5, arm: { upperarm_r: [0.3192, -0.6689, 0.6413, 0.2374], lowerarm_r: [0.2151, 0.1896, 0.1212, 0.9464], hand_r: [-0.2744, 0.0393, 0.122, 0.9473] } },

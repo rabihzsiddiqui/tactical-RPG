@@ -12,9 +12,12 @@
    l, r: his arms, as in Fighter.hold(), but every direction is as the picture has it: [to the side the enemy is on, up, towards us].
      fingers is for the empty hand, where they point if that is not on from his forearm. choke: how much further up he has hold of his weapon, in
      metres: a spear is so long that its head would be out of the picture. Whoever draws a bow meanwhile has no arms here
+   from: where his arms come from, the same way, if they are not to come from where they were: a long weapon would go through him on its way
+   open: which hand is empty and how its fingers lie, as in fingers() in robes.js, if not as his stance has them
    glint: where on his weapon the light catches it, clear of his face: how far up it, and how far out to the edge, metres */
 import * as THREE from "three";
 import { inkShared } from "../../remake/ink.js";
+import { fingers } from "../../remake/robes.js";
 
 const UP = new THREE.Vector3(0, 1, 0);
 const MOON = inkShared.uMoonCol.value.clone(), BOLT = new THREE.Color();
@@ -35,17 +38,18 @@ export const CLOSE = {
       l: { upper: [-0.4, -0.9, 0], fore: [0.3, -0.3, 0.9], thumb: [0, 1, 0] },
     },
   },
-  // left: the head of his axe between him and us. right: he has it up over his horns, and reaches out for the enemy with the other hand
+  // left: he looks at us past the blade of his axe, which is by the lens. right: he has it up over his horns, and reaches out for the enemy with the other hand
   garrick: {
     left: {
-      lens: [0.72, 1.25, -0.25], fov: 40, roll: 0.1, aim: [0.1, 0], chest: [0.75, 0.1, 0], head: [0.35, 0.05, 0.05], glint: [0.7, 0.15],
-      r: { upper: [-0.75, -0.35, 0.35], fore: [0.3, 0, 0.8], blade: [0.72, 0.1, 0.55], edge: [0.2, -0.97, -0.07] },
+      lens: [0.72, 1.12, -0.2], fov: 40, roll: 0.1, aim: [0.1, -0.02], chest: [0.75, 0.1, 0], head: [0.35, 0.05, 0.05], glint: [0.7, 0.15],
+      r: { upper: [-0.75, -0.35, 0.35], fore: [0.3, 0, 0.8], blade: [0.86, -0.1, 0.4], edge: [-0.1, 0.95, 0.12], choke: -0.04 },
       l: { upper: [0.8, -0.6, 0], fore: [0.3, -0.6, 0.7], thumb: [0, 0.6, 0.8] },
     },
     right: {
-      lens: [0.72, 1.25, -0.25], fov: 42, roll: 0.1, aim: [-0.03, 0.06], chest: [0.6, 0.1, 0], head: [0.35, 0.05, 0.05], glint: [0.7, -0.22],
-      r: { upper: [0.6, 0.34, 0.48], fore: [-0.4, 0.8, 0.08], blade: [-0.85, 0, -0.32], edge: [0.1, 0.9, 0.1] },
-      l: { upper: [0, -0.6, 0.8], fore: [0.6, 0.35, 0.7], thumb: [0.4, 0.8, 0] },
+      lens: [0.72, 1.05, -0.28], fov: 44, roll: 0.1, aim: [0.04, 0.07], chest: [0.6, 0.1, 0], head: [0.35, 0.05, 0.05], glint: [0.7, -0.22], open: ["l", [0, 0.45, 0.35], [0, 0.15, 0.25], 0.22],
+      r: { upper: [0.6, 0.34, 0.48], fore: [-0.3, 0.8, 0.08], blade: [-0.85, 0, -0.32], edge: [0.1, 0.9, 0.1] },
+      l: { upper: [0, -0.65, 0.75], fore: [0.35, 0.1, 0.9], thumb: [0.3, 0.9, 0], fingers: [0.35, 0.45, 0.8] },
+      from: { r: { upper: [0.7, 0.25, 0.5], blade: [-0.75, 0.4, 0.05], edge: [0.3, 0.8, 0.1] }, l: { upper: [-0.2, -0.95, 0.3], fore: [0.3, -0.4, 0.8] } },
     },
   },
   // left: his lance level under his chin, and the head of it by the lens. right: up behind his shield, with the lance drawn back to his ear
@@ -53,12 +57,13 @@ export const CLOSE = {
     left: {
       lens: [0.72, 1.2, -0.15], fov: 38, roll: 0.1, aim: [0.1, -0.03], chest: [0.7, 0.1, 0], head: [0.3, 0.03, 0.05], glint: [0.97, 0],
       r: { upper: [-0.75, -0.6, -0.45], fore: [0.3, 0.1, 0.75], blade: [0.58, 0.26, 0.74], edge: [-0.3, -0.5, 0.6], choke: 0.22 },
-      l: { upper: [0.6, -0.8, 0.2], fore: [0.7, -0.1, 0.5], thumb: [0.1, 0.95, 0] },
+      l: { upper: [0.6, -0.8, 0.2], fore: [0.7, -0.1, 0.5], thumb: [0.1, 0.85, 0.5] },
     },
     right: {
-      lens: [0.6, 1.3, -0.14], fov: 38, roll: 0.1, aim: [0.18, -0.02], chest: [0.6, 0.1, 0], head: [0.3, 0.03, 0.05], glint: [0.95, 0],
-      r: { upper: [0.5, 0, -0.4], fore: [-0.2, 0.7, 0.6], blade: [0.7, -0.25, 0.6], edge: [0.2, 0.97, 0], choke: 0.62 },
+      lens: [0.6, 1.3, -0.14], fov: 38, roll: 0.1, aim: [0.2, -0.02], chest: [0.6, 0.1, 0], head: [0.3, 0.03, 0.05], glint: [0.95, 0],
+      r: { upper: [0.5, 0, -0.4], fore: [-0.2, 0.7, 0.6], blade: [0.7, -0.25, 0.6], edge: [-0.59, 0.21, 0.78], choke: 0.72 },
       l: { upper: [-0.5, -0.9, 0.3], fore: [0.5, -0.5, 0.6], thumb: [0.55, 0.75, 0] },
+      from: { r: { upper: [0.9, -0.2, 0.2], fore: [0.2, 0.55, 0.75], blade: [0.75, -0.05, 0.6] }, l: { upper: [-0.4, -0.95, 0.1], fore: [0.5, -0.8, 0.5] } },
     },
   },
   // left: both hands on the haft and the head of it to us. right: wound up over his left shoulder
@@ -74,7 +79,7 @@ export const CLOSE = {
       l: { upper: [-0.4, -0.8, 0.4], fore: [0.5, 0, 0.8], thumb: [0, 1, 0], haft: -0.2 },
     },
   },
-  // left: the length of his sword across the picture, from the hilt down. right: drawn back to his ear for a thrust, with his fist out before him
+  // left: the length of his sword across the picture, from the hilt down. right: drawn back to his ear for a thrust, and his other hand held out under it
   mercenary: {
     left: {
       lens: [0.72, 0.95, -0.1], fov: 40, roll: 0.1, aim: [-0.08, -0.03], chest: [0.6, 0.1, 0], head: [0.3, 0, 0.05], glint: [0.35, 0],
@@ -82,9 +87,9 @@ export const CLOSE = {
       l: { upper: [0.5, -0.7, 0.2], fore: [0.4, 0, 0.8], thumb: [0, 1, 0] },
     },
     right: {
-      lens: [0.72, 0.95, -0.1], fov: 40, roll: 0.1, aim: [0.14, -0.03], chest: [0.6, 0.1, 0], head: [0.3, 0, 0.05], glint: [0.22, 0],
+      lens: [0.72, 0.95, -0.1], fov: 40, roll: 0.1, aim: [0.2, -0.05], chest: [0.6, 0.1, 0], head: [0.3, 0, 0.05], glint: [0.22, 0], open: ["l", [0.12, 0.22, 0.15], [0.1, 0.1, 0.1], 0.13],
       r: { upper: [0.6, -0.1, -0.4], fore: [-0.2, 0.8, 0.5], blade: [0.72, -0.12, 0.62], edge: [0.2, 0.9, 0.3] },
-      l: { upper: [0.3, -0.4, 0.8], fore: [0.6, 0.1, 0.7], thumb: [0.3, 0.9, 0] },
+      l: { upper: [0.7, -0.4, 0.55], fore: [0.7, 0.2, 0.6], thumb: [-0.4, 0.8, 0.4] },
     },
   },
   // left: his spear goes by us, and he shouts after it. right: over the rim of his shield
@@ -92,25 +97,26 @@ export const CLOSE = {
     left: {
       lens: [0.72, 1.15, -0.2], fov: 39, roll: 0.1, aim: [0.12, 0], chest: [0.7, 0.1, 0], head: [0.3, -0.02, 0.05], glint: [0.95, 0],
       r: { upper: [-0.8, -0.4, -0.4], fore: [0.1, 0, 0.9], blade: [0.66, 0.2, 0.68], edge: [-0.3, -0.3, 0.8], choke: 0.25 },
-      l: { upper: [0.6, -0.8, 0.1], fore: [0.7, 0, 0.4], thumb: [0.1, 0.95, 0] },
+      l: { upper: [0.6, -0.8, 0.1], fore: [0.7, 0, 0.4], thumb: [0.1, 0.9, 0.35] },
     },
     right: {
       lens: [0.6, 1.2, -0.14], fov: 39, roll: 0.1, aim: [0.18, -0.02], chest: [0.6, 0.12, 0], head: [0.3, 0, 0.05], glint: [0.95, 0],
-      r: { upper: [0.5, 0, -0.4], fore: [-0.2, 0.7, 0.6], blade: [0.7, -0.25, 0.6], edge: [0.3, 0.95, -0.2], choke: 0.6 },
+      r: { upper: [0.5, 0, -0.4], fore: [-0.2, 0.7, 0.6], blade: [0.7, -0.25, 0.6], edge: [-0.59, 0.21, 0.78], choke: 0.6 },
       l: { upper: [-0.2, -0.9, 0.4], fore: [0.8, -0.1, 0.5], thumb: [0.2, 0.95, -0.1] },
+      from: { r: { upper: [0.9, -0.2, 0.2], fore: [0.2, 0.55, 0.75], blade: [0.75, -0.05, 0.6] }, l: { upper: [-0.2, -0.95, 0.2], fore: [0.8, -0.5, 0.4] } },
     },
   },
-  // left: his axe over his bald head, and a hand out to grab hold of someone. right: he holds it up to be looked at
+  // left: his axe over his bald head, and a hand out to get hold of someone. right: the axe beside his face, coming at us, and that hand like a claw
   brigand: {
     left: {
-      lens: [0.72, 1, -0.2], fov: 42, roll: 0.12, aim: [0.04, 0.07], chest: [0.7, 0.25, 0], head: [0.4, 0, 0.08], glint: [0.45, 0.14],
+      lens: [0.72, 1.05, -0.2], fov: 42, roll: 0.12, aim: [0.04, 0.07], chest: [0.7, 0.25, 0], head: [0.4, 0, 0.08], glint: [0.45, 0.14],
       r: { upper: [-0.7, 0.1, 0.4], fore: [0.3, 0.85, 0.1], blade: [0.8, 0.1, -0.1], edge: [-0.2, 0.9, -0.3] },
-      l: { upper: [0.5, -0.5, 0.7], fore: [0.1, 0.15, 1], thumb: [-0.5, 0.8, 0] },
+      l: { upper: [0.5, -0.4, 0.75], fore: [0.15, 0.25, 1], thumb: [-0.5, 0.8, 0] },
     },
     right: {
-      lens: [0.72, 1, -0.18], fov: 42, roll: 0.12, aim: [0.08, 0], chest: [0.7, 0.25, 0], head: [0.4, 0, 0.08], glint: [0.45, 0.14],
-      r: { upper: [-0.2, -0.9, 0.3], fore: [0.5, 0.1, 0.8], blade: [-0.1, 0.95, 0.05], edge: [0.8, 0.1, 0.4] },
-      l: { upper: [-0.5, -0.6, 0.5], fore: [0.1, 0.15, 0.95], thumb: [0.5, 0.8, 0] },
+      lens: [0.72, 1.03, -0.18], fov: 42, roll: 0.12, aim: [0.16, 0], chest: [0.7, 0.25, 0], head: [0.4, 0, 0.08], glint: [0.45, 0.14], open: ["l", [0.05, 0.6, 0.5], [0, 0.2, 0.3], 0.2],
+      r: { upper: [0.2, -0.9, 0], fore: [0.25, 0.7, 0.6], blade: [0.12, 0.85, 0.45], edge: [0.97, -0.15, -0.1], choke: 0.2 },
+      l: { upper: [0, -0.7, 0.7], fore: [0.4, 0.05, 0.9], thumb: [0.2, 0.95, 0] },
     },
   },
   // from over him, for he goes at them bent low and looks up through his hair. left: his axe is between him and us. right: his other hand is
@@ -128,7 +134,7 @@ export const CLOSE = {
   },
   // she has the arrow on us, or nearly, with the point of it by the lens
   nessa: {
-    left: { lens: [0.34, 1, 0.1], fov: 38, roll: 0.14, aim: [0.09, -0.02], head: [0.04, -0.03, 0.05] },
+    left: { lens: [0.29, 0.92, 0.06], fov: 38, roll: 0.14, aim: [0.07, -0.03], head: [0.28, 0, -0.08] },
     right: { lens: [0.28, 1.1, 0.12], sweep: 0.55, fov: 36, roll: 0.1, aim: [0.08, -0.03], head: [0.02, 0.02, 0.05] },
   },
   // left: nothing but his eyes over the hand on the string. right: down the whole length of his arm
@@ -141,12 +147,12 @@ export const CLOSE = {
     left: {
       lens: [0.72, 0.95, -0.12], fov: 38, roll: 0.12, aim: [0.04, -0.03], chest: [0.6, 0.1, 0], head: [0.32, 0.02, 0.06], glint: [0.62, 0],
       r: { upper: [-0.2, -0.5, 0.8], fore: [0.1, 0.4, 0.9], thumb: [-0.8, 0.5, 0], fingers: [0.1, 0.9, 0.4] },
-      l: { upper: [0.7, -0.3, 0.4], fore: [0.2, 0.8, 0.5], blade: [0.5, 0.85, 0.1], edge: [0, -0.1, 0.95] },
+      l: { upper: [0.7, -0.3, 0.4], fore: [0.2, 0.8, 0.5], blade: [0.35, 0.9, 0.2], edge: [0, -0.1, 0.95], choke: 0.3 },
     },
     right: {
-      lens: [0.72, 0.95, -0.12], fov: 38, roll: 0.12, aim: [0.04, -0.03], chest: [0.6, 0.1, 0], head: [0.32, 0.02, 0.06], glint: [0.62, 0],
+      lens: [0.72, 0.95, -0.12], fov: 38, roll: 0.12, aim: [-0.05, -0.02], chest: [0.6, 0.1, 0], head: [0.32, 0.02, 0.06], glint: [0.62, 0],
       r: { upper: [0.3, -0.6, 0.6], fore: [0.2, 0.3, 0.9], thumb: [0.8, 0.4, 0], fingers: [0.1, 0.8, 0.5] },
-      l: { upper: [-0.6, -0.3, 0.5], fore: [-0.2, 0.8, 0.5], blade: [0.5, 0.8, 0.1], edge: [0, -0.1, 0.95] },
+      l: { upper: [-0.6, -0.5, 0.5], fore: [-0.2, 0.8, 0.5], blade: [0.3, 0.9, 0.2], edge: [0, -0.1, 0.95], choke: 0.35 },
     },
   },
 };
@@ -157,11 +163,12 @@ const PLAIN = { lens: [0.72, 0.95, -0.1], fov: 38, roll: 0.1, aim: [0.06, -0.03]
 export class Closeup {
   /* line: the way from him to the enemy. right: whether that is to the right of the picture, 1, or to the left of it, -1 */
   constructor(line, A, cam, right) {
-    Object.assign(this, { line, cam, right, f: A.fighter, L: CLOSE[A.key]?.[right > 0 ? "left" : "right"] ?? PLAIN, head: new THREE.Vector3(), on: 0, more: 0, mine: null });
+    Object.assign(this, { line, cam, right, f: A.fighter, L: CLOSE[A.key]?.[right > 0 ? "left" : "right"] ?? PLAIN, head: new THREE.Vector3(), up: 0, more: 0, mine: null });
     const { f, L } = this, at = (n) => f.point(n, new THREE.Vector3()), across = at("upperarm_l").sub(at("upperarm_r"));
     this.stood = Math.atan2(-across.z, across.x);      // the way his chest faces by itself
     this.held = f.weapon.position.clone();
-    if (L.r?.choke) f.weapon.position.addScaledVector(f.along, -L.r.choke);
+    if (L.open) { const rest = {}; f.kit.ranger_m.scene.traverse((o) => { if (o.isBone) rest[o.name] = o; }); this.open = fingers(rest, ...L.open); }
+    f.weapon.position.addScaledVector(f.along, -(L.r?.choke ?? L.l?.choke ?? 0));
     f.posing = this;
     this.pose();
     this.still();
@@ -173,25 +180,30 @@ export class Closeup {
   way([a, u, b], round = 0) { const { line: { x }, cam: { toward }, L: { lens: [turn] } } = this, s = Math.sin(turn + round), c = Math.cos(turn + round); return new THREE.Vector3().addScaledVector(x, a * s + b * c).addScaledVector(toward, b * s - a * c).addScaledVector(UP, u); }
   /* so far round from the enemy to us */
   yaw(turn) { const { x } = this.line, t = this.cam.toward; return Math.atan2(x.x * Math.cos(turn) + t.x * Math.sin(turn), x.z * Math.cos(turn) + t.z * Math.sin(turn)); }
-  /* on: how far he has got with his arms. more: how far he has leaned into it since then. Without either, as he was last, for a move of his that is under way
+  /* up: how far he has got with his arms. more: how far he has leaned into it since then. Without either, as he was last, for a move of his that is under way
      has him in poses of its own every frame, and this has to come after that */
-  pose(on = this.on, more = this.more) {
-    const { f, L } = this, [look, bowed, tilt] = L.head;
-    this.on = on; this.more = more;
+  pose(up = this.up, more = this.more) {
+    const { f, L } = this, [look, bowed, tilt] = L.head, on = L.from ? 1 : 0.2 + 0.8 * up;      // some of the way there already, for this begins with a cut
+    this.up = up; this.more = more;
     f.regard = [bowed, this.yaw(look), -tilt * this.right];
     if (L.chest) {
       const [turn, lean, side] = L.chest, by = Math.atan2(Math.sin(this.yaw(turn) - this.stood), Math.cos(this.yaw(turn) - this.stood)), ahead = lean + 0.07 * more;
       f.flex = { pelvis: [0, by / 2, 0], spine_01: [ahead / 2, 0, side / 2], spine_02: [0, by / 2, 0], spine_03: [ahead / 2, 0, side / 2] };
     }
+    if (this.open) f.open = { to: this.open, on };
     if (!L.r) return;
     if (f.pose !== this.mine) this.theirs = f.pose;
-    f.pose = this.mine = { on, twist: 0, l: this.arm("l"), r: this.arm("r") };
+    f.pose = this.mine = { on, twist: 0, l: this.arm("l", up), r: this.arm("r", up) };
     for (const s of ["l", "r"]) if (L[s].fingers) f.flex[`hand_${s}`] = this.bent(L[s].fore, L[s].fingers, on);
   }
   /* an arm as hold() wants it: out to that side, up, ahead */
-  arm(s) {
-    const { line } = this;
-    return Object.fromEntries(Object.entries(this.L[s]).map(([n, v]) => { if (!Array.isArray(v)) return [n, v]; const w = this.way(v); return [n, [w.dot(line.z) * (s === "r" ? 1 : -1), w.y, w.dot(line.x)]]; }));
+  arm(s, up) {
+    const { line, L } = this, from = L.from?.[s];
+    return Object.fromEntries(Object.entries(L[s]).map(([n, v]) => {
+      if (!Array.isArray(v)) return [n, v];
+      const w = this.way(from?.[n] ? v.map((x, i) => from[n][i] + (x - from[n][i]) * up) : v);
+      return [n, [w.dot(line.z) * (s === "r" ? 1 : -1), w.y, w.dot(line.x)]];
+    }));
   }
   /* what it takes to bend a hand from one way to another, for Fighter.flex */
   bent(from, to, on) {
@@ -211,7 +223,7 @@ export class Closeup {
   /* and he is let go of again */
   release() {
     const { f, L } = this;
-    f.posing = f.regard = null;
+    f.posing = f.regard = f.open = null;
     if (L.chest) f.flex = null;
     if (L.r) f.pose = this.theirs;
     f.weapon.position.copy(this.held);

@@ -310,7 +310,7 @@ export function createFx(depth, flames, { weather = true, gone = { value: new TH
   const headAt = new THREE.Vector3();
   bolt.onBeforeRender = (r, sc, cam) => {
     A.copy(headAt).applyMatrix4(cam.matrixWorldInverse);
-    boltU.uAt.value.z = -A.z + 0.2; boltU.uAt.value.y = B.copy(headAt).project(cam).y; boltU.uAsp.value = cam.aspect;
+    boltU.uAt.value.z = -A.z + 0.75; boltU.uAt.value.y = B.copy(headAt).project(cam).y; boltU.uAsp.value = cam.aspect;
     bolt.material.uniformsNeedUpdate = true;
   };
 

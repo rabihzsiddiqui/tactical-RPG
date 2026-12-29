@@ -353,7 +353,7 @@ async function closeUp({ fx, cam }, line, A) {
   playCritCharge(RISE);
   cam.cut(pic.shot({ out: 0.45, down: 0.08, wide: 3, roll: -0.16, round: sweep }));
   cam.move(pic.shot({ out: 0.32, down: 0.05, wide: 2, roll: -0.12 }), RISE * 1000);
-  await tween(RISE * 1000, (k) => pic.pose(lerp(0.2, 1, easeOutCubic(Math.min(1, k * 1.1)))));
+  await tween(RISE * 1000, (k) => pic.pose(easeOutCubic(Math.min(1, k * 1.1))));
   f.glare();
   playCritLightning();
   fx.lightning(f.point("Head", h).clone().setY(h.y + 0.07), S.bolt, GLARE / 1000 + 0.2, right);
@@ -879,6 +879,7 @@ async function cast(stage, A, D, how) {
     if (gone || (n && !lit)) return;
     palm(a, p); p.y += 0.05 * held;
     p.lerpVectors(coal, p, held);
+    if (near && !n) p.y += 0.27 * Math.sin(Math.PI * held);      // over her head, and not across her face
     // its tongues go up, and are left behind by a hand that moves
     tail.set(0, 0.26 * big, 0); if (t > 0.05) tail.addScaledVector(on.subVectors(was, p).clampLength(0, 0.12), 3.2);
     was.copy(p);
