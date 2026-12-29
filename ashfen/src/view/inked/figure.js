@@ -188,6 +188,7 @@ export class Figure {
     // where it is level round him his feet need not ask about every point of a boot. In a blow they go further than that
     const { x, z } = this.root.position;
     if (x !== this.spot.x || z !== this.spot.z) { this.spot.set(x, 0, z); this.even = even(x, z); }
+    this.fighter.feet.large = land.s;
     this.fighter.feet.under = this.even && !this.busy && !clearing.k && !this.shift.x && !this.shift.z ? null : under;
   }
 
