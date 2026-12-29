@@ -166,7 +166,7 @@ export class Fighter {
     this.weld();
     if (W.thick) this.thicken(W.thick);
     const own = BODIES[key], [wide, tall, deep] = W.build;
-    if (own) reshape(this, own, [wide / tall, deep / tall]);
+    if (own) reshape(this, own, [wide / tall, deep / tall, tall]);
     this.feet = new Feet(this.rig, this.bones, this.weapon, this.blade);
     this.faces = this.rig.children.filter((o) => o.userData.mood);
     this.mood("calm");
@@ -253,6 +253,14 @@ export class Fighter {
       };
       bone.children.forEach(gather);
     });
+    // a rivet, a buckle or a spike is a thing by itself as well, wherever it was modelled: it goes to its new place as one when his body is drawn over, and is not squeezed. See anatomy.js
+    const whole = (o) => { while (!o.parent.isBone) o = o.parent; return o; }, round = new Map(), alone = new Map();
+    for (const set of sets.values()) for (const [o] of set) {
+      o.geometry.boundingSphere ?? o.geometry.computeBoundingSphere();
+      const ball = o.geometry.boundingSphere.clone().applyMatrix4(o.matrixWorld), top = whole(o);
+      alone.set(o, ball); if (round.has(top)) round.get(top).union(ball); else round.set(top, ball.clone());
+    }
+    const seat = (o) => { const top = whole(o), all = round.get(top), one = alone.get(o); return top.userData.seat ?? (all.radius < 0.045 ? all.center : one.radius < 0.026 ? one.center : null); };
     const skeleton = new THREE.Skeleton(bones);   // remembers where every bone is now
     for (const set of sets.values()) {
       const one = new THREE.SkinnedMesh(mergeGeometries(set.map(([o, b]) => {
@@ -269,7 +277,7 @@ export class Fighter {
       })), set[0][0].material);
       Object.assign(one.userData, set[0][0].userData, { seat: null });
       let from = 0;
-      one.userData.seats = set.map(([o]) => { let top = o; while (!top.parent.isBone) top = top.parent; return { from, to: (from += o.geometry.attributes.position.count), seat: top.userData.seat }; }).filter((q) => q.seat);
+      one.userData.seats = set.map(([o]) => ({ from, to: (from += o.geometry.attributes.position.count), seat: seat(o) })).filter((q) => q.seat);
       for (const [o] of set) { while (o.children.length) o.parent.attach(o.children[0]); o.removeFromParent(); }
       this.rig.add(one);
       one.bind(skeleton, new THREE.Matrix4());

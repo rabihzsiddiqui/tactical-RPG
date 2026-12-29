@@ -196,7 +196,7 @@ export const doran = {
     const shod = boots(kit, f, { mat: m.boot, shaft: cloth(0xffffff, { matter: "leather", map: coarse({ field: BOOT, foot: 0.85, w: 512, h: 512, seed: 3, folds: (x, w, h) => rucked(x, w, h, { at: 0.75, n: 8, seed: 2 }) }) }), sole: m.sole, top: 0.47, cuff: m.strap, round: () => 0.003 });
     for (const s of [1, -1]) laced(kit, shod[s], 0.15, 0.4, 0.47, m.lace, m.strap);
     // and turned down at the top, fur outward
-    for (const s of [1, -1]) { const { leg, share } = shod[s]; pelt(kit, fur, { on: (u, v) => leg(u, v * 0.13), by: share, rows: 4, n: 44, long: 0.05, wide: 0.0062, seed: 12 + s, lie: () => down, lift: 0.42 }); }
+    for (const s of [1, -1]) { const { leg, share } = shod[s]; pelt(kit, fur, { on: (u, v) => leg(u, v * 0.13), by: (u, v) => share(u, v * 0.13), rows: 4, n: 44, long: 0.05, wide: 0.0062, seed: 12 + s, lie: () => down, lift: 0.42 }); }
 
     /* his head */
     const spot = at("Head");

@@ -346,8 +346,8 @@ export const mercenary = {
         const t = r / (ROWS - 1), k = c / (COLS - 1), th = s > 0 ? mix(GAP, PI + LAP, k) : mix(-PI - LAP, -GAP, k), fold = 1 + 0.075 * ease(0, 0.6, t) * sin(c * PI / 2), out = (1 + 0.8 * t) * fold * (s > 0 ? 1.02 : 1);
         return V(sin(th) * 0.158 * out, 1.064 - t * 0.754, cos(th) * 0.13 * out - 0.006 - 0.02 * t);
       })),
-      bones: Array(COLS).fill(bones.pelvis), capsules: [[bones.pelvis, bones.spine_03, 0.15], ...["l", "r"].flatMap((n) => [[bones[`thigh_${n}`], bones[`calf_${n}`], 0.112], [bones[`calf_${n}`], bones[`foot_${n}`], 0.122]])],
-      wind: 0.45, scale: 1.04, material: skirt,
+      bones: Array(COLS).fill(bones.pelvis), capsules: ["l", "r"].flatMap((n) => [[bones[`thigh_${n}`], bones[`calf_${n}`], 0.112], [bones[`calf_${n}`], bones[`foot_${n}`], 0.122]]),
+      about: ["thigh", "calf", "foot"].map((n) => [bones[`${n}_l`], bones[`${n}_r`]]), wind: 0.45, scale: 1.04, material: skirt,
     }));
 
     const gear = { bright: iron({ matter: "blade", color: STEEL, sheen: 1 }), iron: iron({ color: 0x5a5a62 }), grip: cloth(GRIP, { matter: "leather" }), wrap: cloth(0x3d0d12, { matter: "leather" }) };

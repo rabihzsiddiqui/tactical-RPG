@@ -86,7 +86,7 @@ class Skirt extends Sewn {
   }
   refit(A) {
     const then = super.refit(A);
-    this.stout = A.stout(this.trail[0].A); for (const k of this.trail) k.y = A.high(k.y);
+    this.stout = max(1, A.clear(this.trail[0].A, this.trail[1].A, 0.125).r / 0.125); for (const k of this.trail) k.y = A.high(k.y);
     return () => { then(); this.place(); };
   }
   tailor(wide, tall, thick) { super.tailor(wide, tall, thick); this.thick = thick * this.stout; }
@@ -152,7 +152,7 @@ export function skirt({ bones, trunk, top = 1.07, foot = 0.04, wide = 0.31, deep
   const rest = Array.from({ length: rows }, (_, r) => Array.from({ length: cols }, (_, c) => {
     const th = about(c / (cols - 1)), t = r / (rows - 1), end = typeof foot === "function" ? foot(th) : foot, p = trunk(th, top, -0.006), s = sin(th), k = cos(th), n = 2.3;
     const far = pow(pow(abs(s) / wide, n) + pow(abs(k) / (k > 0 ? deep : back), n), -1 / n);
-    const open = 0.62 * pow(t, 0.62) + 0.38 * t;      // out over the hips first, then more slowly
+    const open = 0.15 * pow(t, 0.62) + 0.85 * t;      // straight down from her hips, that are under it already, to the hem
     return V(mix(p.x, s * far, open), mix(top, end, t), mix(p.z, k * far, open));
   }));
   const legs = ["l", "r"].flatMap((s) => [[bones[`thigh_${s}`], bones[`calf_${s}`], 0.104 * slim], [bones[`calf_${s}`], bones[`foot_${s}`], 0.088 * slim]]);

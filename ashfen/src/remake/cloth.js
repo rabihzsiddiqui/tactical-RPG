@@ -37,7 +37,9 @@ export class Cloth {
   /* rest: rows of Vector3, in the figure's own space in its bind pose; row
      0 is pinned. bones: per column, the bone that holds its pin, or several
      that share it: [[bone, how much], ...]
-     capsules: [boneA, boneB, radius] or [boneA, boneB, radius, extend]
+     capsules: [boneA, boneB, radius] or [boneA, boneB, radius, extend]. On a body of
+     his own each has a lean and a full as well, by which that goes from the one to
+     the other, for a thigh is thicker half way down than at the hip or at the knee
      back: [[bone, gap], ...] for a cape, from the hips up to the neck: how far
      off each the wearer's back is, armour and all. The sheet lies on that and
      never passes it. It bends as he does: a flat wall behind his hips, when
@@ -53,7 +55,7 @@ export class Cloth {
      get caught between his legs: it is kept outside both of them, whichever
      way they go, by pushing it off the line half way between each pair */
   constructor({ rest, bones, capsules, material, back = null, quick = false, low = false, wind = 1, scale = 1, spread = 0.03, about = null }) {
-    this.capsules = capsules.map(([A, B, r, ext = 0]) => ({ A, B, r: r * scale, ext, a: new THREE.Vector3(), b: new THREE.Vector3() }));
+    this.capsules = capsules.map(([A, B, r, ext = 0]) => ({ A, B, r: r * scale, lean: 0, full: 0, ext, a: new THREE.Vector3(), b: new THREE.Vector3() }));
     this.scale = scale; this.floor = 0;   // the height of the ground it may not sink into
     this.spread = spread;
     this.about = about?.map(([A, B]) => ({ A, B, at: new THREE.Vector3() }));
@@ -151,12 +153,12 @@ export class Cloth {
      that. What it gives back is for when his joints have been moved as well,
      for the pins go with those */
   refit(A) {
-    const at = this.rest.map((row) => row.map((p, c) => A.sheet(p, this.pins[c].holds, !!this.back)));
-    for (const k of this.capsules) { k.r *= A.stout(k.A); k.made = undefined; }
-    this.back?.forEach((k) => { k.gap *= A.stout(k.bone, true); k.made = undefined; });
+    const at = this.rest.map((row) => row.map((p, c) => A.sheet(p, this.pins[c].holds, this.back && this.rest[0][c])));
+    for (const k of this.capsules) { Object.assign(k, A.clear(k.A, k.B, k.r)); k.made = undefined; }
+    this.back?.forEach((k) => { k.gap = A.behind(k.bone, k.gap); k.made = undefined; });
     return () => {
       this.pins.forEach((q, c) => { for (const h of q.holds) h.local = h.bone.worldToLocal(at[0][c].clone()); });
-      this.rest = at.map((row) => row.map((p, c) => A.cut(p, this.pins[c].holds)));
+      this.rest = at.map((row) => row.map((p, c) => A.cut(p, this.pins[c].holds, !!this.back)));
       this.tailor(1, 1, 1);
       return at;
     };
@@ -254,10 +256,10 @@ export class Cloth {
         const over = pos[i + 1] - pins[(i / 3) % cols].world.y;
         if (over > 0) this.shove(i, 0, -over, 0);
       }
-      for (const { a: A, b: B, r: real } of this.capsules) {
-        const r = this.few && !back ? real + BETWEEN : real, ax = A.x, ay = A.y, az = A.z, dx = B.x - ax, dy = B.y - ay, dz = B.z - az, ll = dx * dx + dy * dy + dz * dz || 1e-6;
+      for (const { a: A, b: B, r: real, lean, full } of this.capsules) {
+        const wide = this.few && !back ? real + BETWEEN : real, more = real * lean, most = real * full, ax = A.x, ay = A.y, az = A.z, dx = B.x - ax, dy = B.y - ay, dz = B.z - az, ll = dx * dx + dy * dy + dz * dz || 1e-6;
         for (let i = first; i < n; i += 3) {
-          const px = pos[i] - ax, py = pos[i + 1] - ay, pz = pos[i + 2] - az, u = min(1, max(0, (px * dx + py * dy + pz * dz) / ll));
+          const px = pos[i] - ax, py = pos[i + 1] - ay, pz = pos[i + 2] - az, u = min(1, max(0, (px * dx + py * dy + pz * dz) / ll)), r = wide + (more + most * u) * u;
           const x = px - dx * u, y = py - dy * u, z = pz - dz * u, m = x * x + y * y + z * z;
           if (about) { const slim = r * (0.7 + 0.3 * min(1, max(0, (about[0].at.y - pos[i + 1]) / 0.12 - 0.5))); if (abs(y) < slim) this.clear(i, pos[i] - x, pos[i + 2] - z, slim * slim - y * y); continue; }      // slimmer at the hips, where it goes in under a coat or a belt
           if (m >= r * r) continue;
