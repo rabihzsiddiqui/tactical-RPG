@@ -381,7 +381,7 @@ async function closeUp({ fx, cam }, line, A) {
   if (f.archery) fx.glint(...f.archery.head(), 1, S.trail, 0.7);
   else if (glint) fx.glint(...pic.glint(), 0, S.trail, 0.8);
   cam.shake(0.5);
-  cam.move(pic.shot({ out: 0.05, wide: 2, roll: -0.02 }), 110, easeOutCubic).then(() => cam.move(pic.shot(), GLARE - 110));
+  cam.move(pic.shot({ out: 0.05, wide: 2, roll: -0.02 }), 110, easeOutCubic).then(() => cam.move(pic.shot({ nears: 1 }), GLARE - 110));
   await tween(GLARE, (k) => { pic.pose(1, easeOutCubic(k)); pic.lit(S.bolt, k * GLARE / 1000); });
   fx.calm();
   pic.release();

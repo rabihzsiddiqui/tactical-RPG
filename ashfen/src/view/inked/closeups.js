@@ -128,7 +128,7 @@ export const CLOSE = {
       l: { upper: [0.7, -0.6, 0.1], fore: [0.4, -0.2, 0.8], thumb: [-0.5, 0.8, 0] },
     },
     right: {
-      lens: [0.72, 1.05, 0.3], fov: 42, roll: 0.12, aim: [0.17, 0.05], chest: [0.7, 0.4, 0], head: [0.4, -0.22, 0.08], glint: [0.56, 0.1],
+      lens: [0.72, 1.05, 0.3], fov: 42, roll: 0.12, aim: [0.17, 0], chest: [0.7, 0.4, 0], head: [0.4, -0.22, 0.08], glint: [0.56, 0.1],
       r: { upper: [0.3, -0.8, 0.3], fore: [0.1, 0.3, 0.85], blade: [-0.15, 0.94, 0.15], edge: [0.87, 0.05, 0.4] },
       l: { upper: [-0.2, -0.5, 0.8], fore: [0.3, 0.5, 0.8], thumb: [0.5, 0.6, 0] },
     },
@@ -213,10 +213,11 @@ export class Closeup {
     return [-axis.dot(line.z), axis.y, axis.dot(line.x)];
   }
   /* out, up, wide, roll, round: how much further off it is than the picture is meant to be, higher, wider, rolled and round to our side. down: how much lower it is aimed.
+     nears: how far it has closed in on his face by then, from 0 to 1, for in the end that is what this is about, and not what he holds.
      In a tall window, where there is so much less to either side of him, it takes in more, with his head in the middle of it and further up */
-  shot({ out = 0, up = 0, down = 0, wide = 0, roll = 0, round = 0 } = {}) {
-    const { L, head, cam: { narrow = 0 } } = this, [, far, high] = L.lens, [ax, ay, slim = 0.75 * ax] = L.aim;
-    return { pos: head.clone().add(this.way([0, high + up, far + out], round)), at: head.clone().add(this.way([lerp(ax, slim, narrow), ay - down - 0.1 * narrow, 0], round)), fov: L.fov * lerp(1, 1.45, narrow) + wide, roll: (L.roll + roll) * this.right };
+  shot({ out = 0, up = 0, down = 0, wide = 0, roll = 0, round = 0, nears = 0 } = {}) {
+    const { L, head, cam: { narrow = 0 } } = this, [, far, high] = L.lens, [ax, ay, slim = 0.75 * ax] = L.aim, off = lerp(1, 0.8, nears);
+    return { pos: head.clone().add(this.way([0, high + up, far + out], round)), at: head.clone().add(this.way([lerp(ax, slim, narrow) * off, ay * off - down - 0.1 * narrow, 0], round)), fov: L.fov * lerp(1, 1.45, narrow) * lerp(1, 0.9, nears) + wide, roll: (L.roll + roll) * this.right };
   }
   /* where the light catches his weapon, and which way that runs there */
   glint() { const { f, L: { glint: [up, out] } } = this; return [0, 0.3].map((far) => f.blade.localToWorld(new THREE.Vector3(0, up + far, out))); }
