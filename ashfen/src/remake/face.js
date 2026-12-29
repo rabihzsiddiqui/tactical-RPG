@@ -120,11 +120,12 @@ function form(x, y, z, m) {
     d = join(d, egg(a, y, z, ...(m.cheek ?? CHEEK)), 22);                             // cheekbone, a swelling and no more
     // the nose: a straight ridge, a small tip, and wings no wider than they must be
     const Yn = m.drop ? longer(y, m.drop) : y, w = m.wings ?? 14;
-    let nose = (z - (m.nose ?? RIDGE)(Yn) + (m.wall ?? WALL)(Yn) * (sqrt(a * a + 7) - 2.646)) * 0.55;
+    const side = m.flat ? max(0, a - m.flat(Yn)) : a;      // how far round it is from the middle, or from the edge of its front where that is flat
+    let nose = (z - (m.nose ?? RIDGE)(Yn) + (m.wall ?? WALL)(Yn) * (sqrt(side * side + 7) - 2.646)) * 0.55;
     nose = join(nose, egg(a, Yn, z, w / 2, 50, 101, 4.2, 5, 7), 4);
     if (m.bulb) nose = join(nose, egg(a, Yn, z, 0, 53, 114, m.bulb, m.bulb * 0.9, m.bulb), 5);      // a fat end to it
     nose = both(nose, a - w, 5);
-    nose = both(nose, (KEEL(z) - Yn) * 0.75, 3);                                  // cut off underneath, in a curve from the tip to the lip
+    nose = both(nose, ((m.keel ?? KEEL)(z) - Yn) * 0.75, m.flat ? 1.6 : 3);                                  // cut off underneath, in a curve from the tip to the lip
     nose = both(nose, max((y - 116) * 0.8, 80 - z), 4);
     // softest up by the eyes, where it runs into the cheek, and next where it turns down into the lip
     d = join(d, nose, mix(mix(9, 12, clamp((56 - y) / 10) * clamp(1.5 - a / 6)), 14, clamp((y - 62) / 28) * clamp(a / 9)));
@@ -188,7 +189,8 @@ export const WOMAN = {
    there are to a cheek, flank, how wide the nose is drawn, bridge, how
    strongly, and parting and mouth, where the lips meet and how far out to
    the side they do. raise is how much higher all that is painted round the
-   mouth is, for one whose lips are, and corner stands in for CORNER. nose stands in for RIDGE, and rouge is how much colour
+   mouth is, for one whose lips are, and corner stands in for CORNER. flat is for a square nose: half the width of its
+   front at every height, up to where the sides fall away, and keel stands in for KEEL. nose stands in for RIDGE, and rouge is how much colour
    there is on the lips and blush how much on the cheeks. smile is how far the corners of the mouth are drawn up.
    A mood with a smile is only another painting on the clay of the lowered one, and a small one, so it costs next to nothing. */
 const CORNER = 25;
@@ -262,7 +264,7 @@ function depth(dx, dy, dz, m) {
   return near + STRIDE * lo / GRAIN;
 }
 /* whatever a mood may say that form() listens to. Two that agree in all of it are the same clay, painted differently */
-const CLAY = ["size", "skull", "back", "jaw", "wide", "fore", "jawline", "ridge", "socket", "cheek", "drop", "nose", "wings", "wall", "bulb", "lips"];
+const CLAY = ["size", "skull", "back", "jaw", "wide", "fore", "jawline", "ridge", "socket", "cheek", "drop", "nose", "wings", "wall", "flat", "keel", "bulb", "lips"];
 const alike = (a, b) => CLAY.every((k) => a[k] === b[k]);
 export function cast(dx, dy, dz, m, near = depth(dx, dy, dz, m)) {
   const p = own(m, MIDDLE[0] + dx * near, MIDDLE[1] + dy * near, MIDDLE[2] + dz * near), was = p[2], a = abs(p[0]), [from, to] = m.span ?? SPAN;

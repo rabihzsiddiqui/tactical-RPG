@@ -347,10 +347,12 @@ export const locksOf = (seed) => { const rnd = seeded(seed); return { rnd, any: 
      long     how long one lock of it is, and wide how wide
      n        how many there are
      tufts    how many it ends in on each side, and gather how much it draws in toward the chin
+     front    how far round from the chin it begins, for chops. shell() then takes one side at a time
+     flare    how much its ends stand away from the jaw
      spare    whether nothing grows at a place, as where he has been cut
      tint     which part of its picture a lock is painted with, by how far round the face it starts and how far up, 0 at the lower edge
    mood: the calm one of his faces. on() is a place on the skin, by how far round the face it is, in radians, and how high */
-export function beard({ at, face, mood = MOODS.calm, seed = 9, upper, lower, hang, fat = 0.0085, long = 0.042, wide = [0.0016, 0.0034], n = 330, tufts = 7, gather = 0.35, reach = 1.66, moustache = 1, strands = 22, bristle = [0.0022, 0.004], ends = [0, 0], wave = 0, tint = null, spare = null }) {
+export function beard({ at, face, mood = MOODS.calm, seed = 9, upper, lower, hang, fat = 0.0085, long = 0.042, wide = [0.0016, 0.0034], n = 330, tufts = 7, gather = 0.35, reach = 1.66, moustache = 1, strands = 22, bristle = [0.0022, 0.004], ends = [0, 0], wave = 0, tint = null, spare = null, front = 0, flare = 0 }) {
   const { any, lock, rnd } = locksOf(seed), locks = [], [U, L] = [through(upper), through(lower)], high = heightOn(mood, 115), low = heightOn(mood, -12);
   const skins = Object.fromEntries([1, -1].map((s) => [s, moulded(face, { z: -0.01, from: 0, to: s * 1.75, top: () => at.y + high / 1000, bottom: () => at.y + low / 1000, lift: () => 0, reach: 0.16, nu: 60, nv: 50, smooth: 1 })]));
   const on = (th, y, off) => { const p = skins[th < 0 ? -1 : 1](min(1, abs(th) / 1.75), min(1, max(0, (high - heightOn(mood, y)) / (high - low)))); return p.addScaledVector(V(p.x, 0, p.z + 0.01).normalize(), off); };
@@ -358,7 +360,7 @@ export function beard({ at, face, mood = MOODS.calm, seed = 9, upper, lower, han
   const wide0 = reach * 0.8, seat = Array.from({ length: tufts }, (_, i) => ((i + 0.5) / tufts) * wide0), deep = hang ? mix(0.8, 0.5, min(1, hang(0) / 0.08)) : 1;
   if (hang) for (let i = 0; i < n; i++) {
     // where it starts: evenly over all of it, more of them low down the longer it is, and one in five right on the upper edge
-    const side = i % 2 ? 1 : -1, a0 = reach * ((i * 0.618034) % 1), s0 = i % 5 === 0 ? any(0, 0.06) : pow(any(0, 1), deep) * 0.96, ph = any(0, 6), out = any(0.7, 1.08), kin = min(wide0 - 0.01, a0 * 0.85), tip = seat[min(tufts - 1, Math.floor((kin / wide0) * tufts))], off = abs(tip - kin) / (wide0 / tufts / 2);
+    const side = i % 2 ? 1 : -1, a0 = mix(front, reach, (i * 0.618034) % 1), s0 = i % 5 === 0 ? any(0, 0.06) : pow(any(0, 1), deep) * 0.96, ph = any(0, 6), out = any(0.7, 1.08), kin = min(wide0 - 0.01, a0 * 0.85), tip = seat[min(tufts - 1, Math.floor((kin / wide0) * tufts))], off = abs(tip - kin) / (wide0 / tufts / 2);
     const jaw = ((U(a0) - L(a0)) * (1 - s0)) / 1000, falls = hang(a0) * (1 - 0.45 * off) * any(0.7, 1.05), all = jaw < long * 0.8 || i % 3 === 0 ? jaw + falls : long * any(0.8, 1.15), K = min(10, max(4, Math.round(all / 0.007))), step = all / K;
     let a = a0, y = mix(U(a0), L(a0), s0), p = on(side * a, y, 0.0006 + pads(a, s0) * 0.35), below = 0, from = null;
     const path = [p];
@@ -366,11 +368,11 @@ export function beard({ at, face, mood = MOODS.calm, seed = 9, upper, lower, han
       const s = (U(a) - y) / (U(a) - L(a));
       if (s < 0.97) {      // along the jaw, and more and more straight down it
         const by = gather * (1 - 0.5 * thin(a)) * ease(0.02, 0.25, a) * (1 - ease(0.5, 1, s));
-        a = max(0, a - (step * by) / 0.07); y = max(L(a), y - step * 1000 * sqrt(1 - by * by)); p = on(side * a, y, 0.0006 + pads(a, min(1, (U(a) - y) / (U(a) - L(a)))) * out);
+        a = max(front, a - (step * by) / 0.07); y = max(L(a), y - step * 1000 * sqrt(1 - by * by)); p = on(side * a, y, 0.0006 + pads(a, min(1, (U(a) - y) / (U(a) - L(a)))) * out);
       } else {             // and off it, in toward the end of its tuft
         from ??= p.clone(); below += step;
         const t = min(1, below / max(0.004, falls)), n = V(sin(a) * side, 0, cos(a)), r = 0.062;
-        p = from.clone().add(V(0, -below, 0)).addScaledVector(n, 0.0035 * sin(min(1, below / 0.05) * PI) - 0.09 * below * t).addScaledVector(V(n.z * side, 0, -n.x * side), (tip - a) * r * 0.8 * ease(0, 1.05, t) + wave * sin(below * 90 + ph * 0.3 + tip * 9) * t);
+        p = from.clone().add(V(0, -below, 0)).addScaledVector(n, 0.0035 * sin(min(1, below / 0.05) * PI) - 0.09 * below * t + flare * below * (1 - 0.4 * t)).addScaledVector(V(n.z * side, 0, -n.x * side), (tip - a) * r * 0.8 * ease(0, 1.05, t) + wave * sin(below * 90 + ph * 0.3 + tip * 9) * t);
       }
       path.push(p);
     }

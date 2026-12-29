@@ -83,6 +83,7 @@ const on = (pts, t) => { const k = clamp(t) * (pts.length - 1), i = min(pts.leng
    lines    the same as single strokes [x, y, half the width], for the lines of a face: a hollow cheek, the fold beside the mouth
    gleam    pale lights, as strokes: on the cheekbone, down the nose, on the lower lip
    lip      how dark the upper lip is, tuft: how broad the mark under the lower one is
+   square   a nose with a blunt end: the shade under it is cut straight across, with a corner on either side
    sideOf(m, s): what it is like on one side */
 export function paint({ skin, ink }, mood, PX, { sideOf, parting: PARTING, corner: CORNER, span: SPAN, gaze: GAZE }) {
   return texture(canvas(PX, PX, (g) => {
@@ -178,7 +179,10 @@ export function paint({ skin, ink }, mood, PX, { sideOf, parting: PARTING, corne
 
     /* under the nose: a dark wedge from one wing to the other, and the nostrils */
     const w = mood.wings ?? 14, hang = mood.drop ?? 0, n = (y) => y - hang * clamp((102 - y) / 52, 0, 1.1);
-    flat([[-w * 0.82, n(46.6), 1], [-w * 0.42, n(47.6)], [0, n(48.8)], [w * 0.42, n(47.6)], [w * 0.82, n(46.6), 1], [w * 0.36, n(42.6)], [0, n(41.4), 1], [-w * 0.36, n(42.6)]], toned(skin, SHADE, soft ? 1 : 1.25));
+    if (hand.square) {      // or a blunt one: flat across, with a corner at either side of its front
+      flat([[-w * 0.9, n(47), 1], [-w * 0.62, n(47.8), 1], [w * 0.62, n(47.8), 1], [w * 0.9, n(47), 1], [w * 0.7, n(42.2), 1], [-w * 0.7, n(42.2), 1]], toned(skin, SHADE, 1.25));
+      for (const s of [1, -1]) stroke([[s * w * 0.6, n(57), 0.1], [s * w * 0.64, n(51), 0.7], [s * w * 0.6, n(47.6), 0.9], [s * w * 0.34, n(47), 0.1]], line, 0.85);
+    } else flat([[-w * 0.82, n(46.6), 1], [-w * 0.42, n(47.6)], [0, n(48.8)], [w * 0.42, n(47.6)], [w * 0.82, n(46.6), 1], [w * 0.36, n(42.6)], [0, n(41.4), 1], [-w * 0.36, n(42.6)]], toned(skin, SHADE, soft ? 1 : 1.25));
     for (const s of [1, -1]) stroke([[s * w * 0.66, n(45.6), 0.1], [s * w * 0.44, n(46.4), soft ? 0.7 : 0.95], [s * w * 0.2, n(45.4), 0.1]], soft ? "#5a2a20" : deep);
 
     // the shade inside the ears

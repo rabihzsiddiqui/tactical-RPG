@@ -44,7 +44,7 @@ if it cannot keep up.
 | `sniper.js` | The Sniper: his hood and face veil, ragged mantle, the iron on his bow arm, buckled coat, bow and quiver. He shoots as Nessa does |
 | `mercenary.js` | the Mercenary: his face with the cut on it, close beard and combed back hair, his coat, shoulder plates and longsword. He fights in the test battle only |
 | `rough.js` | what the axe fighters share: bare arms muscle by muscle, sleeveless tunic, belts, beards, long hair, pelts and an axe |
-| `doran.js` | Doran: his face and red beard, tied back hair, shoulder guards, bracers, the hide about his hips and his axe. He fights in the test battle only |
+| `doran.js` | Doran: his square face and red chops, tied back hair, shoulder guards, bracers, the hide about his hips and his axe. He fights in the test battle only |
 | `brigands.js` | the two Brigands, `brigand` heavy and bald and `brigand2` thin and long haired, each with his own chipped and rusted axe. They fight in the test battle only |
 | `fullplate.js` | Kaelen's harness and circlet, after his character sheet |
 | `harness.js` | plate for Bram and Garrick, cut to their own bodies: chest, collar, hip plates that go with the thigh, arms and legs |
