@@ -15,7 +15,7 @@ import { growth, hairline } from "./growth.js";
 import { Hair, SKULL, bodyOf, crop } from "./hair.js";
 import { tailor } from "./nessa.js";
 import { briar, canvas, gilding, seeded, texture } from "./ornament.js";
-import { arms, axe, beard, belt, buckle, bump, chest, clasp, coarse, ease, flesh, hands, knife, locksOf, loose, mix, pelt, rooted, sew, skirt, strapped, trousers, trunkOf, tunic, upright } from "./rough.js";
+import { arms, axe, beard, belt, buckle, bump, chest, clasp, coarse, ease, flesh, hands, knife, locksOf, loose, mix, pelt, rooted, skirt, strapped, trousers, trunkOf, tunic, upright } from "./rough.js";
 
 const { PI, abs, cos, floor, hypot, max, min, sin } = Math;
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -198,7 +198,6 @@ export const brigand = {
     const make = () => axe(gear, { haft: [-0.2, 0.55, 0.0175], head: 0.46, out: 0.15, top: [[0, 0.045], [0.4, 0.052], [1, 0.1]], foot: [[0, -0.045], [0.4, -0.055], [1, -0.115]], bow: 0.02, poll: 0.034, bend: 0.018, chips: [[0.2, 0.035, 0.013], [0.37, 0.022, 0.008], [0.66, 0.04, 0.016], [0.86, 0.02, 0.007]], turns: 7 });
     f.arm(make(), { edge: 1, turns: true });
     f.reach = [[0, 0.3, 0.03], [0, 0.52, 0.14]];
-    sew(f);
     f.gear = () => { const b = loose(cuffs[0][0], scored, m.strap), band = loose(wide, m.leather, m.strap, { nu: 90 }, [new THREE.Mesh(nails.g, m.iron), clasp(wide, m.iron, big)]); b.children[0].applyMatrix4(new THREE.Matrix4().makeRotationZ(-PI / 2)); return { axe: make(), bracer: b, belt: band }; };
   },
 };
@@ -372,7 +371,6 @@ export const brigand2 = {
     const make = () => axe(gear, { haft: [-0.21, 0.66, 0.0135], head: 0.575, out: 0.112, top: [[0, 0.03], [0.5, 0.031], [1, 0.046]], foot: [[0, -0.03], [0.45, -0.036], [1, -0.082]], bow: 0.016, poll: 0.03, bend: -0.014, chips: [[0.3, 0.05, 0.007], [0.72, 0.06, 0.009]], grip: [-0.13, 0.13], wrap: 0.0036, turns: 17 });
     f.arm(make(), { edge: 1, turns: true });
     f.reach = [[0, 0.36, 0.03], [0, 0.6, 0.11]];
-    sew(f);
     f.gear = () => { const g = new THREE.Group(); g.add(new THREE.Mesh(sheet((u, v) => over(u, 1 - v), 48, 14, 0.004), m.hide), new THREE.Mesh(pelt(null, fur, hairs), fur)); for (const o of g.children) o.position.set(-0.17, -1.44, 0.05); return { axe: make(), fur: g }; };
   },
 };

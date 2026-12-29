@@ -165,7 +165,7 @@ export class Fighter {
     const own = BODIES[key], [wide, tall, deep] = W.build, slim = [wide / tall, deep / tall, tall];
     if (own) this.anatomy = new Anatomy(this.bones, own, slim);      // for plates that are cut to his own body, see on() there
     W.dress(this, { ink, body, legs, parts, bones: this.bones });
-    this.weld();
+    this.weld(); this.sew();
     if (W.thick) this.thicken(W.thick);
     if (own) reshape(this, own, slim);
     this.feet = new Feet(this.rig, this.bones, this.weapon, this.blade);
@@ -284,6 +284,39 @@ export class Fighter {
       for (const [o] of set) { while (o.children.length) o.parent.attach(o.children[0]); o.removeFromParent(); }
       this.rig.add(one);
       one.bind(skeleton, new THREE.Matrix4());
+    }
+  }
+
+  /* and all else he wears that is of one stuff in one, so that forty laces, straps and buckles cost a draw for each stuff as well. Each
+     keeps a number of its own for the ink, or there would be no line between them. What is on his head stays by itself, for on the map
+     that is drawn over: see warp() in view/inked/proportions.js. So does what says more of itself than reshape() has to know */
+  sew() {
+    const { rig, bones: { Head } } = this, sets = new Map(), kinds = [], one = new THREE.Matrix4(), same = (a, b) => a.elements.every((x, i) => Math.abs(x - b.elements[i]) < 1e-6);
+    // the same bones, in the same places. Each pair of hands that made something for him has a skeleton of its own
+    const kind = ({ bones, boneInverses }) => { const i = kinds.findIndex((k) => k.bones.length === bones.length && k.bones.every((b, j) => b === bones[j] && same(k.boneInverses[j], boneInverses[j]))); return i < 0 ? kinds.push({ bones, boneInverses }) - 1 : i; };
+    for (const m of rig.children) {
+      if (!m.isSkinnedMesh || !m.visible || !same(m.bindMatrix, one) || !same(m.matrix, one)) continue;
+      const { geometry: { index, attributes }, userData, skeleton, material } = m, { skinIndex: I, skinWeight: W } = attributes, up = skeleton.bones.indexOf(Head);
+      if (!index || Object.keys(userData).some((k) => !/^(light|tent|seats?|cut|share|few)$/.test(k))) continue;
+      let head = false; for (let i = 0; i < I.array.length && !head; i++) head = I.array[i] === up && W.array[i] > 0.01;
+      if (head) continue;
+      attributes.part ??= new THREE.BufferAttribute(new Float32Array(I.count), 1);
+      const key = [material.uuid, kind(skeleton), !!userData.light, Object.entries(attributes).map(([k, a]) => k + a.itemSize + a.array.constructor.name).sort()].join(), { tent } = userData;
+      const set = sets.get(key)?.find((q) => q.tent === tent);
+      if (set) set.all.push(m); else sets.set(key, [...(sets.get(key) ?? []), { tent, all: [m] }]);
+    }
+    for (const { tent, all } of [...sets.values()].flat()) if (all.length > 1) {
+      let last = 0, from = 0; const seats = [], few = [], thin = all.every((o) => o.userData.few);
+      for (const { geometry: { attributes: { part, position } }, userData } of all) {
+        const now = new Map(); for (let i = 0; i < part.count; i++) { const was = part.getX(i); if (!now.has(was)) now.set(was, ++last); part.setX(i, now.get(was)); }
+        for (const q of userData.seats ?? []) seats.push({ ...q, from: from + q.from, to: from + q.to });      // which of its points are a thing by themselves, or cut to him already
+        if (thin) for (const i of userData.few) few.push(from + i);
+        from += position.count;
+      }
+      const m = new THREE.SkinnedMesh(mergeGeometries(all.map((o) => o.geometry)), all[0].material);
+      Object.assign(m.userData, { light: all[0].userData.light, ...(seats.length && { seats }), ...(tent && { tent }), ...(thin && { few }) });
+      for (const o of all) o.removeFromParent();
+      rig.add(m); m.bind(all[0].skeleton, one.identity());
     }
   }
 

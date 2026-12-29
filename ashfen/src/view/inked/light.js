@@ -85,15 +85,19 @@ function matched(index, points, extra) {
   return [out, corners, turned];
 }
 
+/* the same points, by another list */
+const through = (geometry, index) => {
+  const g = new THREE.BufferGeometry();
+  for (const k in geometry.attributes) g.setAttribute(k, geometry.attributes[k]);
+  return g.setIndex(index);
+};
 /* outer: how many of its points, from the first, are on the outside, for a piece with a lining. Two sheets so close together
    would come through one another, and from up there the inner one is not seen. loose: whether the paint may slip a little where
    two faces meet, as it may on stone, which has a seam along every edge. far: those of its triangles to go through for him on the map. There
    the paint may slip as well, but the corners are put right, and it also says how some of them are turned */
 export function lighter(geometry, stray, outer, loose) {
   const { index } = kept(`lighter ${geometry.index.count} ${stray}`, () => shorten(geometry, stray, outer, loose));
-  const g = new THREE.BufferGeometry();
-  for (const k in geometry.attributes) g.setAttribute(k, geometry.attributes[k]);
-  return g.setIndex(new THREE.BufferAttribute(index, 1));
+  return through(geometry, new THREE.BufferAttribute(index, 1));
 }
 function shorten(geometry, stray, outer, loose, far) {
   const { position, normal, uv } = geometry.attributes, all = far ?? geometry.index.array, out = outer ? all.filter((_, i) => all[i - (i % 3)] < outer && all[i - (i % 3) + 1] < outer && all[i - (i % 3) + 2] < outer) : all;
@@ -153,7 +157,8 @@ export function lighten(fighter) {
   const out = [], plain = plainly(fighter);
   fighter.rig.traverse((o) => {
     const g = o.geometry;
-    if (o.userData.far) { out.push([o, o.userData.far, g]); return; }      // it came with one
+    const { far, few } = o.userData;
+    if (far || few) { out.push([o, far ?? through(g, few), g]); return; }      // it came with one
     if (!o.isMesh || !o.visible || !g.index || g.index.count < FEW * 3) return;
     const metre = packed(o) ? measure(o, plain) : 1;
     if (metre) out.push([o, lighter(g, allowed(o, fighter) / metre, o.userData.outer), g]);

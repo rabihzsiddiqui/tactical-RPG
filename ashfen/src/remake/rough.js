@@ -98,23 +98,6 @@ export function arms({ wear, at }, build, skin) {
    there, one on the other, light.js could make nothing simpler of it either */
 const outside = (g) => { const { index: { array: I }, attributes: { uv: { array: U } } } = g, n = U.length / 4, seen = []; for (let k = 0; k < I.length; k += 3) if (I[k] < n && I[k + 1] < n && I[k + 2] < n) seen.push(I[k], I[k + 1], I[k + 2]); g.setIndex(seen); };
 
-/* all he wears that is of one stuff and moves with his bones in one, so that it costs one draw and not one for each lace
-   and strip. Each keeps a number of its own for the ink, or there would be no line between them. The last thing in dress() */
-export function sew(f) {
-  const sets = new Map();
-  for (const m of f.rig.children) if (m.isSkinnedMesh && m.visible) { const key = [m.material.uuid, m.skeleton.uuid, !!m.userData.light].join(); sets.set(key, [...(sets.get(key) ?? []), m]); }
-  for (const set of sets.values()) if (set.length > 1) {
-    const one = new THREE.SkinnedMesh(mergeGeometries(set.map((m) => {
-      const g = m.geometry, part = new Float32Array(g.attributes.position.count).fill(m.id % 1000), own = g.attributes.part;      // what is made of several, like the turns of a rag, says so itself
-      if (own) for (let i = 0; i < part.length; i++) part[i] += own.getX(i);
-      return g.setAttribute("part", new THREE.BufferAttribute(part, 1));
-    })), set[0].material);
-    Object.assign(one.userData, set[0].userData);
-    for (const m of set) m.removeFromParent();
-    f.rig.add(one); one.bind(set[0].skeleton, new THREE.Matrix4());
-  }
-}
-
 /* his hands, which are the kit's: gloves made of skin, and the fingertips that go with them */
 export function hands(parts, skin, wrist = 0.655) {
   for (const [n, o] of Object.entries(parts)) if (/_Arms_[12]$/.test(n)) { if (n.endsWith("1")) cut(o, (p) => abs(p.x) > wrist); o.material = skin; o.visible = true; }
@@ -301,9 +284,10 @@ export function loose(on, mat, edge, { nu = 48, nv = 16, thick = 0.005, r = 0.00
 
 /* tufts of fur, each a flat curved blade, all over a surface, on(u, v), which goes with the
    bones by(u, v) says. lie(u, v): the way the fur lies there, only(u, v): whether there is any,
-   lift: how much it stands up. Without a kit it is only the shape of it, for his sheet */
+   lift: how much it stands up. Without a kit it is only the shape of it, for his sheet. few: three
+   triangles of each tuft, which is all there is to see of one on the map; see lighten() in view/inked/light.js */
 export function pelt(kit, mat, { on, by, rows, n, long = 0.05, wide = 0.012, seed = 2, lie, only = () => true, lift = 0.35 }) {
-  const rnd = seeded(seed), pos = [], uv = [], idx = [], roots = [], e = 1e-2, N = 5;
+  const rnd = seeded(seed), pos = [], uv = [], idx = [], few = [], roots = [], e = 1e-2, N = 5;
   for (let r = 0; r < rows; r++) for (let i = 0; i < n; i++) {
     const u = min(1, max(0, (i + 0.5 + (r % 2 ? 0.5 : 0) + (rnd() - 0.5) * 0.7) / n)), v = min(1, max(0, (r + 0.5 + (rnd() - 0.5) * 0.7) / rows));
     if (!only(u, v)) continue;
@@ -315,12 +299,13 @@ export function pelt(kit, mat, { on, by, rows, n, long = 0.05, wide = 0.012, see
       for (const q of [-1, 0, 1]) { const o = c.clone().addScaledVector(side, q * w).addScaledVector(nrm, q ? 0 : w * 0.45); pos.push(o.x, o.y, o.z); uv.push((q + 1) * 0.17 + (i * 7 + r) % 3, t); roots.push([u, v]); }
       if (k < N) for (const q of [0, 1]) { const a = b + k * 3 + q; idx.push(a, a + 3, a + 1, a + 1, a + 3, a + 4); }
     }
+    few.push(b, b + 9, b + 2, b + 2, b + 9, b + 11, b + 9, b + 16, b + 11);
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
   if (!kit) return g;
   const m = kit.bind(g, (i) => by(...roots[i]), mat);
-  m.userData.light = true;      // or it would lie in its own shadow
+  Object.assign(m.userData, { light: true, few });      // or it would lie in its own shadow
   return m;
 }
 
