@@ -2,8 +2,8 @@
    dangerous of Garrick's men on the field. He is made from the same head and
    body as Kaelen and Bram and goes through the same paint and ink. What is his own is
    here: a long crimson coat over black leather, two dark shoulder plates with
-   thorns cut into them, a straight sword, black hair combed back, a close
-   beard, and an old cut across his jaw. fighter.js has him in its WARDROBE.
+   thorns cut into them, a straight sword, black hair combed back, and an old
+   cut down one cheek of a clean shaven face. fighter.js has him in its WARDROBE.
 
    Allies wear tulips and scrolls. He wears thorns, as every enemy is to. */
 
@@ -12,8 +12,8 @@ import { cut, moulded, plate, sheet } from "./armour.js";
 import { bespoke, boots, strapOn } from "./bespoke.js";
 import { Cloth } from "./cloth.js";
 import { girt, hanging, rucked, seam } from "./drapery.js";
-import { MOODS, carve, fitted, neck, own, through } from "./face.js";
-import { NAPE, breadth, eyes, jawline, profile, ridge, man } from "./features.js";
+import { MOODS, carve, fitted, neck, through } from "./face.js";
+import { NAPE, eyes, man } from "./features.js";
 import { CAP, Hair, SKULL, cap, crop } from "./hair.js";
 import { tailor, upright } from "./nessa.js";
 import { briar, canvas, gilding, seeded, texture } from "./ornament.js";
@@ -31,40 +31,47 @@ const COLLAR = { y: 1.476, z: -0.008, h: 0.066 };
 
 /* ------------------------------------------------------------------ face */
 
-/* broad and all edges: high cheekbones, a jaw as wide as his mouth is hard, a blunt chin, an eagle's nose, and
-   slanted eyes with next to nothing to be read in them */
+/* a hard, handsome face with the years of it in his jaw: broad cheekbones and flat planes down from them, a square chin, a long straight nose
+   with a blunt front, heavy brows that lie right on the lids, and narrow eyes as pale as his sword. He is clean shaven */
 const { calm: cold, lowered: closed, fierce: cruel } = eyes({
-  inner: [19, 93.8], outer: [64, 98.6], top: 6.2, low: 3.2, peak: 0.58, sag: 0.38, square: 0.6, ink: [0.8, 2.9, 3.6], wing: [8, 2.2], fold: 3.6, iris: 9.4, veil: 1.8,
-  brow: [[10, 99.8, 0.7], [14, 101.6, 2.8], [26, 107, 3.7], [42, 113.8, 3.2], [56, 117.2, 2], [74, 113.4, 0.2]],
-  fierce: { top: 4.6, low: 3.2, iris: 7.4, veil: 0.6, fold: 2.6 },
+  inner: [20.6, 94.6], outer: [54.8, 96.2], top: 4.6, low: 2, peak: 0.4, sag: 0.62, square: 0.52, ink: [0.7, 2, 1.9], wing: [3, -0.7], fold: 2.7, iris: 7.8, tall: 1.04, veil: 1.9, up: 0.6, under: 0.8,
+  brow: [[7.6, 97.8, 0.5], [11, 99.6, 2.4], [20, 102.6, 4.1], [33, 106.6, 4.4], [47, 110.4, 3.6], [59, 111.9, 2.1], [70, 109.6, 0.2]],
+  fierce: { top: 5, low: 2.6, iris: 6, veil: 0.6, fold: 2 },
 });
 const shape = {
-  size: [1.06, 0.97, 1.06, 1.02], skull: [130, -2, 77, 70, 92], back: NAPE,
-  wide: breadth({ chin: 0.86, jaw: 0.98, cheek: 1.03, temple: 0.98 }), fore: profile({ chin: 5.5, mouth: 2, brow: 1 }), jawline: jawline({ ear: 2, chin: -1, corner: 0.6 }), cheek: [38, 86, 50, 20, 22, 28],
-  nose: ridge({ tip: -2.5, hump: 2.9, root: -3 }), drop: 4, wall: through([[42, 1.6], [56, 2.05], [80, 2.1], [100, 1.4]]), wings: 12, flank: 0.92, hues: ["#190a06", "#87400f", "#f0a040"],
+  size: [1.04, 1.03, 1.05, 1.02], skull: [130, -2, 77, 70, 92], back: NAPE,
+  wide: through([[-24, 26], [-20, 33], [-16, 38], [-8, 44.6], [0, 50.4], [8, 55.2], [16, 59.4], [24, 62.4], [36, 66], [50, 69.6], [64, 73.4], [82, 77.5], [96, 76.5], [110, 73.5], [124, 70], [152, 58]]),
+  fore: through([[-24, 88], [-18, 96.5], [-12, 100.5], [-5, 101.5], [4, 99.5], [14, 98], [22, 99.5], [30, 101.5], [42, 100], [62, 96.5], [84, 92], [98, 88], [106, 88.5], [111, 91.5], [117, 98], [123, 99.5], [130, 97], [142, 88], [160, 67]]),
+  jawline: through([[-26, 63], [-14, 50], [0, 38], [16, 25.5], [32, 13.5], [48, 3], [62, -5], [76, -12.5], [92, -20.5]]), ridge: [15, 108, 89], socket: [35, 98, 101, 21, 9.5, 14], cheek: [39, 87, 51, 20, 18, 28], deepset: -1.2,
+  nose: through([[38, 120], [44, 125], [50, 126.4], [54, 125.4], [59, 122.6], [66, 118.6], [74, 114.6], [82, 110.6], [90, 105.8], [98, 100.2], [106, 96], [112, 94.4], [118, 91]]),
+  flat: through([[42, 7.4], [54, 7], [64, 4.8], [76, 3.8], [90, 4], [104, 7]]), wall: through([[42, 2.1], [56, 2.4], [80, 2.3], [100, 1.45]]), keel: through([[94, 42], [102, 42.4], [109, 43.4], [115, 44.8], [121, 47], [125, 50.4], [128, 55]]), wings: 14, flank: 1.06, bridge: 0.9,
+  hues: ["#0b0c10", "#3f4853", "#a9b8c2"], mouth: 29,
   hand: man({
+    lashes: [2, 2.6, 1], socket: 0.8, bristle: 1.15, tuft: 0.9, pout: 1, feather: 0,
     crown: [[-80, 118], [-62, 130], [-48, 148], [-32, 158], [-24, 138, 1], [-17, 154], [-4, 150], [14, 152], [22, 136, 1], [30, 156], [48, 148], [62, 130], [80, 118]],
-    cheek: [[50, 150, 1], [57, 128], [62.5, 112], [65, 101], [63, 89], [57, 77], [47, 65], [38, 55], [27, 45, 1], [38, 45], [46, 37], [48, 25], [43, 12], [34, 1], [22, -9, 1], [15, -22]],
-    hatch: [[62, 80, -21, -10, 6, -2.2, -2.8, 0.46], [8.4, 94, -1, -15, 3, 2.6, -1.2, 0.42]], lines: [[[19, 60, 0.1], [25, 52, 0.8], [30, 42, 0.8], [32, 34, 0.1]]],
+    hollow: [[[19.2, 92.4, 1], [31, 90.2], [42.5, 91.2, 1], [32.4, 79], [24.4, 66, 1], [20.8, 75], [18.4, 85]]],
+    cheek: [[57, 150, 1], [62.5, 127, 1], [69, 104, 1], [68, 87, 1], [50.5, 58, 1], [54, 44, 1], [50, 22, 1], [42, 3, 1], [30, -9, 1], [16, -22]],
+    nose: [[8.6, 106, 1], [6.6, 97], [5, 82], [4.6, 68], [6.4, 58], [6.8, 48.4, 1], [12, 44.4], [23, 40.6, 1], [19.4, 49], [16.4, 56], [13.4, 66], [12, 77], [13.6, 87], [19, 93, 1], [14.5, 101]],
+    lines: [[[23.4, 51.5, 0.1], [27.6, 46, 0.7], [30.2, 39, 0.55], [31, 33.5, 0.1]]],
   }),
 };
-/* a thin cut from the cheek down over the edge of his jaw, on his left: the side he is seen from in a fight */
-const scar = [[57, 38, 0.2], [53, 27, 0.6], [48.5, 16, 0.7], [45.5, 5, 0.6], [44, -4, 0.2]];
+/* an old cut down his left cheek: the side he is seen from in a fight */
+const scar = [[55.6, 85, 0.1], [52.6, 76, 0.5], [49, 66.5, 0.72], [44.8, 56.5, 0.66], [41.6, 46.5, 0.5], [39.6, 37, 0.1]];
 /* he looks at people from under his lids, one brow up, and smiles with the one corner of his mouth */
-const level = cold.brow.map(([x, y, w]) => [x, y - 2.2, w]), raised = cold.brow.map(([x, y, w], i) => [x, y + [0.6, 0.8, 2.2, 3, 1.6, 0][i], w]);
-const flat = [[[0, 32.4, 99.8], [21, 26.4, 82], 2.7, 0.6], [[0, 25.6, 98.6], [19, 24.8, 82], 3, 0.6]];
-const curled = [[[0, 32.4, 99.8], [24, 31, 80.5], 2.7, 0.6], [[0, 25.6, 98.6], [22, 29, 80.5], 3, 0.6]];
-const smile = through([[0, 29], [5, 28.6], [15, 29], [24, 31.4], [29, 34.4]]), shut = through([[0, 29], [4, 29.1], [14, 27.8], [27, 25.2]]);
+const level = cold.brow.map(([x, y, w]) => [x, y - 1.6, w]), raised = cold.brow.map(([x, y, w], i) => [x, y + [0.4, 0.6, 1.6, 2.6, 1.8, 0.4, 0][i], w]);
+const flat = [[[0, 32.6, 99.8], [22, 26.6, 82], 2.7, 0.6], [[0, 25, 99], [20, 24.6, 82], 3.7, 0.6]];
+const curled = [[[0, 32.6, 99.8], [25.5, 32, 80], 2.7, 0.6], [[0, 25, 99], [23, 29.4, 80], 3.7, 0.6]];
+const smile = through([[0, 29], [5, 28.7], [14, 28.9], [23, 31.6], [30, 36]]), shut = through([[0, 29], [4, 29.1], [14, 27.8], [28, 25.6]]);
 const calm = { ...MOODS.calm, ...shape, ...cold, scar, brow: raised, lips: curled, parting: smile, right: { brow: level, lips: flat, parting: shut } };
 const moods = {
   calm,
   lowered: { ...MOODS.lowered, ...shape, ...closed, scar, lips: curled, parting: smile, right: { lips: flat, parting: shut } },
   // his teeth on the side of the scar, and hardly any on the other
   fierce: {
-    ...MOODS.fierce, ...shape, ...cruel, scar, corner: 27,
-    lips: [[[0, 36.4, 99.4], [26, 35.4, 79.6], 2.7, 0.8], [[0, 18.4, 96], [25, 30.4, 79], 3.1, 0.8]],
-    gape: [through([[0, 33.6], [8, 35], [16, 35], [22, 34], [27, 33.6]]), through([[0, 21.6], [9, 21], [17, 23.4], [23, 28.4], [27, 33]])],
-    right: { brow: cruel.brow.map(([x, y, w]) => [x, y - 1.6, w]), lips: [[[0, 36.4, 99.4], [21, 28.8, 82], 2.7, 0.7], [[0, 18.4, 96], [19, 25.6, 82], 3.1, 0.7]], gape: [through([[0, 33.6], [7, 32.4], [13, 29.6], [19, 27.6], [27, 27]]), through([[0, 21.6], [7, 23], [13, 25.4], [19, 27.2], [27, 27]])] },
+    ...MOODS.fierce, ...shape, ...cruel, scar, corner: 28,
+    lips: [[[0, 36.4, 99.4], [27, 35.4, 79.6], 2.7, 0.8], [[0, 17.4, 96.4], [26, 30, 79], 3.6, 0.8]],
+    gape: [through([[0, 33.6], [8, 35], [16, 35.2], [22, 34.6], [28, 34]]), through([[0, 21], [9, 20.4], [17, 22.8], [23, 28], [28, 33.4]])],
+    right: { brow: cruel.brow.map(([x, y, w]) => [x, y - 1.6, w]), lips: [[[0, 36.4, 99.4], [22, 28.8, 82], 2.7, 0.7], [[0, 17.4, 96.4], [20, 25.2, 82], 3.6, 0.7]], gape: [through([[0, 33.6], [7, 32.4], [13, 29.6], [19, 27.6], [28, 26.8]]), through([[0, 21], [7, 22.6], [13, 25], [19, 27], [28, 26.8]])] },
   },
 };
 
@@ -133,25 +140,14 @@ function swept() {
   return out;
 }
 
-/* the beard, close cut: along the jaw, thicker at the chin, with a thin
-   moustache. It leaves the cut on his jaw bare */
-function trimmed(at, face, dark) {
-  const cutAt = (y) => { for (let i = 1; i < scar.length; i++) if (y <= scar[i - 1][1] && y >= scar[i][1]) return mix(scar[i - 1][0], scar[i][0], (scar[i - 1][1] - y) / (scar[i - 1][1] - scar[i][1])); return null; };
-  const spare = (p) => { const [a, y] = own(calm, (p.x - at.x) * 1000, (p.y - at.y) * 1000, 0), x = cutAt(y); return x !== null && abs(a - x) < 2.6; };
-  const { locks, on, U, L, shell } = beard({ at, face, mood: calm, seed: 9, reach: 1.54, moustache: 0, n: 520, fat: 0.0038, long: 0.021, tufts: 9, gather: 0.42, wide: [0.0012, 0.0024], hang: (a) => mix(0.011, 0.003, ease(0.15, 0.8, a)), spare,
-    upper: [[0, 12], [0.14, 13.5], [0.26, 20], [0.4, 21], [0.6, 17], [0.85, 21], [1.1, 38], [1.28, 68], [1.4, 100], [1.75, 112]],
-    lower: [[0, -15], [0.5, -13], [0.8, -9], [1.1, -2], [1.4, 12], [1.6, 30], [1.75, 52]] });
-  // the dark under it stops on either side of the cut as well
-  const past = (side) => (k) => { let lo = 0.5, hi = 1.15; for (let i = 0; i < 14; i++) { const th = (lo + hi) / 2, y = mix(L(th) + 1, U(th) - 2, k), p = on(th, y, 0); if (own(calm, (p.x - at.x) * 1000, y, 0)[0] < (cutAt(max(-4, min(38, y))) ?? 50) + side * 2.4) lo = th; else hi = th; } return lo; };
-  const under = [shell(dark, 0.0009, { to: past(-1), nu: 52 }), shell(dark, 0.0009, { from: past(1), nu: 18 })];
-  const { any, lock } = locksOf(9), add = (path, wide) => locks.push(lock(path, { wide }));
-  for (const s of [1, -1]) for (let i = 0; i < 16; i++) {
-    const u = (i + any(0, 0.8)) / 16, up = s > 0 ? 5 * u : 0, x0 = mix(0.03, 0.27, u) * s, y0 = mix(39.5, 35.5, u) + up + any(-1.4, 0.8);
-    add([on(x0, y0, 0.0012), on(x0 + 0.035 * s, y0 - 2.4, 0.0026), on(x0 + 0.075 * s, y0 - mix(4, 9, u), 0.0012)], any(0.0013, 0.0021));
+/* a narrow sideburn, down before the ear to a point at the lobe of it */
+function sideburns(at, face, mat) {
+  const { on, shell } = beard({ at, face, mood: calm, moustache: 0, n: 0, hang: () => 0, upper: [[1.1, 126], [1.75, 126]], lower: [[1.1, 118], [1.2, 104], [1.28, 86], [1.36, 69], [1.42, 61], [1.75, 61]] }), { any, lock } = locksOf(9), locks = [], N = 46;
+  for (const s of [1, -1]) for (let i = 0; i < N; i++) {
+    const u = (i + any(0, 1)) / N, from = mix(1.33, 1.52, u), to = mix(from, 1.42, 0.62), top = any(116, 128), foot = mix(94, 58, ease(0, 0.6, u)) + any(-5, 3), high = any(0.0014, 0.0032);
+    locks.push(lock([0, 0.25, 0.5, 0.75, 1].map((t) => on(s * mix(from, to, t * t * 0.4 + t * 0.6), mix(top, foot, t), 0.0006 + high * sin(PI * min(1, t * 0.9 + 0.08)))), { wide: any(0.0012, 0.0024), hair: "beard" }));
   }
-  // and from its ends down past the corners of the mouth into the rest
-  for (const s of [1, -1]) for (let i = 0; i < 14; i++) { const x0 = any(0.3, 0.39) * s, y0 = any(24, 36); add([on(x0, y0, 0.0006), on(x0 + 0.012 * s, y0 - 4.5, 0.0024), on(x0 + 0.02 * s, y0 - 9, 0.001)], any(0.0013, 0.002)); }
-  return { locks, under };
+  return { locks, under: [1, -1].map((s) => shell(mat, 0.0008, { from: (k) => (s > 0 ? mix(1.4, 1.34, k) : -1.52), to: (k) => (s > 0 ? 1.52 : -mix(1.4, 1.34, k)), nu: 12 })) };
 }
 
 /* ----------------------------------------------------------------- cloth */
@@ -350,13 +346,13 @@ export const mercenary = {
     /* his head */
     const at = bones.Head.getWorldPosition(V(0, 0, 0)), pale = (o) => ink({ kind: "skin", drawn: true, facing: f.facing, ...o });
     const fit = fitted(moods.calm, at, SKULL), { head, face } = carve({ at, skin: SKIN, ink: "#17100f", moods, make: (map, crease) => pale({ map, crease }) });
-    f.rig.add(neck({ bones: [bones.neck_01, bones.Head], foot: bones.neck_01.getWorldPosition(V(0, 0, 0)), at, make: (map) => pale({ map }), skin: "#bb8860", nape: 0.016, girth: 1.24, trap: 0.055, of: head, thick: f.thick.neck }));
+    f.rig.add(neck({ bones: [bones.neck_01, bones.Head], foot: bones.neck_01.getWorldPosition(V(0, 0, 0)), at, make: (map) => pale({ map }), skin: "#bb8860", nape: 0.016, girth: 1.22, trap: 0.055, tuck: 0.007, of: head, thick: f.thick.neck }));
     f.bolt("Head", head);
     const black = ink({ kind: "hair", loose: true, color: HAIR, shade: 0x302c46 }), stubble = ink({ kind: "hair", loose: true, color: 0x2a2125, shade: 0x302c46 });
     f.bolt("Head", cap(black, fit));
     f.cloths.push(f.hair = new Hair({ bone: bones.Head, neck: bones.neck_01, collar: COLLAR, face, material: black, locks: swept().map((l) => ({ ...l, path: l.path.map(fit) })), skull: fit.skull }));
-    const { locks, under: shade } = trimmed(at, face, stubble);
-    for (const o of shade) f.bolt("Head", o);
+    const { locks, under } = sideburns(at, face, stubble);
+    for (const o of under) f.bolt("Head", o);
     f.bolt("Head", crop({ bone: bones.Head, neck: bones.neck_01, material: stubble, locks }));
 
     /* the skirts of the coat, from the belt to the calf. There are two, that lap over each other behind, so that
