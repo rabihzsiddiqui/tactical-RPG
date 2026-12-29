@@ -171,8 +171,6 @@ let musicStarted = false; // true once unlockAudio has started the first track
 /* sits between the music source and musicGain. Only the fade-in moves it,
    so a fade never fights the slider, which moves musicGain. */
 let musicFade = null;
-// and between that and musicGain, for making way for a critical, see hush()
-let musicHush = null;
 
 function getContext() {
   if (!ctx) {
@@ -181,8 +179,7 @@ function getContext() {
     musicGain.gain.value = musicVolume;
     musicGain.connect(ctx.destination);
     musicFade = ctx.createGain();
-    musicHush = ctx.createGain();
-    musicFade.connect(musicHush).connect(musicGain);
+    musicFade.connect(musicGain);
     sfxGain = ctx.createGain();
     sfxGain.gain.value = sfxVolume;
     sfxGain.connect(ctx.destination);
@@ -273,8 +270,6 @@ export function playCritCharge(lead) {
   swell.gain.linearRampToValueAtTime(1, ctx.currentTime + 0.05);
   src.connect(swell).connect(sfxGain);
   src.start(ctx.currentTime + Math.max(0, lead - buf.duration), Math.max(0, buf.duration - lead));
-  hush(HUSHED, 0, 0.12);
-  hush(1, lead + 2.5, 0.5, true);      // should the blow never come
 }
 /* the bolt and the blow both ring on for a second or two. Whichever comes
    next, what is left of the one before makes way for it: of the bolt when the
@@ -308,33 +303,17 @@ export function playSwing(type, due, crit = false) {
   if (crit) yields(0.4, 0.06);
 }
 /* the blow itself, on the frame it lands, or goes by. A critical is the
-   hardest thing in all of it, whether or not it kills, and the music comes back
-   once it has been heard. bare: whoever is struck wears no plate. Until the
+   hardest thing in all of it, whether or not it kills, and the music plays on
+   under it as loud as ever. bare: whoever is struck wears no plate. Until the
    weapons are there the game's own hits stand in for them. */
 export function playBlow(type, { hit, dmg, crit, dead, bare }) {
   const on = bare && sfxBuffers[`${type}-bare-hit-1`] ? `${type}-bare` : type;
   const known = sfxBuffers[`${type}-hit-1`];
   if (type === "anima") aloft.shift()?.gain.setTargetAtTime(0, ctx.currentTime, hit ? 0.02 : 0.12);
   if (!hit) return known ? playSfx(sfxBuffers[`${type}-miss`] ? `${type}-miss` : take("miss"), 1, about()) : playMiss();
-  if (crit) {
-    if (sfxBuffers[`${on}-critical`]) ring(`${on}-critical`); else playCritHit();
-    return hush(1, 0.5, 0.6);
-  }
+  if (crit) return sfxBuffers[`${on}-critical`] ? ring(`${on}-critical`) : playCritHit();
   if (!known) return dead ? playFinalHit() : dmg === 0 ? playNoDamage() : playAttackHit();
   return playSfx(dead ? `${on}-kill` : dmg === 0 ? `${type}-block` : take(`${on}-hit`), 1, about());
-}
-/* the music drops back while a critical builds up, to HUSHED of its level.
-   Seconds from now, how slowly, and whether it is to follow on what has been
-   asked for already or to take its place. */
-const HUSHED = 0.35;
-function hush(level, wait, slow, then = false) {
-  const { gain } = musicHush, now = ctx.currentTime;
-  if (!then) {
-    const at = gain.value;
-    gain.cancelScheduledValues(now);
-    gain.setValueAtTime(at, now);
-  }
-  gain.setTargetAtTime(level, now + wait, slow);
 }
 /* what a bow and a flame do before they strike: the string is drawn and let
    go, the fire wakes and is thrown. Before a critical all of it is louder. A
