@@ -350,10 +350,11 @@ export const locksOf = (seed) => { const rnd = seeded(seed); return { rnd, any: 
      front    how far round from the chin it begins, for chops. shell() then takes one side at a time
      flare    how much its ends stand away from the jaw
      late     whether a lock goes to the tuft it is over when it leaves the jaw, and not to the one it grew over: for a long beard, or its locks would run in and out again
+     point    how far its ends lean in toward the middle of the chin, from 0, straight down, to 1, all to one place, and even how level each tuft is cut, 1 for a beard that is trimmed
      spare    whether nothing grows at a place, as where he has been cut
      tint     which part of its picture a lock is painted with, by how far round the face it starts and how far up, 0 at the lower edge
    mood: the calm one of his faces. on() is a place on the skin, by how far round the face it is, in radians, and how high */
-export function beard({ at, face, mood = MOODS.calm, seed = 9, upper, lower, hang, fat = 0.0085, long = 0.042, wide = [0.0016, 0.0034], n = 330, tufts = 7, gather = 0.35, reach = 1.66, moustache = 1, strands = 22, bristle = [0.0022, 0.004], ends = [0, 0], wave = 0, tint = null, spare = null, front = 0, flare = 0, late = false }) {
+export function beard({ at, face, mood = MOODS.calm, seed = 9, upper, lower, hang, fat = 0.0085, long = 0.042, wide = [0.0016, 0.0034], n = 330, tufts = 7, gather = 0.35, reach = 1.66, moustache = 1, strands = 22, bristle = [0.0022, 0.004], ends = [0, 0], wave = 0, tint = null, spare = null, front = 0, flare = 0, late = false, point = 0, even = 0 }) {
   const { any, lock, rnd } = locksOf(seed), locks = [], [U, L] = [through(upper), through(lower)], high = heightOn(mood, 115), low = heightOn(mood, -12);
   const skins = Object.fromEntries([1, -1].map((s) => [s, moulded(face, { z: -0.01, from: 0, to: s * 1.75, top: () => at.y + high / 1000, bottom: () => at.y + low / 1000, lift: () => 0, reach: 0.16, nu: 60, nv: 50, smooth: 1 })]));
   const on = (th, y, off) => { const p = skins[th < 0 ? -1 : 1](min(1, abs(th) / 1.75), min(1, max(0, (high - heightOn(mood, y)) / (high - low)))); return p.addScaledVector(V(p.x, 0, p.z + 0.01).normalize(), off); };
@@ -364,7 +365,8 @@ export function beard({ at, face, mood = MOODS.calm, seed = 9, upper, lower, han
   if (hang) for (let i = 0; i < n; i++) {
     // where it starts: evenly over all of it, more of them low down the longer it is, and one in five right on the upper edge
     const side = i % 2 ? 1 : -1, a0 = mix(front, reach, (i * 0.618034) % 1), s0 = i % 5 === 0 ? any(0, 0.06) : pow(any(0, 1), deep) * 0.96, ph = any(0, 6), out = any(0.7, 1.08), kin = min(wide0 - 0.01, late ? leaves(a0, s0) : a0 * 0.85), tip = seat[min(tufts - 1, Math.floor((kin / wide0) * tufts))], off = abs(tip - kin) / (wide0 / tufts / 2);
-    const jaw = ((U(a0) - L(a0)) * (1 - s0)) / 1000, falls = hang(a0) * (1 - 0.45 * off) * any(0.7, 1.05), all = jaw < long * 0.8 || i % 3 === 0 ? jaw + falls : long * any(0.8, 1.15), K = min(10, max(4, Math.round(all / 0.007))), step = all / K;
+    const jaw = ((U(a0) - L(a0)) * (1 - s0)) / 1000, falls = hang(a0) * (1 - 0.45 * (1 - even) * off) * any(mix(0.7, 0.92, even), 1.05), all = jaw < long * 0.8 || i % 3 === 0 ? jaw + falls : long * any(0.8, 1.15), K = min(10, max(4, Math.round(all / 0.007))), step = all / K;
+    const most = falls / 0.055, lean = (a) => (point ? min(most, max(-most, tip * (1 - point) - a)) : tip - a);      // never further in than down, or those at the back would lie along the jaw
     let a = a0, y = mix(U(a0), L(a0), s0), p = on(side * a, y, 0.0006 + pads(a, s0) * 0.35), below = 0, from = null;
     const path = [p];
     for (let k = 1; k <= K; k++) {
@@ -375,7 +377,7 @@ export function beard({ at, face, mood = MOODS.calm, seed = 9, upper, lower, han
       } else {             // and off it, in toward the end of its tuft
         from ??= p.clone(); below += step;
         const t = min(1, below / max(0.004, falls)), n = V(sin(a) * side, 0, cos(a)), r = 0.062;
-        p = from.clone().add(V(0, -below, 0)).addScaledVector(n, 0.0035 * sin(min(1, below / 0.05) * PI) - 0.09 * below * t + flare * below * (1 - 0.4 * t)).addScaledVector(V(n.z * side, 0, -n.x * side), (tip - a) * r * 0.8 * ease(0, 1.05, t) + wave * sin(below * 90 + ph * 0.3 + tip * 9) * t);
+        p = from.clone().add(V(0, -below, 0)).addScaledVector(n, 0.0035 * sin(min(1, below / 0.05) * PI) - 0.09 * below * t + flare * below * (1 - 0.4 * t)).addScaledVector(V(n.z * side, 0, -n.x * side), lean(a) * r * 0.8 * ease(0, 1.05, t) + wave * sin(below * 90 + ph * 0.3 + tip * 9) * t);
       }
       path.push(p);
     }

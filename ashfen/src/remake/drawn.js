@@ -84,8 +84,8 @@ const on = (pts, t) => { const k = clamp(t) * (pts.length - 1), i = min(pts.leng
    hollow   shade that is there whatever the light, on the cheek under the eye, as outlines of it
    hatch    strokes of the pen over the cheek: [x, y, dx, dy, how many, step x, step y, half their width]
    lines    the same as single strokes [x, y, half the width], for the lines of a face: a hollow cheek, the fold beside the mouth
-   hairs    single hairs of the brow that have a colour of their own: [where along it, how far turned up, how long, how wide, the colour, how far across it]
    mole     a beauty spot: [x, y, how big], on the one side it is on
+   scar     what is left of a cut, over brow and lashes, as strokes: [stroke, colour, how strong]. It is on the one side too
    stubble, snout: what only a brute has, see brute.js. What only a woman has is in fair.js, for whoever is soft
    gleam    pale lights, as strokes: on the cheekbone, down the nose, on the lower lip
    lip      how dark the upper lip is, tuft: how broad the mark under the lower one is, and pout: how broad the shade there, for a full one
@@ -169,8 +169,6 @@ export function paint({ skin, ink }, mood, PX, { sideOf, parting: PARTING, corne
         const t = mix(0.02, 0.62, pow(i / (n - 1), 1.25)), [x, y, w, dx, dy] = on(brow, t), up = mix(0.95, 0.06, pow(t / 0.62, 0.5)) * mix(0.7, 1, bristle), l = max(w, 1.4) * mix(1.7, 4.2, pow(t, 0.5)) * rnd(0.85, 1.15), ux = dx * cos(up) - dy * sin(up), uy = dy * cos(up) + dx * sin(up);
         flick(x * s, y + w * rnd(-0.4, 0.25), ux * l * s, uy * l, max(0.5, w * rnd(0.24, 0.36)), ink, { bend: -s * l * 0.07 });
       }
-      // and those that have gone grey, or stand out at the end of it
-      for (const [t, up, long, wide, colour = ink, off = -0.3] of h.hairs ?? []) { const [x, y, w, dx, dy] = on(brow, t), c = cos(up), d = sin(up); flick(x * s, y + w * off, (dx * c - dy * d) * long * s, (dy * c + dx * d) * long, wide, colour, { bend: -s * long * 0.12 }); }
 
       pen(m, h, at, s);
       if (m.gape) {
@@ -182,6 +180,7 @@ export function paint({ skin, ink }, mood, PX, { sideOf, parting: PARTING, corne
     }
     if (hand.stubble) brute.stubble({ g, px, mm, path: tools(g, px).path, along }, hand.stubble);
     if (mood.blush) fair.blush({ g, px, mm }, mood.blush);
+    for (const [pts, colour, a] of hand.scar ?? []) stroke(pts, colour, a);
     if (hand.mole) { const [x, y, r] = hand.mole; g.fillStyle = "#3a1712"; g.beginPath(); g.ellipse(...px(x, y), r * mm, r * mm, 0, 0, 7); g.fill(); }
     // over the nose and the tops of the cheeks, closest together in the middle
     if (mood.freckles) {
