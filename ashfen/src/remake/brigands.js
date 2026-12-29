@@ -12,7 +12,7 @@ import { girt, hanging } from "./drapery.js";
 import { MOODS, carve, fitted, neck, through } from "./face.js";
 import { NAPE, breadth, eyes, jawline, profile } from "./features.js";
 import { growth, hairline } from "./growth.js";
-import { Hair, SKULL, bodyOf, crop } from "./hair.js";
+import { CAP, Hair, SKULL, bodyOf, cap, crop } from "./hair.js";
 import { tailor } from "./nessa.js";
 import { briar, canvas, gilding, seeded, texture } from "./ornament.js";
 import { arms, axe, beard, belt, buckle, bump, chest, clasp, coarse, ease, flesh, hands, knife, locksOf, loose, mix, pelt, rooted, skirt, strapped, trousers, trunkOf, tunic, upright } from "./rough.js";
@@ -242,63 +242,53 @@ const leer = {
   },
 };
 
+/* a place on the scalp: a is how far down the side, b how far from straight up toward the nape. Less than 0 is toward the brow */
+const scalp = (a, b, fat = CAP) => V(sin(a), cos(a) * cos(b), -cos(a) * sin(b)).multiply(SKULL.r.clone().addScalar(fat)).add(SKULL.c);
+/* where the hair begins at a, as a b for scalp(). It follows the edge of cap() in hair.js */
+const brow = (a) => {
+  for (let b = -1.5; b < 0; b += 0.01) { const y = cos(a) * cos(b), z = -cos(a) * sin(b); if (y - (0.53 - 0.62 * ease(0.74, 0.26, z) + 0.04 * bump(abs(a) - 0.52, 0.16)) > 0) return b; }
+  return 0;
+};
+
 /* long, and never combed. On his right it hangs over his cheek and his
    chest; on his left he has pushed it back, and where the ear was shows.
    lies: a place on his trunk, by how far round and how high, that it falls on */
-const MANE = hairline([[0, 158], [9, 160], [19, 165], [29, 168], [39, 163], [47, 151], [54, 138], [60, 125], [66, 111], [72, 98]], { low: 84, nape: 30 }), PARTED = 0.014;
-function tangled(hair, lies) {
-  const { any, lock } = locksOf(31), out = [], { on, over, edge, inside, lay, mid } = hair, foot = mid.y - 0.121;
-  const behind = (q) => ease(0.01, -0.05, q.z + 0.037);      // there it only goes back, and not to either side
-  let lead = null, wave = null;
-  const add = (path, { bunch = 1, ...o }) => {
-    const it = lock(path, { hang: 0, lee: 0.55, over: true, twist: any(-0.3, 0.3), ...o });
-    if (bunch === 1) lead = it.path; else if (lead) it.path.forEach((r, i) => { const near = 1 - ease(0.03, 0.08, r.distanceTo(lead[i])); r.lerp(lead[i], 0.8 * near * (i / 18) ** 1.3); });
+function tangled(lies) {
+  const { any, lock } = locksOf(31), out = [];
+  let lead = null;
+  const fall = (a, b, { layer, end, wide, bunch = 1, rise = 0.3 }) => {
+    const p = [scalp(a, b, CAP - 0.002)], ds = 0.011, d = V(0, 0, 0), n = V(0, 0, 0), s = a > 0.24 ? 1 : -1, ph = any(0, 7), curl = any(0.004, 0.0125), freq = any(14, 34), tucked = s > 0, aside = any(-0.12, 0.12);
+    for (let went = 0; went < 0.7 && p.at(-1).y > end; went += ds) {
+      const q = p.at(-1), low = ease(SKULL.c.y + 0.015, SKULL.c.y - 0.045, q.y);
+      n.copy(q).sub(SKULL.c).divide(SKULL.r).divide(SKULL.r).normalize();
+      // off the parting and down, close to his head, and further back on the side that he has pushed it from his face
+      d.set(s * mix(1.1, 0.25, ease(0.2, 1, abs(a - 0.24))) * (1 - ease(0.7, 1.4, b)), -0.65, (tucked ? -1.25 : -0.22) * (1 - low) - 0.25 * ease(0.8, 1.6, b)).addScaledVector(n, rise * max(0, 1 - went / 0.05));
+      d.addScaledVector(n, -d.dot(n) * (went > 0.05 ? 0.9 : 0)).normalize().lerp(V(aside * 0.5, -1, tucked ? -0.18 : 0.06 * sin(ph)), low).normalize();
+      const next = q.clone().addScaledVector(d, ds);
+      next.x += curl * sin(went * freq + ph) * ease(0.06, 0.25, went); next.z += curl * cos(went * freq * 0.8 + ph) * ease(0.06, 0.25, went);
+      // over the skull, then outside his shoulders and his collar
+      const room = CAP + mix(0.002, layer, ease(0, 0.06, went)), k = hypot((next.x - SKULL.c.x) / (SKULL.r.x + room), (next.y - SKULL.c.y) / (SKULL.r.y + room), (next.z - SKULL.c.z) / (SKULL.r.z + room));
+      if (next.y > SKULL.c.y - 0.055 && k < 1) next.sub(SKULL.c).divideScalar(k).add(SKULL.c);
+      if (next.y < 1.6) { const y = min(1.55, next.y), th = Math.atan2(next.x, next.z + 0.037), f = lies(th, y, 0.016 + layer * 0.8), r = hypot(next.x, next.z + 0.037), need = hypot(f.x, f.z + 0.037); if (r < need) { if (abs(sin(th)) > 0.72 && b < 1 && r < need * 0.86) break; const g = mix(1, need / max(r, 0.02), 0.55); next.x *= g; next.z = (next.z + 0.037) * g - 0.037; } }
+      p.push(next);
+    }
+    for (let pass = 0; pass < 4; pass++) for (let i = 1; i < p.length - 1; i++) p[i].multiplyScalar(2).add(p[i - 1]).add(p[i + 1]).multiplyScalar(0.25);
+    const it = lock(p, { wide, hold: 0.22, hang: 0, lee: 0.55, over: true, cheek: tucked ? 0 : -1, twist: any(-0.4, 0.4) });
+    if (bunch === 1) lead = it.path; else it.path.forEach((q, i) => q.lerp(lead[i], 0.75 * (i / 18) ** 1.5));
     out.push(it);
   };
-  /* bunch: 1 for the first of some that hang together, bend together, and come to one point */
-  const fall = (p, { layer, wide, bunch = 1, side = p.x > PARTED ? 1 : -1, ...o }) => {
-    if (bunch === 1 || !wave) wave = { ph: any(0, 7), curl: any(0.05, 0.15), freq: any(12, 24), aside: any(-0.045, 0.045) };
-    const { ph, curl, freq, aside } = wave, back = side > 0;
-    const { path, hold } = hair.fall(p, {
-      side, layer, ...(back ? { back: 1.1, turn: [0.6, -0.8], spread: 0.55 } : {}), over: !back, ...o,
-      sway: (d, went, free, q) => {
-        d.x += aside * free + curl * sin(went * freq + ph) * ease(0.05, 0.2, went) * (1 + free); d.z += (0.05 * sin(ph) + curl * cos(went * freq * 0.8 + ph * 1.7)) * free;
-        // straight on out to where it goes over his shoulders, and not in to his neck first
-        if (free < 1 || q.y < 1.5) return;
-        const f = lies(Math.atan2(q.x, q.z + 0.037), 1.5, 0.014 + layer * 0.8), r = hypot(q.x, q.z + 0.037), short = hypot(f.x, f.z + 0.037) - r; if (short > 0) { const by = short / (q.y - 1.49) / r; d.x += q.x * by * (1 - behind(q)); d.z += (q.z + 0.037) * by; }
-      },
-      keep: (q) => {
-        if (q.y >= 1.6) return true;
-        const th = Math.atan2(q.x, q.z + 0.037), f = lies(th, min(1.55, q.y), 0.012 + layer * 0.8), r = hypot(q.x, q.z + 0.037), need = hypot(f.x, f.z + 0.037);
-        if (r < need) { if (abs(sin(th)) > 0.72 && r < need * 0.86) return false; const g = mix(1, need / max(r, 0.02), 0.5); q.x *= mix(g, 1, behind(q)); q.z = (q.z + 0.037) * g - 0.037; }
-        return true;
-      },
-    });
-    if (path.length > 4) add(path, { bunch, wide, hold, cheek: back || p.z < mid.z ? 0 : -1 });
-  };
   // how low it hangs: to his chest and down his back, but no further than the top of his shoulder
-  const down = (th) => mix(any(1.27, 1.42), any(1.555, 1.6), bump(abs(th) - 98, 36));
+  const down = (side) => mix(any(1.34, 1.43), any(1.49, 1.53), side);
   let i = 0;
-  // what lies under the rest, from all over his head
-  for (let k = 0, n = 170; k < n; k++) {
-    const y = 0.93 - (1.5 * (k + any(0, 1))) / n, th = ((k * 137.508) % 360) - 180, p = over(th, Math.asin(max(-1, y)), 0);
-    if (inside(p) > 0.005) fall(p, { layer: mix(0, 0.004, ease(-0.4, 0.8, y)) + any(0, 0.0015), end: down(th), wide: any(0.006, 0.0105), bunch: i++ % 3 + 1 });
-  }
-  // the most of it down his back, close together over his nape
-  for (let k = 0; k < 72; k++) { const u = (k + any(0, 1)) / 36 - 1, th = 180 + 75 * u * mix(0.45, 1, abs(u)), t = th > 180 ? th - 360 : th; fall(on(t, edge(abs(t)) + any(0.002, 0.05)), { layer: any(0.001, 0.005), end: any(1.24, 1.4), wide: any(0.006, 0.011), bunch: i++ % 3 + 1, side: t > 0 ? 1 : -1 }); }
   for (const s of [1, -1]) {
-    // from the hairline, all of the way from the parting to before the ear
-    for (let k = 0; k < 40; k++) { const u = (k + any(0, 1)) / 40, th = s > 0 ? mix(9, 80, u) : mix(6, 82, u); fall(on(s * th, edge(th) + any(0, 0.004)), { layer: mix(0.005, 0.002, u) + any(0, 0.003), end: down(s > 0 ? 100 + 40 * u : th), wide: any(0.003, 0.0075), rise: mix(0.009, 0.002, u) * any(0.7, 1.2), bunch: i++ % 3 + 1 }); }
-    // and over all of that what grows along the parting, back to the crown
-    for (let k = 0; k < 30; k++) { const u = (k + any(0, 1)) / 30, e = mix(1.03, 2.3, u), p = V(mid.x + PARTED * (1 - 0.7 * u) + s * any(0.0005, 0.003), mid.y + 0.1 * sin(e), mid.z + 0.1 * cos(e)); fall(p, { side: s, root: 0.7, layer: any(0.002, 0.006), end: down(mix(60, 170, u)), wide: any(0.0045, 0.009), rise: any(0.0015, 0.004), bunch: i++ % 3 + 1 }); }
+    for (let k = 0; k < 60; k++) fall(s * any(0, 1.3), any(1.0, 2.1), { layer: any(0.001, 0.008), end: any(1.24, 1.4), wide: any(0.006, 0.011), bunch: i++ % 3 + 1 });
+    for (let k = 0; k < 56; k++) { const t = (k + any(0, 1)) / 56, a = s * mix(1.4, 0.3, t); fall(a, any(max(-0.5, brow(a) + 0.05), 0.9), { layer: mix(0.002, 0.014, t), end: down(any(0, 0.7)), wide: any(0.005, 0.0095), bunch: i++ % 4 + 1 }); }
   }
-  // two that have come loose and hang before his face
-  for (const [th, wide, ...by] of [[-9, 0.0036, [-0.026, 122, 0.013], [-0.047, 92, 0.016], [-0.058, 52, 0.018], [-0.051, 0, 0.021]], [-6, 0.0018, [-0.02, 120, 0.012], [-0.033, 96, 0.015], [-0.05, 72, 0.018], [-0.056, 56, 0.021]], [21, 0.0024, [0.045, 126, 0.011], [0.062, 98, 0.012], [0.071, 66, 0.013], [0.07, 34, 0.018]]]) {
-    const root = on(th, edge(th) + 0.001, 0.001), rows = by.map(([x, y, h]) => { const z = 0.1 * Math.sqrt(max(0.1, 1 - (x / 0.085) ** 2)); return lay(V(x, foot + y / 1000, mid.z + z), h); });
-    add([root, root.clone().lerp(rows[0], 0.35).add(V(0, 0.006, 0.009)), ...rows], { wide, hold: 0.4, lee: 0.3, cheek: Math.sign(th) });
-  }
-  // and thin ends that stand away from the rest
-  for (let k = 0; k < 14; k++) { const th = any(60, 300), t = th > 180 ? th - 360 : th; fall(on(t, edge(abs(t)) + any(0.02, 0.06)), { layer: any(0.0045, 0.0075), end: any(1.5, 1.6), wide: any(0.0014, 0.0026) }); }
+  for (let k = 0; k < 34; k++) fall(any(-0.3, 0.45), any(1.2, 2.2), { layer: any(0.001, 0.006), end: any(1.26, 1.42), wide: any(0.006, 0.011), bunch: i++ % 3 + 1 });
+  // and all along his brow, off the parting to both sides, where they show from root to tip
+  for (let k = 0; k < 70; k++) { const a = mix(-1.4, 1.1, (k + any(0, 0.9)) / 70); fall(a, brow(a) + any(-0.01, 0.06), { layer: any(0.004, 0.02) * (1 - abs(a) / 2), end: down(any(0, 0.6)) + (a > 0.85 ? 0.03 : 0), wide: any(0.003, 0.0075), bunch: i++ % 3 + 1, rise: any(0.5, 1.1) }); }
+  // thin ends that stand away from the rest
+  for (let k = 0; k < 20; k++) { const a = any(-1.3, 1.2); fall(a, any(brow(a) + 0.2, 1.4), { layer: any(0.01, 0.022), end: any(1.5, 1.62), wide: any(0.0016, 0.003), rise: 0.6 }); }
   return out;
 }
 
@@ -359,10 +349,10 @@ export const brigand2 = {
     scar.userData.light = true; head.add(scar);
     f.bolt("Head", head);
     const black = ink({ kind: "hair", loose: true, color: 0x221d26, shade: 0x322e42 }), under = ink({ kind: "hair", loose: true, color: 0x131017, shade: 0x322e42 });
-    const grows = growth({ fit, line: MANE, thick: 0.009 }); f.bolt("Head", grows.shell(under));
+    f.bolt("Head", cap(under, fit)).userData.grown = true;
     // his back and his chest as they are now, and over his shoulders up to the neck, told from where one of his bones was: his hair is grown and hung from the kit's
     const his = (bone) => { const at = V(0, 0, 0).setFromMatrixPosition(bone.matrixWorld), by = f.anatomy.joint(bone, at).sub(at); return (th, y, off = 0) => { const p = f.anatomy.on("trunk", th, min(1.46, y) + by.y, off).sub(by); return p.setY(y).lerp(V(sin(th) * (0.056 + off), y, -0.037 + cos(th) * (0.056 + off)), ease(1.475, 1.59, y)); }; };
-    f.cloths.push(f.hair = new Hair({ bone: bones.Head, neck: bones.spine_03, collar: { y: 1.47, z: -0.03, h: 0.05, body: bodyOf(his(bones.spine_03)) }, face, material: black, locks: tangled(grows, his(bones.Head)), skull: fit.skull }));
+    f.cloths.push(f.hair = new Hair({ bone: bones.Head, neck: bones.spine_03, collar: { y: 1.47, z: -0.03, h: 0.05, body: bodyOf(his(bones.spine_03)) }, face, material: black, locks: tangled(LEAN).map((l) => ({ ...l, path: l.path.map(fit) })), skull: fit.skull }));
     // a moustache one could count the hairs of
     f.bolt("Head", crop({ bone: bones.Head, neck: bones.neck_01, material: black, locks: beard({ at: spot, face, mood: leer.calm, seed: 3, upper: [[0, 0], [2, 0]], lower: [[0, 0], [2, 0]], moustache: 0.45, ends: [11, 0], strands: 11, bristle: [0.0014, 0.0026] }).locks }));
 
