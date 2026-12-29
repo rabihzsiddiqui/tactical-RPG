@@ -60,10 +60,12 @@ export class Cloth {
      way out, or nothing where it is free. When he drops into a lunge the skirt stays behind in the air, and would come up and out through his plates
      about: [[bone, bone], ...] from the hips down, for a skirt long enough to
      get caught between his legs: it is kept outside both of them, whichever
-     way they go, by pushing it off the line half way between each pair */
-  constructor({ rest, bones, capsules, material, back = null, sewn = null, quick = false, low = false, wind = 1, scale = 1, spread = 0.03, about = null, under = null }) {
+     way they go, by pushing it off the line half way between each pair
+     over: { from, to, deep, off, material }, for something that is tied round him over it, as a hide is. It lies on the sheet from so far across
+     that to so far, and so far down, both as parts of all of it, and goes wherever that goes, so neither can come through the other */
+  constructor({ rest, bones, capsules, material, back = null, sewn = null, quick = false, low = false, wind = 1, scale = 1, spread = 0.03, about = null, under = null, over = null }) {
     this.capsules = capsules.map(([A, B, r, ext = 0, more = 0, ahead = 0]) => ({ A, B, r: r * scale, lean: 0, full: 0, ext, more, a: new THREE.Vector3(), b: new THREE.Vector3(), ahead: ahead && new THREE.Vector3(0, 0, ahead).applyQuaternion(bearing(A, turn).invert()) }));
-    this.scale = scale; this.sewn = sewn; this.under = under; this.lid = []; this.floor = 0;   // the height of the ground it may not sink into
+    this.scale = scale; this.sewn = sewn; this.under = under; this.over = over; this.lid = []; this.floor = 0;   // the height of the ground it may not sink into
     this.spread = spread;
     this.about = about?.map(([A, B]) => ({ A, B, at: new THREE.Vector3() }));
     this.calm = false;   // and while he only stands there: longer steps
@@ -88,6 +90,7 @@ export class Cloth {
     this.mesh.frustumCulled = false;
     this.mesh.castShadow = true;
     this.mesh.receiveShadow = true;
+    if (over) { this.coat = new THREE.Mesh(this.layer.shape, over.material); this.coat.frustumCulled = false; this.coat.receiveShadow = true; this.mesh.add(this.coat); }
   }
 
   /* everything about it that goes by how many threads it has. rest: where its points are in the bind pose, and pins: what holds the first row of them.
@@ -122,7 +125,29 @@ export class Cloth {
     }
     shape.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
     shape.setIndex(idx);
-    return { rows, cols, rest, pins, pos, old: pos.slice(), hang, far, attr, shape, links: { from: Uint16Array.from(from), to: Uint16Array.from(to), long: Float64Array.from(long), stiff: Float64Array.from(stiff), push: Float64Array.from(push) } };
+    return { ...(this.over ? { layer: this.cover(down, across) } : {}), rows, cols, rest, pins, pos, old: pos.slice(), hang, far, attr, shape, links: { from: Uint16Array.from(from), to: Uint16Array.from(to), long: Float64Array.from(long), stiff: Float64Array.from(stiff), push: Float64Array.from(push) } };
+  }
+
+  /* what lies over it: each point of that is somewhere between four of the sheet's. at: the first of them, by: how far on from there it is, down and across */
+  cover(down, across) {
+    const { from, to, deep } = this.over, cols = across.length, at = [], by = [], uv = [], idx = [], shape = new THREE.BufferGeometry();
+    const steps = (all, a, b) => [a, ...all.filter((x) => x > a + 0.01 && x < b - 0.01), b].map((x) => { let i = 0; while (i + 2 < all.length && all[i + 1] <= x) i++; return [i, (x - all[i]) / (all[i + 1] - all[i]), (x - a) / (b - a)]; });
+    const R = steps(down, 0, deep), C = steps(across, from, to), n = C.length;
+    R.forEach(([r, s, v], i) => C.forEach(([c, t, u], j) => {
+      at.push(r * cols + c); by.push(s, t); uv.push(u, 1 - v);
+      if (i && j) { const k = i * n + j; idx.push(k - n - 1, k - 1, k - n, k - n, k - 1, k); }
+    }));
+    for (const k of ["position", "normal"]) shape.setAttribute(k, new THREE.BufferAttribute(new Float32Array(at.length * 3), 3));
+    shape.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); shape.setIndex(idx);
+    return { shape, at: Uint16Array.from(at), by: Float32Array.from(by) };
+  }
+  lay() {
+    const { layer: { shape: { attributes: { position, normal } }, at, by }, over: { off }, cols } = this, from = this.attr.array, face = this.shape.attributes.normal.array, P = position.array, N = normal.array;
+    for (let i = 0; i < at.length; i++) {
+      const s = by[i * 2], t = by[i * 2 + 1], a = at[i] * 3, b = a + 3, d = a + cols * 3, e = d + 3, ka = (1 - s) * (1 - t), kb = (1 - s) * t, kd = s * (1 - t), ke = s * t;
+      for (let q = 0; q < 3; q++) { const n = N[i * 3 + q] = face[a + q] * ka + face[b + q] * kb + face[d + q] * kd + face[e + q] * ke; P[i * 3 + q] = from[a + q] * ka + from[b + q] * kb + from[d + q] * kd + from[e + q] * ke + n * off; }
+    }
+    position.needsUpdate = normal.needsUpdate = true;
   }
 
   /* On the map he is a hand high, and a tenth of the threads will do. Those
@@ -148,7 +173,7 @@ export class Cloth {
       }));
       Object.assign(this, to);
     }
-    this.lying().geometry = this.shape; this.was = null;
+    this.lying().geometry = this.shape; this.was = null; if (this.coat) this.coat.geometry = this.layer.shape;
     if (this.fitted) this.tailor(...this.fitted);      // only the one he has on is cut over while he grows
   }
   pick(rs, cs) { return this.weave(rs.map((r) => cs.map((c) => this.rest[r][c])), cs.map((c) => this.pins[c]), rs.map((r) => r / rs.at(-1)), cs.map((c) => c / cs.at(-1)), this.fewest.folds); }
@@ -424,6 +449,7 @@ export class Cloth {
     }
     this.attr.needsUpdate = true;
     this.shade();
+    if (this.coat) this.lay();
   }
 
   /* the normals: each point's is the sum of those of the triangles round it, the large ones counting for more */

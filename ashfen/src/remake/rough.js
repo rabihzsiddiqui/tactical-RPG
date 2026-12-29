@@ -107,9 +107,8 @@ export function hands(parts, skin, wrist = 0.655) {
 
 /* coarse cloth: long uneven threads, darker toward the hem. frayed: how far up the edge
    is torn, against its height; rents: [across, how wide, how high] torn out of the edge;
-   patches: [x, y, wide, high, colour], sewn on; draw: anything more; folds: what lays the folds in, from drapery.js; gone: fills what is
-   cut away of it, where something lies over it that it would only come through */
-export function coarse({ field, foot = 0.6, w = 1024, h = 512, frayed = 0, rents = [], patches = [], seed = 1, draw, folds, gone }) {
+   patches: [x, y, wide, high, colour], sewn on; draw: anything more; folds: what lays the folds in, from drapery.js. */
+export function coarse({ field, foot = 0.6, w = 1024, h = 512, frayed = 0, rents = [], patches = [], seed = 1, draw, folds }) {
   const rnd = seeded(seed), css = (k) => `#${new THREE.Color(field).multiplyScalar(k).getHexString()}`;
   return texture(canvas(w, h, (x) => {
     const g = x.createLinearGradient(0, 0, 0, h);
@@ -125,7 +124,6 @@ export function coarse({ field, foot = 0.6, w = 1024, h = 512, frayed = 0, rents
     }
     x.save(); draw?.(x, w, h); x.restore();
     folds?.(x, w, h);
-    if (gone) { x.globalCompositeOperation = "destination-out"; x.fillStyle = "#000"; gone(x, w, h); x.globalCompositeOperation = "source-over"; }
     if (!frayed && !rents.length) return;
     // the edge is torn out of it: strands of every length, and here and there a rent
     x.globalCompositeOperation = "destination-out"; x.fillStyle = "#000"; x.beginPath(); x.moveTo(0, h + 2);
@@ -184,15 +182,30 @@ export function armhole(kit, arm, s, { cloth, edge, from = -0.05, to = 0.012, of
   if (edge) kit.hem(on, share, 1, 0.0036, edge, { n: 40, round: true });
 }
 
+/* a hide with the fur outward: tufts one over the other from the lower edge up, each of a few strokes that come to a point, and nothing where there is none.
+   tones: its colours from the undercoat to the tips. foot(u): how far down it goes there, before the last row of tufts, as a part of the picture */
+export const furry = ({ tones, seed = 1, w = 1024, h = 384, foot = () => 0.8, rows = 10, n = 60 }) => texture(canvas(w, h, (x) => {
+  const rnd = seeded(seed), any = (a, b) => a + rnd() * (b - a), [deep, dark, mid, pale, tip] = tones;
+  const lick = (cx, cy, long, wide, lean, tone, much = 1) => { x.globalAlpha = much; x.fillStyle = tone; x.beginPath(); x.moveTo(cx - wide / 2, cy); x.quadraticCurveTo(cx - wide * 0.5 + lean * 0.3, cy + long * 0.6, cx + lean, cy + long); x.quadraticCurveTo(cx + wide * 0.6 + lean * 0.4, cy + long * 0.5, cx + wide / 2, cy); x.fill(); };
+  x.fillStyle = deep; x.beginPath(); x.moveTo(w * 0.012, 0); for (let i = 0; i <= 40; i++) x.lineTo(w * mix(0.012, 0.988, i / 40), h * foot(i / 40)); x.lineTo(w * 0.988, 0); x.fill();
+  for (let r = rows; r >= 0; r--) for (let i = 0; i < n; i++) {
+    const u = min(0.985, max(0.015, (i + (r % 2) * 0.5 + any(0.1, 0.6)) / n)), all = h * foot(u), step = all / rows, cx = u * w, cy = r * step - any(0.4, 1.1) * step, long = step * any(1.7, 3), wide = w / n * any(0.9, 1.7), lean = any(-0.6, 0.6) * wide + (u < 0.04 ? -0.7 : u > 0.96 ? 0.7 : 0) * wide;
+    lick(cx + 1.5, cy + step * 0.22, long, wide * 1.12, lean, deep);
+    lick(cx, cy, long, wide, lean, rnd() > 0.4 ? dark : mid);
+    for (let k = 0; k < 6; k++) { const o = any(-0.42, 0.42) * wide; lick(cx + o, cy + any(0, 0.35) * long, long * any(0.45, 0.8), wide * any(0.1, 0.2), lean * 0.8 - o * 0.5, k < 2 ? deep : k < 5 ? mid : pale, 0.85); }
+    if (rnd() > 0.7) lick(cx + any(-0.2, 0.1) * wide, cy + long * 0.3, long * 0.6, wide * 0.13, lean * 0.7, tip, 0.8);
+  }
+}));
+
 /* and the rest of it, from the belt to the knee, hanging free. room: for what he wears on his thighs and his shins, and ahead: for thighs that are full in front,
-   see the capsules of cloth.js */
-export function skirt(f, bones, trunk, { map, lining, top = 1.045, long = 0.49, flare = 0.72, open = 0, legs = [0.132, 0.12], cols = 33, rows = 13, torn = false, ink, wave = 0.05, room = [0, 0], ahead = 0, under }) {
+   see the capsules of cloth.js. over: what is tied round him over it, see there too */
+export function skirt(f, bones, trunk, { map, lining, top = 1.045, long = 0.49, flare = 0.72, open = 0, legs = [0.132, 0.12], cols = 33, rows = 13, torn = false, ink, wave = 0.05, room = [0, 0], ahead = 0, under, over }) {
   const rest = Array.from({ length: rows }, (_, r) => Array.from({ length: cols }, (_, c) => {
     const th = open + (c / (cols - 1)) * 2 * (PI - open), t = r / (rows - 1), p = trunk(th, top, -0.004), k = 1 + flare * pow(t, 0.85) + wave * ease(0, 0.7, t) * sin(c * PI / 2.5);
     return V(p.x * k, top - long * t, (p.z + 0.02) * k - 0.02);
   }));
   const limbs = ["l", "r"].flatMap((s) => [[bones[`thigh_${s}`], bones[`calf_${s}`], legs[0], 0, room[0], ahead], [bones[`calf_${s}`], bones[`foot_${s}`], legs[1], 0, room[1]]]);
-  const c = new Cloth({ rest, bones: Array(cols).fill(bones.pelvis), capsules: limbs, wind: 0.3, scale: 0.98, spread: 0.1, under, about: ["thigh", "calf", "foot"].map((n) => [bones[`${n}_l`], bones[`${n}_r`]]), material: ink({ kind: "cloth", map, lining, alphaTest: torn ? 0.5 : 0 }) });
+  const c = new Cloth({ rest, bones: Array(cols).fill(bones.pelvis), capsules: limbs, wind: 0.3, scale: 0.98, spread: 0.1, under, over, about: ["thigh", "calf", "foot"].map((n) => [bones[`${n}_l`], bones[`${n}_r`]]), material: ink({ kind: "cloth", map, lining, alphaTest: torn ? 0.5 : 0 }) });
   f.cloths.push(c);
   return c;
 }
@@ -216,7 +229,7 @@ function fill(legs, hip, knee, full) {
   const back = new THREE.Matrix4().multiplyMatrices(bones[b].matrixWorld, boneInverses[b]).multiply(legs.bindMatrix).premultiply(legs.bindMatrixInverse).invert();
   for (let i = 0; i < P.count; i++) {
     legs.getVertexPosition(i, p); n.fromBufferAttribute(N, i);
-    const s = sign(p.x), up = ease(knee.y, hip.y, p.y), dx = p.x * s - mix(knee.x, hip.x, up), dz = p.z - mix(knee.z, hip.z, up), much = ease(knee.y - 0.03, knee.y + 0.22, p.y) * (1 - 0.65 * ease(0.65, 0.84, p.y));
+    const s = sign(p.x), up = ease(knee.y, hip.y, p.y), dx = p.x * s - mix(knee.x, hip.x, up), dz = p.z - mix(knee.z, hip.z, up), much = ease(knee.y - 0.03, knee.y + 0.22, p.y) * (1 - 0.65 * ease(0.65, 0.84, p.y) - 0.35 * ease(0.84, 0.92, p.y));      // and slim again where they go up under his belt
     const wide = mix(0.8, full[dx < 0 ? 0 : 1], much), deep = mix(0.8, full[dz > 0 ? 2 : 3], much);      // below the knee they are in his boots
     p.x += s * dx * (wide - 1); p.z += dz * (deep - 1); p.applyMatrix4(back).toArray(P.array, i * 3);
     n.set(n.x / wide, n.y, n.z / deep).normalize(); N.setXYZ(i, n.x, n.y, n.z);

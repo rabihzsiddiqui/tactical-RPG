@@ -16,13 +16,13 @@ import { Hair, SKULL, crop } from "./hair.js";
 import { arch } from "./harness.js";
 import { tailor } from "./nessa.js";
 import { crest, gilding, scroll } from "./ornament.js";
-import { armhole, arms, axe, beard, belt, buckle, bump, chest, coarse, ease, flesh, hands, knife, laced, lathe, locksOf, loose, mix, pelt, pouch, rooted, skirt, strapped, trousers, trunkOf, tunic } from "./rough.js";
+import { armhole, arms, axe, beard, belt, buckle, bump, chest, coarse, ease, flesh, furry, hands, knife, laced, lathe, locksOf, loose, mix, pelt, pouch, rooted, skirt, strapped, trousers, trunkOf, tunic } from "./rough.js";
 
 const { PI, abs, cos, max, min, pow, sin } = Math;
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 
 const SKIN = "#b47e5e", BARE = 0xb47e5e, SHADE = 0x6b3b3c;
-const RUSSET = 0x55301d, LEATHER = 0x3b2519, STRAP = 0x2a1a13, BRONZE = 0x9a6f3c, TROUSERS = 0x3a2c22, BOOT = 0x35251a, HIDE = 0x4a3423, FUR = 0x6b4f35, WOOD = 0x3f2615, IRON = 0x73757c, HAIR = 0x4a2113;
+const RUSSET = 0x55301d, LEATHER = 0x3b2519, STRAP = 0x2a1a13, BRONZE = 0x9a6f3c, TROUSERS = 0x3a2c22, BOOT = 0x35251a, FUR = 0x6b4f35, WOOD = 0x3f2615, IRON = 0x73757c, HAIR = 0x4a2113;
 
 /* ------------------------------------------------------------------ face */
 
@@ -153,21 +153,19 @@ export const doran = {
     for (const [n, o] of Object.entries(parts)) if (!/_Legs$|_Arms_[12]$/.test(n)) o.visible = false;
     const kit = tailor(f, bones), { at, wear, hem } = kit, cloth = (color, o = {}) => ink({ kind: "cloth", color, ...o }), metal = (color, o = {}) => ink({ kind: "metal", matter: "iron", lit: true, color, gloss: 1.1, ...o });
     const pale = (o) => ink({ kind: "skin", drawn: true, facing: f.facing, ...o });
-    const m = { russet: cloth(RUSSET), edge: cloth(0x43200f), leather: cloth(LEATHER, { matter: "leather" }), strap: cloth(STRAP, { matter: "leather" }), bronze: metal(BRONZE, { matter: "brass" }), boot: cloth(BOOT, { matter: "leather" }), sole: cloth(0x1f1511, { matter: "leather" }), lace: cloth(0x9a7a4e, { matter: "leather" }), hide: cloth(HIDE, { matter: "suede" }) };
+    const m = { russet: cloth(RUSSET), edge: cloth(0x43200f), leather: cloth(LEATHER, { matter: "leather" }), strap: cloth(STRAP, { matter: "leather" }), bronze: metal(BRONZE, { matter: "brass" }), boot: cloth(BOOT, { matter: "leather" }), sole: cloth(0x1f1511, { matter: "leather" }), lace: cloth(0x9a7a4e, { matter: "leather" }) };
     hands(parts, pale({ color: BARE }));
     const build = { size: 1.06, muscle: 1.15 }, bare = flesh(build, { skin: SKIN }), arm = arms(kit, build, (s) => pale({ map: bare(s < 0) }));
 
     /* the tunic, and his chest in the opening of it */
     tunic(kit, TRUNK, { cloth: cloth(0xffffff, { map: coarse({ field: RUSSET, foot: 0.9, seed: 6, folds: (x, w, h) => girt(x, w, h, { seed: 3 }) }) }), edge: m.edge, slit: 1.385, under: 1.128, bare: pale({ map: chest({ skin: SKIN, hair: "#5a2c18" }), color: 0xfefefe }) });
     for (const s of [1, -1]) armhole(kit, arm, s, { cloth: m.russet, edge: m.edge, from: -0.035, off: 0.002, lifts: 1, with: goes });
-    /* the hide about his hips goes from th -0.5 to 3.75, round by his left. This is how far down it hangs: a flap before him and a long piece behind, and
-       between the two it stops short under his belt, so that his left thigh has room to come up. Under the hide there is no skirt, for that would come
-       through whenever he moves */
-    const HANGS = [1.045, 0.49], lowest = (th) => { const u = (th + 0.5) / 4.25; return mix(mix(0.86, 0.79, bump(u - 0.45, 0.3)) + 0.05 * bump(u, 0.12) + 0.05 * bump(u - 1, 0.12), 0.985, ease(0.14, 0.52, th) * ease(1.5, 0.98, th)); };
-    skirt(f, bones, TRUNK, { ink, lining: 0x33180c, legs: [0.195, 0.125], room: [0.014, 0.035], ahead: 0.045, top: HANGS[0], long: HANGS[1], torn: true, map: coarse({ field: RUSSET, foot: 0.7, seed: 4, folds: (x, w, h) => hanging(x, w, h, { n: 13, seed: 8 }), draw: (x, w, h) => {
+    /* a hide is tied about his hips over the skirt, fur outward, from the slit in front round by his left to behind his right hip. It is a part of the skirt and moves with it */
+    const furs = { tones: ["#1e140e", "#382619", "#563c27", "#7d5d3c", "#a58457"] }, hangs = (map) => cloth(0xffffff, { matter: "suede", map, lining: 0x33231a, alphaTest: 0.5 });
+    skirt(f, bones, TRUNK, { ink, lining: 0x33180c, legs: [0.195, 0.125], room: [0.014, 0.035], ahead: 0.045, long: 0.49, torn: true, map: coarse({ field: RUSSET, foot: 0.7, seed: 4, folds: (x, w, h) => hanging(x, w, h, { n: 13, seed: 8 }), draw: (x, w, h) => {
       x.fillStyle = "#2e1409"; x.fillRect(0, h - 74, w, 74); x.fillStyle = x.strokeStyle = "#a8794a"; x.fillRect(0, h - 78, w, 5); x.fillRect(0, h - 10, w, 10); x.scale(0.5, 1); vine(x, 0, h - 41, w * 2, 58);
-    }, gone: (x, w, h) => { for (const round of [0, 1]) { x.beginPath(); for (let i = 0; i <= 60; i++) { const th = mix(-0.38, 3.6, i / 60); x.lineTo((th / (2 * PI) + round) * w, i % 60 ? h * max(0, HANGS[0] - lowest(th) - 0.05 - 0.2 * ease(2.3, 1.6, th) * ease(0.4, 0.9, th)) / HANGS[1] : 0); } x.fill(); } } }) });
-    trousers(legs, kit, cloth(TROUSERS, { normalMap: legs.material.normalMap, normalScale: 1.2 }), { full: [1, 2.2, 1.7, 1.7] });
+    } }), over: { from: 0, to: 0.6, deep: 0.62, off: 0.009, material: hangs(furry({ ...furs, seed: 3, foot: (u) => 0.62 + 0.18 * bump(u - 0.62, 0.3) - 0.1 * ease(0.2, 0, u) })) } });
+    trousers(legs, kit, cloth(TROUSERS, { normalMap: legs.material.normalMap, normalScale: 1.2 }), { high: 1.02, full: [1, 1.7, 1.6, 1.5] });
 
     /* his belt, wide and dark */
     const wide = belt(kit, TRUNK, 1.128, 1.03, m.leather, { off: 0.02, edge: m.strap, seam: 0.3 });
@@ -177,13 +175,9 @@ export const doran = {
     for (const s of [1, -1]) strapped(kit, TRUNK, [[-s * 1.24, 1.085, 0.004], [-s * 1.0, 1.13, 0.012], [-s * 0.62, 1.2, 0.014], [0, 1.315, 0.016 + (s > 0 ? 0.003 : 0)], [s * 0.62, 1.425, 0.016], [s * 0.95, 1.49, 0.014], [s * 1.7, 1.512, 0.012], [s * 2.35, 1.47, 0.013], [s * 2.75, 1.38, 0.013], [PI * s, 1.29, 0.013 + (s > 0 ? 0.003 : 0)], [s * (2 * PI - 2.65), 1.2, 0.013], [s * (2 * PI - 2.2), 1.13, 0.012], [s * (2 * PI - 1.91), 1.085, 0.004]], m.strap, { wide: 0.04, n: 90, edge: m.leather, nails: m.bronze, under: 1.128 });
     for (const back of [0, 1]) { const p = back ? TRUNK(PI, 1.29, 0.022) : TRUNK(0, 1.315, 0.025), disc = new THREE.Group(); disc.add(lathe([[0.0002, 0.013], [0.012, 0.011], [0.016, 0.006], [0.026, 0.0075], [0.034, 0.003], [0.036, -0.004]], m.bronze, 28), new THREE.Mesh(new THREE.TorusGeometry(0.034, 0.0045, 7, 30).rotateX(PI / 2), m.bronze)); disc.rotation.x = back ? -PI / 2 : PI / 2; f.bolt("spine_03", disc, p.x, p.y, p.z); }
 
-    /* the hide about his hips, fur inward, and turned over at the edges so that it shows. It leaves his right side free */
-    const wrapped = (u, v) => { const th = mix(-0.5, 3.75, u), y = mix(1.05, lowest(th), v), far = ease(1.05, 0.79, y); return TRUNK(th, y, 0.03 + 0.05 * pow(far, 0.8) + 0.004 * sin(th * 6) * far); };
-    const hangs = (u, v) => { const { x, y } = wrapped(u, v), k = 0.5 * ease(0.97, 0.8, y) * ease(0.02, 0.17, abs(x)); return [["pelvis", 1 - k], [x > 0 ? "thigh_l" : "thigh_r", k]]; };
-    wear(wrapped, hangs, m.hide, { nu: 84, nv: 12, thick: 0.006 });
-    const fur = ink({ kind: "hair", loose: true, color: FUR, shade: 0x54404a }), down = V(0, -1, 0);
-    pelt(kit, fur, { on: (u, v) => wrapped(u, mix(0.84, 1, v)), by: (u, v) => hangs(u, mix(0.84, 1, v)), rows: 4, n: 170, long: 0.052, wide: 0.0052, lie: () => down });
-    for (const e of [0, 1]) pelt(kit, fur, { on: (u, v) => wrapped(mix(e, abs(e - 0.028), u), v), by: (u, v) => hangs(e, v), rows: 34, n: 5, long: 0.045, wide: 0.005, seed: 5 + e, lie: () => V(e ? 0.2 : -0.35, -1, e ? -0.8 : 0.3) });
+    /* and one more piece of it hangs before him, over the slit */
+    const flap = (u, v) => { const th = mix(-0.5, 0.42, u), y = mix(1.05, 0.83, v), far = ease(1.05, 0.79, y); return TRUNK(th, y, 0.03 + 0.05 * pow(far, 0.8)); }, fur = ink({ kind: "hair", loose: true, color: FUR, shade: 0x54404a }), down = V(0, -1, 0);
+    wear(flap, (u, v) => { const { x, y } = flap(u, v), k = 0.5 * ease(0.97, 0.8, y) * ease(0.02, 0.17, abs(x)); return [["pelvis", 1 - k], [x > 0 ? "thigh_l" : "thigh_r", k]]; }, hangs(furry({ ...furs, seed: 8, w: 512, h: 384, n: 18, rows: 7, foot: (u) => 0.76 - 0.5 * (u - 0.5) ** 2 })), { nu: 16, nv: 10, thick: 0.004 });
 
     /* on his right side, that the hide leaves free, a pouch and a knife */
     { const p = TRUNK(-0.85, 1.0, 0.026), bag = pouch(m.leather, m.strap, m.bronze); bag.rotation.set(-0.1, -0.85, 0, "YXZ"); f.bolt("pelvis", bag, p.x, p.y, p.z); const q = TRUNK(-1.62, 1.03, 0.034), k = knife(m.strap, cloth(0x6b4a2c, { matter: "wood" }), m.bronze, 0.21); k.rotation.set(0.1, -1.62 + PI / 2, 0.16, "YXZ"); f.bolt("pelvis", k, q.x, q.y, q.z); }
