@@ -24,7 +24,7 @@ import { playBowDraw, playBowLoose, playCritCharge, playCritLightning } from "..
 import { CAST, MEND, pours, touch } from "./magic.js";
 import { TILE, land } from "./figure.js";
 import { even, rise, tread } from "./relief.js";
-import { LUNGE, Lunge } from "./lunge.js";
+import { LUNGE, Lunge, WEIGHTY } from "./lunge.js";
 import { add, bend, HEAD, Planted, SPINE } from "./rooted.js";
 import { Stride } from "./stride.js";
 import { Struck } from "./struck.js";
@@ -93,7 +93,7 @@ const SWING = {
     back: { sink: 0.12, coil: 130, kick: 170, high: 0.03, clear: 0.1, give: 0.22, rise: 440 }, trail: 0xff8a4a, ghost: 0x9a2410, bolt: 0xff4a1c, near: [0.147, 22.3],
   },
   bram: {
-    first: { lunge: LUNGE.under, rot: 0 }, again: { lunge: LUNGE.over, rot: 0 }, crit: { lunge: LUNGE.leap, rot: 0 },
+    first: { lunge: WEIGHTY.under, rot: 0 }, again: { lunge: WEIGHTY.over, rot: 0 }, crit: { lunge: WEIGHTY.leap, rot: 0 }, force: 1.5,
     loud: true, back: { sink: 0.12, coil: 130, kick: 170, high: 0.03, clear: 0.1, give: 0.22, rise: 440 }, trail: 0xc4ccd8, ghost: 0x50688c, bolt: 0x8fb0e8, near: [0.085, 17.8],
   },
   ilya: { cast: CAST, twin: true, bare: true, trail: 0xffa04a, ghost: 0x8a2c10, bolt: 0xff7a2c, near: [0.068, 19.7] },
@@ -456,7 +456,7 @@ async function lands(stage, line, A, foe, sw, { dmg, crit, dead, next, then, onI
   if (!spear) a.follow({ loose: sw.loose });
   if (sw.leap) crash(stage, line, A, sw, spot);
   if (!spear && !flows) tween(hold * 1000 - 20, (k) => { const x = spot + over * easeOutCubic(k); line.put(A, x, line.rise(x)); });      // his weight is still going forward
-  take(stage, line, foe, { ends, dmg, crit, dead, at, spray, rot: sw.rot, way: spear ? line.way(...spear.aim(spear.at)) : a.way.clone().applyQuaternion(a.root.quaternion), force: S.back.light ? 1 : 1.2 });
+  take(stage, line, foe, { ends, dmg, crit, dead, at, spray, rot: sw.rot, way: spear ? line.way(...spear.aim(spear.at)) : a.way.clone().applyQuaternion(a.root.quaternion), force: S.force ?? (S.back.light ? 1 : 1.2) });
   if (flows) { foe.held = true; return flow(stage, line, A, foe, { crit, then, next, spot, leaves: sw.leaves }); }
   await wait(80);
   fx.endTrail();
@@ -608,7 +608,7 @@ async function plunge({ fx, cam }, line, A, it) {
     if (t > off && t < it.at + 0.05) fx.wake(it.tip(Math.max(off, t - 0.09), from), it.tip(t, to), S.trail, high ? 1.7 : 1.2); else if (t >= it.at + 0.05) fx.endWake();
   });
   wait(draw * 1000).then(() => { fx.puff(foot(it.hind, draw), it.prints[it.hind].z, -1, high ? 20 : 14); fx.streak(-0.3 + (it.kind.start ?? 0), it.spot + 0.5, S.trail); haunt(fx, A.fighter, drive * 1000, high ? 4 : 3, S.ghost, 0.9); });
-  wait((it.at + 0.01) * 1000).then(() => { fx.puff(foot(1 - it.hind, it.at), it.prints[1 - it.hind].z, 1, high ? 18 : 9); if (high) cam.shake(1); });
+  wait((it.at + 0.01) * 1000).then(() => { const x = foot(1 - it.hind, it.at), { z } = it.prints[1 - it.hind]; fx.puff(x, z, 1, high ? 18 : 9); if (it.kind.lifts) { fx.puff(x, z + 0.12, -1, 12); fx.puff(x, z - 0.12, 1, 10); } if (high || it.kind.lifts) cam.shake(high ? 1 : 0.7); });
   wait((it.at + out) * 1000).then(() => fx.puff(foot(it.hind, it.at + out), it.prints[it.hind].z, -1, 6));
   await wait(it.at * 1000);
 }

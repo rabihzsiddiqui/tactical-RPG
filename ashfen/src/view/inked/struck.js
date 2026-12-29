@@ -16,7 +16,7 @@
    left, over onto his right side], see flex in fighter.js. */
 
 import * as THREE from "three";
-import { track } from "../../remake/track.js";
+import { track, tracks } from "../../remake/track.js";
 import { easeOutCubic, tween } from "../anim.js";
 import { away, under } from "./dodge.js";
 import { Rooted, add, bend, course, HEAD, SPINE } from "./rooted.js";
@@ -33,15 +33,24 @@ const V = (x, y, z) => new THREE.Vector3(x, y, z);
    wary: how much he shows that he sees it coming.
    rests: how he bends his arm to have a long weapon upright behind his shield while he stops a blow. Level, it would go through whoever stands that close.
    bar: how he holds the haft against a blow he stops, for a weapon he has in both hands, as a pose for hold() in fighter.js.
+   level: how much of what his back and his arm do his wrist makes up for, so that the head of a long spear does not fly up when he is thrown back.
+   wall: for one with a great shield and the weight to stand behind it, how he holds both while he stops a blow, as poses for hold(): set before it is there,
+   jams when it is driven back into his shoulder, and heaves when he throws the other off with it. See bears().
    stock: a blow that hurts him is left to the stock clip, and he does not show that he sees one coming.
    after: something of his own once he has his feet under him again: [bone, which of its three ways, how far, how often, from, to], the times as parts of ms */
 const BAR = { twist: 0, l: { upper: [0.6, -0.5, 0.6], fore: [-0.2, 0.4, 1], thumb: [-0.2, 1, 0.2], haft: 0.36 }, r: { upper: [0.5, -0.45, 1.1], fore: [-0.05, 0.12, 1], blade: [-1, 0.45, 0.25], edge: [0.1, -0.2, 1] } };
+const UPRIGHT = { upper: [0.55, -1, -0.35], fore: [0.35, 0.35, 0.9], blade: [0.12, 1, -0.25], edge: [0, 0.25, 1] };
+const WALL = {
+  set: { twist: 0, l: { upper: [0.2, -0.8, 0.8], fore: [-1, 0.45, 0.35], thumb: [0, 1, -0.1] }, r: UPRIGHT },
+  jams: { twist: 0.1, l: { upper: [0.32, -1, 0.35], fore: [-0.95, 0.6, 0.38], thumb: [0, 1, -0.2] }, r: UPRIGHT },
+  heaves: { twist: -0.25, l: { upper: [0.1, -0.3, 1], fore: [-0.9, 0.16, 0.8], thumb: [0, 1, -0.02] }, r: { ...UPRIGHT, upper: [0.6, -1, -0.6], blade: [0.2, 1, -0.4] } },
+};
 const WAYS = {
   // the one who does take it as the stock clip has it, hardly troubled. See jolt()
   kaelen: { stock: true, give: 0.36, sink: 0.12 },
   // it stops against him. Only his shoulders give, and then he rolls his neck
   garrick: { feet: "slide", give: 0.2, sink: 0.16, ms: 1000, back: 0.75, turn: 0.9, head: 0.95, fold: 0.85, arms: [0.4, 0.8], wary: 0.7, after: ["neck_01", 2, 0.2, 1, 0.5, 1] },
-  bram: { feet: "slide", give: 0.27, sink: 0.16, ms: 960, back: 0.65, turn: 0.75, head: 0.85, fold: 0.9, arms: [0.35, 0.3], clear: 0.2, wary: 1, rests: { upperarm_r: [0.1, 0, -0.4], lowerarm_r: [-0.8, -0.2, 0.1], hand_r: [-0.4, 0, 0.2] } },
+  bram: { feet: "slide", give: 0.27, sink: 0.16, ms: 960, back: 0.65, turn: 0.75, head: 0.85, fold: 0.9, arms: [0.35, 0.3], clear: 0.2, wary: 1, level: 0.75, wall: WALL },
   nessa: { feet: "skip", give: 0.46, sink: 0.12, ms: 940, back: 0.95, turn: 1.1, head: 1, fold: 0.85, arms: [0.8, 0.5], wary: 1 },
   // she is thrown round by it, and it takes her a while
   ilya: { feet: "step", give: 0.44, sink: 0.13, ms: 1080, back: 1, turn: 1.4, head: 1.15, fold: 1, arms: [0.95, 0.4], wary: 0.9 },
@@ -59,6 +68,7 @@ const WAYS = {
 };
 const REELS = 0.042;           // how far he has gone with the blow when the picture stands still on it, seconds
 const SHIELD = 0.22;           // how far up he brings his shield, over what the clip does, radians
+const NEAR = 3.4;              // the two of them stand closer than this if the other one has come up to him, metres
 const SEES = 250;              // how long before it lands he sees it coming, at the most
 
 export class Struck extends Rooted {
@@ -154,10 +164,12 @@ export class Struck extends Rooted {
     const at = [{}, {}], dust = [[slides ? 60 : 235 * s, hind, crit ? 16 : 9], ...(crit || slides ? [[180 * s, hind, 7], [280 * s, fore, 7]] : [[300 * s, fore, 5]])];
     const { after } = own, left = f.weapon.parent === f.bones.hand_l;
     let opened = false;
+    const posed = f.pose.on ? f.pose : null;      // he was still behind his shield from the one before
     f.mood("lowered");
     this.went = o + give;
     return (this.over = tween(T, (k) => {
       if (mine !== this.turn) return;
+      if (posed) f.pose = { ...posed, on: posed.on * (1 - smoothstep(k * T, 0, 160)) };
       const t = this.lapse(k * T, low * T), flex = {}, b = back(t), r = round(t), n = nod(t), q = spun(t), a = fling(t), l = lash(t), w = keep(t);
       if (!opened && t > low * T) { opened = true; f.mood("fierce"); }      // his eyes were shut, and now he is angry
       bend(flex, SPINE, B[0] * b, B[1] * r, B[2] * r);
@@ -170,6 +182,7 @@ export class Struck extends Rooted {
         add(flex, `hand_${o}`, -0.22 * l * much1, 0, 0);
       }
       this.apart(flex, Math.min(1, Math.max(0, -y(t)) / own.sink));
+      if (own.level) add(flex, `hand_${left ? "l" : "r"}`, -own.level * (B[0] * b + lean(t) - (0.7 * a + 0.72 * l) * armed * much), 0, 0);
       if (after) { const [bone, i, far, often, a0, a1] = after, u = (k - a0) / (a1 - a0); if (u > 0 && u < 1) { const v = [0, 0, 0]; v[i] = far * Math.sin(u * often * Math.PI * 2) * Math.sin(u * Math.PI); add(flex, bone, ...v); } }
       if (w > 0) for (const bone in from.flex) add(flex, bone, ...from.flex[bone].map((v) => v * w));
       Object.assign(now, { x: x(t), y: y(t), z: z(t), lean: lean(t), flex });
@@ -185,13 +198,14 @@ export class Struck extends Rooted {
     this.hold();
     const mine = ++this.turn, { own, now, f } = this, from = structuredClone(now), down = 0.09 + own.sink * 0.4, was = this.feet, stands = was?.map((p) => ({ ...p })) ?? null, o = this.driven;
     this.square();
-    if (f.shield) f.play("Shield_OneShot", { fade: 0.07, from: 0.06 }); else if (!own.bar) f.play("Sword_Block", { fade: 0.07 });
+    const wall = own.wall && tracks([[0, f.pose.on ? { twist: f.pose.twist, l: f.pose.l, r: f.pose.r } : own.wall.set], [1, own.wall.set]]), had = own.wall ? f.pose.on : 0;
+    if (own.wall) f.idle(0.1); else if (f.shield) f.play("Shield_OneShot", { fade: 0.07, from: 0.06 }); else if (!own.bar) f.play("Sword_Block", { fade: 0.07 });
     f.mood("fierce");
     return tween(ms, (k) => {
       if (mine !== this.turn) return;
       const e = 1 - (1 - k) ** 2, flex = {};
       bend(flex, SPINE, 0.2 * e, 0, 0); bend(flex, HEAD, 0.08 * e, 0, 0);
-      if (f.shield) add(flex, "upperarm_l", -SHIELD * e, 0, 0);
+      if (wall) f.pose = { ...wall(e), on: lerp(had, 1, e) }; else if (f.shield) add(flex, "upperarm_l", -SHIELD * e, 0, 0);
       if (own.bar) f.pose = { ...own.bar, on: e };
       for (const bone in own.rests) add(flex, bone, ...own.rests[bone].map((v) => v * e));
       for (const bone in from.flex) add(flex, bone, ...from.flex[bone].map((v) => v * (1 - e)));
@@ -203,6 +217,7 @@ export class Struck extends Rooted {
   /* and there it is. It drives him back over the floor all the same, with his heels dug in, and jars his arm, and then he lets the shield
      down and walks up again. way and force as in reel() */
   parry({ way, force = 1 }) {
+    if (this.own.wall) return this.bears({ way, force });
     this.hold();
     const mine = ++this.turn, { own, now, f, fx, hind } = this, fore = 1 - hind, from = structuredClone(now), was = this.feet ?? [], o = this.driven, T = 900, jx = way.dot(this.line.z), g = Math.min((0.24 + 0.4 * own.give) * force, Math.max(0.05, this.free - o)), down = 0.12 + own.sink * 0.5, armed = f.weapon.parent === f.bones.hand_l ? "l" : "r", arm = f.shield ? "l" : armed;
     const x = track([[0, from.x], [60, o + g * 0.35], [280, o + g], [470, o + g * 0.98], [T, 0]]), z = track([[0, from.z], [T, 0]]), y = track([[0, from.y], [150, -down], [430, -down * 0.8], [700, -down * 0.2], [T, 0]]), lean = track([[0, from.lean], [60, -0.05], [280, 0.1], [650, 0], [T, 0]]);
@@ -227,6 +242,37 @@ export class Struck extends Rooted {
       if (k === 1) { this.release(); f.mood("calm"); }
     }));
   }
+
+  /* The same behind a great shield. The blow jams it into his shoulder and drives all of him back with his heels dug in, and he sinks down under it. Then it
+     is his turn: he puts his foot down ahead of him, and throws the other off with the whole of his weight behind the shield. Against what came from
+     far off he only stands */
+  bears({ way, force }) {
+    this.hold();
+    const mine = ++this.turn, { own: { give, sink, wall }, now, f, cam, hind, line } = this, fore = 1 - hind, from = structuredClone(now), was = this.feet ?? [], o = this.driven, near = line.len < NEAR;
+    const T = near ? 1080 : 900, jx = way.dot(line.z), g = Math.min((0.3 + 0.5 * give) * force, Math.max(0.05, this.free - o)), down = 0.17 + sink * 0.5, held = { twist: f.pose.twist ?? 0, l: f.pose.l ?? wall.set.l, r: f.pose.r ?? wall.set.r }, on = near ? 0.18 : 0.98;      // on: where he is once he has thrown him off, as a part of how far he was driven
+    const HIT = 60, HEAVE = 330, THERE = 440;
+    const x = track([[0, from.x], [HIT, o + g * 0.45], [220, o + g], [HEAVE - 20, o + g * 1.04], [THERE, o + g * on], [THERE + 110, o + g * on * 0.9], [T, 0]]), z = track([[0, from.z], [T, 0]]);
+    const y = track([[0, from.y], [130, -down], [HEAVE, -down * 1.05], [THERE - 30, near ? -down * 0.5 : -down * 0.8], [THERE + 60, near ? -down * 0.85 : -down * 0.6], [T, 0]]), lean = track([[0, from.lean], [HIT, -0.12], [230, -0.02], [HEAVE, 0.03], [THERE, near ? 0.24 : 0.05], [THERE + 120, near ? 0.18 : 0.02], [T, 0]]);
+    const pose = tracks([[0, held], [HIT, wall.jams], [HEAVE - 30, wall.jams], [THERE, near ? wall.heaves : wall.set], [THERE + 100, near ? wall.heaves : wall.set], [T, wall.set]]);
+    const jar = track([[0, 0], [HIT - 10, 1], [220, 0.15], [HEAVE, 0.3], [THERE, near ? -0.9 : 0], [THERE + 110, near ? -0.7 : 0], [T * 0.9, 0]]), nods = track([[0, 0], [45, -0.3], [120, 1], [260, 0.1], [T, 0]]), keep = track([[0, 1], [160, 0]]), feet = [], at = [{}, {}];
+    feet[hind] = course([[15, 260, o + g, 0, 0, 0.12], [THERE + 170, THERE + 400, 0, 0, 0.05, 0.3]], was[hind]);
+    feet[fore] = course([[15, 240, o + g * 0.96, 0, 0, 0], ...(near ? [[HEAVE - 10, THERE, 0, 0, 0.17, 0.05]] : [[520, 740, 0, 0, 0.05, 0.2]])], was[fore]);
+    const once = [[30, () => this.dust(hind, at, 14)], [90, () => this.dust(fore, at, 9)], [170, () => this.dust(hind, at, 10)], ...(near ? [[THERE, () => { this.dust(fore, at, 16, -1); cam.shake(0.55); }]] : [])];
+    this.went = o + g;
+    return (this.over = tween(T, (k) => {
+      if (mine !== this.turn) return;
+      const t = this.lapse(k * T, HEAVE - 40), flex = {}, a = jar(t), n = nods(t), w = keep(t);
+      f.pose = { ...pose(t), on: 1 - smoothstep(t, T - 380, T - 20) };
+      bend(flex, SPINE, -0.3 * a, 0.25 * jx * Math.max(0, a) + 0.3 * Math.min(0, a), 0);
+      bend(flex, HEAD, 0.22 * n + 0.12 * Math.min(0, a), -0.2 * jx * Math.max(0, a) - 0.25 * Math.min(0, a), 0);
+      if (w > 0) for (const bone in from.flex) add(flex, bone, ...from.flex[bone].map((v) => v * w));
+      Object.assign(now, { x: x(t), y: y(t), z: z(t), lean: lean(t), flex });
+      this.place(now, feet.map((go, i) => go(t, at[i])), 1 - smoothstep(k, 0.84, 1));
+      while (once.length && t > once[0][0]) once.shift()[1]();
+      if (k === 1) { f.pose = { on: 0 }; this.release(); f.mood("calm"); }
+    }));
+  }
+  dust(i, at, n, way = 1) { const p = this.prints[i]; this.fx.puff(p.x + at[i].x, p.z + at[i].z, way, n); }
 
   /* he is out of its way before it lands, and back when it is over. How each of them does that is in dodge.js, and here it is only played. What
      hangs further out comes a little later: his hips, his back, and then his arms. lead: how long before that he begins, in ms. aside: to
