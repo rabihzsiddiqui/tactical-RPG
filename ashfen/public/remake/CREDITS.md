@@ -27,14 +27,18 @@ are used.
 
 ## The sound of a critical
 
-`public/audio/Crit Charge.wav` and `public/audio/Crit Lightning.wav` are mixed
-from recordings that are all [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)
-too: roars, thunder, a whip, a drum, a slam and an electric arc by authors on
-[OpenGameArt](https://opengameart.org), and fireworks by
+`public/audio/Crit Charge.wav`, `Crit Lightning.wav` and `Crit Blow.wav` are
+mixed from recordings that are all [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)
+too: roars, thunder, snapping twigs, cracking ice, a drum, a slam and an
+electric arc by authors on [OpenGameArt](https://opengameart.org), a firework by
 [Freesound](https://freesound.org) authors through the
-[FSD50K](https://zenodo.org/records/4060432) dataset. They were fetched from the
-npm package `game-sound-effects` 0.2, which collects them. They were slowed
-down, layered and cut to the timing of the close-up.
+[FSD50K](https://zenodo.org/records/4060432) dataset, and hits on plate, a punch
+and an explosion by [Kenney](https://www.kenney.nl), all fetched from the npm
+package `game-sound-effects` 0.2; swords and stones by Kenney from the npm
+package `@nice2dev/assets-audio` 1.1; and the concert bass drum of
+[VSCO 2 Community Edition](https://github.com/sgossner/VSCO-2-CE) from the npm
+package `@minicut/music-samples-2` 1.0. They were slowed down, layered and cut
+to the timing of the close-up.
 
 ## The sound of a bow
 

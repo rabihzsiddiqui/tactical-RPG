@@ -118,12 +118,15 @@ const SFX_FILES = {
 
 /* the close-up on the face before a critical, which only the inked style
    has (/?duel and /remake.html), so the original game never fetches these.
-   Two files and not one, so that the strike goes off with the bolt even if
-   the picture runs late. Both are mixed from recordings, see CREDITS.md in
-   public/remake, and cut to the timing of closeUp() in inked/moves.js. */
+   The buildup, the bolt and the blow are a file each, so that all three go
+   off with the picture even if it runs late, and because the time from the
+   bolt to the blow is another for everyone. They are mixed from recordings,
+   see CREDITS.md in public/remake, and the bolt is cut to its three flares in
+   closeUp() in inked/moves.js. */
 const CRIT_FILES = {
   critCharge: "/audio/Crit Charge.wav",
   critLightning: "/audio/Crit Lightning.wav",
+  critBlow: "/audio/Crit Blow.wav",
 };
 
 /* a bow, which only the test battle shoots (/?duel). The hit is the game's
@@ -155,6 +158,8 @@ let musicStarted = false; // true once unlockAudio has started the first track
 /* sits between the music source and musicGain. Only the fade-in moves it,
    so a fade never fights the slider, which moves musicGain. */
 let musicFade = null;
+// and between that and musicGain, for making way for a critical, see hush()
+let musicHush = null;
 
 function getContext() {
   if (!ctx) {
@@ -163,7 +168,8 @@ function getContext() {
     musicGain.gain.value = musicVolume;
     musicGain.connect(ctx.destination);
     musicFade = ctx.createGain();
-    musicFade.connect(musicGain);
+    musicHush = ctx.createGain();
+    musicFade.connect(musicHush).connect(musicGain);
     sfxGain = ctx.createGain();
     sfxGain.gain.value = sfxVolume;
     sfxGain.connect(ctx.destination);
@@ -195,20 +201,17 @@ export const preloadCritical = () => (critReady ??= decodeAll(getContext(), CRIT
 export const preloadBow = () => (bowReady ??= decodeAll(getContext(), BOW_FILES));
 
 // gain defaults to 1 (the shared sfxGain level); pass a multiplier to trim
-// one sound's volume without touching every other SFX on the same bus.
+// one sound's volume without touching every other SFX on the same bus. What
+// comes back is that trim, for a sound that is turned down while it plays.
 function playSfx(name, gain = 1) {
   const buf = sfxBuffers[name];
-  if (!ctx || !buf) return; // not unlocked, or still decoding: skip rather than queue
-  const src = ctx.createBufferSource();
+  if (!ctx || !buf) return null; // not unlocked, or still decoding: skip rather than queue
+  const src = ctx.createBufferSource(), trim = ctx.createGain();
   src.buffer = buf;
-  if (gain === 1) {
-    src.connect(sfxGain);
-  } else {
-    const trim = ctx.createGain();
-    trim.gain.value = gain;
-    src.connect(trim).connect(sfxGain);
-  }
+  trim.gain.value = gain;
+  src.connect(trim).connect(sfxGain);
   src.start(0);
+  return trim;
 }
 
 export const playCritHit = () => playSfx("critHit");
@@ -251,8 +254,38 @@ export function playCritCharge(lead) {
   swell.gain.linearRampToValueAtTime(1, ctx.currentTime + 0.05);
   src.connect(swell).connect(sfxGain);
   src.start(ctx.currentTime + Math.max(0, lead - buf.duration), Math.max(0, buf.duration - lead));
+  hush(HUSHED, 0, 0.12);
+  hush(1, lead + 2.5, 0.5, true);      // should the blow never come
 }
-export const playCritLightning = () => playSfx("critLightning");
+/* the bolt and the blow both ring on for more than two seconds. Whichever
+   comes next, what is left of the one before makes way for it: of the bolt
+   when the blow lands, and of that when a second critical follows on it. */
+let ringing = null;
+function ring(name) {
+  ringing?.gain.setTargetAtTime(0.2, ctx.currentTime, 0.02);
+  ringing = playSfx(name);
+}
+export const playCritLightning = () => ring("critLightning");
+/* the blow those two were for, and the hardest thing in all of it. The music
+   comes back once it has been heard. */
+export function playCritBlow() {
+  if (!sfxBuffers.critBlow) return playCritHit();
+  ring("critBlow");
+  hush(1, 0.5, 0.6);
+}
+/* the music drops back while a critical builds up, to HUSHED of its level.
+   Seconds from now, how slowly, and whether it is to follow on what has been
+   asked for already or to take its place. */
+const HUSHED = 0.35;
+function hush(level, wait, slow, then = false) {
+  const { gain } = musicHush, now = ctx.currentTime;
+  if (!then) {
+    const at = gain.value;
+    gain.cancelScheduledValues(now);
+    gain.setValueAtTime(at, now);
+  }
+  gain.setTargetAtTime(level, now + wait, slow);
+}
 export const playBowDraw = () => playSfx("bowDraw");
 export const playBowLoose = () => playSfx(Math.random() < 0.5 ? "bowLoose1" : "bowLoose2");
 

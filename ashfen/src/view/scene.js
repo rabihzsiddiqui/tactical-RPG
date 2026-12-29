@@ -36,7 +36,7 @@ import { cardOf, createSpeed } from "./speed.js";
 import { TOLL_ROOM } from "../ui/toll.js";
 import { renderPortraits } from "./portrait.js";
 import {
-  playUnitSelect, playActionSelect, playBack, playCritHit, playMiss, playNoDamage, playDeath,
+  playUnitSelect, playActionSelect, playBack, playCritHit, playCritBlow, playMiss, playNoDamage, playDeath,
   playFinalHit, playLevelUp, playAttackHit, playHeal, playPlayerPhase, playEnemyPhase as playEnemyPhaseSfx,
   playVictory, playThreatCheck, playZoomIn, playDefeat, stopMusic,
 } from "./audio.js";
@@ -1082,7 +1082,7 @@ export function mountScene({ mount, menuRef, forecastRef, hudRef, g, camRef, set
               // blow. finalHit is for a *non-crit* kill specifically; a
               // crit that also kills still gets Death.wav right after, from
               // the "death" event below
-              if (crit) playCritHit();
+              if (crit) { if (look) playCritBlow(); else playCritHit(); }
               else if (e.hpAfter <= 0) playFinalHit();
               else if (e.dmg === 0) playNoDamage();
               else playAttackHit();

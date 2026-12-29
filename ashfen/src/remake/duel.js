@@ -9,7 +9,7 @@ import { forecastOf } from "../core/combat.js";
 import { RISE } from "./fighter.js";
 import { track, tracks } from "./track.js";
 import { tween, hitStop, resetTweens, easeOutCubic, easeOutQuart, easeInOutQuad } from "../view/anim.js";
-import { playAttackHit, playCritHit, playMiss, playNoDamage, playDeath, playFinalHit, playVictory, playDefeat, playPlayerPhase, playEnemyPhase, playCritCharge, playCritLightning } from "../view/audio.js";
+import { playAttackHit, playCritBlow, playMiss, playNoDamage, playDeath, playFinalHit, playVictory, playDefeat, playPlayerPhase, playEnemyPhase, playCritCharge, playCritLightning } from "../view/audio.js";
 
 /* the two tiles of Ashfen Pass they stand on, a flat stretch of the road,
    so terrain favours neither */
@@ -321,7 +321,7 @@ export function createDuel(stage, onChange, rng = Math.random) {
     to.set(s, 0.25, 0.2);
     if (e.hit) {
       const dead = e.hpAfter <= 0;
-      if (e.dmg === 0) playNoDamage(); else if (e.crit) playCritHit(); else if (dead) playFinalHit(); else playAttackHit();
+      if (e.dmg === 0) playNoDamage(); else if (e.crit) playCritBlow(); else if (dead) playFinalHit(); else playAttackHit();
       hp[d] = e.hpAfter;
       fx.burst(at, to, { n: e.crit ? 70 : 34, crit: e.crit, rot: sw.rot * s });
       number(d, String(e.dmg), e.crit ? "crit" : "hit");
