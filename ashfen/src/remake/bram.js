@@ -60,7 +60,7 @@ const moods = {
   glad: { ...MOODS.lowered, ...shape, ...glad, age: age.slice(1), smile: 1.2 },
   // his teeth are bared as far down as his beard goes, or there would be nothing of them to see under his moustache
   fierce: {
-    ...MOODS.fierce, ...shape, ...hard, age, corner: 24.5, sink: 3.4,
+    ...MOODS.fierce, ...shape, ...hard, age, corner: 24.5,
     lips: [[[0, 34.4, 99.4], [23.6, 27, 80.6], 2.6, 0.8], [[0, 13, 95.5], [21.6, 17.4, 80], 3.2, 0.8]],
     gape: [through([[0, 31.4], [7, 32], [14, 30.4], [20, 26.4], [24.5, 22]]), through([[0, 15], [8, 14.2], [15, 14.6], [20.5, 17.4], [24.5, 21.4]])],
   },

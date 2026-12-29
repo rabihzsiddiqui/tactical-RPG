@@ -51,6 +51,8 @@ if it cannot keep up.
 | `bespoke.js` | boots, leg wraps and straps cut to whoever wears them, and how such a piece is laid on his own body |
 | `face.js` | his head, sculpted from solid forms after the sheet, once for each expression in `MOODS`. The outlines round it come from `paint.js` |
 | `drawn.js` | what is painted on everyone's face, the way the cels of an old fantasy film are: one shade with a hard edge, eyes, lashes, brows and the strokes of the pen. `hand` in a character's file says which of those they have |
+| `teeth.js` | teeth in a rage and in a shout: one smooth band for everybody, no tooth told from the next |
+| `fair.js`, `brute.js` | what only a woman has painted on her face, and what only a brute has: stubble, a snout, bad teeth |
 | `features.js` | what the shape of a face is given with: how broad it is, its profile, jaw, nose and the back of the skull, and `eyes()`, which makes an eye open, shut and angry from a few numbers. Everyone but Kaelen is made with it |
 | `ear.js` | an ear as one is built, hollow, ridge and rim. Everyone has a pair, and Ilya's are long |
 | `growth.js` | where hair that is cropped or combed back grows: its hairline, and how locks are combed over the skin inside it |

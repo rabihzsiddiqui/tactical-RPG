@@ -196,8 +196,8 @@ export const WOMAN = {
    for the nostrils, bulb how thick the end of it is and snub how far out that sits. blush is how much colour there is on the cheeks.
    jowl and dewlap are what hangs from a fat man, at the corners of the jaw and under the chin, each with its middle and how far it goes every way,
    and temple is the outer end of the ridge of the brow. Whoever is bald has the very top of his head closed.
-   smile is how far the corners of the mouth are drawn up. sink is how far down they are pulled when the teeth are clenched, and teeth stands
-   in for a whole row of them: see maw() in brute.js.
+   smile is how far the corners of the mouth are drawn up. teeth are the bad ones of a brute, each by itself, and everybody else has them in
+   one smooth row: see maw() in brute.js, and teeth.js.
    A mood with a smile is only another painting on the clay of the lowered one, and a small one, so it costs next to nothing. */
 const CORNER = 25;
 /* and Kaelen's own: his brow, his eyes and his mouth are as they are on his sheet, and only the light and the pen are new */
@@ -278,8 +278,8 @@ export function cast(dx, dy, dz, m, near = depth(dx, dy, dz, m)) {
     p[2] = mix(p[2], min(p[2], EYEBALL(a, m.gaze?.[0]) + (m.deepset ?? 0) + 1.8), k * k * (3 - 2 * k));
     if (a > from && !m.shut) p[2] -= 1.8 * clamp((inside + 1) / 1.6);
   }
-  // and the teeth, behind the lips
-  if (m.gape && p[2] > 60 && a < (m.corner ?? CORNER)) p[2] -= (m.cry ? 9 : 4) * clamp((min(m.gape[0](a) - p[1], p[1] - m.gape[1](a)) + 0.6) / 2);
+  // and the teeth, behind the lips: a hollow without a step in it anywhere, or the edge of the mouth would come out in notches when it is seen from the side
+  if (m.gape && p[2] > 60 && a < (m.corner ?? CORNER)) { const C = m.corner ?? CORNER, top = m.gape[0](a), foot = m.gape[1](a); p[2] -= (m.cry ? 9 : 4) * smooth(min(top - p[1], p[1] - foot) / max(1, (top - foot) * 0.42)) * smooth((C - a) / (C * 0.4)); }
   return [MIDDLE[0] + dx * near, MIDDLE[1] + dy * near, MIDDLE[2] + dz * near + (p[2] - was) * (m.size?.[3] ?? 1)];
 }
 const smooth = (t) => { t = clamp(t); return t * t * (3 - 2 * t); };
