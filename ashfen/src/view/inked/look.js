@@ -52,7 +52,7 @@ import { createExchange } from "./exchange.js";
 import { LIFE, TICK, TILE, land } from "./figure.js";
 import { NO_OUTLINE_LAYER } from "../meshes.js";
 import { keepPortrait } from "../portrait.js";
-import { preloadBow, preloadCritical } from "../audio.js";
+import { preloadCritical, preloadWeapons } from "../audio.js";
 import { Finish } from "./finish.js";
 import { createGale } from "./gale.js";
 import { wash } from "./gouache.js";
@@ -77,6 +77,8 @@ const { lerp, smoothstep } = THREE.MathUtils;
 /* whose body a unit has: the one made for his name. There are two Brigands, and the second has a body of his own */
 const BODY = { u10: "brigand2" };
 const keyOf = (u) => BODY[u.id] ?? u.name.toLowerCase();
+/* who wears steel over the chest, where a blow lands. It rings on them, and cuts through everyone else, see playBlow in audio.js */
+const PLATED = new Set(["kaelen", "bram", "nessa", "garrick", "soldier"]);
 
 /* One at a time. React mounts everything twice while it is being worked on, and
    two of these side by side would each build a keep, one for the board and the
@@ -84,7 +86,7 @@ const keyOf = (u) => BODY[u.id] ?? u.name.toLowerCase();
 let last = Promise.resolve();
 export const loadLook = (...how) => (last = last.catch(() => {}).then(() => load(...how)));
 async function load(units, onProgress = () => {}) {
-  preloadCritical(); preloadBow();
+  preloadCritical();
   /* the figures that are not made yet are worked on by several workers at once, see tailors.js. The land is made here meanwhile */
   const without = [...new Set(units.map(keyOf))].filter((k) => !figures[k]), at = tailors(without, { small: LEAN });
   let far = 0;
@@ -105,6 +107,7 @@ async function load(units, onProgress = () => {}) {
     for (const k of without) { const tape = await at.tape(k); await painted(); figures[k] = sew(kit, k, tape); step(0.75 / without.length); }
   } finally { at.close(); }
   onProgress(1);
+  preloadWeapons();      // not before the figures are here, which everything else waits for
 }
 
 /* how each one sits for the picture on his panel. turn: which way he stands,
@@ -225,6 +228,7 @@ export function createLook({ renderer, scene, isEnabled }) {
     },
     /* and where he stands on one */
     stand: (u, out) => foothold(u.x, u.y, out),
+    plated: (u) => PLATED.has(keyOf(u)),
 
     figure(u) {
       const f = figures[keyOf(u)];

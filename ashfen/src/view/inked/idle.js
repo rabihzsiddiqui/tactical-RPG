@@ -293,11 +293,14 @@ const GAIT = {
     hips: (s) => [-0.035 * on(s), 0, -0.02 - 0.03 * drop(s)],
     add: (s) => ({ pelvis: [0, 0, 0.05 * on(s)], spine_01: [0.12 + 0.04 * drop(s, 0.05), -0.05 * on(s, 0.05), -0.02 * on(s)], spine_03: [0.06 - 0.04 * drop(s, 0.1), -0.12 * on(s, 0.1), -0.09 * on(s, 0.06)], upperarm_l: [0.1 * on(s, 0.1), 0, 0.08], neck_01: [-0.13, 0.12 * on(s, 0.1), 0.08 * on(s, 0.1)] }),
   },
-  // in step under a hundredweight of plate: his feet wide apart and turned out, never far off the ground, all of him over the one before the other leaves it, and his knees give under it. The shield does not move
+  // in step under a hundredweight of plate: his feet wide apart and turned out, never far off the ground, all of him over the one before the other leaves it, and his knees give under it. What he carries jolts with every step, and he nods under it
   bram: {
     feet: { l: (s) => plod(s - 0.5, 1), r: (s) => plod(s, -1) }, knees: 0.8,
-    hips: (s) => [-0.036 * on(s, 0.06), 0, -0.032 - 0.014 * drop(s, 0.03)],
-    add: (s) => ({ pelvis: [0.02, 0.05 * on(s, 0.2), 0.045 * on(s, 0.04)], spine_01: [0.01, -0.05 * on(s, 0.2), -0.035 * on(s)], spine_03: [-0.03 + 0.03 * drop(s, 0.08), 0.02 * on(s), -0.025 * on(s, 0.05)], neck_01: [0.03 - 0.025 * drop(s, 0.1), 0, 0.015 * on(s)] }),
+    hips: (s) => [-0.04 * on(s, 0.06), 0, -0.03 - 0.026 * drop(s, 0.03)],
+    add: (s) => ({
+      pelvis: [0.02, 0.05 * on(s, 0.2), 0.055 * on(s, 0.04)], spine_01: [0.02 + 0.02 * drop(s, 0.05), -0.05 * on(s, 0.2), -0.045 * on(s)], spine_03: [-0.03 + 0.05 * drop(s, 0.09), 0.02 * on(s), -0.03 * on(s, 0.05)], neck_01: [0.03 + 0.03 * drop(s, 0.14), 0, 0.02 * on(s)],
+      upperarm_l: [0.07 * drop(s, 0.13), 0, 0], lowerarm_l: [0.05 * drop(s, 0.16), 0, 0], upperarm_r: [0.05 * drop(s, 0.12), 0, 0], hand_r: [0.07 * drop(s, 0.17), 0, 0.03 * on(s, 0.12)],
+    }),
   },
   // as if the ground were giving a little
   nessa: {

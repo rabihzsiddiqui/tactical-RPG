@@ -190,6 +190,7 @@ export class Figure {
     const { x, z } = this.root.position;
     if (x !== this.spot.x || z !== this.spot.z) { this.spot.set(x, 0, z); this.even = even(x, z); }
     this.fighter.feet.large = land.s;
+    if (this.fighter.heft) this.fighter.heft.on = this.busy;
     this.fighter.feet.under = this.even && !this.busy && !clearing.k && !this.shift.x && !this.shift.z ? null : under;
   }
 
@@ -292,7 +293,8 @@ export class Figure {
     this.place();
     this.carry(dt); this.faced = this.root.rotation.y;
     if (this.fallen) this.build.lie(); else this.build.regard(this.root.rotation.y);
-    this.ready.step(dt, this.picked && this.gait === "idle" && !this.busy, this.busy, this.root.rotation.y);
+    const waits = this.gait === "idle" && !this.busy;
+    this.ready.step(dt, this.picked && waits, this.busy, this.root.rotation.y, waits && !this.fallen && this.build.k < 0.02);
     this.fighter.breeze = 0.25 + 0.75 * gust(this.root.position.x, this.root.position.z);
     this.fighter.step(dt);
   }
