@@ -91,7 +91,7 @@ export function inkMaterial(o) {
     ...(o.orm ? { INK_ORM: 1 } : {}),
     ...(o.gild ? { INK_GILD: 1 } : {}),
     ...(o.lining !== undefined ? { INK_LINING: 1 } : {}),
-    ...(o.drawn ? { INK_DRAWN: 1, UMBRA_FROM: ROUND.a0.toFixed(1), UMBRA_WIDE: (ROUND.a1 - ROUND.a0).toFixed(1), UMBRA_TONE: `vec3(${SHADE})` } : {}),
+    ...(o.drawn ? { INK_DRAWN: 1, UMBRA_FROM: ROUND.a0.toFixed(1), UMBRA_WIDE: (ROUND.a1 - ROUND.a0).toFixed(1) } : {}),
     ...(o.all ? { INK_ALL: 1, INK_RIM: (0.5 / o.fine).toFixed(6) } : {}),
   };
   /* what sort of thing it is goes to the shader in numbers as well. As defines they would make for twice as many programs, and the game loads as long as those take */
@@ -108,7 +108,7 @@ export function inkMaterial(o) {
     uGloss: { value: o.gloss ?? 1 }, uSheen: { value: o.sheen ?? 1 },
     uWash: { value: o.wash ?? 0.06 },
     uFacing: { value: o.facing || null },
-    ...(o.drawn ? { uUmbra: { value: null }, uShaped: { value: false }, uWhole: { value: 0 }, uSkin: { value: new THREE.Color() } } : {}),
+    ...(o.drawn ? { uUmbra: { value: null }, uShaped: { value: false }, uWhole: { value: 0 }, uSkin: { value: new THREE.Color() }, uTone: { value: new THREE.Vector3(...SHADE) } } : {}),
     ...o.all,
   };
   known.set(m, { o, own });
@@ -150,7 +150,7 @@ export function inkMaterial(o) {
           uniform vec3 uGilt, uShade; uniform float uGloss, uSheen, uWash, uWear; uniform vec4 uMatter; uniform vec2 uGold;
           #ifdef INK_DRAWN
             const bool inkDrawn = true;
-            varying vec2 vTurn; uniform sampler2D uUmbra; uniform bool uShaped; uniform float uWhole; uniform vec3 uSkin;
+            varying vec2 vTurn; uniform sampler2D uUmbra; uniform bool uShaped; uniform float uWhole; uniform vec3 uSkin, uTone;
           #else
             const bool inkDrawn = false;
           #endif
@@ -306,7 +306,7 @@ export function inkMaterial(o) {
               // and on a face, as it is drawn on umbra() in drawn.js: that is his left side, and the right is its reflection
               float round = (vTurn.x*-sign(to)*180. - UMBRA_FROM)/UMBRA_WIDE;
               // what is painted in shade already gets no darker
-              c *= mix(vec3(1.), max(alb*UMBRA_TONE, min(alb, uSkin*UMBRA_TONE))/max(alb, 1e-4), texture2D(uUmbra, vec2(round, vTurn.y)).r*abs(to)*mix(.6, 1., full));
+              c *= mix(vec3(1.), max(alb*uTone, min(alb, uSkin*uTone))/max(alb, 1e-4), texture2D(uUmbra, vec2(round, vTurn.y)).r*abs(to)*mix(.6, 1., full));
             } else
             #endif
             c *= mix(vec3(1.), vec3(.74,.54,.46), full*(1. - smoothstep(.10, .16, dot(normal, vec3(to*.45,.40,.80)) + brush*.3)));
@@ -360,7 +360,7 @@ export function inkMaterial(o) {
    else's. Cloth wound round it keeps its own */
 export function whole(m, k) { const { own } = known.get(m); if (own.uWhole) own.uWhole.value = k; return m; }
 /* gives the paint of a face the shade that is drawn for it: see umbra() in drawn.js. Its light is for all of it at once, then */
-export function shaped(m, round, skin) { const { own } = known.get(m); own.uUmbra.value = round; own.uShaped.value = true; own.uSkin.value.set(skin); return whole(m, 0.8); }
+export function shaped(m, round, skin, tone = SHADE) { const { own } = known.get(m); own.uUmbra.value = round; own.uShaped.value = true; own.uSkin.value.set(skin); own.uTone.value.set(...tone); return whole(m, 0.8); }
 
 /* one paint that does the work of many, for whoever is so small that all of
    him can be drawn at once: see view/inked/bundle.js. What the others are

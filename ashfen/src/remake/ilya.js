@@ -21,27 +21,31 @@ import { Mane } from "./tresses.js";
 const { PI, abs, atan2, cos, hypot, max, min, pow, sin, sqrt } = Math;
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 
-const PEACOCK = "#11363b", DEEP = "#0a1e24", NIGHT = "#201d2f", EMBER = 0x93411a, GOLD = 0xb58a38, THREAD = "#cfa552", SHOE = 0x33222a, WOOD = 0x3d2a22, HAIR = 0xa58a55, SKIN = "#e0b797";
+const PEACOCK = "#11363b", DEEP = "#0a1e24", NIGHT = "#201d2f", EMBER = 0x93411a, GOLD = 0xb58a38, THREAD = "#cfa552", SHOE = 0x33222a, WOOD = 0x3d2a22, HAIR = 0xa58a55, SKIN = "#e6c0a3";
 /* for her sheet, which takes some of her apart: what goes with her head. The petals' colour is all in their picture */
 export const COLLARED = [GOLD, 0xffffff].map((c) => new THREE.Color(c).getHexString()).concat(new THREE.Color(NIGHT).getHexString());
 
 /* ------------------------------------------------------------------ head */
 
 /* a small face, wide at the brow and coming down to next to nothing at the chin, and most of
-   it eyes: tall ones, slanted, the colour of embers, under long thin brows */
+   it eyes: tall ones like a cat's, the colour of embers, with long lashes, under long thin brows */
 const { calm: grave, lowered: closed, fierce: calling, glad } = eyes({
-  inner: [18, 94], outer: [67.5, 98.4], top: 10.4, low: 4.8, peak: 0.5, sag: 0.55, square: 0.64, ink: [0.4, 2.8, 4], wing: [8, 2], fold: 4.8, iris: 12.6, tall: 1.3, up: 0.6, veil: 2.8, under: 0.8,
-  brow: [[13, 113.6, 0.2], [18, 115.4, 1.1], [32, 118.4, 1.5], [48, 119.8, 1.2], [62, 118.2, 0.7], [76, 113.6, 0.2]],
+  inner: [17, 91.8], outer: [68, 101], top: 13.6, low: 6, peak: 0.52, sag: 0.54, square: 0.66, ink: [0.4, 2, 2.8], wing: [9, 4.4], fold: 5, iris: 12.6, tall: 1.12, up: -0.6, veil: 3.2, under: 0.8,
+  brow: [[13.5, 112.6, 0.2], [19, 114.8, 1.1], [34, 119, 1.6], [50, 122, 1.3], [64, 121.6, 0.8], [78, 116.6, 0.1]],
   /* she has the fire in her hand and lets go of it: brows down, eyes wide on the mark */
-  fierce: { top: 9, low: 4.6, iris: 11.4 },
+  fierce: { top: 12.6, low: 5.8, iris: 11.8 },
 });
 const shape = {
-  ...WOMAN, hues: ["#1d0a03", "#a24708", "#ffc24d"], size: [1.04, 0.81, 1.2, 1], skull: [130, -2, 78, 71, 92], back: [100, -36, 58, 58, 52],
-  wide: breadth({ chin: 0.96, jaw: 0.99, cheek: 0.99, temple: 1.02 }, WOMAN.wide), fore: profile({ chin: -1, top: 2 }, WOMAN.fore), nose: ridge({ tip: -4, hump: -2 }, WOMAN.nose), drop: -2.6, wings: 8.6, rouge: 0.2,
-  mouth: 13, raise: 4.4, parting: through([[0, 32.8], [4, 33.1], [9, 32.7], [16, 33.2]]), lips: [[[0, 36, 97], [10, 33.6, 87.5], 3, 0.6], [[0, 29.6, 96.2], [9, 30.8, 87.5], 3.5, 0.6]],
+  ...WOMAN, blush: 0.16, hues: ["#2a0d04", "#b04a08", "#ffd060"], size: [1.04, 0.81, 1.2, 1], skull: [130, -2, 78, 71, 92], back: [100, -36, 58, 58, 52],
+  wide: breadth({ chin: 0.9, jaw: 0.97, cheek: 1, temple: 1.03 }, WOMAN.wide), fore: profile({ chin: -1, top: 2 }, WOMAN.fore), nose: ridge({ tip: -4, hump: -2 }, WOMAN.nose), drop: -2.6, wings: 8.6,
+  mouth: 12.4, raise: 4.4, parting: through([[0, 32.6], [4, 33], [9, 32.6], [16, 32.6]]), lips: [[[0, 36, 97], [10, 33.6, 87.5], 3, 0.6], [[0, 29.4, 96.2], [9, 30.8, 87.5], 3.6, 0.6]],
   // her people's ears leave the head where anyone's do, and run up and back from there to a point
   socket: [36, 98.5, 101, 22, 12, 11], ear: { off: 50, lean: 0, tip: [151, 112] },
-  hand: woman({ lashes: [6, 9, 3], crown: [[-80, 108], [-64, 112, 1], [-56, 128], [-42, 114, 1], [-37, 132], [-24, 118, 1], [-17, 136], [-7, 122, 1], [2, 138], [10, 122, 1], [19, 136], [30, 116, 1], [38, 130], [48, 113, 1], [58, 126], [66, 110, 1], [80, 106]], hatch: [[63, 85, -12, -18, 9, -3.6, 0, 0.44], [12, 83, -8, -16, 6, 2.5, 0.4, 0.4]] }),
+  hand: woman({
+    crown: [[-80, 108], [-64, 112, 1], [-56, 128], [-42, 114, 1], [-37, 132], [-24, 118, 1], [-17, 136], [-7, 122, 1], [2, 138], [10, 122, 1], [19, 136], [30, 116, 1], [38, 130], [48, 113, 1], [58, 126], [66, 110, 1], [80, 106]],
+    brows: "#5a3512", fan: [7, 12, 0.85, 0.42], sweep: 0.36, lower: [4, 3.6], bristle: 0, lips: [3.8, 5.4, "#c8524a"], curl: 0.9, mark: 0.9,
+    paint: [[[[35.4, 82.6, 0.2], [37.8, 76.6, 1.5], [38, 71.4, 1.1], [36.8, 65, 0.1]], "#9a2c1e", 0.9], [[[43.4, 82.8, 0.2], [45.9, 77.8, 1.4], [46.4, 73.4, 1], [45.6, 68.4, 0.1]], "#9a2c1e", 0.9]],
+  }),
 };
 const moods = {
   calm: { ...MOODS.calm, ...shape, ...grave },
