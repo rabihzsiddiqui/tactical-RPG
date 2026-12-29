@@ -98,7 +98,7 @@ const SWING = {
   },
   bram: {
     first: { lunge: DRIVE.first, rot: 0 }, again: { lunge: DRIVE.again, rot: 0 }, crit: { lunge: DRIVE.crit, rot: 0 }, force: 1.5, thrown: 1.2,
-    loud: true, back: { sink: 0.12, coil: 130, kick: 170, high: 0.03, clear: 0.1, give: 0.22, rise: 440 }, trail: 0xc4ccd8, ghost: 0x50688c, bolt: 0x8fb0e8, near: [0.085, 17.8],
+    loud: true, back: { sink: 0.12, coil: 130, kick: 170, high: 0.03, clear: 0.1, give: 0.22, rise: 440, heel: 0.42 }, trail: 0xc4ccd8, ghost: 0x50688c, bolt: 0x8fb0e8, near: [0.085, 17.8],
   },
   ilya: { cast: CAST, twin: true, bare: true, trail: 0xffa04a, ghost: 0x8a2c10, bolt: 0xff7a2c, near: [0.068, 19.7] },
   mira: { mend: MEND, bare: true, trail: 0xbfe6ff, ghost: 0x3a6c86, bolt: 0x8fd0ff, near: [0.034, 17] },
@@ -200,11 +200,20 @@ function footed({ x, out }, A) {
 const haunt = (fx, f, ms, n, col, bright) => { let next = 0; return tween(ms, (k) => { if (k * n >= next && next < n) { next++; fx.ghost(f, col, 0.3, bright); } }); };
 const puff = (fx, p, way, n) => fx.puff(p.x, p.z, way, n);
 
+/* A foot that somebody shoves himself off backwards with: he goes over the heel of it, and the toes come up. up: how far, radians.
+   What it gives back moves the print of that foot, so that the heel stays where it is */
+function rocker({ joints, heel }, print) {
+  const p = V(0, 0, 0), points = heel.map((h) => h.clone().applyMatrix4(joints[2].matrixWorld)), ground = Math.min(...points.map((q) => q.y)), end = V(0, 0, 0), far = V(0, 0, 0);
+  for (const q of points) if (q.y < ground + 0.03 && p.subVectors(q, print).setY(0).length() > far.length()) { far.copy(p); end.copy(q); }
+  const long = far.length(), way = far.multiplyScalar(-1 / long).clone(), high = print.y - end.y;
+  return (up) => { const c = Math.cos(up), s = Math.sin(up); print.copy(end).addScaledVector(way, long * c - high * s); print.y += long * s + high * c; };
+}
+
 /* Garrick kicks himself back to where he came from: he sinks over his near
    foot, drives off it until the leg is straight, comes down on the hind one
    and slides to a stop with his weight in the knee, then rises. */
 async function springBack({ fx, cam }, line, A, sw, spear) {
-  const f = A.fighter, { feet } = f, S = SWING[A.key], { sink, coil, kick, high, clear, give, rise, arms: held } = S.back, arms = sw.jars ? ALOFT : held, step = line.up;
+  const f = A.fighter, { feet } = f, S = SWING[A.key], { sink, coil, kick, high, clear, give, rise, heel, arms: held } = S.back, arms = sw.jars ? ALOFT : held, step = line.up;
   const world = feet.mark(), prints = world.map((p) => line.local(p)), { push } = feet; footed(line, A);
   const near = prints[0].x > prints[1].x ? 0 : 1, far = 1 - near;
   const hind = feet.legs[0].own.ball.z < feet.legs[1].own.ball.z ? 0 : 1, fore = 1 - hind;   // as he stands at home
@@ -223,6 +232,7 @@ async function springBack({ fx, cam }, line, A, sw, spear) {
   ];
   const total = coil + kick + air + Math.max(slid, rise), hip = V(0, 0, 0);
   push.over = !!sw.lunge;
+  const rocks = heel && rocker(feet.legs[near], world[near]), flat = rocks ? 0.1 : 0.2, keeps = (t) => 1 - smoothstep(t, ...(rocks ? [coil + kick * 0.6, coil + kick + air * 0.75] : [coil + kick + air * 0.3, coil + kick + air]));      // how firmly that foot keeps to its place. A leg that was let go of all at once would snap shut
   const ahead = sw.lunge || sw.clip === "Sword_Attack" ? null : track([[0, 0], [coil + kick, 1], [coil + kick + air, 1], [total, 0]]);      // the other swings leave him with a knee turned out, which would flick round all at once
   await tween(total, (all) => {
     const now = all * total;
@@ -236,15 +246,15 @@ async function springBack({ fx, cam }, line, A, sw, spear) {
     else if ((t = (t - coil) / kick) < 1) {
       hip.set(lerp(low.x, up.x, t * t), lerp(low.y, up.y, smoothstep(t, 0, 1)), low.z);
       push.lean = -0.4 * smoothstep(t, 0.1, 1);   // his back opens with the leg
-      push.tip[near] = smoothstep(t, 0.3, 1);
+      if (rocks) { rocks(-(push.tip[near] = -heel * smoothstep(t, 0.3, 1))); push.hold[near] = keeps(now); } else push.tip[near] = smoothstep(t, 0.3, 1);
       push.tip[far] = 0.8 * smoothstep(t, 0.1, 0.8);
       push.hold[far] = 1 - 0.5 * smoothstep(t, 0.6, 1);
     } else if ((t = (t - 1) * kick / air) < 1) {
       hip.lerpVectors(up, touch, t); hip.y += high * 4 * t * (1 - t);
       push.lean = -0.4 * (1 - smoothstep(t, 0, 0.9));
-      push.hold[near] = 1 - smoothstep(t, 0.3, 1);
+      push.hold[near] = keeps(now);
       push.hold[far] = 0.5 * (1 - smoothstep(t, 0, 0.5));
-      push.tip[near] = lerp(1, near === hind ? 0.6 : 0.2, t); push.tip[far] = lerp(0.8, far === hind ? 0.6 : 0.2, t);
+      push.tip[near] = rocks ? lerp(-heel, near === hind ? 0.6 : flat, smoothstep(t, 0.15, 1)) : lerp(1, near === hind ? 0.6 : 0.2, t); push.tip[far] = lerp(0.8, far === hind ? 0.6 : 0.2, t);
       push.lift[hind] = clear * Math.sin(Math.PI * t); push.lift[fore] = clear * Math.sin(Math.PI * 0.8 * t);
       rouse(0.35 * smoothstep(t, 0, 1));
     } else {
@@ -253,7 +263,7 @@ async function springBack({ fx, cam }, line, A, sw, spear) {
       hip.set(x + stood.x - 0.1 * sunk * (1 - back), stood.y - give * (0.5 + 0.5 * sunk) * (1 - back), stood.z);
       push.lean = 0.08 * sunk * (1 - back);
       push.hold[0] = push.hold[1] = 0;
-      push.tip[hind] = 0.6 * (1 - smoothstep(ms, 0, 70)); push.tip[fore] = 0.2 * (1 - smoothstep(ms, 0, 90));
+      push.tip[hind] = 0.6 * (1 - smoothstep(ms, 0, 70)); push.tip[fore] = (fore === near ? flat : 0.2) * (1 - smoothstep(ms, 0, 90));
       push.lift[hind] = 0; push.lift[fore] = clear * Math.sin(Math.PI * 0.8) * (1 - smoothstep(ms, 0, 80));
       rouse(lerp(0.35, 1, back));
     }
