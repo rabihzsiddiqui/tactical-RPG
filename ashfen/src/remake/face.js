@@ -112,9 +112,12 @@ function form(x, y, z, m) {
   let face = (r - pow(pow(s / (m.wide ?? WIDE)(Y), n) + pow(c / (z > 0 ? (m.fore ?? FORE)(Y) - teeth : 34), n), -1 / n) - teeth * bell(a, 21)) * 0.88;
   face = both(face, ((m.jawline ?? JAW)(z) - y) * 0.9, 7);
   d = join(d, both(face, y - 138, 30), 16);
+  // a fat man's: cheeks that hang down over the corners of the jaw, and a second chin under the first
+  if (m.jowl) d = join(d, egg(a, y, z, ...m.jowl), 20);
+  if (m.dewlap) d = join(d, egg(a, y, z, 0, ...m.dewlap), 5);
 
   if (z > 0) {
-    d = join(d, rod(a, y, z, m.ridge ?? [16, 109, 86], [58, 114, 56], 4, 0), 24);     // brow ridge
+    d = join(d, rod(a, y, z, m.ridge ?? [16, 109, 86], m.temple ?? [58, 114, 56], 4, 0), 24);     // brow ridge
     d = scoop(d, egg(a, y, z, ...(m.socket ?? SOCKET)), 10);                          // eye socket
     d = scoop(d, egg(a, y, z, 14, 101, 104, 6, 6, 8), 10);                            // the hollow by the bridge of the nose
     d = join(d, egg(a, y, z, ...(m.cheek ?? CHEEK)), 22);                             // cheekbone, a swelling and no more
@@ -123,13 +126,13 @@ function form(x, y, z, m) {
     const side = m.flat ? max(0, a - m.flat(Yn)) : a;      // how far round it is from the middle, or from the edge of its front where that is flat
     let nose = (z - (m.nose ?? RIDGE)(Yn) + (m.wall ?? WALL)(Yn) * (sqrt(side * side + 7) - 2.646)) * 0.55;
     nose = join(nose, egg(a, Yn, z, w / 2, 50, 101, 4.2, 5, 7), 4);
-    if (m.bulb) nose = join(nose, egg(a, Yn, z, 0, 53, 114, m.bulb, m.bulb * 0.9, m.bulb), 5);      // a fat end to it
+    if (m.bulb) nose = join(nose, egg(a, Yn, z, 0, 53, m.snub ?? 114, m.bulb, m.bulb * 0.9, m.bulb), 5);      // a fat end to it
     nose = both(nose, a - w, 5);
     nose = both(nose, ((m.keel ?? KEEL)(z) - Yn) * 0.75, m.flat ? 1.6 : 3);                                  // cut off underneath, in a curve from the tip to the lip
     nose = both(nose, max((y - 116) * 0.8, 80 - z), 4);
     // softest up by the eyes, where it runs into the cheek, and next where it turns down into the lip
     d = join(d, nose, mix(mix(9, 12, clamp((56 - y) / 10) * clamp(1.5 - a / 6)), 14, clamp((y - 62) / 28) * clamp(a / 9)));
-    d = scoop(d, egg(a, Yn, z, w * (4.4 / 14), 45.5, 105, 1.7, 2, 3.6), 1.5);              // nostril
+    if (!m.fine) d = scoop(d, egg(a, Yn, z, w * (4.4 / 14), 45.5, 105, 1.7, 2, 3.6), 1.5);              // nostril: on a fine nose it is only painted
     // the lips, one over the other, following the teeth back to the corners. PARTING is where they meet
     // They are rounded over the middle, or the mouth has a corner in it at three-quarter
     const b = sqrt(a * a + 49) - 7, [upper, lower] = m.lips ?? LIPS;
@@ -167,12 +170,11 @@ const SPAN = [19, 63], GAZE = [40.5, 97];
    width to the mouth and rounds in to a small blunt chin, set back under the lips, and eyes
    half as tall again as Kaelen's. Every one of them changes some of it */
 export const WOMAN = {
-  wide: through([[-24, 16], [-16, 24], [-8, 31], [4, 41], [15, 49], [28, 57], [45, 65], [62, 70.5], [84, 73.5], [104, 72], [122, 69], [150, 58]]),
+  wide: through([[-24, 12], [-16, 20.5], [-8, 29], [4, 40], [15, 49], [28, 58], [45, 66.5], [62, 72], [84, 74.5], [104, 73], [122, 69], [150, 58]]),
   fore: through([[-24, 68], [-18, 79], [-12, 85.5], [-4, 89], [8, 91.5], [18, 93.8], [30, 97], [42, 98], [62, 96.5], [84, 93.5], [98, 90.5], [106, 91.5], [111, 93], [117, 95], [123, 95.5], [130, 93.5], [142, 86.5], [160, 67]]),
-  jawline: through([[-26, 58], [-20, 43], [-12, 30], [-2, 20.5], [12, 12], [28, 4], [46, -3.8], [62, -9.4], [76, -12.7], [92, -14]]),
+  jawline: through([[-26, 61], [-20, 48], [-12, 38], [-2, 29.5], [12, 20.5], [28, 11], [46, 1.2], [60, -6], [72, -11.2], [82, -13.8], [92, -14.6]]),
   nose: through([[40, 119], [50, 119], [53.5, 118.2], [58, 115.8], [64, 112.4], [72, 108.2], [82, 104], [92, 100.4], [111, 93.4], [118, 90]]),
-  ridge: [16, 112, 80], wings: 9.8, flank: 0.8, bridge: 0.4, mouth: 19.5, parting: through([[0, 28.6], [4, 29], [11, 28.4], [20, 28.4]]), rouge: 0.46, blush: 0.16, notch: 0.5,
-  age: [[[49, 85.5, 0.1], [45.4, 81.5, 0.5], [42.6, 77.6, 0.1]], [[54.5, 86.6, 0.1], [50.4, 82, 0.5], [47.4, 77.6, 0.1]], [[59.4, 87.4, 0.1], [55.8, 83.2, 0.45], [53.2, 79.6, 0.1]]],      // a few strokes of the pen under the eye
+  ridge: [16, 112, 80], wings: 9.8, fine: true, flank: 0.8, bridge: 0.4, mouth: 19.5, parting: through([[0, 28.6], [4, 29], [11, 28.4], [20, 28.4]]), blush: 0.16, notch: 0.5,
   lips: [[[0, 32, 97.4], [13.5, 29, 85], 3.3, 0.6], [[0, 25, 96.6], [12, 26.4, 85], 3.9, 0.6]],
 };
 
@@ -190,8 +192,12 @@ export const WOMAN = {
    strongly, and parting and mouth, where the lips meet and how far out to
    the side they do. raise is how much higher all that is painted round the
    mouth is, for one whose lips are, and corner stands in for CORNER. flat is for a square nose: half the width of its
-   front at every height, up to where the sides fall away, and keel stands in for KEEL. nose stands in for RIDGE, and rouge is how much colour
-   there is on the lips and blush how much on the cheeks. smile is how far the corners of the mouth are drawn up.
+   front at every height, up to where the sides fall away, and keel stands in for KEEL. nose stands in for RIDGE, fine is one with no hollows
+   for the nostrils, bulb how thick the end of it is and snub how far out that sits. blush is how much colour there is on the cheeks.
+   jowl and dewlap are what hangs from a fat man, at the corners of the jaw and under the chin, each with its middle and how far it goes every way,
+   and temple is the outer end of the ridge of the brow. Whoever is bald has the very top of his head closed.
+   smile is how far the corners of the mouth are drawn up. sink is how far down they are pulled when the teeth are clenched, and teeth stands
+   in for a whole row of them: see maw() in brute.js.
    A mood with a smile is only another painting on the clay of the lowered one, and a small one, so it costs next to nothing. */
 const CORNER = 25;
 /* and Kaelen's own: his brow, his eyes and his mouth are as they are on his sheet, and only the light and the pen are new */
@@ -263,7 +269,7 @@ function depth(dx, dy, dz, m) {
   return near + STRIDE * lo / GRAIN;
 }
 /* whatever a mood may say that form() listens to. Two that agree in all of it are the same clay, painted differently */
-const CLAY = ["size", "skull", "back", "jaw", "wide", "fore", "jawline", "ridge", "socket", "cheek", "drop", "nose", "wings", "wall", "flat", "keel", "bulb", "lips"];
+const CLAY = ["size", "skull", "back", "jaw", "wide", "fore", "jawline", "jowl", "dewlap", "ridge", "temple", "socket", "cheek", "drop", "nose", "wings", "fine", "wall", "flat", "keel", "bulb", "snub", "lips"];
 const alike = (a, b) => CLAY.every((k) => a[k] === b[k]);
 export function cast(dx, dy, dz, m, near = depth(dx, dy, dz, m)) {
   const p = own(m, MIDDLE[0] + dx * near, MIDDLE[1] + dy * near, MIDDLE[2] + dz * near), was = p[2], a = abs(p[0]), [from, to] = m.span ?? SPAN;
@@ -360,11 +366,12 @@ export function carve({ at, make, skin, ink, moods = MOODS }) {
       }
       return pair(half.get(key), turn);
     };
-    return grid(NU, NV, (u, v) => { const [p, n] = point(turnAt(u), tiltAt(v)); const q = own(m, ...p); return [place(p), uvOf(q), n, turned(...q)]; });
+    // the last ring of it leaves a pinhole at the very top. Under hair nobody sees that, but whoever is bald has it closed
+    return grid(NU, NV, (u, v) => { const [p, n] = point(turnAt(u), v === 1 && moods.calm.bald ? PI / 2 : tiltAt(v)); const q = own(m, ...p); return [place(p), uvOf(q), n, turned(...q)]; });
   };
   const made = {}, round = umbra(moods.calm, (x, y) => bearing(moods.calm, x, y)), faces = Object.entries(moods).map(([mood, m]) => {
     const [clay, crease] = made[mood] = m.smile ? made.lowered : [sculpt(m), folds(m)];
-    const face = new THREE.Mesh(clay, shaped(make(paint({ skin, ink }, m, mood === "calm" ? 2048 : 1024, { sideOf, parting: PARTING, corner: CORNER, span: SPAN, gaze: GAZE }), crease), round, skin));
+    const face = new THREE.Mesh(clay, shaped(make(paint({ skin, ink }, m, mood === "calm" ? 2048 : 1024, { sideOf, parting: PARTING, corner: CORNER, span: SPAN, gaze: GAZE }), crease), round, skin, moods.calm.hand?.tone));
     face.userData.mood = mood;
     head.add(face);
     return face;

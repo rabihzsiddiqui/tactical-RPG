@@ -127,7 +127,7 @@ const PORTRAIT = {
   sniper: { turn: 1.35, look: 0.95, chin: -0.1, from: [0, 0.094, 1.52], at: [0, 0.088], other: { turn: 1.35 } },
   mercenary: { turn: 1.05, look: 0.8, chin: 0.02, from: [0, 0.048, 1.86], at: [0, 0.06] },
   doran: { turn: 1.2, look: 0.85, chin: -0.05, from: [0, 0.047, 1.75], at: [0, 0.053] },
-  brigand: { turn: 0.9, look: 0.7, chin: -0.05, from: [0, 0.035, 1.69], at: [0, 0.023] },
+  brigand: { turn: 0.9, look: 0.7, chin: -0.05, from: [0, 0.052, 1.8], at: [0, 0.041] },
   brigand2: { turn: 1.1, look: 0.8, chin: -0.05, from: [0, 0.034, 1.66], at: [0, 0.039] },
 };
 const MOST = 16;              // marks on the map at once: one for each of the company, and one for whoever is picked

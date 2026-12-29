@@ -15,6 +15,8 @@
    Millimetres, as in face.js: x to his left, y up. */
 
 import * as THREE from "three";
+import * as brute from "./brute.js";
+import * as fair from "./fair.js";
 import { canvas, seeded, texture } from "./ornament.js";
 
 const { abs, atan2, cos, hypot, max, min, PI, pow, sin, sqrt } = Math;
@@ -67,7 +69,7 @@ function tools(g, px) {
   };
   /* thin colour, soft at its edges: the same stroke many times, ever narrower */
   const wash = (pts, fill, alpha) => { for (let i = 1; i <= 12; i++) stroke(pts, fill, alpha / 7, i / 9); };
-  return { flat, stroke, flick, wash };
+  return { path, flat, stroke, flick, wash };
 }
 
 /* a place on a line of [x, y, w], t of the way along it, and which way it goes there */
@@ -82,39 +84,53 @@ const on = (pts, t) => { const k = clamp(t) * (pts.length - 1), i = min(pts.leng
    hollow   shade that is there whatever the light, on the cheek under the eye, as outlines of it
    hatch    strokes of the pen over the cheek: [x, y, dx, dy, how many, step x, step y, half their width]
    lines    the same as single strokes [x, y, half the width], for the lines of a face: a hollow cheek, the fold beside the mouth
+   hairs    single hairs of the brow that have a colour of their own: [where along it, how far turned up, how long, how wide, the colour, how far across it]
+   mole     a beauty spot: [x, y, how big], on the one side it is on
+   stubble, snout: what only a brute has, see brute.js. What only a woman has is in fair.js, for whoever is soft
    gleam    pale lights, as strokes: on the cheekbone, down the nose, on the lower lip
    lip      how dark the upper lip is, tuft: how broad the mark under the lower one is, and pout: how broad the shade there, for a full one
    square   a nose with a blunt end: the shade under it is cut straight across, with a corner on either side
+   tone     what a shade makes of this skin, if not SHADE. A fair face wants a lighter one
+   flush    warm colour, soft at its edges: [stroke, colour, how strong]
+   bag      how dark it is under the lower lid, and glints: how many lights there are in an eye
+   white    the white of the eye, and line: the colour of the pen where it is not the ink of the lashes
+   clean    a face that stays handsome in a rage: two short lines between the brows and no more, and one pale band of teeth
    sideOf(m, s): what it is like on one side */
 export function paint({ skin, ink }, mood, PX, { sideOf, parting: PARTING, corner: CORNER, span: SPAN, gaze: GAZE }) {
   return texture(canvas(PX, PX, (g) => {
     g.fillStyle = skin; g.fillRect(0, 0, PX, PX);
     const px = (x, y) => [((x - SHEET.x0) / 160) * PX, (1 - (y - SHEET.y0) / 160) * PX], mm = PX / 160;
     const { flat, stroke, flick, wash } = tools(g, px), hand = mood.hand ?? {};
-    const shade = toned(skin), deep = toned(skin, [0.34, 0.17, 0.13]), line = "#2c1410", any = seeded(5), rnd = (a, b) => a + any() * (b - a);
-    const { lashes: [many, long, few] = [3, 4.5, 2], socket = 0.62, bristle = 0.9, lip = 1, tuft = 1, soft } = hand;
+    const { lashes: [many, long, few] = [3, 4.5, 2], socket = 0.62, bristle = 0.9, lip = 1, tuft = 1, soft, tone = SHADE, flush, bag = 0.75, glints = 2, clean } = hand;
+    const shade = toned(skin, tone), deep = toned(skin, [0.34, 0.17, 0.13]), line = hand.line ?? "#2c1410", any = seeded(5), rnd = (a, b) => a + any() * (b - a);
 
     if (hand.crown) flat([[-90, 140, 1], [90, 140, 1], ...hand.crown.map((p) => [...p]).reverse()], shade);
+    /* the lines of a face: those of its years, and the strokes of the pen over it */
+    const pen = (m, h, at, s) => {
+      for (const l of m.age ?? []) stroke(at(l), line, 0.72);
+      for (const l of h.lines ?? []) stroke(at(l), line, 0.85);
+      for (const [x, y, dx, dy, n, sx, sy, w = 0.42] of h.hatch ?? []) for (let i = 0; i < n; i++) { const k = 1 - 0.45 * abs(i / max(1, n - 1) * 2 - 1) * rnd(0.5, 1.2); flick((x + sx * i + rnd(-0.6, 0.6)) * s, y + sy * i + rnd(-0.6, 0.6), dx * k * s, dy * k, w, line, { alpha: 0.85, bend: rnd(0.2, 0.9) * s, both: true }); }
+      for (const l of h.gleam ?? []) stroke(at(l), "#fff4e2", 0.75);
+    };
     for (const s of [1, -1]) {
       const at = (p) => p.map(([x, y, ...w]) => [x * s, y, ...w]), m = sideOf(mood, s), h = m.hand ?? {}, [from, to] = m.span ?? SPAN, [ex, ey] = m.gaze ?? GAZE, brow = m.brow, tall = m.tall ?? 1, wide = to - from;
       const under = (t) => { const [x, y, w] = on(brow, t); return [x, y - w * 0.7]; }, over = (x) => m.lid(x) + 1.2;
+      if (soft) { fair.eye({ g, px, mm, flat, stroke, flick }, m, s, { ink, shade, line, any, span: SPAN, gaze: GAZE }); pen(m, h, at, s); continue; }
 
       for (const p of h.hollow ?? []) flat(at(p), shade, 0.85);
+      if (flush) for (const [pts, col, a] of flush) wash(at(pts), col, a);
       /* the hollow between brow and eye: deepest by the nose */
-      if (socket && !soft) {
+      if (socket) {
         const [bx, by] = under(0.12), end = mix(from, to, socket);
         flat(at([[bx + 1, by, 1], under(0.3), under(0.45), [...under(mix(0.3, 0.86, socket)), 1], [end, over(end), 1], [mix(from, end, 0.6), over(mix(from, end, 0.6))], [mix(from, end, 0.25), over(mix(from, end, 0.25))], [from - 0.5, m.lid(from) - 1.5], [from + 1.5, m.lid(from) - 9.5, 1], [from - 6, m.lid(from) + 0.5]]), shade);
-      } else if (socket) {
-        const [bx, by] = under(0.1), end = mix(from, to, socket);
-        flat(at([[bx + 2.5, by - 2, 1], [mix(bx, from, 0.7) + 3, m.lid(from) + 9], [end, over(end) + 1.2, 1], [mix(from, end, 0.4), over(mix(from, end, 0.4))], [from - 2.5, m.lid(from) - 3.4, 1], [from - 4.4, m.lid(from) + 3]]), shade, 0.8);
       }
       // the lower lid stands out a little, and is dark underneath
-      if (!soft) flat(at([[from + wide * 0.12, m.under(from + wide * 0.12) - 0.4, 1], [from + wide * 0.5, m.under(from + wide * 0.5) - 1], [to - 1, m.under(to - 1) - 0.6, 1], [from + wide * 0.62, m.under(from + wide * 0.62) - 4.4], [from + wide * 0.3, m.under(from + wide * 0.3) - 3.4]]), shade, 0.75);
+      if (!soft && bag) flat(at([[from + wide * 0.12, m.under(from + wide * 0.12) - 0.4, 1], [from + wide * 0.5, m.under(from + wide * 0.5) - 1], [to - 1, m.under(to - 1) - 0.6, 1], [from + wide * 0.62, m.under(from + wide * 0.62) - 4.4], [from + wide * 0.3, m.under(from + wide * 0.3) - 3.4]]), shade, bag);
 
       if (!m.shut) {
         const edge = Array.from({ length: 41 }, (_, i) => mix(from, to, i / 40)), high = m.lid(ex) - m.under(ex);
         const slit = (up = 0, down = 0) => { g.beginPath(); for (const x of edge) g.lineTo(...px(x * s, m.lid(x) + up)); for (const x of edge.toReversed()) g.lineTo(...px(x * s, m.under(x) - down)); g.closePath(); };
-        g.fillStyle = m.white ?? "#f1e9dc"; slit(); g.fill(); g.save(); slit(0.2, 0.2); g.clip();
+        g.fillStyle = m.white ?? hand.white ?? "#f1e9dc"; slit(); g.fill(); g.save(); slit(0.2, 0.2); g.clip();
         // the lid throws a shade on the white, and it is cold
         g.fillStyle = "#93a0b4"; g.beginPath(); for (const x of edge) g.lineTo(...px(x * s, m.lid(x) + 1)); for (const x of edge.toReversed()) g.lineTo(...px(x * s, m.lid(x) - high * mix(0.3, 0.42, (x - from) / wide))); g.fill();
         const disc = (x, y, r, fill, k = tall) => { g.fillStyle = fill; g.beginPath(); g.ellipse(...px(x * s, y), r * mm, r * k * mm, 0, 0, 7); g.fill(); };
@@ -129,8 +145,8 @@ export function paint({ skin, ink }, mood, PX, { sideOf, parting: PARTING, corne
         // and the shade of the lid lies on it too
         g.globalAlpha = 0.66; g.fillStyle = "#0d080c"; g.beginPath(); for (const x of edge) g.lineTo(...px(x * s, m.lid(x) + 1)); for (const x of edge.toReversed()) g.lineTo(...px(x * s, m.lid(x) - min(high * 0.3, m.veil ?? 1.6) - 0.6)); g.save(); g.fill(); g.restore(); g.globalAlpha = 1;
         // a large light and a small one across from it, on the same side in both eyes
-        const lit = soft ? 1 : 0.82, hx = ex - s * R * 0.4, hy = min(ey + R * 0.3 * tall, m.lid(hx) - R * 0.42 * tall);
-        disc(hx, hy, R * 0.25 * lit, "#ffffff", 1.35); disc(ex + s * R * 0.42, ey - R * 0.42 * tall, R * 0.13 * lit, "#ffffff", 1.1); if (soft) disc(ex + s * R * 0.14, ey - R * 0.68 * tall, R * 0.08, "#ffffff", 1);
+        const lit = soft ? 1 : clean ? 0.66 : 0.82, hx = ex - s * R * 0.4, hy = min(ey + R * 0.3 * tall, m.lid(hx) - R * 0.42 * tall);
+        disc(hx, hy, R * 0.25 * lit, "#ffffff", 1.35); if (glints > 1) disc(ex + s * R * 0.42, ey - R * 0.42 * tall, R * 0.13 * lit, "#ffffff", 1.1); if (soft) disc(ex + s * R * 0.14, ey - R * 0.68 * tall, R * 0.08, "#ffffff", 1);
         g.restore();
       }
 
@@ -138,10 +154,9 @@ export function paint({ skin, ink }, mood, PX, { sideOf, parting: PARTING, corne
       stroke(at(m.lash), ink);
       const top = m.lash, down = m.shut ? -1 : 1;
       for (let i = 0; i < many; i++) {
-        const t = mix(soft ? 0.5 : 0.66, 0.97, many > 1 ? i / (many - 1) : 1), [x, y, w] = on(top, t), a = down * mix(soft ? 1.15 : 0.8, 0.22, (t - 0.5) / 0.47), l = long * mix(0.6, 1, i / max(1, many - 1)) * rnd(0.88, 1.1);
+        const t = mix(0.66, 0.97, many > 1 ? i / (many - 1) : 1), [x, y, w] = on(top, t), a = down * mix(0.8, 0.22, (t - 0.5) / 0.47), l = long * mix(0.6, 1, i / max(1, many - 1)) * rnd(0.88, 1.1);
         flick(x * s, y + down * w * 0.3, cos(a) * l * s, sin(a) * l, max(0.55, w * 0.42), ink, { bend: -down * s * l * 0.12 });
       }
-      if (soft && !m.shut) flick((from + 0.8) * s, m.lid(from) + 0.1, -2 * s, -1.9, 0.5, ink, { bend: 0.3 * s });      // and at the inner corner the line runs down to a point
       if (m.low) {
         stroke(at(m.low), line);
         for (let i = 0; i < few; i++) { const x = mix(from, to, mix(0.62, 0.95, few > 1 ? i / (few - 1) : 0.5)), a = mix(1.25, 0.5, i / max(1, few - 1)); flick(x * s, m.under(x) - 0.4, cos(a) * long * 0.42 * s, -sin(a) * long * 0.42, 0.42, line); }
@@ -149,23 +164,25 @@ export function paint({ skin, ink }, mood, PX, { sideOf, parting: PARTING, corne
       if (m.crease) stroke(at(m.crease), line, 0.9);
 
       /* a brow is one brush stroke, and hairs over it: by the nose they stand up out of it, further out they lie along it and only break its upper edge */
-      stroke(at(brow), ink, 1, soft ? 1 : 0.84);
-      if (bristle) for (let i = 0, n = soft ? 5 : 11; i < n; i++) {
+      stroke(at(brow), ink, 1, 0.84);
+      if (bristle) for (let i = 0, n = 11; i < n; i++) {
         const t = mix(0.02, 0.62, pow(i / (n - 1), 1.25)), [x, y, w, dx, dy] = on(brow, t), up = mix(0.95, 0.06, pow(t / 0.62, 0.5)) * mix(0.7, 1, bristle), l = max(w, 1.4) * mix(1.7, 4.2, pow(t, 0.5)) * rnd(0.85, 1.15), ux = dx * cos(up) - dy * sin(up), uy = dy * cos(up) + dx * sin(up);
         flick(x * s, y + w * rnd(-0.4, 0.25), ux * l * s, uy * l, max(0.5, w * rnd(0.24, 0.36)), ink, { bend: -s * l * 0.07 });
       }
+      // and those that have gone grey, or stand out at the end of it
+      for (const [t, up, long, wide, colour = ink, off = -0.3] of h.hairs ?? []) { const [x, y, w, dx, dy] = on(brow, t), c = cos(up), d = sin(up); flick(x * s, y + w * off, (dx * c - dy * d) * long * s, (dy * c + dx * d) * long, wide, colour, { bend: -s * long * 0.12 }); }
 
-      for (const l of m.age ?? []) stroke(at(l), line, 0.72);
-      for (const l of h.lines ?? []) stroke(at(l), line, 0.85);
-      for (const [x, y, dx, dy, n, sx, sy, w = 0.42] of h.hatch ?? []) for (let i = 0; i < n; i++) { const k = 1 - 0.45 * abs(i / max(1, n - 1) * 2 - 1) * rnd(0.5, 1.2); flick((x + sx * i + rnd(-0.6, 0.6)) * s, y + sy * i + rnd(-0.6, 0.6), dx * k * s, dy * k, w, line, { alpha: 0.85, bend: rnd(0.2, 0.9) * s, both: true }); }
-      for (const l of h.gleam ?? []) stroke(at(l), "#fff4e2", 0.75);
+      pen(m, h, at, s);
       if (m.gape) {
         // in a rage the skin is drawn together between the brows and over the nose, and there is a fold from the wing of the nose to the corner of the mouth
-        stroke(at([[2.8, 98, 0.1], [4, 104, soft ? 0.6 : 0.95], [6.2, 110.5, soft ? 0.5 : 0.8], [9.4, 116.5, 0.1]]), line, 0.92);
-        if (!soft) { stroke(at([[0.8, 91.4, 0.1], [5.4, 94.4, 0.75], [10.6, 93.6, 0.1]]), line, 0.85); if (!h.lines) stroke(at([[19, 56, 0.1], [25.4, 47, 0.95], [31, 36, 0.8], [33, 25, 0.1]]), line, 0.9); }
+        if (clean) stroke(at([[4, 101, 0.1], [4.8, 106, 0.62], [5.6, 111, 0.55], [6.6, 116, 0.1]]), line, 0.85);
+        else stroke(at([[2.8, 98, 0.1], [4, 104, soft ? 0.6 : 0.95], [6.2, 110.5, soft ? 0.5 : 0.8], [9.4, 116.5, 0.1]]), line, 0.92);
+        if (!soft && !clean) { stroke(at([[0.8, 91.4, 0.1], [5.4, 94.4, 0.75], [10.6, 93.6, 0.1]]), line, 0.85); if (!h.lines) stroke(at([[19, 56, 0.1], [25.4, 47, 0.95], [31, 36, 0.8], [33, 25, 0.1]]), line, 0.9); }
       }
     }
-    if (mood.blush) for (const s of [1, -1]) wash([[s * 34, 70, 2], [s * 46, 72, 9], [s * 60, 76, 3]], "#c0563c", mood.blush);
+    if (hand.stubble) brute.stubble({ g, px, mm, path: tools(g, px).path, along }, hand.stubble);
+    if (mood.blush) fair.blush({ g, px, mm }, mood.blush);
+    if (hand.mole) { const [x, y, r] = hand.mole; g.fillStyle = "#3a1712"; g.beginPath(); g.ellipse(...px(x, y), r * mm, r * mm, 0, 0, 7); g.fill(); }
     // over the nose and the tops of the cheeks, closest together in the middle
     if (mood.freckles) {
       const pick = seeded(7);
@@ -180,12 +197,15 @@ export function paint({ skin, ink }, mood, PX, { sideOf, parting: PARTING, corne
     if (mood.scar) { stroke(mood.scar.map(([x, y, w]) => [x + 0.7, y - 0.8, w * 1.9]), deep, 0.7); stroke(mood.scar, "#f3cfac"); }
 
     /* under the nose: a dark wedge from one wing to the other, and the nostrils */
+    if (soft) fair.nose({ flat, stroke }, { shade, deep }, mood); else {
     const w = mood.wings ?? 14, hang = mood.drop ?? 0, n = (y) => y - hang * clamp((102 - y) / 52, 0, 1.1);
-    if (hand.square) {      // or a blunt one: flat across, with a corner at either side of its front
+    if (hand.snout) brute.snout({ g, px, mm, flat, stroke }, { shade: toned(skin, SHADE, 1.2), dark: "#1c0a0b", line }, w, n);
+    else if (hand.square) {      // or a blunt one: flat across, with a corner at either side of its front
       flat([[-w * 0.9, n(47), 1], [-w * 0.62, n(47.8), 1], [w * 0.62, n(47.8), 1], [w * 0.9, n(47), 1], [w * 0.7, n(42.2), 1], [-w * 0.7, n(42.2), 1]], toned(skin, SHADE, 1.25));
       for (const s of [1, -1]) stroke([[s * w * 0.6, n(57), 0.1], [s * w * 0.64, n(51), 0.7], [s * w * 0.6, n(47.6), 0.9], [s * w * 0.34, n(47), 0.1]], line, 0.85);
-    } else flat([[-w * 0.82, n(46.6), 1], [-w * 0.42, n(47.6)], [0, n(48.8)], [w * 0.42, n(47.6)], [w * 0.82, n(46.6), 1], [w * 0.36, n(42.6)], [0, n(41.4), 1], [-w * 0.36, n(42.6)]], toned(skin, SHADE, soft ? 1 : 1.25));
-    for (const s of [1, -1]) stroke([[s * w * 0.66, n(45.6), 0.1], [s * w * 0.44, n(46.4), soft ? 0.7 : 0.95], [s * w * 0.2, n(45.4), 0.1]], soft ? "#5a2a20" : deep);
+    } else flat([[-w * 0.82, n(46.6), 1], [-w * 0.42, n(47.6)], [0, n(48.8)], [w * 0.42, n(47.6)], [w * 0.82, n(46.6), 1], [w * 0.36, n(42.6)], [0, n(41.4), 1], [-w * 0.36, n(42.6)]], toned(skin, SHADE, 1.25));
+    if (!hand.snout) for (const s of [1, -1]) stroke([[s * w * 0.66, n(45.6), 0.1], [s * w * 0.44, n(46.4), 0.95], [s * w * 0.2, n(45.4), 0.1]], deep);
+    }
 
     // the shade inside the ears
     const inside = g.createLinearGradient(0, 0, INNER[0] * PX, 0);
@@ -193,6 +213,7 @@ export function paint({ skin, ink }, mood, PX, { sideOf, parting: PARTING, corne
     g.fillStyle = inside; g.fillRect(0, (1 - INNER[1] * 2) * PX, INNER[0] * PX * 1.2, INNER[1] * 2 * PX);
 
     if (mood.gape) {
+      if (mood.teeth) { brute.maw({ g, px, mm, flat, stroke }, { line }, (x) => sideOf(mood, x).gape[0](abs(x)), (x) => sideOf(mood, x).gape[1](abs(x)), mood.corner ?? CORNER, mood.teeth); return; }
       const C = mood.corner ?? CORNER, edge = (k, x) => sideOf(mood, x).gape[k](abs(x)), mouth = () => { g.beginPath(); for (let x = -C; x <= C; x += 0.5) g.lineTo(...px(x, edge(0, x))); for (let x = C; x >= -C; x -= 0.5) g.lineTo(...px(x, edge(1, x))); g.closePath(); };
       const low = edge(1, 0) - 18.4, far = C / CORNER;
       // the mark under the lip is there as well when he shouts
@@ -207,26 +228,31 @@ export function paint({ skin, ink }, mood, PX, { sideOf, parting: PARTING, corne
         g.fillStyle = "#fbf3e6"; teeth(1); g.fill(); g.fillStyle = "#a9b2c0"; teeth(0.36); g.fill();
         g.restore(); return;
       }
+      if (clean) {
+        // clenched teeth on a face that is to stay handsome in a rage: one pale band in the shade of the upper lip, dark at the corners, and a line low down where the two rows meet
+        const at = (x, k) => mix(edge(1, x), edge(0, x), k), run = (k0, k1, C1 = C + 1) => { g.beginPath(); for (let x = -C1; x <= C1; x += 0.5) g.lineTo(...px(x, k0(x))); for (let x = C1; x >= -C1; x -= 0.5) g.lineTo(...px(x, k1(x))); g.fill(); };
+        g.fillStyle = "#e0cbb6"; g.fill(); g.save(); g.clip();
+        g.fillStyle = "#a5847a"; run((x) => edge(0, x) + 1, (x) => at(x, mix(0.8, 0.5, pow(abs(x) / C, 2))));
+        for (const s of [1, -1]) flat([[s * (C + 2), 44, 1], [s * C * 0.78, at(C * 0.78, 1) + 1, 1], [s * C * 0.7, at(C * 0.7, 0.62)], [s * C * 0.56, at(C * 0.56, 0.38), 1], [s * C * 0.7, at(C * 0.7, 0.2)], [s * C * 0.76, at(C * 0.76, 0) - 1, 1], [s * (C + 2), 8, 1]], "#35110f");
+        stroke([-0.62, -0.36, 0, 0.36, 0.62].map((k) => [C * k, at(C * k, 0.38), 0.34 + 0.4 * k * k]), "#6a3a32");
+        g.restore();
+        return;
+      }
       // clenched teeth, dark at the corners and where the two rows meet
       g.fillStyle = "#f6ecdc"; g.fill(); g.save(); g.clip();
       g.fillStyle = "#a9b0be"; g.beginPath(); for (let x = -C; x <= C; x += 0.5) g.lineTo(...px(x, edge(0, x) + 1)); for (let x = C; x >= -C; x -= 0.5) g.lineTo(...px(x, edge(0, x) - 2.6)); g.fill();
       for (const s of [1, -1]) flat([[s * (C + 2), 44, 1], [s * C * 0.7, 32], [s * C * 0.8, 25, 1], [s * C * 0.72, 18], [s * (C + 2), 8, 1]], "#240a0a");
-      stroke([[-22 * far, 25.6, 0.9], [-9 * far, 24.4, 0.62], [0, 24.1, 0.55], [9 * far, 24.4, 0.62], [22 * far, 25.6, 0.9]], "#3a1512");
+      const sink = mood.sink ?? 0;      // how far down the ends of that line are, for one who snarls and does not grin
+      stroke([[-22 * far, 25.6 - sink, 0.9], [-9 * far, 24.4 - sink * 0.25, 0.62], [0, 24.1, 0.55], [9 * far, 24.4 - sink * 0.25, 0.62], [22 * far, 25.6 - sink, 0.9]], "#3a1512");
       g.strokeStyle = "#5a3a34"; g.globalAlpha = 0.7; g.lineWidth = 0.42 * mm; for (const x of [-15, -9.6, -4.6, 0, 4.6, 9.6, 15]) { g.beginPath(); g.moveTo(...px(x * far, 34)); g.lineTo(...px(x * far * 0.98, 15)); g.stroke(); } g.globalAlpha = 1;
       g.restore();
       return;
     }
 
     /* the lips: the upper one lies in shade, the lower one catches the light, and there is the short dark mark under it */
+    if (soft) { fair.mouth({ flat, stroke }, { skin, line, deep }, (x) => sideOf(mood, x || 1).parting?.(abs(x)) ?? PARTING(abs(x)), mood.mouth ?? 18, hand); return; }
     const up = mood.raise ?? 0, by = up ? mood.mouth / 19.5 : 1, meet = (x) => sideOf(mood, x || 1).parting?.(abs(x)) ?? PARTING(abs(x)), M = (mood.mouth ?? 27) * 0.7;
-    if (lip) {
-      const fill = mood.rouge ? toned("#c4564e", [0.62, 0.62, 0.62], 1 - lip) : shade;
-      flat([[-M, meet(-M), 1], [-M * 0.5, meet(-M * 0.5) + 2.6 * lip], [-M * 0.16, meet(0) + 3.5 * lip], [0, meet(0) + 2.7 * lip, 1], [M * 0.16, meet(0) + 3.5 * lip], [M * 0.5, meet(M * 0.5) + 2.6 * lip], [M, meet(M), 1], [M * 0.5, meet(M * 0.5) - 0.2], [0, meet(0) - 0.4], [-M * 0.5, meet(-M * 0.5) - 0.2]], fill, mood.rouge ? 0.92 : 1);
-    }
-    if (mood.rouge) {
-      flat([[-M * 0.9, meet(-M * 0.9), 1], [0, meet(0) - 0.2], [M * 0.9, meet(M * 0.9), 1], [M * 0.5, meet(0) - 5], [0, meet(0) - 6.4], [-M * 0.5, meet(0) - 5]], "#d9766a", mood.rouge * 1.5);
-      stroke([[-M * 0.34, meet(0) - 3.4, 0.1], [-M * 0.08, meet(0) - 3.8, 0.8], [M * 0.2, meet(0) - 3.4, 0.1]], "#fff2ea", 0.9);
-    }
+    if (lip) flat([[-M, meet(-M), 1], [-M * 0.5, meet(-M * 0.5) + 2.6 * lip], [-M * 0.16, meet(0) + 3.5 * lip], [0, meet(0) + 2.7 * lip, 1], [M * 0.16, meet(0) + 3.5 * lip], [M * 0.5, meet(M * 0.5) + 2.6 * lip], [M, meet(M), 1], [M * 0.5, meet(M * 0.5) - 0.2], [0, meet(0) - 0.4], [-M * 0.5, meet(-M * 0.5) - 0.2]], shade);
     if (mood.smile) for (const s of [1, -1]) {
       // the corners of the mouth, drawn on from where the line between the lips thins out, and the small fold beyond them
       const m = sideOf(mood, s), C = (m.mouth ?? 27) * 0.8, y = (x) => (m.parting ?? PARTING)(x), k = mood.smile;
@@ -234,7 +260,7 @@ export function paint({ skin, ink }, mood, PX, { sideOf, parting: PARTING, corne
       stroke([[C * 1.16, y(C * 0.72) + 7.4 * k, 0.1], [C * 1.28, y(C * 0.72) + 4.2 * k, 0.55], [C * 1.24, y(C * 0.72) + 1, 0.1]].map(([x, h, w]) => [x * s, h, w]), line, 0.7);
     }
     if (hand.pout) { const k = hand.pout, y = meet(0) + up; flat([[-13 * k, y - 5.6, 1], [-7 * k, y - 8], [0, y - 8.6], [7 * k, y - 8], [13 * k, y - 5.6, 1], [8.4 * k, y - 11], [0, y - 13], [-8.4 * k, y - 11]], shade); }
-    if (tuft) { const y = 18.8 + up, k = (soft ? 5.6 : 8.4) * tuft * by, d = (soft ? 3.2 : 3.8) * tuft; flat([[-k, y, 1], [0, y - 0.8], [k, y, 1], [k * 0.42, y - d * 0.8], [0, y - d], [-k * 0.42, y - d * 0.8]], soft ? "#3a1512" : deep); }
+    if (tuft) { const y = 18.8 + up, k = 8.4 * tuft * by, d = 3.8 * tuft; flat([[-k, y, 1], [0, y - 0.8], [k, y, 1], [k * 0.42, y - d * 0.8], [0, y - d], [-k * 0.42, y - d * 0.8]], deep); }
   }));
 }
 

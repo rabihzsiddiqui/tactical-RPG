@@ -15,7 +15,7 @@ import { growth, hairline } from "./growth.js";
 import { SKULL, crop } from "./hair.js";
 import { harness } from "./harness.js";
 import { canvas, crest, gilding, scroll, seeded, texture } from "./ornament.js";
-import { beard, coarse, skirt, trousers } from "./rough.js";
+import { beard, coarse, locksOf, skirt, trousers } from "./rough.js";
 
 const { PI, abs, cos, floor, hypot, max, min, pow, sin } = Math;
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -28,27 +28,43 @@ export const GORGET = 0x65686c;      // near enough to the rest of his steel, bu
 
 /* ------------------------------------------------------------------ head */
 
-/* a big square head: broad in the jaw, blunt in the chin and low in the brow, with a heavy ridge over
-   eyes that sit deep and turn down at their outer corners, and a nose that has come down in the world */
+/* an old bear of a knight: a long square face, a ridge of bone over the eyes with brows on it that have gone wild and grey at the ends, and under
+   that narrow pale eyes, deep in the shade. A great hooked nose, hollow cheeks, and the lines of thirty years out of doors */
+const FROST = "#a7a3a8";
 const { calm: grave, lowered: closed, fierce: hard, glad } = eyes({
-  inner: [21, 95.8], outer: [60, 94.4], top: 6, low: 3.2, peak: 0.38, square: 0.6, ink: [0.8, 2.8, 3.2], wing: [6, -1.6], fold: 3.4, iris: 9.4, under: 0.9,
-  brow: [[10, 101.8, 0.8], [14, 103.4, 3.4], [21, 106.6, 4.6], [32, 110, 4.6], [45, 111.4, 3.8], [57, 109, 2.4], [70, 102.6, 0.2]],
-  fierce: { top: 4.2, low: 2.6, iris: 7.6, outer: [60, 95.4] },
+  inner: [22, 94.2], outer: [57.6, 95.2], top: 5, low: 2.8, peak: 0.36, sag: 0.56, square: 0.52, ink: [1, 2.8, 2.8], wing: [4, -1.4], fold: 0, iris: 7.8, tall: 1.04, under: 1.1, veil: 1.1,
+  brow: [[7.6, 100, 1.2], [11, 101.8, 4.2], [19, 105.2, 5.6], [30, 109.4, 5.7], [42, 112.8, 5], [53, 113.4, 3.6], [63, 111, 0.6]],
+  fierce: { top: 4.6, low: 2.5, iris: 6.7, veil: 0.4, outer: [57.6, 96.6] },
+  beam: 0.85, glad: { brow: [[9.6, 104.4, 1], [13, 106.6, 3.6], [21, 110.8, 5], [32, 114.8, 5.2], [43, 116, 4.6], [53, 114, 3.4], [62, 109.4, 0.6]] },
 });
 const shape = {
-  size: [1.07, 0.96, 1.02, 1.02], skull: [130, 0, 77, 69, 91], back: NAPE,
-  wide: breadth({ chin: 1.36, jaw: 1.1, cheek: 1.01, temple: 1 }), fore: profile({ chin: 4.5, mouth: 2, brow: 3, top: -3 }), jawline: jawline({ ear: 3, chin: 2, corner: 0.7 }),
-  nose: ridge({ tip: -2.5, hump: 1.9, root: -3.5 }), drop: 4, wall: through([[42, 1.3], [56, 1.6], [80, 1.65], [100, 1.25]]), wings: 16.5, flank: 1.1,
-  socket: [34, 98, 101, 21, 10, 15], deepset: -1, ear: { big: 1.12, low: 3 }, hues: ["#0c121b", "#2c4f78", "#86b6e0"],
-  hand: man({ crown: [[-80, 121], [-60, 128], [-46, 146], [-28, 160, 1], [-18, 150], [0, 152], [18, 150], [28, 160, 1], [46, 146], [60, 128], [80, 121]], hatch: [[62, 80, -19, -9, 6, -2, -2.9, 0.46], [8.6, 92, -1.2, -16, 3, 2.7, -1.2, 0.42]], lines: [[[21, 62, 0.1], [28, 54, 0.8], [33, 44, 0.75], [35, 36, 0.1]]] }),
+  size: [1.05, 1.02, 1, 1.03], skull: [128, -2, 74, 68, 91], back: NAPE,
+  wide: breadth({ chin: 1.32, jaw: 1.12, cheek: 1.02, temple: 0.98 }), fore: profile({ chin: 5, mouth: 3, brow: 5, top: -5 }), jawline: jawline({ ear: 3, chin: 2, corner: 0.8 }),
+  nose: ridge({ tip: 1, hump: 5, root: -2 }), drop: 4.6, wall: through([[42, 1.4], [56, 1.7], [80, 1.6], [100, 1.2]]), wings: 17.4, flank: 1.15,
+  socket: [34, 97.5, 101, 21, 10.5, 17], deepset: -2.4, ear: { big: 1.12, low: 3 }, hues: ["#141d28", "#4d7393", "#b9d6e6"],
+  hand: man({
+    lashes: [2, 3.2, 1], socket: 0.95, bristle: 1.2, feather: 5, bag: 1, glints: 1, tone: [0.74, 0.57, 0.52],
+    hairs: [[0.44, 0.5, 9, 0.8, undefined, 0.3], [0.56, 0.42, 10, 0.9, undefined, 0.3], [0.67, 0.42, 11, 1, undefined, 0.3], [0.77, 0.5, 11, 1, undefined, 0.2], [0.86, 0.62, 11, 1], [0.94, 0.8, 9, 0.9],
+      [0.07, 0.34, 15, 0.42, FROST, -0.3], [0.2, 0.12, 19, 0.5, FROST, 0.25], [0.36, 0.1, 20, 0.5, FROST, -0.35], [0.5, 0.16, 18, 0.5, FROST, 0.35], [0.66, 0.2, 15, 0.5, FROST, -0.2], [0.8, 0.46, 12, 0.5, FROST, 0]],
+    crown: [[-80, 121], [-60, 128], [-46, 146], [-28, 160, 1], [-18, 150], [0, 152], [18, 150], [28, 160, 1], [46, 146], [60, 128], [80, 121]],
+    hollow: [[[21, 85, 1], [27, 77], [37, 70], [50, 66.6, 1], [37, 65], [27, 68], [21, 76]]],
+    cheek: [[52, 150, 1], [57, 128], [61, 113], [63, 101], [62, 90], [57, 80], [48, 71], [40, 62, 1], [44, 50], [47, 38], [47, 27], [44, 13], [36, 1], [24, -9, 1], [16, -22]],
+    hatch: [[60, 77, -19, -9, 6, -2, -2.9, 0.5], [9, 90, -1.2, -15, 3, 2.7, -1.2, 0.46]],
+    lines: [[[22, 64, 0.1], [29, 56, 1.1], [34.6, 46, 1.2], [38, 35, 0.1]], [[3, 121.4, 0.1], [16, 125, 0.8], [32, 124, 0.75], [47, 118.4, 0.1]], [[13.6, 61, 0.1], [18, 55, 0.9], [18.6, 48.4, 1.1], [15, 43.4, 0.9], [11.6, 42.8, 0.1]]],
+  }),
 };
-/* the lines of a man near fifty: under the eyes, at their corners, and between the brows */
-const age = [[[25, 88.5, 0.1], [36, 86.2, 0.5], [50, 87.4, 0.5], [58, 90, 0.1]], [[65, 96, 0.1], [70, 98, 0.45], [75, 100.6, 0.1]], [[65.5, 93, 0.1], [71, 92, 0.45], [76, 90.6, 0.1]], [[5, 103, 0.1], [5.6, 108, 0.5], [7.4, 114, 0.1]]];
+/* the lines of his years: between the brows, under the eyes and at their corners */
+const age = [[[2.6, 104, 0.1], [3.6, 110, 1.1], [6.6, 117.4, 0.1]], [[23, 87.4, 0.1], [34, 84.2, 0.8], [47, 85.4, 0.7], [56, 89, 0.1]], [[27, 82.6, 0.1], [37, 80, 0.5], [48, 81.8, 0.1]], [[61.4, 96.6, 0.1], [65.6, 99.4, 0.55], [69.6, 103, 0.1]], [[62, 93.6, 0.1], [66.4, 93, 0.55], [70.6, 93.2, 0.1]], [[61, 91, 0.1], [65, 88, 0.5], [69, 84.4, 0.1]]];
 const moods = {
   calm: { ...MOODS.calm, ...shape, ...grave, age },
   lowered: { ...MOODS.lowered, ...shape, ...closed, age: age.slice(1) },
   glad: { ...MOODS.lowered, ...shape, ...glad, age: age.slice(1), smile: 1.2 },
-  fierce: { ...MOODS.fierce, ...shape, ...hard, age: age.slice(0, 3) },
+  // his teeth are bared as far down as his beard goes, or there would be nothing of them to see under his moustache
+  fierce: {
+    ...MOODS.fierce, ...shape, ...hard, age, corner: 25, sink: 5.4,
+    lips: [[[0, 38, 99.6], [24, 26, 80.6], 2.8, 0.8], [[0, 12, 95.5], [22, 15, 80], 3.2, 0.8]],
+    gape: [through([[0, 35.4], [7, 36.2], [15, 33.4], [21, 27.6], [25, 19]]), through([[0, 14.6], [8, 13.6], [17, 13], [22, 14.6], [25, 18.2]])],
+  },
 };
 
 /* one colour on the left of the picture and one on the right: a lock is the
@@ -88,12 +104,23 @@ function combed(hair) {
   for (let i = 0; i < 70; i++) { const th = (i % 2 ? 1 : -1) * any(112, 180), p = skin(th, edge(th) + any(0.004, 0.03)); add(comb(p, any(0.026, 0.044), back(0, any(-0.2, 0.2)), lies(any(0.001, 0.002), 0.6, any(0.001, 0.006)), { n: 5 }), any(0.0014, 0.0036), 0.06); }
   return out;
 }
-/* short and square, grey before the ears and in a streak on either side of the chin */
+/* long in the middle, where it ends in a few heavy points, grey before the ears and in a streak on either side of the chin */
 const BEARD = {
-  upper: [[0, 13], [0.16, 14.5], [0.3, 22], [0.44, 33], [0.62, 37], [0.9, 43], [1.15, 58], [1.35, 84], [1.5, 100], [1.75, 104]],
+  upper: [[0, 12.5], [0.16, 14], [0.3, 21], [0.44, 31], [0.62, 39], [0.9, 49], [1.15, 64], [1.35, 86], [1.5, 100], [1.75, 104]],
   lower: [[0, -13], [0.5, -11], [0.8, -7], [1.1, 0], [1.4, 12], [1.6, 28], [1.75, 48]],
-  hang: (a) => mix(0.024, 0.009, ease(0.5, 1.3, a)), fat: 0.0095, long: 0.042, gather: 0.3, tufts: 8,
+  hang: (a) => mix(0.05, 0.011, ease(0.1, 1.2, a)), fat: 0.0115, long: 0.05, wide: [0.002, 0.0044], n: 420, gather: 0.42, tufts: 5, flare: 0.1, late: true, moustache: 0,
 };
+/* and his moustache: thick over the upper lip, and swept out from the middle and down on either side in one long point over the beard */
+function whiskers(on, grey) {
+  const { any, lock, rnd } = locksOf(8), out = [];
+  for (const s of [1, -1]) for (let i = 0; i < 60; i++) {
+    const u = (i + any(0, 0.9)) / 60, short = i % 3 === 0 && u < 0.7, x = mix(0.008, 0.25, u), y = mix(38.5, 37.5, u) - (i % 2 ? any(0, 1.2) : any(1.5, 5)), far = any(-1, 1), end = any(0, 1);
+    const path = short ? [on(x * s, y, 0.002), on((x + 0.035) * s, y - 3.5, 0.0085), on((x + 0.1) * s, mix(30, 25, u), 0.0085), on((x + 0.165) * s, mix(26, 17, u) + any(-1.5, 1.5), 0.006)]
+      : [on(x * s, y, 0.002), on(mix(x, 0.33, 0.4) * s, y - 4, 0.0095), on((mix(x, 0.41, 0.8) + far * 0.02) * s, 23 + far * 3, 0.0115), on((0.45 + far * 0.022) * s, 12 + far * 2, 0.0125), on((0.465 + far * 0.012) * s, mix(3, -8, end), 0.0125)];
+    out.push(lock(path, { wide: any(0.0022, 0.0042) * mix(0.55, 1, ease(0, 0.35, u)), tint: floor(rnd() * 3) + (rnd() < grey ? GREY : BLACK) }));
+  }
+  return out;
+}
 
 /* ----------------------------------------------------------------- plates */
 
@@ -283,7 +310,7 @@ export const bram = {
     f.bolt("Head", line.shell(under));
     const grey = seeded(12), grown = beard({ at, face, mood: moods.calm, seed: 5, ...BEARD, tint: (th) => floor(grey() * 3) + (grey() < 0.05 + 0.5 * ease(1.15, 1.45, abs(th)) + 0.75 * bump(abs(th) - 0.42, 0.09) ? GREY : BLACK) });
     f.bolt("Head", grown.shell(under));      // the dark under his beard, so that no skin shows between the hairs
-    for (const locks of [combed(line), grown.locks]) f.bolt("Head", crop({ bone: bones.Head, neck: bones.neck_01, material: hair, locks }));
+    for (const locks of [combed(line), [...grown.locks, ...whiskers(grown.on, 0.62)]]) f.bolt("Head", crop({ bone: bones.Head, neck: bones.neck_01, material: hair, locks }));
 
     const gear = { plain: m.steel, gold: silver, bright: steel({ matter: "blade", color: 0x9a9ca0 }), wood: ink({ kind: "cloth", matter: "wood", color: 0x3a2c28 }), feather: ink({ kind: "cloth", matter: "feather", color: BLUE }), feather2: ink({ kind: "cloth", matter: "feather", color: 0x26406f }), quill: ink({ kind: "cloth", matter: "feather", color: 0x8fa6cc }),
       shield: steel({ gild: gilding((x, w, h) => {
