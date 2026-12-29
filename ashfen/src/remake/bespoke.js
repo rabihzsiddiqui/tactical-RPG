@@ -67,10 +67,15 @@ export function boots(k, { mat, under, top = 0.4, peak = 0, off = 0.004, long = 
     const turn = (u) => (u - 0.5) * 2 * PI * s, set = (p) => { p.x *= s; return p; }, share = holds(S), cutAt = (top - ya) / (top - ya + 0.24 * size);
     const skin = (u, v) => set(v < cutAt ? ankle(turn(u), mix(top + peak * cos(turn(u)), ya, v / cutAt)) : shoe(turn(u), pow((v - cutAt) / (1 - cutAt), 0.9)));
     wear(skin, (u, v) => share(skin(u, v)), mat, { nu, nv, thick: 0.002, round: true });
-    // the sole, that stands out a little all round, and the heel under it
-    const slab = (y0, y1, t0, t1, out = 0.003) => (u, v) => { const a = u * 2 * PI * s, t = mix(t0, t1, (1 - cos(a)) / 2), e = sign(sin(a)), x = B.hip[0] + FOOT.bend(t) + e * (half(min(0.997, max(0.004, t))) + out * ease(0, 0.02, abs(sin(a)))), l = rises(t); return set(V(x, mix(y0 + l, y1 < 0 ? 0 : y1 + l, v), z0 + (t * (1 + 0.007 / long) - 0.0035 / long) * long + (0.003 - out) * cos(a))); };
-    wear(slab(sole + 0.004, 0, 0, 1), (u, v) => share(slab(sole, 0, 0, 1)(u, v)), under, { nu: 44, nv: 2, thick: 0 });
-    if (heel) wear(slab(0.004, -1, 0, 0.27, 0.0016), () => [[`foot_${S}`, 1]], under, { nu: 26, nv: 1, thick: 0 });
+    /* the sole, that stands out a little all round, and the heel under it. Each is a rim, and closed underneath: [how high, how far in from the rim, 1 for the middle
+       of the foot], row by row. The sole goes in under the shoe at the top as well, or whoever lifts his heel shows daylight between the two */
+    const slab = (all, t0, t1, out = 0.003) => (u, v) => {
+      const [y, k] = all[Math.round(v * (all.length - 1))], a = (u % 1) * 2 * PI * s, t = mix(t0, t1, (1 - cos(a)) / 2), l = y === null ? 0 : y + rises(t), e = sign(sin(a)) * (half(min(0.997, max(0.004, t))) + out * ease(0, 0.02, abs(sin(a))));
+      return set(V(B.hip[0] + FOOT.bend(t) + e * (1 - k), l, z0 + (t * (1 + 0.007 / long) - 0.0035 / long) * long + (0.003 - out) * cos(a) + (k < 1 ? k * (0.5 - t) * long : 0)));
+    };
+    const tread = slab([[sole + 0.004, 0.09], [sole + 0.004, 0], [0, 0], [0, 1]], 0, 1);
+    wear(tread, (u, v) => share(tread(u, v)), under, { nu: 44, nv: 3, thick: 0, round: true });
+    if (heel) wear(slab([[0.004, 0], [null, 0], [null, 1]], 0, 0.27, 0.0016), () => [[`foot_${S}`, 1]], under, { nu: 26, nv: 2, thick: 0, round: true });
     const shaft = (u, v) => set(ankle(turn(u), mix(top, 0.05, v) < ya ? ya : mix(top, 0.05, v)));
     if (cuff) hem((u) => skin(u, 0), (u) => share(skin(u, 0)), 0, cuffs, cuff, { n: 34, round: true });
     out[s] = { leg: shaft, share: (u, v) => share(shaft(u, v)), shoe: (th, w) => set(shoe(th * s, w)), holds: share };

@@ -56,12 +56,14 @@ export class Cloth {
      hung on him. A long skirt has to start out wide, or it falls between his legs
      sewn: { at(c), off } for a cape that lies on a harness, which is cut to his own body and not drawn over with it: where on that each
      thread is sewn on, and how far behind each bone of back it reaches. See refit()
+     under: for a skirt that hangs out from under a harness: under(p) is, for a place p on it, one on the inside of the plate that lies over that, { at, n } with n the
+     way out, or nothing where it is free. When he drops into a lunge the skirt stays behind in the air, and would come up and out through his plates
      about: [[bone, bone], ...] from the hips down, for a skirt long enough to
      get caught between his legs: it is kept outside both of them, whichever
      way they go, by pushing it off the line half way between each pair */
-  constructor({ rest, bones, capsules, material, back = null, sewn = null, quick = false, low = false, wind = 1, scale = 1, spread = 0.03, about = null }) {
+  constructor({ rest, bones, capsules, material, back = null, sewn = null, quick = false, low = false, wind = 1, scale = 1, spread = 0.03, about = null, under = null }) {
     this.capsules = capsules.map(([A, B, r, ext = 0, more = 0, ahead = 0]) => ({ A, B, r: r * scale, lean: 0, full: 0, ext, more, a: new THREE.Vector3(), b: new THREE.Vector3(), ahead: ahead && new THREE.Vector3(0, 0, ahead).applyQuaternion(bearing(A, turn).invert()) }));
-    this.scale = scale; this.sewn = sewn; this.floor = 0;   // the height of the ground it may not sink into
+    this.scale = scale; this.sewn = sewn; this.under = under; this.lid = []; this.floor = 0;   // the height of the ground it may not sink into
     this.spread = spread;
     this.about = about?.map(([A, B]) => ({ A, B, at: new THREE.Vector3() }));
     this.calm = false;   // and while he only stands there: longer steps
@@ -169,6 +171,13 @@ export class Cloth {
       this.pins.forEach((q, c) => { for (const h of q.holds) h.local = h.bone.worldToLocal(at[0][c].clone()); });
       this.rest = at.map((row) => row.map((p, c) => A.cut(p, this.pins[c].holds, !!this.back)));
       this.tailor(1, 1, 1);
+      if (this.under) {      // it goes no higher there than it hangs, and what is below that no higher than the plates end
+        const { bone } = this.pins[0].holds[0], back = bearing(bone, new THREE.Quaternion()).invert(), foot = at[0].map((p) => p.y), up = new THREE.Vector3(0, 1, 0).applyQuaternion(back);
+        this.lid = at.slice(1).flatMap((row, r) => row.map((p, c) => {
+          const q = this.under(p); if (q) foot[c] = p.y;
+          return { i: ((r + 1) * this.cols + c) * 3, bone, at: q ? bone.worldToLocal(q.at) : null, n: q?.n.applyQuaternion(back), high: bone.worldToLocal(p.clone().setY(foot[c] + (q ? 0.015 : -0.02))), up, out: new THREE.Vector3(), over: new THREE.Vector3(), far: 0, top: 0 };
+        }));
+      }
       return at;
     };
   }
@@ -223,6 +232,11 @@ export class Cloth {
       });
       this.level.copy(this.back[0].n).setY(0).normalize();   // below the hips it hangs, however far he leans
     }
+    if (!this.few && this.lid.length) bearing(this.lid[0].bone, turn);
+    if (!this.few) for (const k of this.lid) {
+      if (k.at) k.far = k.out.copy(k.n).applyQuaternion(turn).dot(a.copy(k.at).applyMatrix4(k.bone.matrixWorld));      // where it is free, that way stays no way at all
+      k.top = k.over.copy(k.up).applyQuaternion(turn).dot(a.copy(k.high).applyMatrix4(k.bone.matrixWorld));
+    }
     for (const k of this.about ?? []) k.at.setFromMatrixPosition(k.A.matrixWorld).add(a.setFromMatrixPosition(k.B.matrixWorld)).multiplyScalar(0.5);
     for (const k of this.capsules) {
       k.a.setFromMatrixPosition(k.A.matrixWorld);
@@ -276,6 +290,10 @@ export class Cloth {
           const by = r / (sqrt(m) || 1e-6) - 1;
           this.shove(i, x * by, y * by, z * by);
         }
+      }
+      if (!this.few) for (const { i, out: { x: ox, y: oy, z: oz }, far, over: { x: ux, y: uy, z: uz }, top } of this.lid) {
+        const out = pos[i] * ox + pos[i + 1] * oy + pos[i + 2] * oz - far; if (out > 0) this.shove(i, -ox * out, -oy * out, -oz * out);
+        const up = pos[i] * ux + pos[i + 1] * uy + pos[i + 2] * uz - top; if (up > 0) this.shove(i, -ux * up, -uy * up, -uz * up);
       }
       if (back) {
         this.taut();

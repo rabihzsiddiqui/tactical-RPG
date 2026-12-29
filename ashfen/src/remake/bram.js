@@ -259,11 +259,12 @@ export const bram = {
       const twin = o.clone(); twin.geometry = o.geometry.clone().setIndex(tips); twin.material = bare; o.geometry = o.geometry.clone().setIndex(rest); o.parent.add(twin); twin.bind(o.skeleton, o.bindMatrix);
     }
     for (const [bone, piece] of gauntlets(m, bones)) if (bone.startsWith("hand")) f.bolt(bone, piece);      // his fingers are bare
-    own(f, m, harness(f, { ...m, trim: silver, breast: m.chest, belly: rimmed, back: m.back, thigh: cut3(6, 0.12, 0.86), hip: cut3(9, 0.13, 0.8) }, SHAPE));
+    const worn = harness(f, { ...m, trim: silver, breast: m.chest, belly: rimmed, back: m.back, thigh: cut3(6, 0.12, 0.86), hip: cut3(9, 0.13, 0.8) }, SHAPE);
+    own(f, m, worn);
     cut(body, (v) => v.z > -0.05 || v.y < 1.27);      // his shoulder blades would come through the back plate
     /* and under the plates about his hips a padded skirt, to the knee, sewn through in long ridges */
     skirt(f, bones, (th, y) => V(sin(th) * 0.158, y, cos(th) * 0.128), {
-      ink, lining: 0x1c1f2c, top: 1.0, long: 0.42, flare: 0.5, open: 0.5, cols: 29, rows: 9, legs: [0.142, 0.122],
+      ink, lining: 0x1c1f2c, under: worn.roof, top: 1.0, long: 0.42, flare: 0.5, open: 0.5, cols: 29, rows: 9, legs: [0.142, 0.122],
       map: coarse({ field: GAMBESON, foot: 0.75, w: 1536, seed: 5, folds: (x, w, h) => hanging(x, w, h, { n: 12, seed: 6, wide: 0.17 }), draw: (x, w, h) => {
         x.fillStyle = "rgba(8,10,24,0.55)"; for (let i = 0; i < 36; i++) x.fillRect(w * i / 36, 0, 5, h);
         x.fillStyle = "#171b2b"; x.fillRect(0, h - 78, w, 78); x.fillStyle = x.strokeStyle = "#8d8a80"; x.fillRect(0, h - 82, w, 5); x.fillRect(0, h - 9, w, 9);

@@ -99,9 +99,10 @@ export function harness(f, m, S) {
     return shell(th, y + fauld.dip * v * bump(a, 0.5) - 0.006 * v * bump(a - PI, 0.5), off);
   }, { mat: k % 2 ? m.steel : m.hip, trim: m.trim, edge: "foot", nu: 64, nv: 5, bead: S.bead * 0.85 }), k ? null : [["pelvis", 0.6], ["spine_01", 0.4]]);
 
-  /* what hangs from those over his thighs. It goes with the leg, the lower down the more */
+  /* what hangs from those over his thighs. It is hinged under the last hoop, and from there down it lies on the leg and goes with it. When it gave way
+     little by little all the way down, it bent inward over a raised thigh, and that came out through it */
   const low = [hoop(fauld.n - 1, 0.55)[0], hoop(fauld.n - 1, 1)[1]];
-  const goes = (y) => { const k = 0.02 + 0.93 * pow(min(1, max(0, (low[0] - y) / (tasset.long + tasset.tip))), 1.35); return [["thigh_", k], ["pelvis", 1 - k]]; };
+  const goes = (y) => { const k = tasset.n === 1 ? 0.98 : 0.02 + 0.96 * ease(0, 0.34, (low[0] - y) / (tasset.long + tasset.tip)); return [["thigh_", k], ["pelvis", 1 - k]]; };
   for (let k = tasset.n - 1; k >= 0; k--) both("thigh", () => plate((u, v) => {
     const th = mix(tasset.from, tasset.to, u), a = (th - tasset.mid) / (tasset.to - tasset.from) * 2, up = tasset.rise * ease(0.35, 1.15, a), t = tasset.n === 1 ? v : (k + v * 1.22) / tasset.n;
     const y = low[0] - tasset.long * t * (1 - up) - tasset.tip * pow(max(0, 1 - abs(a)), tasset.round) * (tasset.n === 1 ? v * v : (0.3 + 0.7 * t) * v);
@@ -177,5 +178,11 @@ export function harness(f, m, S) {
   // his forearm, thick below the elbow and lean at the wrist, and the bell of the gauntlet over the end of it
   both("lowerarm", () => plate((u, v) => { const th = (u - 0.5) * 2 * PI; return arm(th, mix(ex + 0.036, wx - 0.012, v), 0.007 + 0.005 * bump(th, 0.24) * (1 - v)); }, { mat: m.steel, trim: m.edge, edge: "none", nu: 32, nv: 16 }));
   both("lowerarm", () => plate((u, v) => { const th = (u - 0.5) * 2 * PI, a = abs(th), x = mix(wx - cuff.long - cuff.point * bump(a, 0.6), wx + 0.012, 1 - v); return arm(th, x, 0.009 + cuff.out * pow(v, 1.5)); }, { mat: m.elbow, trim: m.trim, edge: "foot", nu: 34, nv: 8, bead: S.bead * 0.85 }));
-  return { A, put, both, shell, breast, leg, arm, low, great };
+  /* what of all that lies over a skirt: see under in cloth.js. The hoops go all the way round, and behind him there are the plates over his seat */
+  const roof = ({ x, y, z }) => {
+    const c = shell(0, y, 0).add(shell(PI, y, 0)).multiplyScalar(0.5), th = atan2(x - c.x, z - c.z), down = (waist + 0.006 - y) / fauld.long, last = fauld.n + 0.3;
+    if (down > last && (abs(th) < PI - 1 || y < low[0] - 0.118)) return null;
+    return { at: shell(th, y, (down > last ? low[1] + 0.006 : 0.009 + fauld.out * down / fauld.n) - 0.012), n: V(sin(th), 0, cos(th)) };
+  };
+  return { A, put, both, shell, breast, leg, arm, low, great, roof };
 }

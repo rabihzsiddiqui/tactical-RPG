@@ -111,11 +111,17 @@ function vine(x, x0, y, len, high) {
    once he has his own body, for an arm that hangs. See arch() in harness.js */
 const GUARD = {
   path: [[0.152, 1.568], [0.172, 1.551], [0.205, 1.532], [0.245, 1.52], [0.285, 1.503], [0.32, 1.474], [0.345, 1.434], [0.357, 1.394]], front: 0.112, back: 0.112, z: -0.074,
-  deep: through([[0, 0.03], [0.15, 0.055], [0.4, 0.09], [0.7, 0.095], [1, 0.08]]), wide: through([[0, 0.3], [0.05, 0.5], [0.15, 0.71], [0.4, 0.93], [0.7, 1], [1, 0.97]]),
+  deep: through([[0, 0.03], [0.15, 0.055], [0.4, 0.09], [0.7, 0.095], [1, 0.08]]), wide: through([[0, 0.3], [0.05, 0.53], [0.15, 0.76], [0.4, 0.95], [0.7, 1], [1, 0.97]]),
 };
-/* The cap goes with the collarbone, and by k with the arm, or that would come up through it when he lifts it. The figure is put together with his arms
-   straight out: this is where a point has to be then to be at p once the arm is down, by a turn of about 70 degrees */
-const lifts = (p, [x0, y0], k, turn = 1.22) => { const c = 1 - k + k * cos(turn), s = k * sin(turn), d = c * c + s * s, x = p.x - x0, y = p.y - y0; return V(x0 + (c * x - s * y) / d, y0 + (s * x + c * y) / d, p.z); };
+/* The cap goes with the collarbone at his neck and more and more with the arm the further out it is, as his shoulder does itself, or that would come up through it when
+   he lifts the arm or reaches across: with(x) is how far, x from the middle of him. The figure is put together with his arms straight out: lifts is where a point has to
+   be then to be at p once the arm is down, by a turn of about 70 degrees */
+const goes = (x) => mix(0.22, 0.8, ease(0.13, 0.3, abs(x)));
+const lifts = (p, [x0, y0], turn = 1.22) => {
+  let q = p;
+  for (let i = 0; i < 12; i++) { const k = goes(q.x), c = 1 - k + k * cos(turn), s = k * sin(turn), d = c * c + s * s, x = p.x - x0, y = p.y - y0; q = q.clone().lerp(V(x0 + (c * x - s * y) / d, y0 + (s * x + c * y) / d, p.z), 0.6); }
+  return q;
+};
 
 /* -------------------------------------------------------------- dressing */
 
@@ -153,7 +159,7 @@ export const doran = {
 
     /* the tunic, and his chest in the opening of it */
     tunic(kit, TRUNK, { cloth: cloth(0xffffff, { map: coarse({ field: RUSSET, foot: 0.9, seed: 6, folds: (x, w, h) => girt(x, w, h, { seed: 3 }) }) }), edge: m.edge, slit: 1.385, under: 1.128, bare: pale({ map: chest({ skin: SKIN, hair: "#5a2c18" }), color: 0xfefefe }) });
-    for (const s of [1, -1]) armhole(kit, arm, s, { cloth: m.russet, edge: m.edge, from: -0.035, off: 0.002, lifts: 1 });
+    for (const s of [1, -1]) armhole(kit, arm, s, { cloth: m.russet, edge: m.edge, from: -0.035, off: 0.002, lifts: 1, with: goes });
     /* the hide about his hips goes from th -0.5 to 3.75, round by his left. This is how far down it hangs: a flap before him and a long piece behind, and
        between the two it stops short under his belt, so that his left thigh has room to come up. Under the hide there is no skirt, for that would come
        through whenever he moves */
@@ -183,16 +189,16 @@ export const doran = {
     { const p = TRUNK(-0.85, 1.0, 0.026), bag = pouch(m.leather, m.strap, m.bronze); bag.rotation.set(-0.1, -0.85, 0, "YXZ"); f.bolt("pelvis", bag, p.x, p.y, p.z); const q = TRUNK(-1.62, 1.03, 0.034), k = knife(m.strap, cloth(0x6b4a2c, { matter: "wood" }), m.bronze, 0.21); k.rotation.set(0.1, -1.62 + PI / 2, 0.16, "YXZ"); f.bolt("pelvis", k, q.x, q.y, q.z); }
 
     /* shoulder guards */
-    const A = f.anatomy, [sx] = A.B.shoulder, over = arch(GUARD), goes = 0.35;
+    const A = f.anatomy, [sx] = A.B.shoulder, over = arch(GUARD);
     const tooling = cloth(LEATHER, { matter: "leather", gild: gilding((x, w, h) => {
       tooled(x, w * 0.5, h * 0.6, h * 0.15, 1); for (const d of [1, -1]) tooled(x, w * (0.5 + d * 0.29), h * 0.55, h * 0.105, 1);
       vine(x, w * 0.06, h * 0.87, w * 0.88, h * 0.085);
     }, 1024), gilt: 0x7d5532 });
     const guard = [
-      [plate((u, v) => lifts(over(u, v), A.B.shoulder, goes), { mat: tooling, trim: m.bronze, nu: 40, nv: 24, bead: 0.0062, thick: 0.009 }), (s) => [[`clavicle_${s}`, 1 - goes], [`upperarm_${s}`, goes]]],
+      [plate((u, v) => lifts(over(u, v), A.B.shoulder), { mat: tooling, trim: m.bronze, nu: 40, nv: 24, bead: 0.0062, thick: 0.009 }), (s) => (x) => [[`clavicle_${s}`, 1 - goes(x)], [`upperarm_${s}`, goes(x)]]],
       ...[1, 0].map((k) => [plate((u, v) => { const th = mix(-1, 1, u) * (k ? 2.05 : 1.72), a = abs(th); return A.on("arm", th, sx + 0.046 + (k + v * 1.4) * 0.037 + 0.008 * v * bump(a, 0.6), (0.008 + 0.012 * v) * ease(2.2, 1.6, a) + 0.002 * (1 - k)); }, { mat: m.leather, trim: m.bronze, edge: "foot", nu: 34, nv: 6, bead: 0.0052, thick: 0.007 }), (s) => [[`upperarm_${s}`, k ? 1 : 0.85], [`clavicle_${s}`, k ? 0 : 0.15]]]),
     ];
-    for (const s of ["l", "r"]) for (const [p, by] of guard) { const o = new THREE.Group(); o.add(p.clone()); if (s === "r") o.scale.x = -1; o.userData.cut = true; o.userData.share = () => by(s); f.bolt(`clavicle_${s}`, o); }
+    for (const s of ["l", "r"]) for (const [p, by] of guard) { const o = new THREE.Group(); o.add(p.clone()); if (s === "r") o.scale.x = -1; o.userData.cut = true; const how = by(s); o.userData.share = how.call ? how : () => how; f.bolt(`clavicle_${s}`, o); }
 
     /* bracers to go with them */
     const cuffs = cloth(LEATHER, { matter: "leather", gild: gilding((x, w, h) => { for (let i = 0; i < 4; i++) tooled(x, w * (i + 0.5) / 4, h * 0.62, h * 0.125, 1.75); for (const y of [0.12, 0.88]) x.fillRect(0, h * y - 3, w, 6); }, 1024), gilt: 0x7d5532 });

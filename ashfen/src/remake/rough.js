@@ -175,24 +175,24 @@ export function tunic(kit, trunk, { cloth, edge, slit = 1.4, throat = 0.62, belt
   if (bare) outside(wear((u, v) => { const th = (u - 0.5) * 2 * PI, y = mix(1.575, slit - 0.05, v), a = abs(th); return trunk(th, y, -0.002 - sink * ease(1.508, 1.562, y) - 0.075 * ease(1.65, 2.2, a) + 0.012 * bump(y - 1.492, 0.022) * ease(0.42, 0.1, a) + 0.007 * bump(a - 0.42, 0.24) * bump(y - 1.39, 0.05) - 0.003 * bump(a, 0.07) * ease(1.47, 1.42, y) + 0.0045 * bump(y - 1.492 - 0.02 * a, 0.0085) * ease(0.12, 0.3, a) * ease(1.35, 1.0, a) * ease(PI, 2, a)); }, (u, v) => upright(mix(1.575, slit - 0.05, v), spine), bare, { nu: 72, nv: 40, thick: 0, round: true }).geometry);
   return { on, by, cord };
 }
-/* the hole his arm comes out of: a band of the tunic's cloth, standing off it a little. lifts is how far it goes up with his
-   shoulder: all the way under a guard, or it comes through the top of it */
-export function armhole(kit, arm, s, { cloth, edge, from = -0.05, to = 0.012, off = 0.011, lifts = 0.5 }) {
-  const S = s > 0 ? "l" : "r", share = () => [["spine_03", 1 - lifts], [`clavicle_${S}`, lifts]];
-  const on = (u, v) => arm.on(s, s * u * 2 * PI, mix(from, to, v) - 0.018 * cos(u * 2 * PI) * v, off + 0.003 * v);
+/* the hole his arm comes out of: a band of the tunic's cloth, standing off it a little. lifts is how far it goes up with his shoulder: all the way under a guard, or
+   it comes through the top of it. And with(x) is how far such a guard goes with his arm there: so does what lies under it, and it lies closer there, or it comes through the front of it */
+export function armhole(kit, arm, s, { cloth, edge, from = -0.05, to = 0.012, off = 0.011, lifts = 0.5, with: goes }) {
+  const S = s > 0 ? "l" : "r", share = (u, v) => { const k = goes ? goes(on(u, v).x) : 0; return [["spine_03", 1 - lifts], [`clavicle_${S}`, lifts - k], [`upperarm_${S}`, k]]; };
+  const on = (u, v) => arm.on(s, s * u * 2 * PI, mix(from, to, v) - 0.018 * cos(u * 2 * PI) * v, off + 0.003 * v - (goes ? 0.011 * ease(-0.2, 0.7, cos((u - 0.1) * 2 * PI)) : 0));
   kit.wear(on, share, cloth, { nu: 40, nv: 5, thick: 0.004, round: true });
   if (edge) kit.hem(on, share, 1, 0.0036, edge, { n: 40, round: true });
 }
 
 /* and the rest of it, from the belt to the knee, hanging free. room: for what he wears on his thighs and his shins, and ahead: for thighs that are full in front,
    see the capsules of cloth.js */
-export function skirt(f, bones, trunk, { map, lining, top = 1.045, long = 0.49, flare = 0.72, open = 0, legs = [0.132, 0.12], cols = 33, rows = 13, torn = false, ink, wave = 0.05, room = [0, 0], ahead = 0 }) {
+export function skirt(f, bones, trunk, { map, lining, top = 1.045, long = 0.49, flare = 0.72, open = 0, legs = [0.132, 0.12], cols = 33, rows = 13, torn = false, ink, wave = 0.05, room = [0, 0], ahead = 0, under }) {
   const rest = Array.from({ length: rows }, (_, r) => Array.from({ length: cols }, (_, c) => {
     const th = open + (c / (cols - 1)) * 2 * (PI - open), t = r / (rows - 1), p = trunk(th, top, -0.004), k = 1 + flare * pow(t, 0.85) + wave * ease(0, 0.7, t) * sin(c * PI / 2.5);
     return V(p.x * k, top - long * t, (p.z + 0.02) * k - 0.02);
   }));
   const limbs = ["l", "r"].flatMap((s) => [[bones[`thigh_${s}`], bones[`calf_${s}`], legs[0], 0, room[0], ahead], [bones[`calf_${s}`], bones[`foot_${s}`], legs[1], 0, room[1]]]);
-  const c = new Cloth({ rest, bones: Array(cols).fill(bones.pelvis), capsules: limbs, wind: 0.3, scale: 0.98, spread: 0.1, about: ["thigh", "calf", "foot"].map((n) => [bones[`${n}_l`], bones[`${n}_r`]]), material: ink({ kind: "cloth", map, lining, alphaTest: torn ? 0.5 : 0 }) });
+  const c = new Cloth({ rest, bones: Array(cols).fill(bones.pelvis), capsules: limbs, wind: 0.3, scale: 0.98, spread: 0.1, under, about: ["thigh", "calf", "foot"].map((n) => [bones[`${n}_l`], bones[`${n}_r`]]), material: ink({ kind: "cloth", map, lining, alphaTest: torn ? 0.5 : 0 }) });
   f.cloths.push(c);
   return c;
 }
