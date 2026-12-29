@@ -41,19 +41,14 @@ export const CLOSE = {
       l: { upper: [-0.4, -0.9, 0], fore: [0.3, -0.3, 0.9], thumb: [0, 1, 0] },
     },
   },
-  // left: he looks at us past the blade of his axe, which is by the lens. right: he has it up over his horns, and reaches out for the enemy with the other hand
+  // left: he looks at us past the blade of his axe, which is by the lens. right: from further off than the rest, so that his horns are in it
   garrick: {
     left: {
       lens: [0.72, 1.12, -0.2], fov: 40, roll: 0.1, aim: [0.1, -0.02], chest: [0.75, 0.1, 0], head: [0.35, 0.05, 0.05], glint: [0.7, 0.15],
       r: { upper: [-0.75, -0.35, 0.35], fore: [0.3, 0, 0.8], blade: [0.86, -0.1, 0.4], edge: [-0.1, 0.95, 0.12], choke: -0.04 },
       l: { upper: [0.8, -0.6, 0], fore: [0.3, -0.6, 0.7], thumb: [0, 0.6, 0.8] },
     },
-    right: {
-      lens: [0.72, 1.05, -0.28], fov: 44, roll: 0.1, aim: [0.04, 0.07], chest: [0.6, 0.1, 0], head: [0.35, 0.05, 0.05], glint: [0.7, -0.22], open: ["l", [-0.05, 0.55, 0.55], [-0.05, 0.12, 0.28], 0.36],
-      r: { upper: [0.6, 0.34, 0.48], fore: [-0.3, 0.8, 0.08], blade: [-0.85, 0, -0.32], edge: [0.1, 0.9, 0.1] },
-      l: { upper: [0.3, -0.5, 0.78], fore: [0.58, 0.35, 0.72], thumb: [0.25, 0.9, -0.15], fingers: [0.42, 0.82, 0.35] },
-      from: { r: { upper: [0.7, 0.25, 0.5], blade: [-0.75, 0.4, 0.05], edge: [0.3, 0.8, 0.1] }, l: { upper: [-0.2, -0.95, 0.3], fore: [0.3, -0.4, 0.8] } },
-    },
+    right: { face: [0.147, 22.3] },
   },
   // left: his lance level under his chin, and the head of it by the lens. right: up behind his shield, with the lance drawn back to his ear
   bram: {

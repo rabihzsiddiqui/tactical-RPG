@@ -6,7 +6,7 @@ import { WARDROBE } from "../../remake/fighter.js";
 const angle = (a, b) => new THREE.Vector3(...a).angleTo(new THREE.Vector3(...b)) * 180 / Math.PI;
 const each = Object.entries(CLOSE).flatMap(([key, sides]) => Object.entries(sides).map(([side, L]) => [`${key} from the ${side}`, L])), posed = each.filter(([, L]) => !L.face);
 /* which ones are his face alone, and not a pose: chosen by eye, each of them, and not to be changed again without asking */
-const FACES = ["kaelen from the left", "doran from the right", "mercenary from the left", "mercenary from the right", "soldier from the right", "brigand from the right", "brigand2 from the right"];
+const FACES = ["kaelen from the left", "garrick from the right", "doran from the right", "mercenary from the left", "mercenary from the right", "soldier from the right", "brigand from the right", "brigand2 from the right"];
 
 describe("the moment before a critical blow", () => {
   test("everyone who can strike has a picture of his own, from either side", () => {
