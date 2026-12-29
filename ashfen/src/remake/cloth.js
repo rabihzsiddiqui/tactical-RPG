@@ -55,7 +55,7 @@ export class Cloth {
      get caught between his legs: it is kept outside both of them, whichever
      way they go, by pushing it off the line half way between each pair */
   constructor({ rest, bones, capsules, material, back = null, quick = false, low = false, wind = 1, scale = 1, spread = 0.03, about = null }) {
-    this.capsules = capsules.map(([A, B, r, ext = 0]) => ({ A, B, r: r * scale, lean: 0, full: 0, ext, a: new THREE.Vector3(), b: new THREE.Vector3() }));
+    this.capsules = capsules.map(([A, B, r, ext = 0, more = 0]) => ({ A, B, r: r * scale, lean: 0, full: 0, ext, more, a: new THREE.Vector3(), b: new THREE.Vector3() }));
     this.scale = scale; this.floor = 0;   // the height of the ground it may not sink into
     this.spread = spread;
     this.about = about?.map(([A, B]) => ({ A, B, at: new THREE.Vector3() }));
@@ -154,7 +154,7 @@ export class Cloth {
      for the pins go with those */
   refit(A) {
     const at = this.rest.map((row) => row.map((p, c) => A.sheet(p, this.pins[c].holds, this.back && this.rest[0][c])));
-    for (const k of this.capsules) { Object.assign(k, A.clear(k.A, k.B, k.r)); k.made = undefined; }
+    for (const k of this.capsules) { Object.assign(k, A.clear(k.A, k.B, k.r)); k.r += k.more; k.made = undefined; }
     this.back?.forEach((k) => { k.gap = A.behind(k.bone, k.gap); k.made = undefined; });
     return () => {
       this.pins.forEach((q, c) => { for (const h of q.holds) h.local = h.bone.worldToLocal(at[0][c].clone()); });

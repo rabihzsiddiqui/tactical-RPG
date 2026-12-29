@@ -11,13 +11,14 @@ import * as THREE from "three";
 import { cut, moulded, plate, sheet } from "./armour.js";
 import { Cloth } from "./cloth.js";
 import { girt, hanging, seam } from "./drapery.js";
-import { MOODS, carve, fitted, heightOn, neck, own, through } from "./face.js";
+import { MOODS, carve, fitted, neck, own, through } from "./face.js";
 import { NAPE, breadth, eyes, jawline, profile, ridge } from "./features.js";
 import { CAP, Hair, SKULL, cap, crop } from "./hair.js";
 import { tailor, upright } from "./nessa.js";
 import { briar, canvas, seeded, texture } from "./ornament.js";
+import { beard, locksOf } from "./rough.js";
 
-const { PI, abs, acos, atan2, cos, hypot, max, min, pow, sin } = Math;
+const { PI, abs, atan2, cos, max, min, pow, sin } = Math;
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const mix = (a, b, t) => a + (b - a) * t, mid = (u) => abs(u * 2 - 1), bump = (x, w) => Math.exp(-(x / w) * (x / w));
 const ease = (a, b, x) => { const t = min(1, max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -79,7 +80,7 @@ function swept() {
   const back = (a, b, { lies, lift = 0, end, wide, bunch = 1, flick = 0, ...o }) => {
     const p = [scalp(a, b, CAP - 0.002)], ds = 0.008, side = any(-0.1, 0.1), d = V(0, 0, 0), n = V(0, 0, 0);
     for (let went = 0; went < 0.34 && p.at(-1).y > end; went += ds) {
-      const q = p.at(-1), y = q.y - SKULL.c.y, z = q.z - SKULL.c.z, over = atan2(-z, max(y, -0.02)), t = went / 0.2;
+      const q = p.at(-1), y = q.y - SKULL.c.y, z = q.z - SKULL.c.z, over = atan2(-z, max(y, -0.02));
       // back over the skull, and from the back of it straight down
       d.set(side - q.x * mix(0.5, 1.8, ease(0.6, 1.6, over)), -sin(over), -cos(over)).normalize();
       d.lerp(V(-d.x, -0.3, -1).normalize(), 0.85 * ease(1.0, 1.3, abs(a)));      // but not round the ear: over the top of that it goes straight
@@ -127,33 +128,24 @@ function swept() {
 }
 
 /* the beard, close cut: along the jaw, thicker at the chin, with a thin
-   moustache. It leaves the cut on his jaw bare. As in bram.js, on() is a place on the skin by how far
-   round the face it is, in radians, and how many millimetres above the head bone */
-function beard(at, face) {
-  const rnd = seeded(9), any = (a, b) => a + rnd() * (b - a), out = [], high = heightOn(calm, 120), low = heightOn(calm, -14);
-  const skins = Object.fromEntries([1, -1].map((s) => [s, moulded(face, { z: -0.01, from: 0, to: s * 1.75, top: () => at.y + high / 1000, bottom: () => at.y + low / 1000, lift: () => 0, reach: 0.16, nu: 60, nv: 50, smooth: 1 })]));
-  const on = (th, y, off) => { const p = skins[th < 0 ? -1 : 1](min(1, abs(th) / 1.75), min(1, max(0, (high - heightOn(calm, y)) / (high - low)))); return p.addScaledVector(V(p.x, 0, p.z + 0.01).normalize(), off); };
-  const upper = through([[0, 12], [0.14, 13.5], [0.26, 20], [0.4, 21], [0.6, 17], [0.85, 21], [1.1, 38], [1.28, 68], [1.4, 100], [1.75, 112]]);
-  const lower = through([[0, -15], [0.5, -13], [0.8, -9], [1.1, -2], [1.4, 12], [1.6, 30], [1.75, 52]]);
+   moustache. It leaves the cut on his jaw bare */
+function trimmed(at, face, dark) {
   const cutAt = (y) => { for (let i = 1; i < scar.length; i++) if (y <= scar[i - 1][1] && y >= scar[i][1]) return mix(scar[i - 1][0], scar[i][0], (scar[i - 1][1] - y) / (scar[i - 1][1] - scar[i][1])); return null; };
-  const bare = (p) => { const [a, y] = own(calm, (p.x - at.x) * 1000, (p.y - at.y) * 1000, 0), x = cutAt(y); return x !== null && abs(a - x) < 2.6; };
-  const add = (path, wide) => out.push({ path: new THREE.CatmullRomCurve3(path).getSpacedPoints(18), wide, twist: any(-0.2, 0.2), over: false, brow: null, dip: 0, hold: 1, cheek: 0, hang: 1, lee: 0, ear: false, tint: rnd() * 3 });
-  for (let r = 0; r < 10; r++) for (let i = 0; i < 110; i++) {
-    const th = mix(-1.52, 1.52, (i + any(0, 1)) / 110), a = abs(th), t = r / 9, y = mix(lower(a), upper(a), min(1, max(0, t + any(-0.06, 0.06)))), chin = bump(a, 0.32), long = mix(0.0075, 0.0125, chin) * any(0.8, 1.2);
-    const root = on(th, y, 0.0004);
-    if (bare(root)) continue;
-    const n = V(root.x, 0, root.z + 0.01).normalize(), fall = V(n.z, 0, -n.x).multiplyScalar(any(-0.2, 0.2) - sin(th) * 0.3).add(V(0, -1, 0)).addScaledVector(n, mix(0.12, 0.35, chin));
-    const p = [0, 0.5, 1].map((k) => root.clone().addScaledVector(fall, long * k).addScaledVector(n, 0.0009 * sin(k * PI)));
-    if (p.some(bare)) continue;
-    add(p, any(0.0013, 0.0024));
-  }
+  const spare = (p) => { const [a, y] = own(calm, (p.x - at.x) * 1000, (p.y - at.y) * 1000, 0), x = cutAt(y); return x !== null && abs(a - x) < 2.6; };
+  const { locks, on, U, L, shell } = beard({ at, face, mood: calm, seed: 9, reach: 1.54, moustache: 0, n: 520, fat: 0.0038, long: 0.021, tufts: 9, gather: 0.42, wide: [0.0012, 0.0024], hang: (a) => mix(0.011, 0.003, ease(0.15, 0.8, a)), spare,
+    upper: [[0, 12], [0.14, 13.5], [0.26, 20], [0.4, 21], [0.6, 17], [0.85, 21], [1.1, 38], [1.28, 68], [1.4, 100], [1.75, 112]],
+    lower: [[0, -15], [0.5, -13], [0.8, -9], [1.1, -2], [1.4, 12], [1.6, 30], [1.75, 52]] });
+  // the dark under it stops on either side of the cut as well
+  const past = (side) => (k) => { let lo = 0.5, hi = 1.15; for (let i = 0; i < 14; i++) { const th = (lo + hi) / 2, y = mix(L(th) + 1, U(th) - 2, k), p = on(th, y, 0); if (own(calm, (p.x - at.x) * 1000, y, 0)[0] < (cutAt(max(-4, min(38, y))) ?? 50) + side * 2.4) lo = th; else hi = th; } return lo; };
+  const under = [shell(dark, 0.0009, { to: past(-1), nu: 52 }), shell(dark, 0.0009, { from: past(1), nu: 18 })];
+  const { any, lock } = locksOf(9), add = (path, wide) => locks.push(lock(path, { wide }));
   for (const s of [1, -1]) for (let i = 0; i < 16; i++) {
     const u = (i + any(0, 0.8)) / 16, up = s > 0 ? 5 * u : 0, x0 = mix(0.03, 0.27, u) * s, y0 = mix(39.5, 35.5, u) + up + any(-1.4, 0.8);
     add([on(x0, y0, 0.0012), on(x0 + 0.035 * s, y0 - 2.4, 0.0026), on(x0 + 0.075 * s, y0 - mix(4, 9, u), 0.0012)], any(0.0013, 0.0021));
   }
   // and from its ends down past the corners of the mouth into the rest
   for (const s of [1, -1]) for (let i = 0; i < 14; i++) { const x0 = any(0.3, 0.39) * s, y0 = any(24, 36); add([on(x0, y0, 0.0006), on(x0 + 0.012 * s, y0 - 4.5, 0.0024), on(x0 + 0.02 * s, y0 - 9, 0.001)], any(0.0013, 0.002)); }
-  return { locks: out, on, upper, lower };
+  return { locks, under };
 }
 
 /* ----------------------------------------------------------------- cloth */
@@ -273,7 +265,7 @@ export const mercenary = {
     const chest = moulded(body, { from: -1.0, to: 1.0, z: -0.01, smooth: 40, top: (u) => 1.448 + 0.02 * mid(u), bottom: () => 1.06, lift: (u, v) => 0.012 + 0.008 * bump(mid(u), 0.3) * sin(min(1, v * 1.1) * PI) });
     f.bolt("spine_03", plate(chest, { mat: m.leather, trim: m.strap, edge: "none", nu: 50, nv: 34 }));
     for (const u of [0.5, 0.36, 0.64]) f.bolt("spine_03", tubeOn((t) => chest(mix(0.5, u, 0.35 + 0.65 * ease(0, 0.5, t)), t * 0.985 + 0.005), 0.0028, m.strap));
-    for (const [y, r] of [[0.4, 1], [0.56, 1], [0.72, 1]]) {
+    for (const y of [0.4, 0.56, 0.72]) {
       const band = (u, v) => chest(mix(0.27, 0.73, u), y + (v - 0.5) * 0.062).add(V(0, 0, 0.0055));
       f.bolt("spine_03", plate(band, { mat: m.strap, trim: m.strap, edge: "none", nu: 24, nv: 3, thick: 0.004 }));
       const b = new THREE.Mesh(new THREE.TorusGeometry(0.0195, 0.0038, 6, 4), m.silver); b.rotation.z = PI / 4; b.scale.set(1, 1, 1); f.bolt("spine_03", b, ...band(0.5, 0.5).add(V(0, 0, 0.005)).toArray());
@@ -282,7 +274,7 @@ export const mercenary = {
     /* the coat over it, open in front. Its edge is turned back into a lapel that shows the lining */
     for (const s of [1, -1]) {
       const S = s > 0 ? "l" : "r", side = (u) => (s > 0 ? u : 1 - u);
-      const front = moulded(body, { from: s > 0 ? 0.42 : -1.62, to: s > 0 ? 1.62 : -0.42, z: -0.01, smooth: 30, nu: 30, top: (u) => 1.468 - 0.13 * pow(max(0, side(u) - 0.42) / 0.58, 1.5), bottom: () => 1.045, lift: (u, v) => 0.021 * (1 - ease(0.6, 1, side(u))) + 0.004 });
+      const front = moulded(body, { from: s > 0 ? 0.42 : -1.62, to: s > 0 ? 1.62 : -0.42, z: -0.01, smooth: 30, nu: 30, top: (u) => 1.468 - 0.13 * pow(max(0, side(u) - 0.42) / 0.58, 1.5), bottom: () => 1.045, lift: (u) => 0.021 * (1 - ease(0.6, 1, side(u))) + 0.004 });
       const at = (k, v) => front(side(k), v);       // k: 0 at its front edge
       f.bolt("spine_03", plate(front, { mat: cloth(0xffffff, { map: upper(s > 0 ? 3 : 4) }), trim: m.silver, edge: "none", nu: 30, nv: 24, thick: 0.006 }));
       f.bolt("spine_03", tubeOn((t) => at(0, t), 0.0046, m.silver));
@@ -305,8 +297,13 @@ export const mercenary = {
     tailor(f, bones).wear(behind, (u, v) => upright(mix(1.46, 1.05, v)), cloth(0xffffff, { map: upper(6, true) }), { nu: 44, nv: 26, thick: 0.004 });
     body.visible = false;      // the coat and the leather have all of him
 
-    // over his shoulders, from the foot of the collar out under the plates, it lies on the slope of his neck
-    const yoke = (u, v) => { const th = mix(0.7, 2 * PI - 0.7, u), c = cos(th), side = abs(sin(th)); return V(sin(th) * mix(0.098, 0.196, v), 1.504 - 0.026 * side * ease(0.25, 0.7, v) - 0.075 * pow(v, 7), c * mix(0.082, c < 0 ? 0.134 : 0.105, v) - 0.03); };
+    // over his shoulders, from inside the foot of the collar out under the plates, on the slope of his neck. Behind it ends in one seam on the back of the coat
+    const yoke = (u, v) => {
+      const th = mix(0.7, 2 * PI - 0.7, u), c = cos(th), side = abs(sin(th)), w = ease(0.07, -0.4, c), p = V(sin(th) * mix(0.09, 0.196, v), 1.512 - 0.008 * ease(0, 0.1, v) - 0.026 * side * ease(0.25, 0.7, v) - 0.075 * pow(v, 7), c * mix(0.074, c < 0 ? 0.134 : 0.105, v) - 0.03);
+      if (!w) return p;
+      const e = behind(min(1, max(0, (th - 1.5) / (2 * PI - 3))), 0.075), n = V(e.x, 0, e.z + 0.03).normalize(), end = e.addScaledVector(n, 0.0055), from = V(sin(th) * 0.09, 1.512, c * 0.074 - 0.03), bend = from.clone().lerp(end, 0.7).setY(1.502), a = 1 - v;
+      return p.lerp(from.multiplyScalar(a * a).addScaledVector(bend, 2 * a * v).addScaledVector(end, v * v), w);
+    };
     f.bolt("spine_03", plate(yoke, { mat: m.coat, trim: m.coat, edge: "none", nu: 56, nv: 14, thick: 0.004 }));
 
     // the collar, and a black scarf that fills the throat of it
@@ -316,7 +313,7 @@ export const mercenary = {
     };
     f.bolt("neck_01", plate(stand, { mat: m.coat, trim: m.coat, edge: "none", nu: 48, nv: 6, thick: 0.006 }));
     f.bolt("neck_01", tubeOn((t) => (t < 0.12 ? stand(0, t / 0.12) : t > 0.88 ? stand(1, (1 - t) / 0.12) : stand((t - 0.12) / 0.76, 1)), 0.0034, m.silver));
-    f.bolt("neck_01", plate((u, v) => { const th = (u - 0.5) * 2 * PI, R = 0.076 + 0.018 * pow(v, 1.3) + 0.02 * pow(v, 6) + 0.011 * ((v * 2.999) % 1); return V(sin(th) * (R * 1.02 + 0.022), mix(1.524 - 0.014 * cos(th), 1.424, v) + 0.012 * sin(th - 0.7) * (1 - v), cos(th) * R * 1.02 - 0.03 + 0.03 * v); }, { mat: m.scarf, trim: m.scarf, edge: "none", nu: 60, nv: 27, thick: 0.004 }));
+    f.bolt("neck_01", plate((u, v) => { const th = (u - 0.5) * 2 * PI, R = (0.076 + 0.018 * pow(v, 1.3) + 0.02 * pow(v, 6) + 0.011 * ((v * 2.999) % 1)) * (1 - 0.2 * v * ease(0.1, -0.5, cos(th))); return V(sin(th) * (R * 1.02 + 0.022), mix(1.524 - 0.014 * cos(th), 1.424, v) + 0.012 * sin(th - 0.7) * (1 - v), cos(th) * R * 1.02 - 0.03 + 0.03 * v); }, { mat: m.scarf, trim: m.scarf, edge: "none", nu: 60, nv: 27, thick: 0.004 }));
 
     // two belts: one for the coat, and the sword's, slung low on his left
     const belt = moulded(body, { from: -PI, to: PI, z: -0.01, nu: 44, smooth: 12, top: () => 1.092, bottom: () => 1.052, lift: () => 0.03 });
@@ -336,7 +333,9 @@ export const mercenary = {
     const black = ink({ kind: "hair", loose: true, color: HAIR, shade: 0x302c46 }), stubble = ink({ kind: "hair", loose: true, color: 0x2a2125, shade: 0x302c46 });
     f.bolt("Head", cap(black, fit));
     f.cloths.push(f.hair = new Hair({ bone: bones.Head, neck: bones.neck_01, collar: COLLAR, face, material: black, locks: swept().map((l) => ({ ...l, path: l.path.map(fit) })), skull: fit.skull }));
-    f.bolt("Head", crop({ bone: bones.Head, neck: bones.neck_01, material: stubble, locks: beard(at, face).locks }));
+    const { locks, under: shade } = trimmed(at, face, stubble);
+    for (const o of shade) f.bolt("Head", o);
+    f.bolt("Head", crop({ bone: bones.Head, neck: bones.neck_01, material: stubble, locks }));
 
     /* the skirts of the coat, from the belt to the calf. There are two, that lap over each other behind, so that
        the coat is open there as a rider's is */

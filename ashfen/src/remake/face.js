@@ -168,7 +168,7 @@ export const WOMAN = {
   fore: through([[-24, 68], [-18, 79], [-12, 85.5], [-4, 89], [8, 91.5], [18, 93.8], [30, 97], [42, 98], [62, 96.5], [84, 93.5], [98, 90.5], [106, 91.5], [111, 93], [117, 95], [123, 95.5], [130, 93.5], [142, 86.5], [160, 67]]),
   jawline: through([[-26, 58], [-20, 43], [-12, 30], [-2, 20.5], [12, 12], [28, 4], [46, -3.8], [62, -9.4], [76, -12.7], [92, -14]]),
   nose: through([[40, 119], [50, 119], [53.5, 118.2], [58, 115.8], [64, 112.4], [72, 108.2], [82, 104], [92, 100.4], [111, 93.4], [118, 90]]),
-  ridge: [16, 112, 80], wings: 9.8, flank: 0.8, bridge: 0.12, mouth: 19.5, parting: through([[0, 28.6], [4, 29], [11, 28.4], [20, 28.4]]), rouge: 0.3, blush: 0.16, notch: 0.75,
+  ridge: [16, 112, 80], wings: 9.8, flank: 0.8, bridge: 0.12, mouth: 19.5, parting: through([[0, 28.6], [4, 29], [11, 28.4], [20, 28.4]]), rouge: 0.46, blush: 0.16, notch: 0.5,
   age: [[[49, 85.5, 0.1], [45.4, 81.5, 0.5], [42.6, 77.6, 0.1]], [[54.5, 86.6, 0.1], [50.4, 82, 0.5], [47.4, 77.6, 0.1]], [[59.4, 87.4, 0.1], [55.8, 83.2, 0.45], [53.2, 79.6, 0.1]]],      // a few strokes of the pen under the eye
   lips: [[[0, 32, 97.4], [13.5, 29, 85], 3.3, 0.6], [[0, 25, 96.6], [12, 26.4, 85], 3.9, 0.6]],
 };
@@ -261,6 +261,7 @@ export function cast(dx, dy, dz, m, near = depth(dx, dy, dz, m)) {
   if (m.gape && p[2] > 60 && a < (m.corner ?? CORNER)) p[2] -= (m.cry ? 9 : 4) * clamp((min(m.gape[0](a) - p[1], p[1] - m.gape[1](a)) + 0.6) / 2);
   return [MIDDLE[0] + dx * near, MIDDLE[1] + dy * near, MIDDLE[2] + dz * near + (p[2] - was) * (m.size?.[3] ?? 1)];
 }
+const smooth = (t) => { t = clamp(t); return t * t * (3 - 2 * t); };
 const slope = (p, h, m) => {
   const [x, y, z] = p, a = form(x + h, y, z, m) - form(x - h, y, z, m), b = form(x, y + h, z, m) - form(x, y - h, z, m), c = form(x, y, z + h, m) - form(x, y, z - h, m), l = sqrt(a * a + b * b + c * c) || 1;
   return [a / l, b / l, c / l];
@@ -501,6 +502,14 @@ export function fitted(m, at, skull) {
     p.x += x * k; p.y += y * k; p.z += z * k;
     return p;
   };
+  /* how far it is from the middle of the skull to the skin of this head, in metres, any way one goes from there, for what has to lie right on it */
+  let skin = null; const N = 72, M = 44;
+  fit.far = (x, y, z) => {
+    skin ??= kept("skin", () => { const t = new Float32Array((N + 1) * (M + 1)); for (let j = 0; j <= M; j++) for (let i = 0; i <= N / 2; i++) { const a = (i / N) * 2 * PI, e = mix(-PI / 2, PI / 2, j / M); t[j * (N + 1) + i] = t[j * (N + 1) + N - i] = far([sin(a) * cos(e), sin(e), cos(a) * cos(e)], m) / 1000; } return t; });
+    const u = ((Math.atan2(x, z) / (2 * PI) + 1) % 1) * N, v = (Math.atan2(y, hypot(x, z)) / PI + 0.5) * M, i = min(N - 1, Math.floor(u)), j = min(M - 1, Math.floor(v)), k = j * (N + 1) + i;
+    return mix(mix(skin[k], skin[k + 1], u - i), mix(skin[k + N + 1], skin[k + N + 2], u - i), v - j);
+  };
+  fit.mid = skull.c; fit.foot = at.y; fit.z = at.z; fit.ear = m.ear ?? {};
   const front = by(0, 0.4, 1), back = by(0, 0.2, -1);
   fit.skull = { c: skull.c.clone().add(new THREE.Vector3(0, 0, (front - back) / 2)), r: skull.r.clone().add(new THREE.Vector3(by(1, 0.3, 0), by(0, 1, 0), (front + back) / 2)) };
   return fit;
@@ -533,7 +542,7 @@ export function neck({ bones, foot, at, make, skin, girth = 1, nape = 0, trap = 
     const set = front < 0 ? front * nape * clamp(k * 1.6 - 0.1) * (1 - 0.12 * bell(th - PI * Math.sign(th), 0.2)) : 0;      // hollowed down the middle, between the two cords
     const spot = (r) => [sin(th) * r + mix(foot.x, at.x, k), y, cos(th) * r * 1.08 + mix(foot.z + 0.004, at.z + 0.012, k) + set];
     // behind it runs out to meet the skull, as clay would, and on up just under the skin of it: nothing overhangs, so there is no line across his nape
-    const behind = clay ? clamp(0.1 - front * 1.6) * clamp(up / 0.012) : 0;
+    const behind = clay ? smooth((-front - 0.4) / 0.4) * clamp(up / 0.012) : 0;
     if (behind) {
       let a = 0, b = 0.11;
       for (let i = 0; i < 14; i++) { const q = (a + b) / 2, [X, , Z] = spot(q); if (join((q - full) * thick * 1000, form((X - at.x) * thick * 1000, up * 1000, (Z - at.z) * thick * 1000, clay) + 1.6, 20) < 0) a = q; else b = q; }
@@ -577,12 +586,19 @@ export function neck({ bones, foot, at, make, skin, girth = 1, nape = 0, trap = 
   const m = new THREE.SkinnedMesh(g, make(map));
   m.bind(new THREE.Skeleton(bones), new THREE.Matrix4());
   // beside and behind it spreads out to meet his skull. Lit as that it would be in shade, with an edge right across his nape, so there it is lit as a plain column
+  // and right by the skull it is lit as that is, or there would be an edge, and a line along it, where the one goes into the other behind his ear
   m.userData.even = () => {
-    const N = g.attributes.normal;
-    for (let i = 0; clay && i < P.count; i++) {
-      const [x, y, z] = [N.getX(i), N.getY(i), N.getZ(i)], t = clamp((P.getY(i) - at.y + 0.08) / 0.05), k = t * t * (3 - 2 * t) * clamp(0.75 - z * 1.6), Y = mix(y, 0.06, k), l = hypot(x, Y, z) || 1;
-      N.setXYZ(i, x / l, Y / l, z / l);
-    }
+    if (!clay) return;
+    g.attributes.normal.array.set(kept("even", () => {
+      const N = g.attributes.normal, O = new Float32Array(P.count * 3);
+      for (let i = 0; i < P.count; i++) {
+        const [x, y, z] = [N.getX(i), N.getY(i), N.getZ(i)], up = P.getY(i) - at.y, t = clamp((up + 0.08) / 0.05), k = t * t * (3 - 2 * t) * clamp(0.75 - z * 1.6), n = [x, mix(y, 0.06, k), z];
+        const q = [(P.getX(i) - at.x) * thick * 1000, up * 1000, (P.getZ(i) - at.z) * thick * 1000], turn = abs(Math.atan2(q[0], q[2] - 12)), by = up > -0.02 ? smooth((turn - 1.9) / 0.35) * smooth((2.95 - turn) / 0.4) : 0;
+        if (by) { const w = by * smooth((14 - form(...q, clay)) / 12); if (w) { const b = slope(q, 18, clay); b[1] = max(b[1], 0); for (let c = 0; c < 3; c++) n[c] = mix(n[c], b[c], w); } }
+        const l = hypot(...n) || 1; O.set(n.map((v) => v / l), i * 3);
+      }
+      return { n: O };
+    }).n);
   };
   m.userData.even();
   if (of) {

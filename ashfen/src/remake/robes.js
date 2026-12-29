@@ -33,14 +33,18 @@ class Sewn extends Cloth {
   substep() { super.substep(); this.sew(this.pos); this.sew(this.old); }
   shade() {
     super.shade();
+    this.even();
     if (this.pleats && !this.few) {      // too fine for the few threads there are on the map
       const [n, deep] = this.pleats, { rows, cols } = this, at = this.attr.array, N = this.mesh.geometry.attributes.normal.array;
       for (let r = 1, i = cols * 3; r < rows; r++) for (let c = 0; c < cols; c++, i += 3) {
         const t = r / (rows - 1), th = c / (cols - 1) * 2 * PI, out = deep * pow(t, 0.8) * (0.7 * cos(th * n + 0.8 + 0.7 * sin(th)) + 0.45 * cos(th * (n - 3) + 2 - t));
         for (let k = 0; k < 3; k++) at[i + k] += N[i + k] * out;
       }
-      super.shade();
+      super.shade(); this.even();
     }
+  }
+  /* both sides of the seam face the same way, or a pleat would part them and let the dark inside show */
+  even() {
     const N = this.mesh.geometry.attributes.normal.array, w = this.cols * 3;
     for (let i = 0; i < N.length; i += w) {
       const j = i + w - 3, x = N[i] + N[j], y = N[i + 1] + N[j + 1], z = N[i + 2] + N[j + 2], l = sqrt(x * x + y * y + z * z) || 1;

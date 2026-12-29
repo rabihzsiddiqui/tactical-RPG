@@ -15,12 +15,14 @@ import { bespoke, boots, linen, wound } from "./bespoke.js";
 import { girt as gathered, hanging } from "./drapery.js";
 import { MIDDLE, MOODS, carve, cast, fitted, neck, through } from "./face.js";
 import { NAPE, breadth, eyes, jawline, profile, ridge } from "./features.js";
-import { CAP, SKULL, cap, crop } from "./hair.js";
+import { growth, hairline } from "./growth.js";
+import { SKULL, crop } from "./hair.js";
 import { measured } from "./harness.js";
 import { tailor, upright } from "./nessa.js";
 import { briar, canvas, over, seeded, texture } from "./ornament.js";
+import { locksOf } from "./rough.js";
 
-const { PI, abs, acos, cos, floor, hypot, max, min, pow, sign, sin, sqrt } = Math;
+const { PI, abs, cos, floor, hypot, max, min, pow, sign, sin, sqrt } = Math;
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const mix = (a, b, t) => a + (b - a) * t, mid = (u) => abs(u * 2 - 1), bump = (x, w) => Math.exp(-(x / w) * (x / w));
 const ease = (a, b, x) => { const t = min(1, max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -43,7 +45,7 @@ const { calm: weary, lowered: closed, fierce: afraid } = eyes({
 });
 const shape = {
   size: [1.02, 0.95, 0.99, 0.98], back: NAPE, wide: breadth({ chin: 1.12, jaw: 1.09, cheek: 1.02, temple: 1 }), fore: profile({ chin: 1.1, mouth: 2, brow: -1 }), jawline: jawline({ ear: 2, corner: 0.75 }), cheek: [35, 78, 51, 24, 28, 30],
-  nose: ridge({ tip: -5.9, hump: -5.1, root: -5 }), drop: -2.4, bulb: 7.5, wall: through([[42, 1.2], [56, 1.5], [80, 1.7], [100, 1.25]]), wings: 15.5, flank: 1.12, hues: ["#1c120c", "#4a3222", "#8a6a48"], ear: { out: 3 },
+  nose: ridge({ tip: -5.9, hump: -5.1, root: -5 }), drop: -2.4, bulb: 7.5, wall: through([[42, 1.2], [56, 1.5], [80, 1.7], [100, 1.25]]), wings: 15.5, flank: 1.12, hues: ["#1c120c", "#4a3222", "#8a6a48"],
 };
 const age = [[[25, 87.4, 0.1], [36, 84.6, 0.55], [50, 85.4, 0.5], [59, 88, 0.1]], [[18, 46, 0.1], [23.5, 40, 0.5], [27, 33, 0.1]]];
 const flat = [[[0, 32.2, 99.6], [21, 25, 82], 2.8, 0.6], [[0, 25.6, 98.6], [19, 23.6, 82], 3.1, 0.6]];
@@ -65,10 +67,10 @@ function stubble(map) {
   const inside = (a, y) => y < upper(abs(a)) || (y > 33.5 && y < 41 - 0.12 * abs(a) && abs(a) < 27);
   x.save();
   x.fillStyle = "#4d3a3c"; x.globalAlpha = 0.3;
-  x.beginPath(); x.moveTo(...px(-80, -30)); for (let a = -80; a <= 80; a += 2) x.lineTo(...px(a, upper(abs(a)))); x.lineTo(...px(80, -30)); x.fill();
+  x.beginPath(); x.moveTo(...px(-80, -22.5)); for (let a = -80; a <= 80; a += 2) x.lineTo(...px(a, upper(abs(a)))); x.lineTo(...px(80, -22.5)); x.fill();      // below that is what his ears are painted with
   x.beginPath(); for (let a = -27; a <= 27; a++) x.lineTo(...px(a, 41 - 0.12 * abs(a) - 3 * bump(a, 4))); for (let a = 27; a >= -27; a--) x.lineTo(...px(a, 33.6 - pow(abs(a) / 27, 3) * 5)); x.fill();
   x.strokeStyle = "#2a1d20"; x.lineCap = "round"; x.globalAlpha = 0.5; x.lineWidth = P / 160 * 0.42;
-  for (let i = 0; i < 1500; i++) { const a = (rnd() * 2 - 1) * 74, y = -26 + rnd() * 118; if (!inside(a, y + 1)) continue; const [p, q] = px(a, y); x.beginPath(); x.moveTo(p, q); x.lineTo(p + (rnd() - 0.5 + a * 0.012) * P / 160, q + P / 160 * (1.1 + rnd())); x.stroke(); }
+  for (let i = 0; i < 1500; i++) { const a = (rnd() * 2 - 1) * 74, y = -21 + rnd() * 113; if (!inside(a, y + 1)) continue; const [p, q] = px(a, y); x.beginPath(); x.moveTo(p, q); x.lineTo(p + (rnd() - 0.5 + a * 0.012) * P / 160, q + P / 160 * (1.1 + rnd())); x.stroke(); }
   x.restore();
   // the edges of the picture are what the rest of his head is painted with
   x.fillStyle = SKIN; x.fillRect(0, 0, P * 0.012, P * 0.96); x.fillRect(P * 0.988, 0, P * 0.012, P);
@@ -78,33 +80,23 @@ function stubble(map) {
 
 /* ------------------------------------------------------------------ hair */
 
-/* black and cropped, as an army barber leaves it: close all over, a little longer in front. long: how much longer than that */
-export function cropped({ seed = 23, long: more = 1 } = {}) {
-  const rnd = seeded(seed), out = [], any = (a, b) => a + rnd() * (b - a), k = V(0, 0, 0);
-  const scalp = (a, b, fat = CAP) => V(sin(a), cos(a) * cos(b), -cos(a) * sin(b)).multiply(SKULL.r.clone().addScalar(fat)).add(SKULL.c);
-  const outward = (p) => p.clone().sub(SKULL.c).divide(SKULL.r).divide(SKULL.r).normalize(), depth = (p, fat) => k.copy(p).sub(SKULL.c).divide(SKULL.r.clone().addScalar(fat)).length();
-  const lock = (a, b, long, comb, { stand = 0.2, top = 0.012, wide = 0.003 }) => {
-    const p = [scalp(a, b, CAP - 0.003)], d = comb.clone().addScaledVector(outward(p[0]), stand).normalize();
-    for (let i = 0; i < 5; i++) {
-      d.addScaledVector(outward(p.at(-1)), -0.22).normalize();
-      const q = p.at(-1).clone().addScaledVector(d, long / 5), low = depth(q, CAP + 0.001), high = depth(q, CAP + top);
-      if (low < 1) q.sub(SKULL.c).divideScalar(low).add(SKULL.c); if (high > 1) q.sub(SKULL.c).divideScalar(high).add(SKULL.c);
-      p.push(q);
-    }
-    out.push({ path: new THREE.CatmullRomCurve3(p).getSpacedPoints(18), wide, twist: any(-0.25, 0.25), over: false, brow: null, dip: 0, hold: 1, cheek: 0, hang: 1, lee: 0, ear: false, tint: rnd() * 3 });
-  };
-  // the top, brushed forward
-  for (let r = 0; r < 12; r++) for (let i = 0; i < 24; i++) {
-    const t = r / 11, a = mix(-0.98, 0.98, (i + any(0.1, 0.9)) / 24), b = max(mix(0.95, -1.12, t) + any(-0.06, 0.06), -acos(min(1, 0.45 / cos(a))));
-    lock(a, b, any(0.03, 0.044) * more, V(-sin(a) * 0.2 + any(-0.35, 0.35), mix(0.2, -0.35, t), 1), { stand: mix(0.3, 0.5, t), top: 0.011, wide: any(0.0026, 0.005) });
+/* black and cropped, as an army barber leaves it: close all over, a little longer in front, brushed forward on top and down at the sides.
+   long: how much longer than that */
+export const LINE = hairline([[0, 158], [14, 159], [26, 162], [36, 162.5], [45, 155], [51, 143], [56, 131], [61, 121], [67, 110], [72, 99]], { low: 86, nape: 30 });
+export function cropped(hair, { seed = 23, long: more = 1 } = {}) {
+  const { any, lock } = locksOf(seed), out = [], add = (path, wide) => out.push(lock(path, { wide })), { on, over, edge, deep, inside, comb, mid, turn } = hair;
+  const lies = (lift, root = 0.4) => (t, q) => deep(q) * mix(root, 1, min(1, t * 3)) + 0.0004 + lift * sqrt(t);
+  const down = (a) => (q) => { const n = q.clone().sub(mid).normalize(); return V(a * n.z, -1, mix(0.12, -0.3, ease(0.3, -0.5, n.z)) - a * n.x); };
+  for (const s of [1, -1]) {
+    // along the edge of it, over the brow and down the temple, then before the ear and round behind
+    for (let i = 0; i < 46; i++) { const th = (i + any(0, 1)) / 46 * 50; add(comb(on(s * th, edge(th) + any(0.001, 0.016)), any(0.012, 0.021) * more, (q, t) => V(s * any(-0.2, 0.2), -0.75 + 0.5 * (1 - t), 0.5), lies(any(0.002, 0.006)), { n: 4 }), any(0.0016, 0.0036)); }
+    for (let i = 0; i < 90; i++) { const th = mix(50, 180, (i + any(0, 1)) / 90); add(comb(on(s * th, edge(th) + any(0.001, 0.012)), any(0.011, 0.019), down(any(-0.25, 0.25)), lies(any(0.0005, 0.0022)), { n: 4 }), any(0.0014, 0.003)); }
   }
-  // the sides and the back, down
-  for (const s of [1, -1]) for (let r = 0; r < 8; r++) for (let i = 0; i < 46; i++) {
-    const t = (i + any(0.1, 0.9)) / 46, back = mix(-1.35, 1.95, t), a = s * mix(0.82, 1.52, r / 7) * mix(1, 0.94, ease(0.5, 1, t)) + any(-0.03, 0.03), p = scalp(a, back);
-    if (p.y < (p.z > -0.05 ? 1.722 : mix(1.722, 1.614, ease(-0.045, -0.1, p.z))) || p.z > 0.066) continue;
-    lock(a, back, any(0.022, 0.032), V(0, -1, mix(0.15, -0.35, t)), { stand: 0.06, top: 0.0065, wide: any(0.002, 0.0036) });
+  // the rest of it, all over
+  for (let k = 0, n = 620; k < n; k++) {
+    const y = 1 - (1.7 * (k + any(0, 1))) / n, th = ((k * 137.508) % 360) - 180, p = over(th, Math.asin(max(-1, y)), 0), top = ease(0.45, 0.8, y);
+    if (inside(p) > 0.006) add(comb(p, any(0.022, 0.032) * mix(1, 1.25 * more, top), top > 0.5 ? () => V(any(-0.35, 0.35), 0.1, 1) : down(any(-0.2, 0.2)), lies(mix(any(0.0005, 0.002), any(0.003, 0.0075), top), 0.6), { n: 5, until: (q) => q.y < edge(turn(q)) - 0.01 }), any(0.002, 0.0042));
   }
-  for (let i = 0; i < 200; i++) { const a = any(-1, 1), b = any(1.05, 2.25); if (scalp(a, b).y > 1.614) lock(a, b, any(0.022, 0.034), V(any(-0.2, 0.2), -1, -0.2), { stand: 0.06, top: 0.0065, wide: any(0.002, 0.004) }); }
   return out;
 }
 
@@ -295,8 +287,9 @@ export const soldier = {
     f.rig.add(neck({ bones: [bones.neck_01, bones.Head], foot: at("neck_01"), at: head, make: (map) => pale({ map }), skin: "#b08059", nape: 0.014, of: skull, thick: f.thick.neck }));
     f.bolt("Head", skull);
     const black = ink({ kind: "hair", loose: true, color: 0x211d22, shade: 0x352f48 });
-    f.bolt("Head", cap(black, fit)).userData.grown = true;
-    f.bolt("Head", crop({ bone: bones.Head, neck: bones.neck_01, material: black, locks: cropped().map((l) => ({ ...l, path: l.path.map(fit) })) }));
+    const grows = growth({ fit, line: LINE });
+    f.bolt("Head", grows.shell(black));
+    f.bolt("Head", crop({ bone: bones.Head, neck: bones.neck_01, material: black, locks: cropped(grows) }));
     m.hat.userData.chibi = m.brim.userData.chibi = pushedBack;
     const kettle = hat(m);
     f.bolt("Head", kettle, ...head.toArray());

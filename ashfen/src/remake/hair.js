@@ -69,7 +69,11 @@ function beyond(p, { y, z, h }) {
 const ROUND = 32, DOWN = 24;
 export function bodyOf(trunk, { from: high = 1.57, to: low = 1.15, z = -0.037 } = {}) {
   const r = new Float32Array((ROUND + 1) * (DOWN + 1));
-  for (let j = 0; j <= DOWN; j++) for (let i = 0; i <= ROUND; i++) { const p = trunk((i / ROUND) * 2 * PI - PI, mix(high, low, j / DOWN)); r[j * (ROUND + 1) + i] = hypot(p.x, p.z - z); }
+  for (let j = 0; j <= DOWN; j++) {
+    // its middle need not be where theirs is, so the ring is read again by how far round it is from there
+    const ring = Array.from({ length: 2 * ROUND + 1 }, (_, i) => { const p = trunk((i / ROUND - 1) * PI, mix(high, low, j / DOWN)); return [i === 0 ? -PI : i === 2 * ROUND ? PI : Math.atan2(p.x, p.z - z), hypot(p.x, p.z - z)]; });
+    for (let i = 0, k = 0; i <= ROUND; i++) { const th = (i / ROUND) * 2 * PI - PI; while (k < 2 * ROUND - 1 && ring[k + 1][0] < th) k++; const [a, b] = [ring[k], ring[k + 1]]; r[j * (ROUND + 1) + i] = mix(a[1], b[1], min(1, max(0, (th - a[0]) / (b[0] - a[0])))); }
+  }
   return { high, low, z, r };
 }
 const outside = ({ high, low, z, r }, p) => {
@@ -469,8 +473,12 @@ export class Hair {
     through(this.unbody.elements, at, own);
     const lies = this.collar.body;
     if (lies) {
-      const r = hypot(own[0], own[2] - lies.z), need = (outside(lies, own) + 0.014) * eased(lies.high + 0.05, lies.high - 0.03, own[1]);
-      if (r < need) { const k = need / max(0.02, r); own[0] *= k; own[2] = lies.z + (own[2] - lies.z) * k; through(this.body.elements, own, at); }
+      const z = own[2] - lies.z, r = hypot(own[0], z), need = (outside(lies, own) + 0.014) * eased(lies.high + 0.05, lies.high - 0.03, own[1]);
+      if (r < need) {
+        // behind him it only goes back, and stays where it is from side to side, or it would part down the middle of his neck
+        const k = need / max(0.02, r), back = eased(0.01, -0.05, z);
+        own[0] *= mix(k, 1, back); own[2] = lies.z + mix(z * k, -sqrt(max(0, need * need - own[0] * own[0])), back); through(this.body.elements, own, at);
+      }
       return;
     }
     if (own[2] >= 0.05) return;

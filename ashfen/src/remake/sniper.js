@@ -16,11 +16,12 @@ import { bespoke, boots, strapOn } from "./bespoke.js";
 import { fallen, girt, hanging, rucked } from "./drapery.js";
 import { MIDDLE, MOODS, carve, cast, fitted, neck, through } from "./face.js";
 import { NAPE, breadth, eyes, jawline, profile, ridge } from "./features.js";
-import { SKULL, cap, crop } from "./hair.js";
-import { coarse } from "./rough.js";
+import { growth } from "./growth.js";
+import { SKULL, crop } from "./hair.js";
+import { coarse, locksOf } from "./rough.js";
 import { arrow, guardOf, lift, mantleOf, tailor, upright } from "./nessa.js";
 import { briar, canvas, gilding, seeded, texture } from "./ornament.js";
-import { cropped } from "./soldier.js";
+import { LINE, cropped } from "./soldier.js";
 
 const { PI, abs, cos, hypot, max, min, pow, sign, sin } = Math;
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -239,12 +240,13 @@ export const sniper = {
     const fit = fitted(moods.calm, head, SKULL), { head: skull } = carve({ at: head, skin: SKIN, ink: "#130d10", moods, make: (map, crease) => pale({ map, crease }) });
     f.rig.add(neck({ bones: [bones.neck_01, bones.Head], foot: at("neck_01"), at: head, make: (map) => pale({ map }), skin: "#ad8a72", nape: 0.02, of: skull, thick: f.thick.neck }));
     f.bolt("Head", skull);
-    const black = ink({ kind: "hair", loose: true, color: 0x1e1b21, shade: 0x322d46 }), locks = cropped({ seed: 5, long: 1.3 });
-    // a few that hang into his eyes
-    for (const [x, long, wide, over] of [[-0.03, 0.062, 0.0034, -0.012], [-0.021, 0.074, 0.0042, 0.004], [-0.009, 0.056, 0.003, 0.012], [0.012, 0.066, 0.0036, 0.016], [0.024, 0.05, 0.003, 0.02], [0.036, 0.06, 0.0034, 0.017]])
-      locks.push({ path: new THREE.CatmullRomCurve3([V(x * 0.8, 1.792, 0.052), V(x * 0.9 + over * 0.2, 1.785, 0.077), V(x + over * 0.6, 1.785 - long * 0.5, 0.0895), V(x + over, 1.785 - long, 0.088)]).getSpacedPoints(18), wide, twist: 0, over: false, brow: null, dip: 0, hold: 1, cheek: 0, hang: 1, lee: 0, ear: false, tint: abs(x) * 60 });
-    f.bolt("Head", cap(black, fit)).userData.grown = true;
-    f.bolt("Head", crop({ bone: bones.Head, neck: bones.neck_01, material: black, locks: locks.map((l) => ({ ...l, path: l.path.map(fit) })) }));
+    const black = ink({ kind: "hair", loose: true, color: 0x1e1b21, shade: 0x322d46 }), grows = growth({ fit, line: LINE }), locks = cropped(grows, { seed: 5, long: 1.35 }).filter((l) => l.path[0].z > 0.004);      // the hood has the rest
+    // his fringe, that has been swept to one side and hangs into his eyes
+    const { any, lock } = locksOf(31), falls = (th, long, drift, wide, high = 0.009) => locks.push(lock([0, 0.12, 0.35, 0.65, 1].map((t) => grows.on(th + drift * t * t, grows.edge(th) + 0.009 - (long + 0.009) * pow(t, 1.25), 0.003 + high * sin(PI * pow(min(1, t + 0.04), 0.6)) + 0.0035 * t)), { wide, twist: any(-0.3, 0.3) }));
+    for (let i = 0; i < 46; i++) { const u = (i + any(0, 1)) / 46, th = mix(-52, 50, u); falls(th, any(0.016, 0.034) * (1 + 0.45 * bump(th - 14, 16)), any(3, 12), any(0.0022, 0.0048)); }
+    for (const [th, long, wide] of [[-27, 0.044, 0.0036], [-17, 0.056, 0.0044], [-9, 0.047, 0.0034], [3, 0.06, 0.0046], [11, 0.052, 0.0036], [20, 0.062, 0.0044], [31, 0.049, 0.0036]]) falls(th, long, 9, wide, 0.012);
+    f.bolt("Head", grows.shell(black));
+    f.bolt("Head", crop({ bone: bones.Head, neck: bones.neck_01, material: black, locks }));
     const mask = veil(head), line = (g, v, n = 60) => Array.from({ length: n }, (_, i) => g(i / n, v)), rim = (pts, r, mat, closed = true) => f.bolt("Head", new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, closed), 140, r, 7, closed), mat));
     f.bolt("Head", new THREE.Mesh(sheet(mask, 90, 50, 0.0002), m.veil));
     rim(line(mask, 0), 0.0017, m.veil, false);

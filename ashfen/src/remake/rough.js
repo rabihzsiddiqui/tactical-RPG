@@ -10,8 +10,7 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { cut, moulded, sheet } from "./armour.js";
 import { Cloth } from "./cloth.js";
-import { MOODS, heightOn, own, through } from "./face.js";
-import { CAP, SKULL } from "./hair.js";
+import { MOODS, heightOn, through } from "./face.js";
 import { canvas, seeded, texture } from "./ornament.js";
 
 const { PI, abs, cos, hypot, max, min, pow, sign, sin, sqrt } = Math;
@@ -165,7 +164,7 @@ export function chest({ skin, slit = 1.385, shade = "#7a3b22", ink = "#4a2318", 
    top, by so much, where no hair hides how it goes up into his skull. at: the head's joint */
 export function rooted(neck, foot, nape = 0, at = foot) {
   const P = neck.geometry.attributes.position;
-  for (let i = 0; i < P.count; i++) { const k = mix(0.5, 1, ease(foot.y - 0.03, foot.y + 0.045, P.getY(i))); P.setX(i, P.getX(i) * mix(k, 1, 0.35)); if (P.getZ(i) > foot.z) P.setZ(i, foot.z + (P.getZ(i) - foot.z) * k);
+  for (let i = 0; i < P.count; i++) { const k = mix(0.5, 1, ease(foot.y - 0.03, foot.y + 0.045, P.getY(i))); P.setX(i, P.getX(i) * mix(k, 1, 0.35)); P.setZ(i, foot.z + (P.getZ(i) - foot.z) * (P.getZ(i) > foot.z ? k : mix(0.45, 1, ease(foot.y - 0.035, foot.y + 0.012, P.getY(i)))));
     const up = nape * ease(at.y - 0.025, at.y + 0.03, P.getY(i)); if (up && P.getZ(i) < at.z + 0.01) { P.setZ(i, mix(P.getZ(i), at.z + 0.01, up)); P.setX(i, P.getX(i) * (1 - up * 0.6)); } }
   neck.geometry.computeVertexNormals();
   neck.userData.even();
@@ -181,7 +180,7 @@ export function tunic(kit, trunk, { cloth, edge, slit = 1.4, throat = 0.62, belt
   const on = (u, v) => { const th = (u - 0.5) * 2 * PI, y = mix(top(th), belt, v); return trunk(th, y, 0.007 + fold(th, y) + lie(th, y) + 0.004 * ease(0.06, 0, v)); }, by = (u, v) => upright(on(u, v).y, spine);
   wear(on, by, cloth, { nu: 96, nv: 44, thick: 0.004, round: true });
   hem(on, by, 0, 0.0042, edge, { n: 90, round: true });
-  if (bare) outside(wear((u, v) => { const th = (u - 0.5) * 2 * PI, y = mix(1.575, slit - 0.05, v), a = abs(th); return trunk(th, y, -0.002 - sink * ease(1.508, 1.562, y) + 0.012 * bump(y - 1.492, 0.022) * ease(0.42, 0.1, a) + 0.007 * bump(a - 0.42, 0.24) * bump(y - 1.39, 0.05) - 0.003 * bump(a, 0.07) * ease(1.47, 1.42, y) + 0.0045 * bump(y - 1.492 - 0.02 * a, 0.0085) * ease(0.12, 0.3, a) * ease(1.35, 1.0, a) * ease(PI, 2, a)); }, (u, v) => upright(mix(1.575, slit - 0.05, v), spine), bare, { nu: 72, nv: 40, thick: 0, round: true }).geometry);
+  if (bare) outside(wear((u, v) => { const th = (u - 0.5) * 2 * PI, y = mix(1.575, slit - 0.05, v), a = abs(th); return trunk(th, y, -0.002 - sink * ease(1.508, 1.562, y) - 0.075 * ease(1.65, 2.2, a) + 0.012 * bump(y - 1.492, 0.022) * ease(0.42, 0.1, a) + 0.007 * bump(a - 0.42, 0.24) * bump(y - 1.39, 0.05) - 0.003 * bump(a, 0.07) * ease(1.47, 1.42, y) + 0.0045 * bump(y - 1.492 - 0.02 * a, 0.0085) * ease(0.12, 0.3, a) * ease(1.35, 1.0, a) * ease(PI, 2, a)); }, (u, v) => upright(mix(1.575, slit - 0.05, v), spine), bare, { nu: 72, nv: 40, thick: 0, round: true }).geometry);
   return { on, by, cord };
 }
 /* the hole his arm comes out of: a band of the tunic's cloth, standing off it a little. lifts is how far it goes up with his
@@ -325,38 +324,59 @@ export function pelt(kit, mat, { on, by, rows, n, long = 0.05, wide = 0.012, see
 
 const lock = (rnd) => (path, o = {}) => ({ path: new THREE.CatmullRomCurve3(path).getSpacedPoints(18), over: false, brow: null, dip: 0, hold: 1, cheek: 0, hang: 1, lee: 0, ear: false, twist: (rnd() - 0.5) * 0.5, tint: rnd() * 3, wide: 0.003, ...o });
 export const locksOf = (seed) => { const rnd = seeded(seed); return { rnd, any: (a, b) => a + rnd() * (b - a), lock: lock(rnd) }; };
-/* a place on the scalp: a is how far down the side, b how far from straight up toward the nape. Less than 0 is toward the brow */
-export const scalp = (a, b, fat = CAP) => V(sin(a), cos(a) * cos(b), -cos(a) * sin(b)).multiply(SKULL.r.clone().addScalar(fat)).add(SKULL.c);
-/* where the hair begins at a, as a b for scalp(). It follows the edge of cap() in hair.js */
-export const hairline = (a, drop = 0) => {
-  for (let b = -1.5; b < 0; b += 0.01) { const y = cos(a) * cos(b), z = -cos(a) * sin(b); if (y - (0.53 - drop - 0.62 * ease(0.74, 0.26, z) + 0.04 * bump(abs(a) - 0.52, 0.16)) > 0) return b; }
-  return 0;
-};
-
-/* a beard: hairs all over the lower part of his face, between two lines that
-   go round it from the chin to the ear, in millimetres above the head bone. long: how long they are,
-   by how far round the face and how far up between the two; out: how much they stand off it; droop: how
-   straight down they go. mood: the calm one of his faces. As in bram.js, on() is a place on the skin */
-export function beard({ at, face, mood = MOODS.calm, seed = 9, upper, lower, long, out = 0.5, around = 90, up = 11, wide = [0.0017, 0.0036], reach = 1.66, moustache = 1, strands = 22, bristle = [0.0022, 0.004], ends = [0, 0], wave = 0, gather = 0 }) {
+/* a beard, in locks that run the way a beard grows: down before the ear, along the jaw and in toward the chin, and off the edge of it in tufts that come to a
+   point. It covers the lower part of his face between two lines that go round that from the chin to the ear, in millimetres above the head bone.
+     hang     how far below the jaw it reaches, by how far round the face, in metres
+     fat      how thick it is on the jaw
+     long     how long one lock of it is, and wide how wide
+     n        how many there are
+     tufts    how many it ends in on each side, and gather how much it draws in toward the chin
+     spare    whether nothing grows at a place, as where he has been cut
+     tint     which part of its picture a lock is painted with, by how far round the face it starts and how far up, 0 at the lower edge
+   mood: the calm one of his faces. on() is a place on the skin, by how far round the face it is, in radians, and how high */
+export function beard({ at, face, mood = MOODS.calm, seed = 9, upper, lower, hang, fat = 0.0085, long = 0.042, wide = [0.0016, 0.0034], n = 330, tufts = 7, gather = 0.35, reach = 1.66, moustache = 1, strands = 22, bristle = [0.0022, 0.004], ends = [0, 0], wave = 0, tint = null, spare = null }) {
   const { any, lock, rnd } = locksOf(seed), locks = [], [U, L] = [through(upper), through(lower)], high = heightOn(mood, 115), low = heightOn(mood, -12);
   const skins = Object.fromEntries([1, -1].map((s) => [s, moulded(face, { z: -0.01, from: 0, to: s * 1.75, top: () => at.y + high / 1000, bottom: () => at.y + low / 1000, lift: () => 0, reach: 0.16, nu: 60, nv: 50, smooth: 1 })]));
   const on = (th, y, off) => { const p = skins[th < 0 ? -1 : 1](min(1, abs(th) / 1.75), min(1, max(0, (high - heightOn(mood, y)) / (high - low)))); return p.addScaledVector(V(p.x, 0, p.z + 0.01).normalize(), off); };
-  const keep = (q, off) => { const y = own(mood, 0, (q.y - at.y) * 1000, 0)[1], th = Math.atan2(q.x, q.z + 0.01); if (y < -10 || abs(th) > 1.74) return; const f = on(th, y, off); if (hypot(q.x, q.z + 0.01) < hypot(f.x, f.z + 0.01)) { q.x = f.x; q.z = f.z; } };      // over the skin and never through it
-  for (let r = 0; r < up; r++) for (let i = 0; i < around; i++) {
-    const th = mix(-reach, reach, (i + any(0, 1)) / around), a = abs(th), t = min(1, max(0, r / (up - 1) + any(-0.06, 0.06))), y = mix(L(a), U(a), t), burn = ease(1.2, 1.45, a), l = long(a, t) * any(0.75, 1.2);
-    const root = on(th, y, 0.001), n = V(root.x, 0, root.z + 0.01).normalize(), side = V(n.z, 0, -n.x), stand = mix(out, 0.12, burn), lean = any(-0.18, 0.18) - sin(th) * 0.12 - gather * sin(th), ph = any(0, 6);
-    const p = [0, 0.2, 0.4, 0.6, 0.8, 1].map((k) => root.clone().add(V(0, -l * k, 0)).addScaledVector(n, l * (stand * k * (1 - 0.55 * k))).addScaledVector(side, l * (lean * k) + wave * sin(k * 7 + ph) * k));
-    p.forEach((q, j) => { if (j) keep(q, mix(0.002, mix(0.0095, 0.004, burn), min(1, l * k6(j) / 0.02))); });
-    locks.push(lock(p, { wide: any(...wide) * mix(1, 0.8, burn), hair: "beard" }));
+  const thin = (a) => ease(1.15, 1.5, a), pads = (a, s) => fat * ease(-0.05, 0.6, s) * mix(1, 0.4, thin(a));      // how thick it is, from its upper edge to its lower
+  const wide0 = reach * 0.8, seat = Array.from({ length: tufts }, (_, i) => ((i + 0.5) / tufts) * wide0), deep = hang ? mix(0.8, 0.5, min(1, hang(0) / 0.08)) : 1;
+  if (hang) for (let i = 0; i < n; i++) {
+    // where it starts: evenly over all of it, more of them low down the longer it is, and one in five right on the upper edge
+    const side = i % 2 ? 1 : -1, a0 = reach * ((i * 0.618034) % 1), s0 = i % 5 === 0 ? any(0, 0.06) : pow(any(0, 1), deep) * 0.96, ph = any(0, 6), out = any(0.7, 1.08), kin = min(wide0 - 0.01, a0 * 0.85), tip = seat[min(tufts - 1, Math.floor((kin / wide0) * tufts))], off = abs(tip - kin) / (wide0 / tufts / 2);
+    const jaw = ((U(a0) - L(a0)) * (1 - s0)) / 1000, falls = hang(a0) * (1 - 0.45 * off) * any(0.7, 1.05), all = jaw < long * 0.8 || i % 3 === 0 ? jaw + falls : long * any(0.8, 1.15), K = min(10, max(4, Math.round(all / 0.007))), step = all / K;
+    let a = a0, y = mix(U(a0), L(a0), s0), p = on(side * a, y, 0.0006 + pads(a, s0) * 0.35), below = 0, from = null;
+    const path = [p];
+    for (let k = 1; k <= K; k++) {
+      const s = (U(a) - y) / (U(a) - L(a));
+      if (s < 0.97) {      // along the jaw, and more and more straight down it
+        const by = gather * (1 - 0.5 * thin(a)) * ease(0.02, 0.25, a) * (1 - ease(0.5, 1, s));
+        a = max(0, a - (step * by) / 0.07); y = max(L(a), y - step * 1000 * sqrt(1 - by * by)); p = on(side * a, y, 0.0006 + pads(a, min(1, (U(a) - y) / (U(a) - L(a)))) * out);
+      } else {             // and off it, in toward the end of its tuft
+        from ??= p.clone(); below += step;
+        const t = min(1, below / max(0.004, falls)), n = V(sin(a) * side, 0, cos(a)), r = 0.062;
+        p = from.clone().add(V(0, -below, 0)).addScaledVector(n, 0.0035 * sin(min(1, below / 0.05) * PI) - 0.09 * below * t).addScaledVector(V(n.z * side, 0, -n.x * side), (tip - a) * r * 0.8 * ease(0, 1.05, t) + wave * sin(below * 90 + ph * 0.3 + tip * 9) * t);
+      }
+      path.push(p);
+    }
+    if (!spare || !path.some(spare)) locks.push(lock(path, { wide: any(...wide) * mix(1, 0.7, thin(a0)), hair: "beard", ...(tint && { tint: tint(side * a0, 1 - s0) }) }));
   }
   // the moustache, out from under the nose and down past the corners of the mouth
   if (moustache) for (const s of [1, -1]) for (let i = 0; i < strands; i++) {
     const u = (i + any(0, 0.8)) / strands, x0 = mix(0.015, 0.27, u) * s, y0 = mix(40.5, 37.5, u) + any(-2.5, 1.5), up = ends[s > 0 ? 0 : 1], end = mix(28, 15, u) - (moustache - 1) * 9 + up;
-    locks.push(lock([on(x0, y0, 0.0015), on(mix(x0, 0.3 * s, 0.4), y0 - 4, 0.005), on(mix(x0, 0.37 * s, 0.75), mix(y0, 25 + up, 0.55), 0.006), on(mix(x0, 0.44 * s, mix(0.8, 1, u)), end, 0.004)], { wide: any(...bristle) }));
+    locks.push(lock([on(x0, y0, 0.0015), on(mix(x0, 0.3 * s, 0.4), y0 - 4, 0.005), on(mix(x0, 0.37 * s, 0.75), mix(y0, 25 + up, 0.55), 0.006), on(mix(x0, 0.44 * s, mix(0.8, 1, u)), end, 0.004)], { wide: any(...bristle), ...(tint && { tint: tint(0.35 * s, 1) }) }));
   }
-  return { locks, on, U, L, shell: (mat, gap = 0.0022) => { const m = new THREE.Mesh(sheet((u, v) => { const th = mix(-reach - 0.02, reach + 0.02, u), a = abs(th); return on(th, mix(L(a) + 1, U(a) - 3, v), gap); }, 90, 24, 0.0002), mat); Object.assign(m.userData, { light: true, grown: true }); return m; }, rnd };
+  /* the dark under it, so that no skin shows between the locks. It goes on a little way below the jaw. from, to: which part of it, by how far round the
+     face at every height, 0 at the lower edge and 1 at the upper */
+  const shell = (mat, gap = 0.0022, { from = () => -reach - 0.02, to = () => reach + 0.02, nu = 72 } = {}) => {
+    const m = new THREE.Mesh(sheet((u, v) => {
+      const k = (v - 0.24) / 0.76, th = mix(from(max(0, k)), to(max(0, k)), u), a = abs(th);
+      if (k >= 0) return on(th, mix(L(a) + 1, U(a) - 2, k), gap);
+      const t = -k * 3.17, n = V(sin(th), 0, cos(th)); return on(th, L(a) + 1, gap + pads(a, 1) * 0.3 * min(1, t * 3)).add(V(0, -t * hang(a) * 0.5 * (1 - 0.25 * pow(sin(a * PI / (wide0 / tufts)), 2)), 0)).addScaledVector(n, -0.12 * t * hang(a));
+    }, nu, 22, 0.0002), mat);
+    Object.assign(m.userData, { light: true, grown: true }); return m;
+  };
+  return { locks, on, U, L, shell, rnd };
 }
-const k6 = (j) => j / 5;
 
 /* ------------------------------------------------------------------- axe */
 

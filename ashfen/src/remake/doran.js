@@ -11,12 +11,13 @@ import { bespoke, boots } from "./bespoke.js";
 import { girt, hanging, rucked } from "./drapery.js";
 import { MOODS, carve, fitted, neck, through } from "./face.js";
 import { NAPE, breadth, eyes, jawline, profile, ridge } from "./features.js";
-import { CAP, Hair, SKULL, cap, crop } from "./hair.js";
+import { growth, hairline } from "./growth.js";
+import { Hair, SKULL, crop } from "./hair.js";
 import { tailor } from "./nessa.js";
 import { crest, gilding, scroll } from "./ornament.js";
-import { armhole, arms, axe, beard, belt, buckle, bump, chest, coarse, ease, flesh, hairline, hands, knife, laced, lathe, locksOf, loose, mix, pelt, pouch, rooted, scalp, sew, skirt, strapped, trousers, trunkOf, tunic } from "./rough.js";
+import { armhole, arms, axe, beard, belt, buckle, bump, chest, coarse, ease, flesh, hands, knife, laced, lathe, locksOf, loose, mix, pelt, pouch, rooted, sew, skirt, strapped, trousers, trunkOf, tunic } from "./rough.js";
 
-const { PI, abs, cos, hypot, max, min, pow, sin } = Math;
+const { PI, abs, cos, max, min, pow, sin } = Math;
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 
 const SKIN = "#b47e5e", BARE = 0xb47e5e, SHADE = 0x6b3b3c;
@@ -53,47 +54,41 @@ const moods = {
 
 /* ------------------------------------------------------------------ hair */
 
+/* where it begins: low and even over the brow, a corner behind the tail of it, and down before the ear into the beard */
+const LINE = hairline([[0, 161], [14, 162], [26, 165], [35, 164.5], [44, 157], [51, 146], [57, 133], [62, 121], [67, 108], [72, 95]], { ear: shape.ear, nape: 36 });
 const KNOT = V(0, 1.742, -0.142);      // where it is tied
 /* thick, and drawn back off his brow to a knot behind the crown. What is
    above that is fast to his head. The tail of it hangs free, and so do a few
    strands that would not stay in */
-function tied() {
-  const { any, lock } = locksOf(23), out = [], fast = (p, o) => out.push(lock(p, { hold: 1, ...o }));
-  /* over the skull from one place to the knot, standing off it more in the middle of the way */
-  const drawn = (from, { high, wide, sag = 0 }) => {
-    const p = [from], n = 9;
-    for (let i = 1; i <= n; i++) {
-      const t = i / n, q = from.clone().lerp(KNOT, t); q.y -= sag * sin(t * PI);
-      const d = q.clone().sub(SKULL.c), k = hypot(d.x / (SKULL.r.x + CAP), d.y / (SKULL.r.y + CAP), d.z / (SKULL.r.z + CAP)), lie = 1 + high * pow(sin(min(1, t * 1.15) * PI * 0.62), 0.8) * (1 - 0.6 * ease(0.75, 1, t));
-      p.push(i === n ? KNOT.clone().add(V(any(-0.011, 0.011), any(-0.011, 0.011), 0)) : SKULL.c.clone().addScaledVector(d, lie / k));
-    }
-    fast(p, { wide, twist: any(-0.2, 0.2) });
-  };
+function tied(hair) {
+  const { any, lock } = locksOf(23), out = [], fast = (p, o) => out.push(lock(p, { hold: 1, ...o })), { on, over, edge, deep, inside, lay, comb, mid, drawn: back } = hair, knot = lay(KNOT.clone(), 0.017);
+  const drawn = (from, { high, wide, root }) => fast([...back(from, knot, { high, root }), knot.clone().add(V(any(-0.011, 0.011), any(-0.011, 0.011), 0))], { wide, twist: any(-0.2, 0.2) });
   for (const s of [1, -1]) {
-    // all along the hairline, from the middle of his brow down to the ear
-    for (let i = 0; i < 74; i++) { const t = (i + any(0, 0.9)) / 74, a = s * 1.42 * t; drawn(scalp(a, hairline(a) + 0.07 * bump(abs(a) - 0.55, 0.2) + any(-0.01, 0.05), CAP - 0.002), { high: mix(0.2, 0.09, t) * any(0.7, 1.15), wide: any(0.0035, 0.0075), sag: 0.012 * t }); }
-    // the mass of it behind those
-    for (let r = 0; r < 5; r++) for (let i = 0; i < 15; i++) { const a = s * (i + any(0, 1)) / 15 * 1.35, b = mix(hairline(a) + 0.12, 0.75, (r + any(0, 0.6)) / 5); drawn(scalp(a, b, CAP - 0.002), { high: mix(0.21, 0.12, abs(a) / 1.35) * any(0.75, 1.1), wide: any(0.006, 0.0105), sag: 0.01 }); }
-    // up from the nape and from behind the ears
-    for (let i = 0; i < 100; i++) { const b = any(0.9, 2.3), a = s * any(0, 1.36) * mix(1, 0.55, ease(1.6, 2.4, b)); drawn(scalp(a, b, CAP - 0.002), { high: 0.05, wide: any(0.004, 0.008), sag: 0 }); }
-    for (let i = 0; i < 26; i++) { const a = s * any(1.0, 1.4), b = any(0.0, 1.1); drawn(scalp(a, b, CAP - 0.002), { high: 0.08, wide: any(0.004, 0.0075), sag: 0.004 }); }
-    // and along the lower edge of it, from behind the ear round to the middle of the nape
-    for (let i = 0; i < 60; i++) { const th = mix(1.62, PI, (i + any(0, 1)) / 60), y = mix(-0.12, -0.8, ease(1.7, 2.45, th)) + any(-0.03, 0.05), r = Math.sqrt(1 - y * y), out = SKULL.r.clone().addScalar(CAP - 0.001); drawn(V(s * sin(th) * r, y, cos(th) * r).multiply(out).add(SKULL.c), { high: 0.05, wide: any(0.004, 0.0075), sag: 0 }); }
-    // short hair before the ear, down into the beard
-    for (let i = 0; i < 26; i++) { const x = 0.0845 * s, y0 = any(1.722, 1.748), z0 = any(0.0, 0.03); fast([V(x * 0.985, y0, z0), V(x, y0 - 0.014, z0 - 0.004), V(x * 0.99, y0 - 0.032, z0 - 0.006)], { wide: any(0.002, 0.0036) }); }
+    // all along the edge, from the middle of his brow to the corner behind it, and fine ones between
+    for (let i = 0; i < 84; i++) { const t = (i + any(0, 0.95)) / 84, th = 62 * t, fine = i % 3 === 0; drawn(on(s * th, edge(th) + any(-0.0005, 0.006)), { high: mix(0.0155, 0.007, ease(0.2, 0.9, t)) * any(0.7, 1.15) * (fine ? 0.8 : 1), wide: fine ? any(0.0014, 0.0024) : any(0.0032, 0.0066), root: 0.1 }); }
+    // before the ear, short, down into the beard
+    for (let i = 0; i < 40; i++) { const th = any(63, 88), y = edge(th) + any(0.0005, 0.02); if (y < mid.y - 0.002) fast(comb(on(s * th, y), any(0.015, 0.024), () => V(0, -1, -0.25), (t, q) => max(0.0004, deep(q)) * (0.4 + 0.6 * t) + 0.001 * t, { n: 4 }), { wide: any(0.0018, 0.0034) }); }
+    for (let i = 0; i < 34; i++) { const th = any(60, 96); drawn(on(s * th, max(edge(th) + any(0.0005, 0.02), mid.y - any(0.004, 0.012))), { high: any(0.002, 0.006), wide: any(0.0026, 0.0055), root: 0.4 }); }
+    // along the lower edge of it, from over the ear round to the middle of the nape
+    for (let i = 0; i < 66; i++) { const th = mix(92, 180, (i + any(0, 1)) / 66); drawn(on(s * th, edge(th) + any(-0.0005, 0.006)), { high: 0.002, wide: any(0.0022, 0.005), root: 0.1 }); }
+  }
+  // and the mass of it, all over
+  for (let k = 0, n = 330; k < n; k++) {
+    const y = 1 - (1.75 * (k + any(0, 1))) / n, th = ((k * 137.508) % 360) - 180, p = over(th, Math.asin(max(-1, y)), 0);
+    if (inside(p) > 0.008) drawn(p, { high: mix(0.004, 0.0125, ease(0.1, 0.7, p.z - mid.z > 0 ? y : 0)) * any(0.7, 1.1), wide: any(0.005, 0.0095), root: 0.55 });
   }
   // the tail
   for (let i = 0; i < 46; i++) {
     const th = any(0, 2 * PI), r = 0.013 * Math.sqrt(any(0, 1)), x = cos(th) * r, y = sin(th) * r, long = any(0.13, 0.215), fan = any(0.6, 2.4), way = V(x * fan * 1.1 + any(-0.012, 0.012), 0, -0.03 - y * 1.2 + any(-0.012, 0.012));
-    out.push(lock([0, 0.12, 0.3, 0.55, 0.8, 1].map((t) => KNOT.clone().add(V(x + way.x * pow(t, 0.8), y + 0.018 * sin(min(1, t * 3) * PI) * (1 - t) - long * pow(t, 1.35), way.z * pow(t, 0.55) + 0.014 * t * t))), { hold: 0.08, wide: any(0.004, 0.0085), hang: 0, lee: 0.75 }));
+    out.push(lock([0, 0.12, 0.3, 0.55, 0.8, 1].map((t) => knot.clone().add(V(x + way.x * pow(t, 0.8), y + 0.018 * sin(min(1, t * 3) * PI) * (1 - t) - long * pow(t, 1.35), way.z * pow(t, 0.55) + 0.014 * t * t))), { hold: 0.08, wide: any(0.004, 0.0085), hang: 0, lee: 0.75 }));
   }
-  // what has come loose, at his temples and over his brow
-  const loose = (pts, wide, o) => out.push(lock(pts.map(([x, y, z]) => V(x, y, z)), { hold: 0.35, wide, twist: 0, hang: 3, lee: 0.3, ...o }));
-  loose([[0.03, 1.782, 0.05], [0.041, 1.792, 0.07], [0.054, 1.775, 0.083], [0.064, 1.742, 0.083], [0.07, 1.703, 0.073]], 0.0036);
-  loose([[0.036, 1.779, 0.047], [0.05, 1.785, 0.064], [0.063, 1.763, 0.074], [0.073, 1.73, 0.07], [0.078, 1.69, 0.057], [0.077, 1.668, 0.05]], 0.0042);
-  loose([[0.026, 1.783, 0.052], [0.033, 1.79, 0.073], [0.04, 1.774, 0.089], [0.043, 1.753, 0.093]], 0.0021);
-  loose([[-0.04, 1.777, 0.044], [-0.054, 1.782, 0.06], [-0.066, 1.76, 0.069], [-0.075, 1.727, 0.065], [-0.079, 1.692, 0.054]], 0.004);
-  loose([[-0.033, 1.781, 0.048], [-0.043, 1.788, 0.066], [-0.054, 1.771, 0.079], [-0.063, 1.743, 0.08]], 0.0024);
+  // what has come loose, at his temples and over his brow: [degrees round, millimetres up, how far off the skin]
+  const loose = (pts, wide, o) => out.push(lock(pts.map(([th, y, off]) => on(th, mid.y - 0.121 + y / 1000, off / 1000)), { hold: 0.35, wide, twist: 0, hang: 3, lee: 0.3, ...o }));
+  loose([[15, 171, 12], [20, 170, 19], [27, 157, 18], [34, 131, 13], [40, 100, 9]], 0.0036);
+  loose([[21, 171, 12], [28, 168, 18], [36, 151, 15], [44, 124, 11], [51, 92, 8], [56, 70, 8]], 0.0042);
+  loose([[12, 172, 12], [16, 171, 19], [20, 156, 18], [23, 134, 13]], 0.0021);
+  loose([[-23, 171, 12], [-31, 167, 18], [-39, 148, 15], [-47, 121, 11], [-54, 92, 8]], 0.004);
+  loose([[-17, 171, 12], [-23, 170, 18], [-29, 157, 17], [-36, 130, 12]], 0.0024);
   return out;
 }
 
@@ -205,14 +200,14 @@ export const doran = {
     f.rig.add(rooted(neck({ bones: [bones.neck_01, bones.Head], foot: at("neck_01"), at: spot, make: (map) => pale({ map }), skin: "#ad7857", nape: 0.02, girth: 1.12, of: head, thick: f.thick.neck }), at("neck_01")));
     f.bolt("Head", head);
     const red = ink({ kind: "hair", loose: true, color: HAIR, shade: 0x3a2434 }), under = ink({ kind: "hair", loose: true, color: 0x35180f, shade: 0x3a2434 });
-    f.bolt("Head", cap(under, fit)).userData.grown = true;
+    const grows = growth({ fit, line: LINE });
+    f.bolt("Head", grows.shell(under));
     const collar = { y: 1.47, z: -0.03, h: 0.05 };
-    f.cloths.push(f.hair = new Hair({ bone: bones.Head, neck: bones.neck_01, collar, face, material: red, locks: tied().map((l) => ({ ...l, path: l.path.map(fit) })), skull: fit.skull }));
-    const tie = new THREE.Mesh(new THREE.TorusGeometry(0.0155, 0.0055, 8, 20), m.strap); tie.rotation.x = 0.25; const knot = fit(KNOT.clone()); f.bolt("Head", tie, knot.x, knot.y, knot.z - 0.004);
-    const grown = beard({ at: spot, face, mood: moods.calm, seed: 11, out: 0.55, up: 12, around: 100, moustache: 0.45,
+    f.cloths.push(f.hair = new Hair({ bone: bones.Head, neck: bones.neck_01, collar, face, material: red, locks: tied(grows), skull: fit.skull }));
+    const tie = new THREE.Mesh(new THREE.TorusGeometry(0.0155, 0.0055, 8, 20), m.strap); tie.rotation.x = 0.25; const knot = grows.lay(KNOT.clone(), 0.017); f.bolt("Head", tie, knot.x, knot.y, knot.z - 0.004);
+    const grown = beard({ at: spot, face, mood: moods.calm, seed: 11, moustache: 0.45, n: 380, fat: 0.0105, long: 0.046, tufts: 6, gather: 0.4, wave: 0.0012, wide: [0.0018, 0.0038], hang: (a) => mix(0.03, 0.01, ease(0.45, 1.3, a)),
       upper: [[0, 13], [0.16, 14.5], [0.3, 22], [0.44, 32], [0.62, 33], [0.9, 37], [1.15, 52], [1.35, 82], [1.5, 100], [1.75, 104]],
-      lower: [[0, -14], [0.5, -12], [0.8, -8], [1.1, -1], [1.4, 12], [1.6, 28], [1.75, 48]],
-      long: (a, t) => mix(mix(0.019, 0.016, t) * mix(1.1, 0.6, ease(0.35, 1.0, a)), 0.012, ease(1.2, 1.45, a)) });
+      lower: [[0, -14], [0.5, -12], [0.8, -8], [1.1, -1], [1.4, 12], [1.6, 28], [1.75, 48]] });
     f.bolt("Head", grown.shell(under));
     f.bolt("Head", crop({ bone: bones.Head, neck: bones.neck_01, material: red, locks: grown.locks }));
 

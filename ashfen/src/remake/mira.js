@@ -36,7 +36,7 @@ const { calm: kind, lowered: closed, fierce: alarmed, glad } = eyes({
   fierce: { inner: [18, 97], outer: [66, 93.2], top: 14, low: 6, iris: 12.4, brow: [[11, 121, 0.2], [14, 121.4, 1.6], [22, 121, 2.3], [32, 120.8, 2.2], [44, 120.4, 1.9], [57, 117.6, 1.2], [70, 112.6, 0.2]] },
 });
 const shape = {
-  ...WOMAN, hues: ["#160c08", "#42261a", "#8a5a34"], white: "#cbb59c", rouge: 0.36, blush: 0.16, size: [1.04, 0.84, 1.08, 0.98], back: NAPE,
+  ...WOMAN, hues: ["#160c08", "#42261a", "#8a5a34"], white: "#cbb59c", rouge: 0.5, blush: 0.16, size: [1.04, 0.84, 1.08, 0.98], back: NAPE,
   wide: breadth({ chin: 1.12, jaw: 1.05, cheek: 1, temple: 0.99 }, WOMAN.wide), fore: profile({ chin: 0, mouth: 0.6 }, WOMAN.fore), jawline: jawline({ ear: 1, chin: 1 }, WOMAN.jawline), cheek: [35, 78, 52, 23, 26, 30],
   nose: ridge({ tip: -2.4, hump: -0.6, root: 0.2 }, WOMAN.nose), drop: -1.6, wings: 9.6, flank: 0.88,
   mouth: 15, raise: 3.4, parting: through([[0, 32], [4, 32.4], [10, 31.8], [18, 32]]), lips: [[[0, 35.2, 97.6], [12, 32, 86], 3.2, 0.7], [[0, 28.2, 97], [10.5, 29.6, 86], 4, 0.7]],
@@ -234,8 +234,9 @@ export const mira = {
 
     /* the scarf's lower edge lies over her shoulders */
     const round = (u) => (u - 0.5) * 2 * PI, hung = drape({ joint: at("upperarm_l"), side: 0.226, front: 0.168, back: 0.162, deep: 0.2, folds: 1.1 }), low = (th) => 0.53 + 0.32 * pow(max(0, cos(th - 0.5)), 3) + 0.03 * sin(th * 2 + 1), shawl = (u, v) => hung.at(round(u), 0.02 + v * (low(round(u)) - 0.02), 0.006), holds = (u, v) => hung.by(round(u), 0.02 + v * (low(round(u)) - 0.02));
-    wear(shawl, holds, cloth({ map: stitched({ field: MADDER, dark: UMBER, thread: THREAD, w: 2048, h: 512, deep: 100, n: 14, climb: 0, seed: 3, folds: (x, w, h) => fallen(x, w, h, { n: 17, seed: 9 }) }) }), { nu: 120, nv: 22, thick: 0.003, round: true });
-    hem(shawl, holds, 1, 0.004, m.thread, { n: 180, round: true });
+    const tent = { on: (u, v) => hung.at(round(u), v * 0.9, 0.006), by: (u, v) => hung.by(round(u), v * 0.9) };
+    wear(shawl, holds, cloth({ map: stitched({ field: MADDER, dark: UMBER, thread: THREAD, w: 2048, h: 512, deep: 100, n: 14, climb: 0, seed: 3, folds: (x, w, h) => fallen(x, w, h, { n: 17, seed: 9 }) }) }), { nu: 120, nv: 22, thick: 0.003, round: true, tent });
+    hem(shawl, holds, 1, 0.004, m.thread, { n: 180, round: true, tent });
     const cowl = (u, v) => {      // and the rest of it lies in a roll round her neck
       const th = round(u) + PI, c = cos(th), roll = abs(sin((v * 1.9 + 0.14 * sin(th * 2 + 0.6)) * PI)), r = mix(0.074, 0.118, pow(v, 0.8)) + 0.017 * pow(roll, 0.7);
       return V(sin(th) * r, mix(1.594 - 0.024 * c, 1.518 - 0.016 * c, v), -0.026 - 0.004 * v + c * r * 0.97);

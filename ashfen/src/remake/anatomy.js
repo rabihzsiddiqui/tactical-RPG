@@ -86,7 +86,7 @@ export class Anatomy {
   far(skin, r, angle) { skin.out(angle); return r > skin.was ? (skin.is + (r - skin.was) * this.fine) / r : skin.is / skin.was; }
 
   /* where a point that goes with that kind of bone comes to be, into out */
-  move(kind, s, x, y, z) {
+  move(kind, s, x, y, z, joint = false) {
     const { out, J, B, mid } = this;
     if (kind === 0) {
       const { trunk } = this, { trap } = B, a = abs(x), [c0, c1] = trunk.middle(y), d = z - mid - c0, r = hypot(x, d) || 1e-6;
@@ -99,7 +99,7 @@ export class Anatomy {
       if (k > 0) this.move(arm > leg ? 3 : 1, x < 0 ? -1 : 1, x, y, z);
       out[0] = X + (out[0] - X) * k; out[1] = Y + (out[1] - Y) * k; out[2] = Z + (out[2] - Z) * k;
       // the slope from his neck down to his shoulders, that all he wears there lies on. On the kit that is nearly level
-      if (trap && y > 1.36) out[1] += trap * ease(1.36, 1.45, y) * ease(0.03, 0.075, a) * (1 - ease(0.07, J.upperarm_l.x, a)) * ease(0.075, -0.02, z);
+      if (trap && y > 1.36 && !joint) out[1] += trap * ease(1.36, 1.45, y) * (1 - ease(0.07, J.upperarm_l.x, a)) * ease(0.075, -0.02, z);
     } else if (kind === 1) {
       const { leg } = this, bone = J.thigh_l.x, line = J.calf_l.z + (J.foot_l.z - J.calf_l.z) * 0.5, [cx, cz, ox, oz] = leg.middle(y), dx = x * s - bone - cx, d = z - line - cz, k = this.far(leg, hypot(dx, d) || 1e-6, atan2(dx, d));
       out[0] = s * (B.hip[0] + ox + dx * k); out[1] = this.high(y); out[2] = line + oz + d * k;
@@ -122,12 +122,52 @@ export class Anatomy {
     if (limb === "leg") { const [, , x, z] = skin.middle(this.low(at)); skin.out(atan2(sin(th), cos(th))); const r = skin.is + off; return V(B.hip[0] + x + sin(th) * r, at, J.calf_l.z + (J.foot_l.z - J.calf_l.z) * 0.5 + z + cos(th) * r); }
     const [, , z, y] = skin.middle(this.near(at)); skin.out(atan2(-sin(th), cos(th))); const r = skin.is + off; return V(at, B.shoulder[1] + y + cos(th) * r, J.upperarm_l.z + z - sin(th) * r);
   }
+  /* A cape that is sewn to a collar lies on it and on his chest, or on his back, and goes straight from the one to the other: it does not follow him into the
+     hollow over his collarbones, nor in between her breasts. cape: { on(u, v), by(u, v) }, the whole of it as it was made, before its hem was cut, and which
+     bones that goes with. What comes back takes a place on it, or on its hem, out to where that is then, into out */
+  tent({ on, by }) {
+    const { J, mid, was, out } = this, N = 72, M = 26, row = N + 1, z0 = mid + (J.neck_01.z - mid) * was[1], turn = (i) => (i / N - 0.5) * 2 * PI, side = [], high = [], deep = [];
+    for (let i = 0; i <= N; i++) for (let j = 0; j <= M; j++) {
+      let x = 0, y = 0, z = 0; const p = on(i / N, j / M);
+      for (const [name, k] of by(i / N, j / M)) if (k > 0) { const [kind, s] = kindOf({ isBone: true, name }), q = this.move(kind, s, p.x, p.y, p.z); x += q[0] * k; y += q[1] * k; z += q[2] * k; }
+      side.push(x); high.push(y); deep.push(z - z0);
+    }
+    // how far out it is by how high and which way, from the collar down, and what is still to be added to that
+    const top = max(...high), step = (top - min(...high)) / M, is = new Float32Array(row * (M + 1)), more = new Float32Array(row * (M + 1));
+    for (let m = 0; m <= M; m++) {
+      const y = top - m * step, ring = [];
+      for (let i = 0; i <= N; i++) {
+        const q = i * (M + 1); let j = 0; while (j < M && high[q + j + 1] > y) j++;
+        const a = q + j, b = q + min(M, j + 1), k = min(1, max(0, (high[a] - y) / (high[a] - high[b] || 1))), x = side[a] + (side[b] - side[a]) * k, z = deep[a] + (deep[b] - deep[a]) * k;
+        ring.push([i === 0 ? -PI : i === N ? PI : atan2(x, z), hypot(x, z)]);
+      }
+      for (let i = 0, k = 0; i <= N; i++) { const t = turn(i); while (k < N - 1 && ring[k + 1][0] < t) k++; const [[a, r], [b, q]] = ring.slice(k, k + 2); is[m * row + i] = r + (q - r) * min(1, max(0, (t - a) / (b - a || 1))); }
+    }
+    // the straight lines that lie over a row of places, [along, out]
+    const over = (at, n) => { const on = []; for (let i = 0; i <= n; i++) { const c = at(i); while (on.length > 1) { const a = at(on.at(-2)), b = at(on.at(-1)); if ((b[1] - a[1]) * (c[0] - a[0]) > (c[1] - a[1]) * (b[0] - a[0])) break; on.pop(); } on.push(i); } return on; };
+    // across, from the one breast to the other, and then down
+    for (let m = 0; m <= M; m++) {
+      const from = N / 2 - 7, at = (k) => { const r = is[m * row + from + k], t = turn(from + k); return [sin(t) * r, cos(t) * r]; }, on = over(at, 14);
+      for (let k = 0; k + 1 < on.length; k++) for (let [a, b] = on.slice(k, k + 2), i = a + 1; i < b; i++) { const [x0, y0] = at(a), [x1, y1] = at(b), t = turn(from + i), q = m * row + from + i; more[q] = max(0, (x0 * (y1 - y0) - y0 * (x1 - x0)) / (sin(t) * (y1 - y0) - cos(t) * (x1 - x0)) - is[q]); }
+    }
+    for (let i = 0; i <= N; i++) {
+      const much = max(ease(1.25, 0.65, abs(turn(i))), 0.8 * ease(2.1, 2.6, abs(turn(i)))), F = (m) => is[m * row + i] + more[m * row + i], on = over((m) => [m, F(m)], M), add = [];
+      for (let k = 0; k + 1 < on.length; k++) for (let [a, b] = on.slice(k, k + 2), m = a + 1; m < b; m++) add.push([m, (F(a) + (F(b) - F(a)) * (m - a) / (b - a) - F(m)) * much]);
+      for (const [m, x] of add) more[m * row + i] += x;
+    }
+    return (x, y, z) => {
+      const f = (atan2(x, z - z0) / (2 * PI) + 0.5) * N, g = min(M, max(0, (top - y) / step)), i = Math.round(f), m = Math.round(g), v = f - i, w = g - m; let add = 0;
+      for (let b = -1; b < 2; b++) for (let a = -1; a < 2; a++) add += more[min(M, max(0, m + b)) * row + (i + a + N) % N] * (a ? (0.5 + a * v) * (0.5 + a * v) / 2 : 0.75 - v * v) * (b ? (0.5 + b * w) * (0.5 + b * w) / 2 : 0.75 - w * w);
+      const k = 1 + add / (hypot(x, z - z0) || 1); out[0] = x * k; out[1] = y; out[2] = z0 + (z - z0) * k;
+      return out;
+    };
+  }
   /* where a joint comes to be. Those of his arms and legs are where bodies.js has them, and not as far off the middle of the limb as they were in it */
   joint(bone, { x, y, z }) {
     const [kind, s] = kindOf(bone), { B, J } = this;
     if (kind === 1 && abs(x * s - J.thigh_l.x) < 2e-3) return V(s * B.hip[0], this.high(y), z);
     if (kind === 3 && abs(y - J.upperarm_l.y) < 2e-3) return V(s * this.reach(x * s), B.shoulder[1], z);
-    return V(...this.move(kind, s, x, y, z));
+    return V(...this.move(kind, s, x, y, z, true));
   }
   /* and the same for what hangs from him, by the bones it is pinned to. A skirt keeps its distance from his hips all the way down, and is at least as
      wide at the hem as it was cut. A cape goes by his shoulders: pin is where its thread there is sewn on, and it hangs straight down from that */
@@ -194,13 +234,14 @@ export function reshape(f, B, was) {
   });
 
   // every point, by the bones it is on. How the surface is turned is found by moving two points beside it as well
-  const drawn = new Map();
+  const drawn = new Map(), tents = new Map();
   for (const [skeleton, meshes] of skins) for (const o of meshes) {
     const g = o.geometry, { skinIndex: I, skinWeight: W, normal } = g.attributes, count = I.count, kinds = skeleton.bones.map(kindOf), done = drawn.get(g), seats = o.userData.seats ?? [];
     if (done) { o.geometry = done; continue; }
     m.getNormalMatrix(o.bindMatrix);
     const { at, up } = kept(`reshape ${count}`, () => {
     const at = new Float32Array(count * 3), up = new Float32Array(count * 3);
+    const cape = o.userData.tent, over = cape ? tents.get(cape) ?? tents.set(cape, A.tent(cape)).get(cape) : null;
     for (let i = 0, q = 0; i < count; i++) {
       o.getVertexPosition(i, p).applyMatrix4(o.matrixWorld);
       // a thing by itself, a rivet or a pouch, is moved to its new place on him as one, and keeps its shape
@@ -223,6 +264,7 @@ export function reshape(f, B, was) {
         q = A.move(kind, s, x + ax * e, y + ay * e, z + az * e); X1 += q[0] * w; Y1 += q[1] * w; Z1 += q[2] * w;
         q = A.move(kind, s, x + bx * e, y + by * e, z + bz * e); X2 += q[0] * w; Y2 += q[1] * w; Z2 += q[2] * w;
       }
+      if (over) { let q = over(X, Y, Z); X = q[0]; Z = q[2]; q = over(X1, Y1, Z1); X1 = q[0]; Z1 = q[2]; q = over(X2, Y2, Z2); X2 = q[0]; Z2 = q[2]; }
       at[i * 3] = X / sum; at[i * 3 + 1] = Y / sum; at[i * 3 + 2] = Z / sum;
       X1 -= X; Y1 -= Y; Z1 -= Z; X2 -= X; Y2 -= Y; Z2 -= Z;
       const cx = Y1 * Z2 - Z1 * Y2, cy = Z1 * X2 - X1 * Z2, cz = X1 * Y2 - Y1 * X2, c = hypot(cx, cy, cz) || 1, side = cx * nx + cy * ny + cz * nz < 0 ? -1 : 1;
