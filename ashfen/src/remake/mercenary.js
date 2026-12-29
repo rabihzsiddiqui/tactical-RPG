@@ -13,7 +13,7 @@ import { bespoke, boots, strapOn } from "./bespoke.js";
 import { Cloth } from "./cloth.js";
 import { girt, hanging, rucked, seam } from "./drapery.js";
 import { MOODS, carve, fitted, neck, own, through } from "./face.js";
-import { NAPE, breadth, eyes, jawline, profile, ridge } from "./features.js";
+import { NAPE, breadth, eyes, jawline, profile, ridge, man } from "./features.js";
 import { CAP, Hair, SKULL, cap, crop } from "./hair.js";
 import { tailor, upright } from "./nessa.js";
 import { briar, canvas, gilding, seeded, texture } from "./ornament.js";
@@ -34,14 +34,19 @@ const COLLAR = { y: 1.476, z: -0.008, h: 0.066 };
 /* broad and all edges: high cheekbones, a jaw as wide as his mouth is hard, a blunt chin, an eagle's nose, and
    slanted eyes with next to nothing to be read in them */
 const { calm: cold, lowered: closed, fierce: cruel } = eyes({
-  inner: [18, 93.4], outer: [65.5, 99.8], top: 5.2, low: 3, peak: 0.6, sag: 0.36, square: 0.6, ink: [0.9, 2.9, 3.6], wing: [8, 2.6], fold: 3.4, iris: 9.2, veil: 1.4,
-  brow: [[11.5, 100.4, 0.3], [14, 101.4, 1.9], [27, 107, 2.7], [43, 113.6, 2.5], [56, 116.4, 1.7], [71, 114.6, 0.2]],
+  inner: [19, 93.8], outer: [64, 98.6], top: 6.2, low: 3.2, peak: 0.58, sag: 0.38, square: 0.6, ink: [0.8, 2.9, 3.6], wing: [8, 2.2], fold: 3.6, iris: 9.4, veil: 1.8,
+  brow: [[10, 99.8, 0.7], [14, 101.6, 2.8], [26, 107, 3.7], [42, 113.8, 3.2], [56, 117.2, 2], [74, 113.4, 0.2]],
   fierce: { top: 4.6, low: 3.2, iris: 7.4, veil: 0.6, fold: 2.6 },
 });
 const shape = {
   size: [1.06, 0.97, 1.06, 1.02], skull: [130, -2, 77, 70, 92], back: NAPE,
   wide: breadth({ chin: 0.86, jaw: 0.98, cheek: 1.03, temple: 0.98 }), fore: profile({ chin: 5.5, mouth: 2, brow: 1 }), jawline: jawline({ ear: 2, chin: -1, corner: 0.6 }), cheek: [38, 86, 50, 20, 22, 28],
-  nose: ridge({ tip: -2.5, hump: 2.9, root: -3 }), drop: 4, wall: through([[42, 1.6], [56, 2.05], [80, 2.1], [100, 1.4]]), wings: 12, flank: 0.92, hues: ["#1f0f0b", "#6a3418", "#b27434"], white: "#c4ab90",
+  nose: ridge({ tip: -2.5, hump: 2.9, root: -3 }), drop: 4, wall: through([[42, 1.6], [56, 2.05], [80, 2.1], [100, 1.4]]), wings: 12, flank: 0.92, hues: ["#190a06", "#87400f", "#f0a040"],
+  hand: man({
+    crown: [[-80, 118], [-62, 130], [-48, 148], [-32, 158], [-24, 138, 1], [-17, 154], [-4, 150], [14, 152], [22, 136, 1], [30, 156], [48, 148], [62, 130], [80, 118]],
+    cheek: [[50, 150, 1], [57, 128], [62.5, 112], [65, 101], [63, 89], [57, 77], [47, 65], [38, 55], [27, 45, 1], [38, 45], [46, 37], [48, 25], [43, 12], [34, 1], [22, -9, 1], [15, -22]],
+    hatch: [[62, 80, -21, -10, 6, -2.2, -2.8, 0.46], [8.4, 94, -1, -15, 3, 2.6, -1.2, 0.42]], lines: [[[19, 60, 0.1], [25, 52, 0.8], [30, 42, 0.8], [32, 34, 0.1]]],
+  }),
 };
 /* a thin cut from the cheek down over the edge of his jaw, on his left: the side he is seen from in a fight */
 const scar = [[57, 38, 0.2], [53, 27, 0.6], [48.5, 16, 0.7], [45.5, 5, 0.6], [44, -4, 0.2]];

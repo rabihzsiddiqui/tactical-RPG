@@ -67,3 +67,16 @@ function shut(e, high = 0.16) {
     lash: [[x0, k(0), 0.3], [x(0.22), k(0.22), ink[1] * 0.6], [x(0.5), k(0.5), ink[1] * 0.85], [x(0.78), k(0.78), ink[2] * 0.85], [x1, k(1) + 0.2, ink[2] * 0.6], [x1 + wing[0], k(1) + wing[1] * 0.4, 0.2]],
     crease: [[x(0.08), over(0.1) + 0.4, 0.2], [x(0.45), over(0.45) - 0.6, 0.5], [x(1), over(1) + 1.6, 0.2]], low: null };
 }
+
+/* how the pen and the shade go on a face, see paint() and umbra() in drawn.js: a man's, lean and dark in the hollow of the cheek, and a
+   woman's, where there is only the side of the nose and a narrow shade along the cheek. Everyone changes some of it */
+export const man = (o = {}) => ({
+  lashes: [3, 4.6, 2], socket: 0.62, bristle: 0.9, lip: 1, tuft: 1, feather: 4,
+  cheek: [[52, 150, 1], [58, 128], [62.5, 112], [65, 101], [64, 90], [60, 79], [52, 68], [43, 58], [33, 49, 1], [42, 47], [49, 39], [51, 27], [46, 13], [36, 1], [24, -9, 1], [16, -22]],
+  nose: [[8, 107, 1], [5.4, 97], [3.4, 82], [2.2, 66], [2.2, 55], [4.5, 49.5, 1], [10, 44.5], [22, 40, 1], [18.5, 49], [15.5, 56], [12.4, 66], [11.6, 77], [13.6, 87], [19, 93, 1], [14.5, 101]], ...o,
+});
+export const woman = (o = {}) => ({
+  soft: true, lashes: [5, 8, 3], socket: 0.42, bristle: 0.3, lip: 0.62, tuft: 1, feather: 0,
+  cheek: [[60, 150, 1], [66, 126], [70, 108], [71, 92], [70, 76], [66, 60], [60, 46], [52, 32], [42, 18], [31, 4], [20, -8, 1], [14, -20]],
+  nose: [[7.6, 100, 1], [5, 90], [3, 76], [1.6, 62], [2, 52.5, 1], [6, 47], [14, 43.5, 1], [11.5, 50], [9.6, 58], [8, 70], [8.4, 82], [12, 92, 1]], ...o,
+});

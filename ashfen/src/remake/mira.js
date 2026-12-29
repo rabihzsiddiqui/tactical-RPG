@@ -11,7 +11,7 @@ import { cut, sheet } from "./armour.js";
 import { bespoke, boots } from "./bespoke.js";
 import { fallen, girt, hanging, rucked } from "./drapery.js";
 import { MIDDLE, MOODS, WOMAN, carve, cast, neck, through } from "./face.js";
-import { NAPE, breadth, eyes, jawline, profile, ridge } from "./features.js";
+import { NAPE, breadth, eyes, jawline, profile, ridge, woman } from "./features.js";
 import { stitched, tailor, wrap } from "./nessa.js";
 import { coarse, trousers } from "./rough.js";
 import { crest, gilding, scroll, seeded } from "./ornament.js";
@@ -29,17 +29,18 @@ export const VEILED = [LINEN, SILVER, WINE, 0xffffff].map((c) => new THREE.Color
 /* older than the others by some years and gentle: a long soft oval of a face, full at the cheek and round in the
    chin, and wide dark eyes that turn down at their outer corners, the lids a little heavy, for she sleeps too little */
 const { calm: kind, lowered: closed, fierce: alarmed, glad } = eyes({
-  inner: [18, 97], outer: [66, 92.4], top: 12.6, low: 5.6, peak: 0.4, sag: 0.5, square: 0.68, ink: [0.9, 3.7, 4.3], wing: [8, -2.6], fold: 4.8, iris: 13.4, tall: 1.36, up: 0.4, veil: 3.8, under: 1.1,
+  inner: [18.5, 96.2], outer: [66, 93.2], top: 12.4, low: 5.6, peak: 0.42, sag: 0.5, square: 0.7, ink: [0.4, 2.8, 3.8], wing: [8, -1.8], fold: 5, iris: 13.2, tall: 1.34, up: 0.4, veil: 2.8, under: 1,
   brow: [[13.5, 120.2, 0.2], [17, 121.2, 1.5], [30, 123.4, 2.1], [44, 122.6, 1.8], [57, 119, 1.1], [70, 113, 0.2]],
   beam: 0.7,
   /* someone is hurt: the brows go up in the middle and draw together, and the eyes are wide */
   fierce: { inner: [18, 97], outer: [66, 93.2], top: 14, low: 6, iris: 12.4, brow: [[11, 121, 0.2], [14, 121.4, 1.6], [22, 121, 2.3], [32, 120.8, 2.2], [44, 120.4, 1.9], [57, 117.6, 1.2], [70, 112.6, 0.2]] },
 });
 const shape = {
-  ...WOMAN, hues: ["#160c08", "#42261a", "#8a5a34"], white: "#cbb59c", rouge: 0.5, blush: 0.16, size: [1.04, 0.84, 1.08, 0.98], back: NAPE,
+  ...WOMAN, hues: ["#130805", "#61301a", "#d08a4e"], rouge: 0.5, blush: 0.16, size: [1.04, 0.84, 1.08, 0.98], back: NAPE,
   wide: breadth({ chin: 1.12, jaw: 1.05, cheek: 1, temple: 0.99 }, WOMAN.wide), fore: profile({ chin: 0, mouth: 0.6 }, WOMAN.fore), jawline: jawline({ ear: 1, chin: 1 }, WOMAN.jawline), cheek: [35, 78, 52, 23, 26, 30],
   nose: ridge({ tip: -2.4, hump: -0.6, root: 0.2 }, WOMAN.nose), drop: -1.6, wings: 9.6, flank: 0.88,
   mouth: 15, raise: 3.4, parting: through([[0, 32], [4, 32.4], [10, 31.8], [18, 32]]), lips: [[[0, 35.2, 97.6], [12, 32, 86], 3.2, 0.7], [[0, 28.2, 97], [10.5, 29.6, 86], 4, 0.7]],
+  hand: woman({ lashes: [5, 7.5, 3], crown: [[-80, 92], [-72, 106], [-58, 118], [-36, 125], [0, 127.5], [36, 125], [58, 118], [72, 106], [80, 92]], hatch: [[60, 82, -8, -11, 6, -3.8, 0, 0.42]] }),
 };
 const moods = {
   calm: { ...MOODS.calm, ...shape, ...kind },

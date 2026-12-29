@@ -9,7 +9,7 @@ import * as THREE from "three";
 import { cut, plate, sheet } from "./armour.js";
 import { hanging } from "./drapery.js";
 import { MOODS, carve, fitted, neck, through } from "./face.js";
-import { NAPE, breadth, eyes, jawline, profile, ridge } from "./features.js";
+import { NAPE, breadth, eyes, jawline, profile, ridge, man } from "./features.js";
 import { gauntlets } from "./fullplate.js";
 import { growth, hairline } from "./growth.js";
 import { SKULL, crop } from "./hair.js";
@@ -31,15 +31,16 @@ export const GORGET = 0x65686c;      // near enough to the rest of his steel, bu
 /* a big square head: broad in the jaw, blunt in the chin and low in the brow, with a heavy ridge over
    eyes that sit deep and turn down at their outer corners, and a nose that has come down in the world */
 const { calm: grave, lowered: closed, fierce: hard, glad } = eyes({
-  inner: [22, 96.4], outer: [59, 94.2], top: 4.5, low: 2.8, peak: 0.36, square: 0.6, ink: [0.7, 2.5, 2.8], wing: [5, -1.6], fold: 3.2, iris: 8.6, under: 0.9,
-  brow: [[11, 101.4, 0.3], [13.5, 102.6, 3], [21, 105.4, 4.8], [33, 107.8, 5.1], [46, 108, 4.4], [58, 105.8, 2.7], [68, 101.6, 0.3]],
+  inner: [21, 95.8], outer: [60, 94.4], top: 6, low: 3.2, peak: 0.38, square: 0.6, ink: [0.8, 2.8, 3.2], wing: [6, -1.6], fold: 3.4, iris: 9.4, under: 0.9,
+  brow: [[10, 101.8, 0.8], [14, 103.4, 3.4], [21, 106.6, 4.6], [32, 110, 4.6], [45, 111.4, 3.8], [57, 109, 2.4], [70, 102.6, 0.2]],
   fierce: { top: 4.2, low: 2.6, iris: 7.6, outer: [60, 95.4] },
 });
 const shape = {
   size: [1.07, 0.96, 1.02, 1.02], skull: [130, 0, 77, 69, 91], back: NAPE,
   wide: breadth({ chin: 1.36, jaw: 1.1, cheek: 1.01, temple: 1 }), fore: profile({ chin: 4.5, mouth: 2, brow: 3, top: -3 }), jawline: jawline({ ear: 3, chin: 2, corner: 0.7 }),
   nose: ridge({ tip: -2.5, hump: 1.9, root: -3.5 }), drop: 4, wall: through([[42, 1.3], [56, 1.6], [80, 1.65], [100, 1.25]]), wings: 16.5, flank: 1.1,
-  socket: [34, 98, 101, 21, 10, 15], deepset: -1, ear: { big: 1.12, low: 3 }, hues: ["#11161d", "#2f4356", "#7892a6"], white: "#b8a68e",
+  socket: [34, 98, 101, 21, 10, 15], deepset: -1, ear: { big: 1.12, low: 3 }, hues: ["#0c121b", "#2c4f78", "#86b6e0"],
+  hand: man({ crown: [[-80, 121], [-60, 128], [-46, 146], [-28, 160, 1], [-18, 150], [0, 152], [18, 150], [28, 160, 1], [46, 146], [60, 128], [80, 121]], hatch: [[62, 80, -19, -9, 6, -2, -2.9, 0.46], [8.6, 92, -1.2, -16, 3, 2.7, -1.2, 0.42]], lines: [[[21, 62, 0.1], [28, 54, 0.8], [33, 44, 0.75], [35, 36, 0.1]]] }),
 };
 /* the lines of a man near fifty: under the eyes, at their corners, and between the brows */
 const age = [[[25, 88.5, 0.1], [36, 86.2, 0.5], [50, 87.4, 0.5], [58, 90, 0.1]], [[65, 96, 0.1], [70, 98, 0.45], [75, 100.6, 0.1]], [[65.5, 93, 0.1], [71, 92, 0.45], [76, 90.6, 0.1]], [[5, 103, 0.1], [5.6, 108, 0.5], [7.4, 114, 0.1]]];

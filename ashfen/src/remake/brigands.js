@@ -10,7 +10,7 @@ import { plate, sheet } from "./armour.js";
 import { bespoke, boots, linen, wound } from "./bespoke.js";
 import { girt, hanging } from "./drapery.js";
 import { MOODS, carve, fitted, neck, through } from "./face.js";
-import { NAPE, breadth, eyes, jawline, profile } from "./features.js";
+import { NAPE, breadth, eyes, jawline, profile, man } from "./features.js";
 import { growth, hairline } from "./growth.js";
 import { CAP, Hair, SKULL, bodyOf, cap, crop } from "./hair.js";
 import { tailor } from "./nessa.js";
@@ -96,8 +96,8 @@ const STOUT = [["pelvis", 0.96, 1.16], ["spine_01", 1.04, 1.3], ["spine_02", 1.1
 /* a head like a boulder: small above the eyes and huge below them, no forehead to speak of, jowls, a nose that
    has been broken flat, and two small eyes close together under one shelf of a brow */
 const { calm: dull, lowered: closed, fierce: raging } = eyes({
-  inner: [24.5, 94.4], outer: [52.5, 94.8], top: 3.9, low: 2.6, peak: 0.5, sag: 0.5, square: 0.7, ink: [0.7, 2.2, 2.4], wing: [4, -0.6], fold: 0, iris: 6.8, inward: 0, under: 1,
-  brow: [[5.5, 98.8, 0.5], [9, 99.8, 3.6], [17, 102, 5.4], [29, 104.6, 5.8], [42, 105.8, 5], [55, 104.6, 3.4], [65, 101.6, 0.5]],
+  inner: [23.5, 94.2], outer: [54.5, 94.8], top: 5, low: 3, peak: 0.5, sag: 0.5, square: 0.7, ink: [0.8, 2.5, 2.9], wing: [5, -0.6], fold: 0, iris: 7.6, inward: 0, under: 1,
+  brow: [[5.5, 99, 1], [9, 100.4, 3.8], [17, 103, 5.3], [29, 106.4, 5.4], [42, 108.4, 4.6], [55, 107.4, 3], [68, 102.4, 0.3]],
   fierce: { top: 5, low: 3, iris: 6.4, ink: [0.6, 1.6, 1.7] },
 });
 const broad = {
@@ -105,7 +105,13 @@ const broad = {
   wide: breadth({ chin: 1.72, jaw: 1.22, cheek: 1.06, temple: 0.96 }), fore: profile({ chin: 6.5, mouth: 4, brow: 5, top: -9 }), jawline: jawline({ ear: 4, chin: 4, corner: 0.9 }), cheek: [38, 72, 50, 26, 28, 32],
   nose: through([[40, 123], [50, 122.6], [53.5, 121.4], [58, 118.8], [64, 114.8], [70, 110], [77, 107], [84, 106.4], [92, 104], [111, 96.4], [118, 92]]), bulb: 10,
   wall: through([[42, 0.8], [56, 0.95], [80, 1.4], [100, 1.3]]), wings: 20, flank: 1.5, bridge: 0.9, socket: [34, 97.5, 103, 22, 10, 17], deepset: -1.5,
-  hues: ["#120d0c", "#2a1c14", "#4a3324"], white: "#a98e72", mouth: 25, ear: { big: 1.14, low: 2, off: 13 },
+  hues: ["#0f0806", "#4e2612", "#b0682e"], mouth: 25,
+  hand: man({
+    lashes: [2, 3.4, 2], socket: 0.8, feather: 5,
+    cheek: [[50, 150, 1], [57, 128], [61, 112], [62.5, 101], [62, 90], [60, 78], [56, 66], [48, 57], [37, 50, 1], [47, 46], [54, 36], [55, 22], [49, 9], [38, -2], [26, -11, 1], [17, -24]],
+    hatch: [[58, 80, -18, -8, 6, -1.4, -3.2, 0.52], [7.6, 96, -0.6, -16, 4, 2.5, -1.6, 0.46], [66, 100, 9, 6, 3, 0.6, -4, 0.4]],
+    lines: [[[2, 123, 0.1], [22, 127, 0.7], [44, 124.5, 0.6], [56, 119, 0.1]], [[6, 134, 0.1], [22, 137.5, 0.6], [40, 135.6, 0.1]], [[4.6, 105, 0.1], [5.4, 110, 0.8], [8, 116.5, 0.1]]],
+  }), ear: { big: 1.14, low: 2, off: 13 },
   age: [[[17, 47, 0.2], [27, 37, 0.8], [31, 26, 0.2]], [[25, 88.5, 0.2], [38, 86.4, 0.6], [52, 88.4, 0.2]]],
 };
 const glower = {
@@ -215,8 +221,8 @@ const LEAN = trunkOf({
 /* long and starved: a high narrow skull, a lantern jaw, a hook of a nose, one brow up, and pale
    eyes that stand too wide open, with white all the way round the iris */
 const { calm: staring, lowered: closing, fierce: wild } = eyes({
-  inner: [20, 97.6], outer: [59.5, 93.8], top: 5.2, low: 4.4, peak: 0.44, sag: 0.54, square: 0.7, ink: [0.7, 2.1, 2.3], wing: [4, -1.4], fold: 3.4, iris: 6.4, under: 1,
-  brow: [[11, 103.6, 0.2], [14, 105.6, 1.8], [22, 110.4, 2.7], [34, 114.4, 2.6], [47, 114.4, 2], [58, 111.4, 1.3], [68, 106.6, 0.2]],
+  inner: [20, 97], outer: [61, 94], top: 6.4, low: 4.6, peak: 0.44, sag: 0.54, square: 0.7, ink: [0.8, 2.6, 3], wing: [6, -1.4], fold: 3.8, iris: 7.2, under: 1.1,
+  brow: [[10.5, 104.4, 0.6], [14, 106.8, 2.3], [22, 111.8, 3], [34, 116.4, 2.8], [47, 116.6, 2.1], [59, 113, 1.3], [71, 106.6, 0.2]],
   fierce: { inner: [19, 96], outer: [61, 95], top: 5.6, low: 4, iris: 5.6 },
 });
 const gaunt = {
@@ -224,7 +230,13 @@ const gaunt = {
   wide: breadth({ chin: 1.04, jaw: 0.93, cheek: 0.99, temple: 0.97 }), fore: profile({ chin: 6.5, mouth: 1, brow: 2 }), jawline: jawline({ ear: 0, chin: 2, corner: 1 }), cheek: [38, 86, 50, 20, 20, 29],
   nose: through([[40, 125], [46, 128.4], [50, 129.4], [54, 129.2], [59, 127], [65, 123.6], [73, 119.8], [81, 114.6], [92, 105], [111, 93.4], [118, 89]]), drop: 3,
   wings: 13, flank: 0.92, socket: [36, 98, 101, 21, 12, 14],
-  hues: ["#161711", "#4d5638", "#98a270"], white: "#c9b795",
+  hues: ["#0d1007", "#566c22", "#cfe37c"],
+  hand: man({
+    lashes: [3, 4, 3], feather: 6, tuft: 1.1,
+    crown: [[-80, 84], [-68, 98], [-54, 115], [-38, 132], [-22, 145], [-6, 154], [6, 159, 1], [22, 153], [38, 143], [52, 126], [62, 108], [70, 92], [80, 80]],
+    cheek: [[46, 150, 1], [54, 128], [61, 112], [64, 101], [62, 90], [55, 78], [45, 66], [36, 55], [25, 43, 1], [35, 43], [42, 35], [44, 24], [40, 12], [32, 1], [21, -9, 1], [15, -22]],
+    hatch: [[62, 80, -23, -9, 7, -2, -2.7, 0.48], [8.4, 94, -1, -17, 3, 2.6, -1.2, 0.44], [64, 101, 10, 7, 3, 0.8, -4.2, 0.42]],
+  }),
   age: [[[60, 70, 0.1], [55, 58, 0.65], [46, 43, 0.1]], [[22, 88, 0.2], [36, 84.4, 1.1], [52, 86, 0.2]], [[26, 90, 0.1], [40, 87.4, 0.5], [55, 88.6, 0.1]]],
 };
 const arch = staring.brow, bar = staring.brow.map(([x, y, w], i) => [x, y - [1, 1.6, 4, 5.4, 4.6, 2.6, 0.6][i], w * 1.1]);

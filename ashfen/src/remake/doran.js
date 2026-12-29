@@ -10,7 +10,7 @@ import { plate } from "./armour.js";
 import { bespoke, boots } from "./bespoke.js";
 import { girt, hanging, rucked } from "./drapery.js";
 import { MOODS, carve, fitted, neck, through } from "./face.js";
-import { NAPE, breadth, eyes, jawline, profile, ridge } from "./features.js";
+import { NAPE, breadth, eyes, jawline, profile, ridge, man } from "./features.js";
 import { growth, hairline } from "./growth.js";
 import { Hair, SKULL, crop } from "./hair.js";
 import { arch } from "./harness.js";
@@ -29,8 +29,8 @@ const RUSSET = 0x55301d, LEATHER = 0x3b2519, STRAP = 0x2a1a13, BRONZE = 0x9a6f3c
 /* a round broad head, no longer than it has to be, full in the cheek, with a blunt fat nose
    and round eyes that are easily amused */
 const { calm: merry, lowered: closed, fierce: roused, glad } = eyes({
-  inner: [23.5, 95.6], outer: [58, 96.8], top: 6.4, low: 2.9, peak: 0.52, sag: 0.5, square: 0.72, ink: [0.7, 2.5, 2.8], wing: [4, 0.4], fold: 3.8, iris: 9.8, tall: 1.05, veil: 1.8,
-  brow: [[12, 105, 0.3], [14.5, 106.4, 3], [21, 109.8, 4.9], [32, 113.2, 5.2], [45, 114.8, 4.4], [57, 113.4, 2.8], [68, 109.8, 0.4]],
+  inner: [21.5, 94.6], outer: [60, 97.2], top: 8.2, low: 3.6, peak: 0.5, sag: 0.52, square: 0.7, ink: [0.8, 2.9, 3.4], wing: [5, 0.8], fold: 4.2, iris: 10.8, tall: 1.12, veil: 1.8,
+  brow: [[11, 105.4, 0.8], [15, 107.4, 3.4], [22, 110.6, 4.5], [33, 114.6, 4.6], [45, 117.6, 3.8], [57, 117, 2.3], [71, 111, 0.2]],
   beam: 1,
   fierce: { top: 5.2, low: 2.6, iris: 8.2, veil: 0.8 },
 });
@@ -38,7 +38,8 @@ const shape = {
   size: [1.1, 0.92, 1.04, 1], skull: [128, 0, 77, 70, 88], back: NAPE,
   wide: breadth({ chin: 1.32, jaw: 1.17, cheek: 1.05, temple: 0.99 }), fore: profile({ chin: 3.5, mouth: 2, brow: 1 }), jawline: jawline({ ear: 3, chin: 2, corner: 0.7 }), cheek: [36, 80, 52, 24, 27, 31],
   nose: ridge({ tip: -2.5, hump: -4.9, root: -6 }), bulb: 9.5, wall: through([[42, 1], [56, 1.25], [80, 1.6], [100, 1.3]]), wings: 17.5, flank: 1.28, bridge: 0.7,
-  hues: ["#1f1409", "#4d3517", "#8a6a30"], ear: { big: 1.08 },
+  hues: ["#1a0f06", "#6a4212", "#d99a34"], ear: { big: 1.08 },
+  hand: man({ crown: [[-80, 121], [-62, 124], [-52, 140], [-34, 153, 1], [-26, 146], [-18, 154, 1], [0, 150], [16, 154, 1], [27, 145], [34, 153, 1], [52, 140], [62, 124], [80, 121]], hatch: [[61, 83, -20, -7, 5, -1.6, -3.1, 0.46], [8.6, 93, -1.4, -14, 3, 2.7, -1, 0.42]] }),
 };
 /* cut through his left eyebrow */
 const scar = [[50.5, 122, 0.2], [47.5, 116, 0.9], [45, 110, 1.15], [43.4, 104.5, 0.8], [42.6, 102, 0.2]];
