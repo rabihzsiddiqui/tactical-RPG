@@ -378,7 +378,7 @@ async function closeUp({ fx, cam }, line, A) {
   f.glare();
   playCritLightning();
   fx.lightning(f.point("Head", h).clone().setY(h.y + 0.07), S.bolt, GLARE / 1000 + 0.2, right);
-  if (f.archery) fx.glint(...f.archery.head(), 1, S.trail, 0.7);
+  if (f.archery) fx.glint(...f.archery.head(), 1, S.trail, 0.42);      // at the point of the arrow, and no longer than that, or it runs over her face
   else if (glint) fx.glint(...pic.glint(), 0, S.trail, 0.8);
   cam.shake(0.5);
   cam.move(pic.shot({ out: 0.05, wide: 2, roll: -0.02 }), 110, easeOutCubic).then(() => cam.move(pic.shot({ nears: 1 }), GLARE - 110));
@@ -792,7 +792,7 @@ async function shoot(stage, A, D, how) {
     await arrow(stage, line, A, foe, how, { near });
     await wait(READS);
     playCritCharge(next + RISE);
-    A.flow = (how) => { over = true; foe.forget(); D.place(); return strike(stage, A, D, how); };
+    A.flow = (how) => { over = true; foe.forget(); D.place(); archery.takes(); return strike(stage, A, D, how); };
     return;
   }
   if (both) {

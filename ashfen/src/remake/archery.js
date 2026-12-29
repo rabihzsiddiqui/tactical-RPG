@@ -154,6 +154,8 @@ export class Archery {
     this.far = this.nock.z - this.middle.z; this.since = 0; this.empty = !another;      // until her hand has been back to the quiver
     return one;
   }
+  /* she has been to the quiver for the next one while the picture was somewhere else */
+  takes() { this.empty = false; }
   /* the two ends of the one she has now, in the scene */
   head() { const one = this.arrows[this.next]; one.updateWorldMatrix(true, false); return [0.3, 0.76].map((y) => V(0, y, 0).applyMatrix4(one.matrixWorld)); }
   /* and all of them back in the quiver */
