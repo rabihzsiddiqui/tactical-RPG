@@ -490,7 +490,7 @@ export class Hair {
   }
 
   settle(steps = 40) { if (this.kept) { this.was = null; this.swing(1 / 60); return; } this.gust = this.gustTo; this.readBones(); this.pos.set(this.to); this.old.set(this.to); this.was = null; settled(this, () => { for (let i = 0; i < steps; i++) this.substep(); }); this.draw(); }
-  drop() { this.settle(12); }      // for who comes into the picture in the middle of a fight, as in cloth.js
+  drop() { this.settle(12); }      // in the middle of a battle, as in cloth.js
 
   substep() {
     const { pos, old, to, locks, bend, late, long, posed, size, pace } = this, bx = this.blow.x, bz = this.blow.z, { air: { x: ax, z: az }, calmer } = this;
@@ -534,7 +534,7 @@ export class Hair {
     if (ratio !== 1) { for (let i = 0; i < old.length; i++) old[i] = pos[i] + (old[i] - pos[i]) * ratio; this.pace = pace; }      // how fast each point goes is counted in steps
     this.readBones();
     const jump = hypot(this.pos[0] - this.to[0], this.pos[1] - this.to[1], this.pos[2] - this.to[2]);
-    if (jump > 0.8) { this.settle(); return; }
+    if (jump > 0.8) { this.drop(); return; }
     // most of a dash is taken by the hair as a whole, or it would stand out behind him like wire. Going backward,
     // nearly all of it is, or it would lie across his eyes
     if (this.was) {

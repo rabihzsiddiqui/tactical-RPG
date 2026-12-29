@@ -214,14 +214,15 @@ export class Cloth {
     this.write();
   }
 
-  /* the same for someone who comes back into the picture in the middle of a fight, where a tenth of a second
-     would be missed. A few of the threads find out how it hangs, and the rest only lie down between them */
+  /* the same in the middle of a battle, for someone who comes back into the picture or is all at once somewhere else, where
+     a tenth of a second would be missed. A few of the threads find out how it hangs, and the rest only lie down between them */
   drop() {
     const all = !this.few;
     this.thin(true); this.settle(90);
     if (!all) return;
     this.thin(false); this.readBones();
-    for (let i = 0; i < 12; i++) this.substep();
+    for (let i = 0; i < 12; i++) { if (i % 3 === 0) this.old.set(this.pos); this.substep(); }      // and stopped again and again, or it would swing from being laid out
+    this.old.set(this.pos);
     this.write();
   }
 
@@ -390,7 +391,7 @@ export class Cloth {
     this.readBones();
     // a cut or a teleport is not wind: carry the whole sheet with the pins
     const jump = Math.hypot(this.pos[0] - this.pins[0].world.x, this.pos[1] - this.pins[0].world.y, this.pos[2] - this.pins[0].world.z);
-    if (jump > 0.8) { this.rush = 0; this.settle(60); this.was = null; return; }
+    if (jump > 0.8) { this.rush = 0; this.drop(); this.was = null; return; }
     /* half of any dash is taken by the sheet as a whole and only the rest
        is felt as wind, or a sprint would throw a cape over its owner's head */
     if (this.was) {
