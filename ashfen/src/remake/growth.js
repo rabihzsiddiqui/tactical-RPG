@@ -64,9 +64,9 @@ export function growth({ fit, line, thick = 0.0075, soft = 0.026 }) {
     return path;
   };
   /* a lock over the skull from one place to a knot, standing off it most in the middle of the way. high: how much, root: how much of the hair that grows there it lies on at its start */
-  const drawn = (from, knot, { high, root = 0.2, n = 9, last = 0.55 }) => {
+  const drawn = (from, knot, { high, root = 0.2, n = 9, last = 0.55, soon = 0.9 }) => {
     const path = [], end = lay(knot.clone(), 0).sub(mid).normalize(), start = from.clone().sub(mid).normalize();
-    for (let i = 0; i < n; i++) { const t = i / n, q = lay(start.clone().lerp(end, t).add(mid), 0); path.push(lay(q, t ? deep(q) * min(1, root + t * 3.5) + 0.001 + high * Math.pow(sin(min(1, t * 1.12) * PI * 0.62), 0.9) * (1 - last * ease(0.75, 1, t)) : deep(q) * root + 0.0003)); }
+    for (let i = 0; i < n; i++) { const t = i / n, q = lay(start.clone().lerp(end, t).add(mid), 0); path.push(lay(q, t ? deep(q) * min(1, root + t * 3.5) + 0.001 + high * Math.pow(sin(min(1, t * 1.12) * PI * 0.62), soon) * (1 - last * ease(0.75, 1, t)) : deep(q) * root + 0.0003)); }
     return path;
   };
   /* a long lock, off the parting to its own side and down over the head, and from the widest of that on straight down. side: 1 to the left. back: how strongly it is drawn back on the way, and

@@ -74,19 +74,20 @@ function swept(hair, knot, fit) {
   const slerp = (a, b, t) => { const w = Math.acos(min(1, a.dot(b))), k = sin(w) || 1; return w < 1e-3 ? a.clone() : a.clone().multiplyScalar(sin((1 - t) * w) / k).addScaledVector(b, sin(t * w) / k); };
   /* back to the tie, from a place on her skin */
   const back = (from, { high, wide, root, veer = 0 }) => {
-    const p = [...drawn(from, knot, { high, root, last: 0.4 }), knot.clone().add(V(any(-0.009, 0.009), any(-0.008, 0.008), 0.002))], across = from.clone().sub(mid).cross(knot.clone().sub(mid)).normalize();
+    const p = [...drawn(from, knot, { high, root, last: 0.7, soon: 0.6 }), knot.clone().add(V(any(-0.009, 0.009), any(-0.008, 0.008), 0.002))], across = from.clone().sub(mid).cross(knot.clone().sub(mid)).normalize();
     p.forEach((q, i) => q.addScaledVector(across, veer * sin(PI * i / 9))); add(p, { wide, grain: 0.45 });      // grain: short as they are, the strands drawn on them run their whole length
   };
+  const beside = (th) => Math.exp(-(((th - 78) / 34) ** 2));      // fuller over the ears, so that it is round from in front
   for (const s of [1, -1]) {
     // all along the edge of it, from the middle of her brow round to the nape, with fine ones between
-    for (let i = 0; i < 96; i++) { const u = (i + any(0, 1)) / 96, th = 180 * u, fine = i % 3 === 0, front = ease(75, 20, th); back(on(s * th, edge(th) + any(-0.0005, 0.005)), { high: mix(0.006, 0.027, front) * any(0.7, 1.15), wide: fine ? any(0.0014, 0.0026) : any(0.0034, 0.0066), root: 0.1, veer: any(-0.002, 0.002) }); }
+    for (let i = 0; i < 96; i++) { const u = (i + any(0, 1)) / 96, th = 180 * u, fine = i % 3 === 0, front = ease(75, 20, th); back(on(s * th, edge(th) + any(-0.0005, 0.005)), { high: (mix(0.007, 0.032, front) + 0.012 * beside(th) + 0.011 * Math.exp(-((th / 30) ** 2))) * any(0.72, 1.12), wide: fine ? any(0.0014, 0.0026) : any(0.0034, 0.0066), root: 0.1, veer: any(-0.002, 0.002) }); }
     // and more of them behind and over the ear, where the edge of it is seen most
     for (let i = 0; i < 34; i++) { const th = mix(86, 180, (i + any(0, 1)) / 34); back(on(s * th, edge(th) + any(0.001, 0.012)), { high: any(0.003, 0.007), wide: any(0.0024, 0.005), root: 0.3 }); }
   }
   // the mass of it, all over
   for (let k = 0, n = 300; k < n; k++) {
     const y = 1 - (1.7 * (k + any(0, 1))) / n, th = ((k * 137.508) % 360) - 180, p = over(th, Math.asin(max(-1, y)), 0);
-    if (inside(p) > 0.008) back(p, { high: mix(0.007, 0.025, ease(-0.35, 0.6, (p.z - mid.z) / 0.1) * ease(-0.2, 0.5, y)) * any(0.75, 1.1), wide: any(0.005, 0.0098), root: 0.55, veer: any(-0.004, 0.004) });
+    if (inside(p) > 0.008) back(p, { high: (mix(0.011, 0.032, ease(-0.35, 0.6, (p.z - mid.z) / 0.1) * ease(-0.2, 0.5, y)) + 0.011 * beside(abs(th)) * ease(1, 0.6, y) + 0.014 * Math.exp(-(((p.x - mid.x) / 0.042) ** 2)) * ease(0.25, 0.7, y)) * any(0.78, 1.08), wide: any(0.005, 0.0098), root: 0.55, veer: any(-0.004, 0.004) });
   }
   /* the fringe. A lock rises off the hairline, turns over and lies across her forehead on its way to a point at `to`.
      a: where it is rooted, round from the middle of her brow on side s. rise: how far it stands up there */
@@ -367,7 +368,7 @@ export const nessa = {
     f.bolt("Head", skull);
     f.rig.add(neck({ bones: [bones.neck_01, bones.Head], foot: at("neck_01"), at: head, make: (map) => pale({ map }), skin: SKIN, nape: 0.016, tuck: 0.003, girth: 0.95, of: skull, thick: f.thick.neck }));
     const hair = ink({ kind: "hair", loose: true, color: HAIR, shade: 0x3a2440 });
-    const knot = fit(crown(TIE, 0.012)), grows = growth({ fit, line: LINE, thick: 0.0085 }); f.bolt("Head", grows.shell(hair));
+    const knot = fit(crown(TIE, 0.021)), grows = growth({ fit, line: LINE, thick: 0.0085 }); f.bolt("Head", grows.shell(hair));
     f.cloths.push(f.hair = new Hair({ bone: bones.Head, neck: bones.neck_01, collar: { y: 1.48, z: -0.02, h: 0.1 }, face, material: hair, locks: swept(grows, knot, fit), skull: fit.skull }));
     const rise = [[0, 0], [0.006, -0.019], [-0.004, -0.039], [-0.027, -0.056], [-0.064, -0.066], [-0.115, -0.07]].map(([y, z]) => V(0, y, z).add(knot));
     for (let i = 1; i <= 12; i++) rise.push(V(0, rise[5].y - i * 0.056, rise[5].z - 0.002 * i));
