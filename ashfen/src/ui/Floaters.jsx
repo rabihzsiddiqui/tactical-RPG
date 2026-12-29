@@ -7,8 +7,8 @@
    drops it once the rise is over. They are html over the canvas, so the
    posteriser never touches the soft edge of the burst. */
 
-import { C, SERIF, INKED, rgba } from "./theme.js";
-import Mended from "./Mended.jsx";
+import { C, SERIF, rgba } from "./theme.js";
+import Toll from "./Toll.jsx";
 
 const FLOAT_MS = 900;  // the whole rise; scene.js clears each floater after the same 900
 const SIZE = 28;       // px, a hit or a heal
@@ -52,9 +52,10 @@ export const FLOATER_CSS = `
 `;
 
 /* `floats` is scene.js's list: { id, x, y, text, kind }, kind one of
-   hit, crit, heal and miss */
+   hit, crit, heal and miss. In the inked battle all but the last bring a
+   `hold` and are drawn by Toll.jsx */
 export default function Floaters({ floats }) {
-  return floats.map((f) => INKED && f.kind === "heal" ? <Mended key={f.id} f={f} /> : (
+  return floats.map((f) => f.hold ? <Toll key={f.id} f={f} /> : (
     <div key={f.id} className={"float " + f.kind} style={{ left: f.x, top: f.y }}>{f.text}</div>
   ));
 }
