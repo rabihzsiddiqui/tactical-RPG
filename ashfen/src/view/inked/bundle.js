@@ -116,6 +116,8 @@ export function bundle(fighter, wear, features) {
   let on = null;
   return {
     skeleton,
+    /* whether each of his pieces throws a shadow of its own close to, for a picture of him that leaves some of them out */
+    apart: false,
     /* whether he is shown as one, or as his pieces */
     set on(is) {
       if (is === on) return;
@@ -126,7 +128,7 @@ export function bundle(fighter, wear, features) {
     /* while his shadow is being drawn, and only then */
     set dark(is) {
       shade.visible = is && on;
-      if (on || is === closer.visible) return;
+      if (on || (is && this.apart) || is === closer.visible) return;
       closer.visible = is;
       for (const o of covered) o.castShadow = !is;      // only that: the picture itself comes right after, and he is still in it
     },
