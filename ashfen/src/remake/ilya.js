@@ -73,13 +73,14 @@ function locks(hair, fit) {
   const rnd = seeded(31), out = [], any = (p, q) => p + rnd() * (q - p), { on, over, edge, inside, mid } = hair;
   const add = (path, o) => out.push({ path: new THREE.CatmullRomCurve3(path).getSpacedPoints(N), over: false, brow: null, dip: 0, hold: 0.42, cheek: 0, hang: 1, lee: 0.45, ear: false, twist: any(-0.2, 0.2), tint: rnd() * 3, wide: 0.011, ...o }), laid = (path, o) => { add(path, o); out.at(-1).path = out.at(-1).path.map(fit); };
   /* from p off the parting and down: past her cheek, or behind that on over the long hair there. curl: how far it turns in at its end */
-  const fall = (p, { layer, end, curl = 0.006, wide, side = p.x > PARTED ? 1 : -1, rise, ...o }) => {
-    const ph = any(0, 7), bend = any(0.02, 0.07), front = p.z > mid.z + 0.012;
+  const fall = (p, { layer, end, curl = 0.006, wide, side = p.x > PARTED ? 1 : -1, rise, root, ...o }) => {
+    // what grows side by side waves side by side, or one lock would weave in and out between the others
+    const th = atan2(p.x - mid.x, p.z - mid.z), ph = 2.1 * th + 5 * p.y + any(-0.2, 0.2), bend = 0.045 + 0.02 * sin(3 * th), cut = any(1.55, 1.6), front = p.z > mid.z + 0.012;
     const { path, hold } = hair.fall(p, {
-      side, layer, end, rise, back: front ? 0.12 : 0.3,
+      side, layer, end, rise, root, back: front ? 0.12 : 0.3,
       sway: (d, went, free) => { d.x += bend * sin(went * 17 + ph) * free; d.z += bend * cos(went * 14 + ph) * free; },
       keep: (q, free) => {
-        if (q.y < 1.55 + 0.05 * (ph % 1) && abs(atan2(q.x, q.z - mid.z)) < 2.6) return false;      // her cape is there, and it would go under that
+        if (q.y < cut && abs(atan2(q.x, q.z - mid.z)) < 2.6) return false;      // her cape is there, and it would go under that
         const low = ease(1.7, 1.63, q.y), t = max(0, (1.715 - q.y) / 0.715), Z = (q.z + 0.026 + 0.05 * ease(0, 0.35, t)) / 0.114, X = q.x / 0.096;
         if (Z < 0.05 && free) {      // over that sheet, and the hair that lies on it
           const k = 1 + 0.35 * ease(0.05, 0.5, t) + 0.12 * t, r = hypot(X, Z), need = k + (0.016 + layer) / 0.1; if (r < need) { const g = mix(1, need / max(0.2, r), low); q.x *= g; q.z = Z * g * 0.114 - 0.026 - 0.05 * ease(0, 0.35, t); }
@@ -97,20 +98,20 @@ function locks(hair, fit) {
   // what lies under, from all over her head
   for (let k = 0, n = 150; k < n; k++) {
     const y = 0.92 - (1.35 * (k + any(0, 1))) / n, th = ((k * 137.508) % 360) - 180, p = over(th, Math.asin(max(-1, y)), 0);
-    if (inside(p) > 0.006) fall(p, { root: 0.5, layer: mix(0.002, 0.007, ease(-0.4, 0.7, y)) + any(0, 0.002), end: ends(th), wide: any(0.007, 0.0125), rise: 0.003 });
+    if (inside(p) > 0.006) fall(p, { root: 0.5, layer: mix(0.0015, 0.0045, ease(-0.4, 0.7, y)) + any(0, 0.001), end: ends(th), wide: any(0.008, 0.0125), rise: 0.002 });
   }
   for (const s of [1, -1]) {
     // from the hairline, over the corner of her brow and down beside the eye, and on to before the ear
-    for (let i = 0; i < 40; i++) { const u = (i + any(0, 1)) / 40, th = mix(16, 86, u); fall(on(s * th, edge(th) + any(0, 0.004)), { side: s, layer: mix(0.0085, 0.005, u) + any(0, 0.003), end: any(1.56, 1.615), curl: any(0.004, 0.014), wide: any(0.004, 0.0085), rise: mix(0.009, 0.002, u) }); }
+    for (let i = 0; i < 40; i++) { const u = (i + any(0, 1)) / 40, th = mix(16, 86, u); fall(on(s * th, edge(th) + any(0, 0.004)), { side: s, layer: mix(0.0085, 0.006, u) + any(0, 0.0015), end: any(1.56, 1.615), curl: any(0.004, 0.014), wide: any(0.004, 0.0085), rise: mix(0.009, 0.002, u) }); }
     // over that all that grows along the parting, back to the crown
-    for (let i = 0; i < 44; i++) { const u = (i + any(0, 1)) / 44, e = mix(1.08, 2.45, u); fall(V(mid.x + PARTED + s * any(0.0003, 0.0022), mid.y + 0.1 * sin(e), mid.z + 0.1 * cos(e)), { side: s, root: 0.86, layer: any(0.006, 0.0115), end: ends(mix(50, 175, u)), wide: any(0.0055, 0.0115), rise: any(0.001, 0.004) }); }
+    for (let i = 0; i < 44; i++) { const u = (i + any(0, 1)) / 44, e = mix(1.08, 2.45, u); fall(V(mid.x + PARTED + s * any(0.0003, 0.0022), mid.y + 0.1 * sin(e), mid.z + 0.1 * cos(e)), { side: s, root: 1.45, layer: 0.0095 + any(0, 0.0012), end: ends(mix(50, 175, u)), wide: any(0.0075, 0.0125), rise: 0.003 }); }
     // fine ones that break up the edge of it
-    for (let i = 0; i < 16; i++) { const th = s * any(40, 170); fall(on(th, edge(abs(th)) + any(0.03, 0.07)), { layer: any(0.012, 0.0155), end: ends(th) + 0.01, curl: any(-0.01, 0.01), wide: any(0.002, 0.0045), rise: 0.004 }); }
+    for (let i = 0; i < 16; i++) { const u = (i + any(0, 1)) / 16, e = mix(1.1, 2.4, u); fall(V(mid.x + PARTED + s * 0.001, mid.y + 0.1 * sin(e), mid.z + 0.1 * cos(e)), { side: s, root: 1.45, layer: any(0.012, 0.0145), end: ends(mix(50, 175, u)) + 0.01, curl: any(-0.01, 0.01), wide: any(0.002, 0.0045), rise: 0.004 }); }
     // and what grows before the ear, on the skin itself
     for (let i = 0; i < 16; i++) { const z = mix(-0.012, 0.03, (i + any(0, 1)) / 16), x = s * 0.083, end = any(1.6, 1.64); laid([V(x * 0.97, 1.755, z), V(x * 1.02, 1.715, z + 0.002), V(x, mix(1.715, end, 0.5), z), V(x * 0.95, end, z - 0.003)], { hold: 0.4, wide: any(0.005, 0.008), cheek: s, hang: 3, lee: 0.25 }); }
   }
   // the most of it behind, from under the back of her head on to what hangs there
-  for (let i = 0; i < 46; i++) { const u = (i + any(0, 1)) / 46, th = 100 + 160 * u, t = th > 180 ? th - 360 : th; fall(on(t, edge(abs(t)) + any(0.012, 0.07)), { side: t > 0 ? 1 : -1, layer: any(0.006, 0.0115), end: ends(t) - 0.04 * ease(148, 166, abs(t)), wide: any(0.0075, 0.0135), rise: 0.003 }); }
+  for (let i = 0; i < 46; i++) { const u = (i + any(0, 1)) / 46, th = 100 + 160 * u, t = th > 180 ? th - 360 : th; fall(on(t, edge(abs(t)) + any(0.012, 0.07)), { side: t > 0 ? 1 : -1, layer: 0.0055 + any(0, 0.001), end: ends(t) - 0.04 * ease(148, 166, abs(t)), wide: any(0.0075, 0.0135), rise: 0.003 }); }
   /* the fringe: up off the peak, over, and down across her forehead */
   const r = SKULL.r.clone().addScalar(0.012), dir = (p) => p.clone().sub(SKULL.c).divide(r).normalize();
   for (const [s, ends] of FRINGE) for (const [j, [x, y, n]] of ends.entries()) for (let i = 0; i < n; i++) {

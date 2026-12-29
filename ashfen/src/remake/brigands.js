@@ -17,7 +17,7 @@ import { tailor } from "./nessa.js";
 import { briar, canvas, gilding, seeded, texture } from "./ornament.js";
 import { arms, axe, beard, belt, buckle, bump, chest, clasp, coarse, ease, flesh, hands, knife, locksOf, loose, mix, pelt, rooted, sew, skirt, strapped, trousers, trunkOf, tunic, upright } from "./rough.js";
 
-const { PI, abs, cos, hypot, max, min, sin } = Math;
+const { PI, abs, cos, floor, hypot, max, min, sin } = Math;
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 
 const CRIMSON = 0x4f141a, HEM = 0x2c0b10, LEATHER = 0x35231a, STRAP = 0x21150f, TROUSERS = 0x2f2622, WOOD = 0x4a3222, IRON = 0x54545a, SOLE = 0x17100d;
@@ -118,11 +118,17 @@ const glower = {
   },
 };
 
-/* what is left of his hair after shaving: a shadow on the skin, down before the ears into the beard */
+/* what is left of his hair after shaving: a shadow on the skin, down before the ears into the beard, that thins out toward its edge */
 const SHORN = hairline([[0, 163], [10, 164], [21, 169], [31, 171], [40, 164], [48, 151], [55, 137], [61, 124], [67, 109], [72, 97]], { ear: broad.ear, low: 88, nape: 44 });
-const shaved = (skin) => texture(canvas(1024, 512, (x, w, h) => {
-  const rnd = seeded(12); x.fillStyle = skin; x.fillRect(0, 0, w, h);
-  for (let i = 0; i < 16000; i++) { x.fillStyle = rnd() > 0.35 ? "rgba(24,16,22,0.55)" : "rgba(150,100,80,0.35)"; x.fillRect(rnd() * w, rnd() * h, 1.2 + rnd() * 1.4, 1.6 + rnd() * 3.4); }
+const shaved = (shade, { up, edge }) => texture(canvas(1024, 512, (x, w, h) => {
+  const rnd = seeded(12), ends = Array.from({ length: 97 }, (_, i) => { const th = i * 3.75 - 180; return (0.5 - up(th, edge(th)) / PI) * h; });
+  x.fillStyle = shade; x.fillRect(0, 0, w, h);
+  x.strokeStyle = SKIN; x.lineJoin = "round"; x.globalAlpha = 0.24; x.beginPath(); ends.forEach((y, i) => x.lineTo(i / 96 * w, y));
+  for (let k = 1; k <= 8; k++) { x.lineWidth = 4.5 * k; x.stroke(); }
+  for (let i = 0; i < 30000; i++) {
+    const a = rnd() * w, b = rnd() * h, k = a / w * 96, j = min(95, floor(k)), deep = mix(ends[j], ends[j + 1], k - j) - b;      // how far in from the edge
+    x.globalAlpha = 0.5 * ease(-2, 20, deep) * (0.6 + 0.4 * rnd()); x.fillStyle = rnd() > 0.3 ? "#18101a" : "#96644f"; x.fillRect(a, b, 0.9 + rnd() * 0.5, 1.1 + rnd() * 1.3);
+  }
 }));
 
 export const brigand = {
@@ -176,7 +182,8 @@ export const brigand = {
     /* his head */
     const spot = at("Head"), { head, face } = carve({ at: spot, skin: SKIN, ink: "#120d10", moods: glower, make: (map, crease) => pale({ map, crease }) });
     f.rig.add(rooted(neck({ bones: [bones.neck_01, bones.Head], foot: at("neck_01"), at: spot, make: (map) => pale({ map }), skin: "#a16c53", nape: 0.026, girth: 1.18, of: head, thick: f.thick.neck }), at("neck_01")));
-    head.add(growth({ fit: fitted(glower.calm, spot, SKULL), line: SHORN, thick: 0 }).shell(pale({ map: shaved("#7a5748") }), 88, 18));
+    const shorn = growth({ fit: fitted(glower.calm, spot, SKULL), line: SHORN, thick: 0 });
+    head.add(shorn.shell(pale({ map: shaved("#7a5748", shorn) }), 88, 18));
     for (const o of head.children) if (o.userData.mood || o.userData.grown) o.userData.as = face.id;      // no line between the two
     f.bolt("Head", head);
     const black = ink({ kind: "hair", loose: true, color: BLACK, shade: 0x3a3040 }), under = ink({ kind: "hair", loose: true, color: 0x0f0c12, shade: 0x2a2434 });
