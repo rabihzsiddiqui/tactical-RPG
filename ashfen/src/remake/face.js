@@ -6,9 +6,9 @@
    that sculpture, as a distance: how far a point is from the skin. A grid
    of rays from the middle of the head finds the surface.
 
-   There are no lines drawn on the shape. Contours come from the ink pass in
-   paint.js, which finds them for whatever angle he is seen from. Only what
-   is colour and not form is painted: brows, lashes, eyes, a tint on the lips.
+   Its contours come from the ink pass in paint.js, which finds them for
+   whatever angle he is seen from. What lies on the skin, the shade, the eyes,
+   the brows and the strokes of the pen, is painted in drawn.js.
 
    He has three faces, after the three busts on the sheet: calm, eyes
    lowered, and the snarl he strikes a critical blow with. A fourth, glad, is for whoever
