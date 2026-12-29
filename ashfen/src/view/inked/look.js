@@ -52,7 +52,7 @@ import { createExchange } from "./exchange.js";
 import { LIFE, TICK, TILE, land } from "./figure.js";
 import { NO_OUTLINE_LAYER } from "../meshes.js";
 import { keepPortrait } from "../portrait.js";
-import { preloadBow, preloadCritical } from "../audio.js";
+import { preloadCritical, preloadWeapons } from "../audio.js";
 import { Finish } from "./finish.js";
 import { createGale } from "./gale.js";
 import { wash } from "./gouache.js";
@@ -84,7 +84,7 @@ const keyOf = (u) => BODY[u.id] ?? u.name.toLowerCase();
 let last = Promise.resolve();
 export const loadLook = (...how) => (last = last.catch(() => {}).then(() => load(...how)));
 async function load(units, onProgress = () => {}) {
-  preloadCritical(); preloadBow();
+  preloadCritical();
   /* the figures that are not made yet are worked on by several workers at once, see tailors.js. The land is made here meanwhile */
   const without = [...new Set(units.map(keyOf))].filter((k) => !figures[k]), at = tailors(without, { small: LEAN });
   let far = 0;
@@ -105,6 +105,7 @@ async function load(units, onProgress = () => {}) {
     for (const k of without) { const tape = await at.tape(k); await painted(); figures[k] = sew(kit, k, tape); step(0.75 / without.length); }
   } finally { at.close(); }
   onProgress(1);
+  preloadWeapons();      // not before the figures are here, which everything else waits for
 }
 
 /* how each one sits for the picture on his panel. turn: which way he stands,

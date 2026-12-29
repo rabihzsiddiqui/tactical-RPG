@@ -9,7 +9,7 @@ import { forecastOf } from "../core/combat.js";
 import { RISE } from "./fighter.js";
 import { track, tracks } from "./track.js";
 import { tween, hitStop, resetTweens, easeOutCubic, easeOutQuart, easeInOutQuad } from "../view/anim.js";
-import { playAttackHit, playCritBlow, playMiss, playNoDamage, playDeath, playFinalHit, playVictory, playDefeat, playPlayerPhase, playEnemyPhase, playCritCharge, playCritLightning } from "../view/audio.js";
+import { playBlow, playSwing, playDeath, playVictory, playDefeat, playPlayerPhase, playEnemyPhase, playCritCharge, playCritLightning } from "../view/audio.js";
 
 /* the two tiles of Ashfen Pass they stand on, a flat stretch of the road,
    so terrain favours neither */
@@ -295,10 +295,12 @@ export function createDuel(stage, onChange, rng = Math.random) {
     } else stage.move(mirror(nth ? SHOTS.low : SHOTS.close, s < 0), 420);
 
     const spot = D.root.position.x - s * sw.close, lead = 0.13;   // the ribbon only draws the blow, not the windup
+    const arm = a === "kaelen" ? "sword" : "axe";
     if (!sw.go) {
       A.root.position.x = spot;   // on the cut, where it cannot be seen
       A.play(sw.clip, { fade: 0.09 });
       await wait((sw.at - lead) * 1000);
+      playSwing(arm, lead, e.crit);
       fx.trail(A, SWING[a].trail, 0.75);
       haunt(A, 200, 4, SWING[a].ghost, 0.6);
       await wait(lead * 1000);
@@ -307,6 +309,7 @@ export function createDuel(stage, onChange, rng = Math.random) {
       await wait((sw.go / sw.coil) * 1000);
       A.now.timeScale = 1;
       const x = A.root.position.x, ms = (sw.at - sw.go) * 1000;
+      playSwing(arm, ms / 1000, e.crit);
       fx.puff(x, 0, -s, 12);
       fx.streak(x - s * 0.3, spot + s * 0.5, SWING[a].trail);
       fx.trail(A, SWING[a].trail, 0.6);
@@ -321,7 +324,7 @@ export function createDuel(stage, onChange, rng = Math.random) {
     to.set(s, 0.25, 0.2);
     if (e.hit) {
       const dead = e.hpAfter <= 0;
-      if (e.dmg === 0) playNoDamage(); else if (e.crit) playCritBlow(); else if (dead) playFinalHit(); else playAttackHit();
+      playBlow(arm, { ...e, dead });
       hp[d] = e.hpAfter;
       fx.burst(at, to, { n: e.crit ? 70 : 34, crit: e.crit, rot: sw.rot * s });
       number(d, String(e.dmg), e.crit ? "crit" : "hit");
@@ -341,7 +344,7 @@ export function createDuel(stage, onChange, rng = Math.random) {
       }
     } else {
       // turned aside on the flat of the blade
-      playMiss();
+      playBlow(arm, e);
       D.play("Sword_Block", { fade: 0.04, speed: 1.1 });
       fx.burst(at.setY(at.y + 0.12), to, { n: 14, rot: 1.1 });
       number(d, "Miss", "miss");

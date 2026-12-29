@@ -44,7 +44,8 @@
    until the context exists. The rest of the combat SFX (crit/miss/no-damage/
    death/final-hit/level-up/heal, plus four interchangeable plain-attack-hit
    takes) are all sourced assets in public/audio/, decoded once and cached
-   in sfxBuffers.
+   in sfxBuffers. The remake has its own for every weapon instead, in
+   public/audio/weapons/ (WEAPONS, playSwing, playBlow).
 
    Levels: music and SFX run through two gain buses, and the pause menu's
    sliders move them (setMusicVolume/setSfxVolume). The music on/off toggle
@@ -118,24 +119,33 @@ const SFX_FILES = {
 
 /* the close-up on the face before a critical, which only the inked style
    has (/?duel and /remake.html), so the original game never fetches these.
-   The buildup, the bolt and the blow are a file each, so that all three go
-   off with the picture even if it runs late, and because the time from the
-   bolt to the blow is another for everyone. They are mixed from recordings,
-   see CREDITS.md in public/remake, and the bolt is cut to its three flares in
-   closeUp() in inked/moves.js. */
+   The buildup and the bolt are a file each, so that both go off with the
+   picture even if it runs late, and because the time from the bolt to the
+   blow is another for everyone. That blow is the weapon's own, see WEAPONS.
+   They are mixed from recordings, see CREDITS.md in public/remake, and the
+   bolt is cut to its three flares in closeUp() in inked/moves.js. */
 const CRIT_FILES = {
   critCharge: "/audio/Crit Charge.wav",
   critLightning: "/audio/Crit Lightning.wav",
-  critBlow: "/audio/Crit Blow.wav",
 };
 
-/* a bow, which only the test battle shoots (/?duel). The hit is the game's
-   own. Mixed from recordings as well, see the same CREDITS.md. */
-const BOW_FILES = {
-  bowDraw: "/audio/Bow Draw.wav",
-  bowLoose1: "/audio/Bow Loose 1.wav",
-  bowLoose2: "/audio/Bow Loose 2.wav",
+/* what every weapon sounds like, by its type in core/data.js. The inked style
+   has these, and the original game keeps the hits above. Cut from film
+   recordings, see the same CREDITS.md, and lossless, for an mp3 would begin
+   a little late. hit: an ordinary blow, kill: one that fells whoever it was
+   meant for, block: one that does no damage. swing: the weapon on its way,
+   sweep: the same before a critical. Where a name ends in a number there are
+   three of them, and take() picks one. */
+const BLOWS = ["hit-1", "hit-2", "hit-3", "kill", "critical", "block"];
+const SWUNG = ["swing-1", "swing-2", "swing-3", "sweep", ...BLOWS];
+const WEAPONS = {
+  sword: SWUNG,
+  lance: SWUNG,
+  axe: SWUNG,
+  bow: ["draw", "loose-1", "loose-2", "loose-3", "miss", ...BLOWS],
+  anima: ["wake", "throw", "miss", ...BLOWS],
 };
+const PAST = ["miss-1", "miss-2", "miss-3"]; // a sword, a lance or an axe that goes by
 
 // four interchangeable takes for a plain (non-crit) landed hit, picked at
 // random each strike so normal attacks don't sound identical every time.
@@ -147,7 +157,7 @@ let sfxGain = null;
 const sfxBuffers = {};
 let sfxReady = null;
 let critReady = null;
-let bowReady = null;
+let weaponsReady = null;
 const musicBuffers = {}; // keyed by MUSIC_TRACKS name, each a decode promise
 let musicSource = null; // the currently-playing BufferSourceNode, if any
 let musicTrack = DEFAULT_MUSIC_TRACK;
@@ -198,16 +208,22 @@ const decodeAll = (c, files) => Promise.all(
 
 const loadSfx = (c) => (sfxReady ??= decodeAll(c, SFX_FILES));
 export const preloadCritical = () => (critReady ??= decodeAll(getContext(), CRIT_FILES));
-export const preloadBow = () => (bowReady ??= decodeAll(getContext(), BOW_FILES));
+// types: those of WEAPONS that are going to be used
+export function preloadWeapons(types = Object.keys(WEAPONS)) {
+  const file = (name) => [name, `/audio/weapons/${name}.flac`];
+  return (weaponsReady ??= decodeAll(getContext(), Object.fromEntries([...PAST, ...types.flatMap((t) => WEAPONS[t].map((n) => `${t}-${n}`))].map(file))));
+}
 
 // gain defaults to 1 (the shared sfxGain level); pass a multiplier to trim
-// one sound's volume without touching every other SFX on the same bus. What
-// comes back is that trim, for a sound that is turned down while it plays.
-function playSfx(name, gain = 1) {
+// one sound's volume without touching every other SFX on the same bus. rate
+// is how fast it is played. What comes back is that trim, for a sound that is
+// turned down while it plays.
+function playSfx(name, gain = 1, rate = 1) {
   const buf = sfxBuffers[name];
   if (!ctx || !buf) return null; // not unlocked, or still decoding: skip rather than queue
   const src = ctx.createBufferSource(), trim = ctx.createGain();
   src.buffer = buf;
+  src.playbackRate.value = rate;
   trim.gain.value = gain;
   src.connect(trim).connect(sfxGain);
   src.start(0);
@@ -257,21 +273,51 @@ export function playCritCharge(lead) {
   hush(HUSHED, 0, 0.12);
   hush(1, lead + 2.5, 0.5, true);      // should the blow never come
 }
-/* the bolt and the blow both ring on for more than two seconds. Whichever
-   comes next, what is left of the one before makes way for it: of the bolt
-   when the blow lands, and of that when a second critical follows on it. */
+/* the bolt and the blow both ring on for a second or two. Whichever comes
+   next, what is left of the one before makes way for it: of the bolt when the
+   weapon comes and then when it lands, and of that when a second critical
+   follows on it. */
 let ringing = null;
-function ring(name) {
-  ringing?.gain.setTargetAtTime(0.2, ctx.currentTime, 0.02);
-  ringing = playSfx(name);
+const yields = (level, slow) => ringing?.gain.setTargetAtTime(level, ctx.currentTime, slow);
+function ring(name, gain, rate) {
+  yields(0.2, 0.02);
+  ringing = playSfx(name, gain, rate);
 }
-export const playCritLightning = () => ring("critLightning");
-/* the blow those two were for, and the hardest thing in all of it. The music
-   comes back once it has been heard. */
-export function playCritBlow() {
-  if (!sfxBuffers.critBlow) return playCritHit();
-  ring("critBlow");
-  hush(1, 0.5, 0.6);
+export const playCritLightning = () => ring("critLightning", 0.8);
+
+/* one of the three takes of a sound, and never the same one twice running.
+   No two are at quite the same pitch either */
+const taken = {};
+const take = (name) => `${name}-${(taken[name] = ((taken[name] ?? 0) + 1 + Math.floor(Math.random() * 2)) % 3) + 1}`;
+const about = () => 0.97 + Math.random() * 0.06;
+
+/* the weapon on its way, for a blow that lands `due` seconds from now. In the
+   file that is LANDS seconds after it begins, so it starts later than this, or
+   further in. */
+const LANDS = { swing: 0.13, sweep: 0.16 };
+export function playSwing(type, due, crit = false) {
+  const kind = crit ? "sweep" : "swing", buf = sfxBuffers[crit ? `${type}-sweep` : take(`${type}-swing`)];
+  if (!ctx || !buf) return;
+  const src = ctx.createBufferSource(), wait = due - LANDS[kind];
+  src.buffer = buf;
+  src.connect(sfxGain);
+  src.start(ctx.currentTime + Math.max(0, wait), Math.max(0, -wait));
+  if (crit) yields(0.4, 0.06);
+}
+/* the blow itself, on the frame it lands, or goes by. A critical is the
+   hardest thing in all of it, whether or not it kills, and the music comes back
+   once it has been heard. Until the weapons are there the game's own hits
+   stand in for them. */
+export function playBlow(type, { hit, dmg, crit, dead }) {
+  const known = sfxBuffers[`${type}-hit-1`];
+  if (type === "anima") aloft.shift()?.gain.setTargetAtTime(0, ctx.currentTime, hit ? 0.02 : 0.12);
+  if (!hit) return known ? playSfx(sfxBuffers[`${type}-miss`] ? `${type}-miss` : take("miss"), 1, about()) : playMiss();
+  if (crit) {
+    if (sfxBuffers[`${type}-critical`]) ring(`${type}-critical`); else playCritHit();
+    return hush(1, 0.5, 0.6);
+  }
+  if (!known) return dead ? playFinalHit() : dmg === 0 ? playNoDamage() : playAttackHit();
+  return playSfx(dead ? `${type}-kill` : dmg === 0 ? `${type}-block` : take(`${type}-hit`), 1, about());
 }
 /* the music drops back while a critical builds up, to HUSHED of its level.
    Seconds from now, how slowly, and whether it is to follow on what has been
@@ -286,8 +332,21 @@ function hush(level, wait, slow, then = false) {
   }
   gain.setTargetAtTime(level, now + wait, slow);
 }
-export const playBowDraw = () => playSfx("bowDraw");
-export const playBowLoose = () => playSfx(Math.random() < 0.5 ? "bowLoose1" : "bowLoose2");
+/* what a bow and a flame do before they strike: the string is drawn and let
+   go, the fire wakes and is thrown. Before a critical all of it is louder. A
+   flame roars on through the air until its blow takes that away, and there may
+   be two of them on their way at once. */
+export const playBowDraw = () => playSfx("bow-draw", 1, about());
+export function playBowLoose(crit = false) {
+  if (crit) yields(0.4, 0.06);
+  playSfx(take("bow-loose"), crit ? 1.6 : 1, about());
+}
+const aloft = [];
+export const playFlameWake = () => playSfx("anima-wake", 1, about());
+export function playFlameThrown(crit = false) {
+  if (crit) yields(0.4, 0.06);
+  aloft.push(playSfx("anima-throw", crit ? 1.6 : 1, about()));
+}
 
 /* the pause menu's volume sliders, both taking 0 to 1. Safe to call before
    the audio context exists: the level is remembered here and getContext

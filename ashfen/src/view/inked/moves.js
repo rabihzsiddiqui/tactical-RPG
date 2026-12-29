@@ -20,7 +20,7 @@ import { ARCHER, HIP } from "../../remake/archery.js";
 import { RISE } from "../../remake/fighter.js";
 import { track, tracks } from "../../remake/track.js";
 import { tween, hitStop, easeOutCubic, easeOutQuart, easeInOutQuad } from "../anim.js";
-import { playBowDraw, playBowLoose, playCritCharge, playCritLightning } from "../audio.js";
+import { playBowDraw, playBowLoose, playCritCharge, playCritLightning, playFlameThrown, playFlameWake, playSwing } from "../audio.js";
 import { CAST, MEND, pours, touch } from "./magic.js";
 import { TILE, land } from "./figure.js";
 import { even, rise, tread } from "./relief.js";
@@ -130,6 +130,10 @@ const SWING = {
     loud: true, back: { light: true, coil: 70, kick: 110, fly: 210, land: 140, rise: 250, end: LOW }, trail: 0xffb0a0, ghost: 0x6c1220, bolt: 0xf0283c, near: [0.056, 15.5],
   },
 };
+/* what each of those who go at the enemy for it has in his hand, for the sound it makes, see WEAPONS in audio.js. And how long before it lands that is asked for,
+   in seconds: early enough for all of it to be heard, and late enough to keep to the picture */
+const ARMS = { kaelen: "sword", mercenary: "sword", bram: "lance", soldier: "lance", garrick: "axe", doran: "axe", brigand: "axe", brigand2: "axe" }, SOON = 0.2;
+const swings = (A, due, crit) => wait(Math.max(0, due - SOON * 1000)).then(() => playSwing(ARMS[A.key], Math.min(due / 1000, SOON), crit));      // due: how long until it lands, ms
 const SLIP = 0.13;   // how far he slides on over the floor after a blow lands, in metres
 const AIM = 0.75;    // how much of the way up or down to the enemy his back bends into a blow, the rest is in his arm
 
@@ -408,6 +412,7 @@ export async function strike(stage, A, D, how) {
   const due = (spear ? spear.at : sw.leap ? sw.leap.crouch + sw.leap.air : sw.go ? gathers + sw.at - sw.go : sw.at) * 1000;      // until it lands
   if (near) { const jumps = sw.leap || spear; cam.shot(jumps ? "leap" : "low", line.x, true); if (jumps) cam.shot("low", line.x, false, due); } else cam.shot(again ? "low" : "close", line.x);
   ready(stage, line, foe, ends, due);
+  swings(A, due, crit);
   if (S.loud && !near) a.mood("fierce");
   if (spear) await plunge(stage, line, A, spear);
   else if (sw.leap) await leap(stage, line, A, sw, { spot, bow, pitch });
@@ -517,6 +522,7 @@ async function rising(stage, line, A, foe, { how, told, slide, leaves: lead = "r
     A.peak = t < it.top ? tops : undefined;      // so that there is room over his head in the picture before he gets there
   });
   ready(stage, line, foe, ends, ms(at));
+  swings(A, ms(at), true);
   if (near) {
     /* where his face will be by then. behind: whether he has turned his back to us, and is seen over his shoulder */
     const { face: [x, y, z], near: shots } = sw, turn = lead === "right" ? 1 : -1, behind = right * turn < 0, from = V(0, 0, 0);
@@ -592,6 +598,7 @@ async function twin(stage, line, A, foe, { crit, how, told, slide }) {
   }
   cam.shot("low", line.x, false, due, foe.went * 0.5);
   ready(stage, line, foe, ends, due);
+  swings(A, due, how.crit);
   await wait(due);
   a.now.timeScale = 1;
   const onImpact = await told;
@@ -781,7 +788,7 @@ async function shoot(stage, A, D, how) {
    stays: the camera does not go with it. onImpact may still have to be asked for, see flow() */
 async function arrow(stage, line, A, foe, { hit, dmg, crit, dead, onImpact }, { near = false, another = false, stays = false }) {
   const { fx, cam } = stage, { D } = foe, S = SWING[A.key], a = A.fighter, d = D.fighter, { archery } = a, ends = fate(D, { hit, dmg }), from = V(0, 0, 0), to = V(0, 0, 0), p = V(0, 0, 0), way = V(0, 0, 0);
-  playBowLoose();
+  playBowLoose(crit);
   const one = archery.loose(another), long = 0.7 * one.scale.y;
   from.copy(one.position);
   d.point("spine_03", to); to.addScaledVector(line.x, -EDGE); to.y += 0.06;
@@ -885,6 +892,7 @@ async function cast(stage, A, D, how) {
     const warm = lit * (0.8 + 0.2 * Math.sin(t * 40)) * big; a.flash(0.016 * warm, 0.006 * warm, 0.001 * warm);
     if (t > spark && lit > 0.5) { spark = t + 0.03; spells.scatter(p, { n: 1, spread: 0.05, wild: 0.35, lift: 2.4, life: 0.6 }); }
   });
+  wait((near ? sw.loose - 0.4 : sw.take - 0.26) * 1000).then(playFlameWake);      // before a critical she has it in her hand already, and there it flares up as she winds up for the throw
   if (near) { await closeUp(stage, line, A); a.play("Spell_Simple_Idle_Loop", { fade: 0.12, loop: true }); if (cam.far) cam.shot("behind", line.x, true); else cam.shot("low", line.x, true); await wait((sw.loose - RISE) * 1000 - GLARE - 70); }
   else { cam.shot(cam.far ? "aim" : again ? "low" : "close", line.x, false, 520); await wait(sw.loose * 1000 - 70); }
   a.play("Spell_Simple_Shoot", { fade: 0.07, speed: 0.9 });
@@ -934,6 +942,7 @@ async function cast(stage, A, D, how) {
     foe.held = true;
     leaves();
     if (!near && cam.far) cam.shot("behind", line.x, false, 320);
+    wait(130).then(playFlameWake);
     A.flow = ({ onImpact }) => { tell(onImpact); return rest; };
     await flame(stage, line, A, foe, how, { stays: !near });
     await wait(HEARD);
@@ -950,6 +959,7 @@ async function flame(stage, line, A, foe, { hit, dmg, crit, dead, onImpact }, { 
   const slips = ends === "slip", past = slips ? 4.5 : 0, whole = from.distanceTo(to), fly = clamp(whole / FLY, LEAST, MOST), total = 1 + past / whole, size = 0.15 * big, at = to.clone();
   const place = (k, out) => { out.lerpVectors(from, to, k); out.y += 0.05 * whole * k * (1 - k) + 0.05 * Math.sin(k * 9) * (1 - k); out.addScaledVector(line.z, 0.06 * Math.sin(k * 7) * (1 - k)); return out; };
   spells.scatter(from, { n: 10, v: line.way(2.2, 0.6), wild: 0.9 });
+  playFlameThrown(crit);
   cam.shake(crit ? 0.8 : 0.4);
   if (cam.far && !stays) cam.follow(line.x, fly * 1000);
   let shed = 0;
