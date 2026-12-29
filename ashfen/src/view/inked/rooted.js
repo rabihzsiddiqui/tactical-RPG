@@ -34,6 +34,19 @@ export const course = (moves, was = null) => (t, out) => {
   return out;
 };
 
+/* Where someone who comes down in the stance of a clip has his feet, on the ground that is there. spot: how far along the line his root is, stance: his hips, his left foot and his right one
+   from there, [ahead, up, to his right]. The clip knows level ground only: left to itself it draws his feet in under him where the ground is not, as for someone who only stands there, and he would
+   go down on his knees. up: the ground under his root, soles: that under each foot, sits: what his hips are to be counted from for a lunge there, rakes: how steep it is under him, radians.
+   keeps: whether any of this matters, and he has to be held in that stance until he is on his way home */
+const EDGE = 0.08;      // how much higher the ground at his toes is than under his foot where there is a step between the two, metres
+export function footing(line, spot, stance) {
+  const up = line.rise(Math.max(0, spot)), [, left, right] = stance;
+  if (!line.step) return { up, soles: [up, up], sits: up, rakes: 0, keeps: false };
+  const soles = [left, right].map(([ahead, , aside]) => { const [ball, toes] = [0, 0.12].map((on) => line.tread(spot + ahead + on, aside)); return toes - ball > EDGE ? toes : ball; });
+  const [hind, fore] = left[0] < right[0] ? [0, 1] : [1, 0], rises = soles[fore] - soles[hind];
+  return { up, soles, sits: soles[hind] + rises * (rises > 0 ? 0.8 : 0.3), rakes: Math.atan2(rises, Math.abs(right[0] - left[0])), keeps: true };
+}
+
 /* someone on his feet, whose hips and feet are moved by hand along the line of the fight and not by his clip.
    back: which way along it is behind him, 1 for whoever is struck and -1 for whoever strikes */
 export class Rooted {

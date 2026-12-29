@@ -53,7 +53,7 @@ export async function loadWardrobe(onProgress = () => {}) {
 }
 
 const UP = new THREE.Vector3(0, 1, 0), AHEAD = new THREE.Vector3(1, 0, 0), face = new THREE.Vector3(), aim = new THREE.Vector3(), still = new THREE.Quaternion();
-const qp = new THREE.Quaternion(), qh = new THREE.Quaternion(), turn = new THREE.Quaternion();
+const qp = new THREE.Quaternion(), qh = new THREE.Quaternion(), turn = new THREE.Quaternion(), tilted = new THREE.Euler();
 const ELBOW = new THREE.Vector3(0.6, -0.9, -0.6);   // which way the elbow of a second hand hangs, as his chest has it, see clasp()
 const line = new THREE.Vector3(), shape = new THREE.Matrix4(), ONE = new THREE.Vector3(1, 1, 1), spot = new THREE.Vector3(), size = new THREE.Vector3();
 
@@ -205,6 +205,8 @@ export class Fighter {
     this.pitch = 0;                  // how far he bends forward out of the clip, for a blow at someone who stands lower. Back, if it is below 0
     this.pose = { on: 0 };           // where his arms go instead of where the clip has them; see hold()
     this.second = null;              // where on the haft his other hand is while he stands, for a weapon that takes two; see clasp()
+    this.regard = null;              // which way his face is turned for good; see lookTo()
+    this.posing = null;              // the close-up he is in, which has the last word on all of these; see view/inked/closeups.js
     this.flex = null;                // how far some of his bones are bent out of wherever all of that has them; see sway()
     this.held = []; this.went = new Map(); this.clung = new Map();
     this.run = null;                 // the blow that is running on; see follow()
@@ -517,6 +519,7 @@ export class Fighter {
     this.carry(dt);
     if (this.pitch) for (const n of ["spine_01", "spine_03"]) this.bend(this.bones[n], AHEAD, this.pitch / 2);
     this.sway(TRUNK);
+    if (this.regard) this.lookTo();
     this.hold();
     this.sway(LIMBS);
     if (this.second || this.braced || this.pose.l?.haft) this.clasp();
@@ -555,6 +558,15 @@ export class Fighter {
     else aim.set(Math.sin(this.root.rotation.y), this.chin - this.bow, Math.cos(this.root.rotation.y) + 0.22 + (this.now.getClip() === this.clips.Brace ? this.aside : 0)).normalize();
     turn.setFromUnitVectors(face, aim).slerp(still, 1 - this.lift * 0.85);
     h.quaternion.copy(qp.invert().multiply(turn.multiply(qh)));
+  }
+
+  /* turns his head to one way for good, whatever his back does: how far down he looks, which way round in the world, and how far
+     his head leans over to his right, radians. See closeups.js */
+  lookTo() {
+    const h = this.bones.Head, [down, round, over] = this.regard;
+    this.held.push([h, h.quaternion.clone()]);
+    h.parent.updateWorldMatrix(true, false);
+    h.quaternion.copy(bearing(h.parent, qp).invert().multiply(qh.setFromEuler(tilted.set(down + this.bow, round, over, "YXZ"))));
   }
 
   /* puts his arms into a pose of their own, as far as pose.on says, from 0 to

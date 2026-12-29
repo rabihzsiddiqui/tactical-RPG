@@ -14,10 +14,10 @@
    and z off to his right, as in Line. */
 
 import { track, tracks } from "../../remake/track.js";
-import { Rooted } from "./rooted.js";
+import { footing, Rooted } from "./rooted.js";
 
 const smooth = (t, a, b) => { const k = Math.min(1, Math.max(0, (t - a) / (b - a))); return k * k * (3 - 2 * k); };
-const TURN = Math.PI * 2;
+const TURN = Math.PI * 2, RAISED = 0.3;      // how much further up his back is than that clip has it where the ground is not level, for he would have his face in it, radians
 
 /* wind: until he is all the way down. glare: how long he stays there, looking. rise: from there until it lands. air: until he is on the floor again.
    deep: how high his hips are at the bottom of it, meets: when it lands, and high: at the top. away: how far back he comes down from where it has landed.
@@ -73,11 +73,13 @@ export class Swallow extends Rooted {
     f.feet.push = null;      // from where the first blow has left him
     this.hold();
     const { hips, prints } = this, down = wind, go = wind + glare, at = go + rise, all = at + air, top = at + air * 0.4, fore = prints[0].x > prints[1].x ? 0 : 1, x1 = meets - away;
-    Object.assign(this, { A, kind, how, steep: 0, down, go, at, all, top, fore, late: false });
-    this.out = line.local(f.root.position); this.spot = x1 - stance[0][0]; this.up = line.rise(Math.max(0, this.spot));
+    Object.assign(this, { A, kind, how, steep: 0, down, go, at, all, top, fore, late: false, bow: f.pitch });
+    this.out = line.local(f.root.position); this.spot = x1 - stance[0][0];
+    const { soles, sits, ...ground } = footing(line, this.spot, stance);
+    Object.assign(this, ground);
     const low = line.rise(hips.x), mid = line.rise(Math.max(0, meets));
     this.x = track([[0, hips.x], [down, hips.x - 0.07], [go, hips.x - 0.1], [at, meets], [at + 0.12, meets + 0.03], [all, x1]]);
-    this.y = track([[0, hips.y], [down, low + deep + 0.03], [go, low + deep], [at, mid + kind.meets], [top, mid + high], [all, this.up + stance[0][1]]]);
+    this.y = track([[0, hips.y], [down, low + deep + 0.03], [go, low + deep], [at, mid + kind.meets], [top, mid + high], [all, sits + stance[0][1]]]);
     this.z = track([[0, hips.z], [go, hips.z], [all, stance[0][2]]]);
     this.round = track([[0, 0], [go, 0], [at, 0.2], [at + air * 0.5, 3.5], [all, TURN - 0.12], [all + 0.1, TURN]]);
     const keys = ([a, b, ...rest]) => tracks([[0, a], [down, a], [go, b], ...rest.map(([t, v]) => [at + t, v])]);
@@ -89,7 +91,7 @@ export class Swallow extends Rooted {
        they are where they are from his hips, [to his right, up, ahead], and go round with him */
     const side = (i) => (i ? 1 : -1);
     this.steps = prints.map((p, i) => {
-      const [ahead, up, aside] = stance[1 + i], land = { x: this.spot + ahead, y: this.up + up, z: aside }, hip = stance[0], end = [aside - hip[2], up - hip[1], ahead - hip[0]], pushes = i === fore;
+      const [ahead, up, aside] = stance[1 + i], land = { x: this.spot + ahead, y: soles[i] + up, z: aside }, hip = stance[0], end = [aside - hip[2], up - hip[1], ahead - hip[0]], pushes = i === fore;
       const leaves = pushes ? at + 0.03 : go + 0.02, lands = all - (i ? 0 : 0.05);
       const from = tracks(pushes ? [[at, [0.1 * side(i), -0.86, -0.3]], [at + 0.16, [0.1 * side(i), -0.8, -0.32]], [at + 0.3, [0.13 * side(i), -0.62, -0.12]], [lands, end]]
         : [[go, [0.12 * side(i), -0.5, -0.4]], [at, [0.13 * side(i), -0.42, 0.24]], [at + 0.18, [0.13 * side(i), -0.4, 0.26]], [at + 0.32, [0.14 * side(i), -0.52, 0.05]], [lands, end]]);
@@ -105,17 +107,18 @@ export class Swallow extends Rooted {
   }
 
   step(t) {
-    if (this.done) return;
     const { A, f, line, out, spot, up, how, at, all, kind: { ends } } = this, w = how.turn * this.round(t), flex = { pelvis: this.bent(t) };
     A.whirl = w;
+    if (this.done) return;
     const k = smooth(t, this.go, all), given = smooth(t, all - 0.17, all);      // how far he has been given over to the clip he comes down in
     line.put(A, out.x + (spot - out.x) * k, out.y + (up - out.y) * k);
     if (!this.late && t > at + 0.18) { this.late = true; f.play(ends.clip, { from: ends.from, fade: all - at - 0.2, speed: 0.12 }); f.mood("fierce"); }
     const on = smooth(t, 0, 0.16) * (1 - given);
     f.pose = { on, twist: 0, steady: true, l: this.left(t), r: this.right(t) };
-    if (t >= all) { this.done = true; this.release(); f.pose = { on: 0 }; return; }
+    if (t >= all) { this.done = true; f.pose = { on: 0 }; if (this.keeps) f.flex = null; else { this.release(); return; } }
+    f.pitch = this.bow * (1 - smooth(t, 0, 0.2)) - (this.keeps ? this.rakes + RAISED : 0) * given;
     flex.pelvis = flex.pelvis.map((v) => v * on);
     this.carried(flex, this.trunk(t), this.look(t), on);
-    this.place({ x: this.x(t) - this.hips.x, y: this.y(t) - this.hips.y, z: this.z(t) - this.hips.z, flex }, this.steps.map((go, i) => go(t, w, this.feetAt[i])), 1 - given);
+    this.place({ x: this.x(t) - this.hips.x, y: this.y(t) - this.hips.y, z: this.z(t) - this.hips.z, flex }, this.steps.map((go, i) => go(t, w, this.feetAt[i])), this.keeps ? 1 : 1 - given);
   }
 }
