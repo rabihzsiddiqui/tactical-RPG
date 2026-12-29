@@ -33,6 +33,7 @@ import { createWind } from "./wind.js";
 import { createSky, SKY_HORIZON } from "./sky.js";
 import { createPace } from "./pace.js";
 import { cardOf, createSpeed } from "./speed.js";
+import { MENDED, MENDED_MS, NEAR } from "../ui/Mended.jsx";
 import { renderPortraits } from "./portrait.js";
 import {
   playUnitSelect, playActionSelect, playBack, playCritHit, playMiss, playNoDamage, playDeath,
@@ -73,6 +74,7 @@ const MENU_BESIDE = 18;       // px between the unit and the action menu beside 
 const MENU_RISE = 20;         // px the action menu's top sits above the unit's head
 const FORECAST_GAP = 12;      // px between the forecast and the pair's heads, or their health bars below
 const PANEL_EDGE = 8;         // px both keep from the map's edges
+const FLOAT_ROOM = 50;        // px a number off a blow keeps from the picture's edges, in the inked look: it climbs 38 (ui/Floaters.jsx)
 const PANEL_RIGHT_CLEAR = 92; // px both keep free down the map's right for the Menu and zoom buttons, UnitHud's MENU_CLEAR
 
 /* every light on the board, tuned for this map specifically. If a second
@@ -510,6 +512,9 @@ export function mountScene({ mount, menuRef, forecastRef, hudRef, g, camRef, set
   function project(u, lift, out = { x: 0, y: 0 }) {
     if (look) look.over(u.view, lift ?? 1.0, tmp);
     else tmp.set(u.view.root.position.x, u.view.root.position.y + (lift ?? 1.0), u.view.root.position.z);
+    return onScreen(out);
+  }
+  function onScreen(out) {
     tmp.project(camera);
     out.x = ((tmp.x + 1) / 2) * VW / hudRef.current;
     out.y = ((-tmp.y + 1) / 2) * VH / hudRef.current;
@@ -521,10 +526,41 @@ export function mountScene({ mount, menuRef, forecastRef, hudRef, g, camRef, set
      crit, heal or miss, which picks its size and the colour behind it */
   let floatId = 0;
   function floater(u, text, kind) {
+    if (look && kind === "heal") return mended(u, text);
     const p = project(u, 1.1);
+    /* a fight in a wide window has them up to its edge, and the number has to stay in the picture for all of its rise */
+    if (look) { p.x = clamp(p.x, FLOAT_ROOM, VW / hudRef.current - PANEL_RIGHT_CLEAR - FLOAT_ROOM); p.y = Math.max(p.y, FLOAT_ROOM); }
     const id = ++floatId;
     setFloats((f) => [...f, { id, ...p, text, kind }]);
     setTimeout(() => setFloats((f) => f.filter((z) => z.id !== id)), 900);
+  }
+
+  /* the inked look's number for a heal, drawn by ui/Mended.jsx. It stays with
+     whoever it is for while the camera moves: over their head on the map and
+     in a tall window, and in a wide one, where a fight leaves no room up
+     there, beside it, on the far side from who heals them. `hold.el` is
+     filled in once it is there */
+  const rising = new Set();
+  function mended(u, text) {
+    const near = !!g.cutIn && !g.cutIn.closing, healer = near && g.units.find((z) => z.id === g.cutIn.srcId);
+    const hold = { u, near, high: 0, side: healer && project(healer, 0.5).x > project(u, 0.5, pt).x ? -1 : 1 };
+    rising.add(hold);
+    const f = { id: ++floatId, ...beside(hold), text, kind: "heal", near, hold };
+    setFloats((all) => [...all, f]);
+    setTimeout(() => { rising.delete(hold); setFloats((all) => all.filter((z) => z !== f)); }, MENDED_MS);
+  }
+  const foot = { x: 0, y: 0 };
+  function beside(hold, out = { x: 0, y: 0 }) {
+    const { u, near, side } = hold;
+    const HW = VW / hudRef.current, HH = VH / hudRef.current, k = near ? NEAR : 1, w = MENDED.w * k / 2, h = MENDED.h * k / 2;
+    hold.high = look.crown(u.view, tmp, hold.high);
+    onScreen(out);
+    if (near && VW > VH) {
+      const tall = project(u, 0, foot).y - out.y;
+      out.x += side * (tall * 0.25 + w); out.y += tall * 0.1;
+    } else out.y -= h + 4;
+    out.x = clamp(out.x, PANEL_EDGE + w, HW - PANEL_RIGHT_CLEAR - w); out.y = clamp(out.y, PANEL_EDGE + h, HH - h);
+    return out;
   }
 
   /* ---- unit animation ---- */
@@ -1828,6 +1864,7 @@ export function mountScene({ mount, menuRef, forecastRef, hudRef, g, camRef, set
     effects?.update(animDt * 1000, camera);
 
     const HW = VW / hudRef.current, HH = VH / hudRef.current;   // the map's size in the html's px
+    for (const hold of rising) if (hold.el) { beside(hold, pt); hold.el.style.transform = `translate(${pt.x}px, ${pt.y}px)`; }
     if (g.sel) {
       const u = g.units.find((z) => z.id === g.sel.id);
       if (u && ring.visible) {
