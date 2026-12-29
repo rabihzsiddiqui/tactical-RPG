@@ -36,7 +36,7 @@ import { cardOf, createSpeed } from "./speed.js";
 import { TOLL_ROOM } from "../ui/toll.js";
 import { renderPortraits } from "./portrait.js";
 import {
-  playUnitSelect, playActionSelect, playBack, playCritHit, playMiss, playNoDamage, playDeath,
+  playUnitSelect, playActionSelect, playBack, playCritHit, playBlow, playMiss, playNoDamage, playDeath,
   playFinalHit, playLevelUp, playAttackHit, playHeal, playPlayerPhase, playEnemyPhase as playEnemyPhaseSfx,
   playVictory, playThreatCheck, playZoomIn, playDefeat, stopMusic,
 } from "./audio.js";
@@ -1062,7 +1062,7 @@ export function mountScene({ mount, menuRef, forecastRef, hudRef, g, camRef, set
           onImpact: () => {
             if (!e.hit) {
               floater(tgt, "miss", "miss");
-              playMiss();
+              if (look) playBlow(wep(src).type, e); else playMiss();
               if (!look) nudge(tgt, ddx / dl, ddz / dl, 0.16, 260);
             } else {
               tgt.hp = e.hpAfter;
@@ -1081,8 +1081,10 @@ export function mountScene({ mount, menuRef, forecastRef, hudRef, g, camRef, set
               // crit always gets its own sound, even on a killing or 0-damage
               // blow. finalHit is for a *non-crit* kill specifically; a
               // crit that also kills still gets Death.wav right after, from
-              // the "death" event below
-              if (crit) playCritHit();
+              // the "death" event below. The look has a sound for every weapon,
+              // and another for whoever wears no plate
+              if (look) playBlow(wep(src).type, { ...e, dead: e.hpAfter <= 0, bare: !look.plated(tgt) });
+              else if (crit) playCritHit();
               else if (e.hpAfter <= 0) playFinalHit();
               else if (e.dmg === 0) playNoDamage();
               else playAttackHit();
