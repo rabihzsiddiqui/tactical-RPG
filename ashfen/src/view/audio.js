@@ -135,14 +135,17 @@ const CRIT_FILES = {
    a little late. hit: an ordinary blow, kill: one that fells whoever it was
    meant for, block: one that does no damage. swing: the weapon on its way,
    sweep: the same before a critical. Where a name ends in a number there are
-   three of them, and take() picks one. */
+   three of them, and take() picks one. Those that begin with bare are for
+   whoever wears no plate: there the blade goes through cloth and leather, and
+   no steel answers it. Fire is the same on everyone. */
 const BLOWS = ["hit-1", "hit-2", "hit-3", "kill", "critical", "block"];
-const SWUNG = ["swing-1", "swing-2", "swing-3", "sweep", ...BLOWS];
+const BARE = ["bare-hit-1", "bare-hit-2", "bare-hit-3", "bare-kill", "bare-critical"];
+const SWUNG = ["swing-1", "swing-2", "swing-3", "sweep", ...BLOWS, ...BARE];
 const WEAPONS = {
   sword: SWUNG,
   lance: SWUNG,
   axe: SWUNG,
-  bow: ["draw", "loose-1", "loose-2", "loose-3", "miss", ...BLOWS],
+  bow: ["draw", "loose-1", "loose-2", "loose-3", "miss", ...BLOWS, ...BARE],
   anima: ["wake", "throw", "miss", ...BLOWS],
 };
 const PAST = ["miss-1", "miss-2", "miss-3"]; // a sword, a lance or an axe that goes by
@@ -306,18 +309,19 @@ export function playSwing(type, due, crit = false) {
 }
 /* the blow itself, on the frame it lands, or goes by. A critical is the
    hardest thing in all of it, whether or not it kills, and the music comes back
-   once it has been heard. Until the weapons are there the game's own hits
-   stand in for them. */
-export function playBlow(type, { hit, dmg, crit, dead }) {
+   once it has been heard. bare: whoever is struck wears no plate. Until the
+   weapons are there the game's own hits stand in for them. */
+export function playBlow(type, { hit, dmg, crit, dead, bare }) {
+  const on = bare && sfxBuffers[`${type}-bare-hit-1`] ? `${type}-bare` : type;
   const known = sfxBuffers[`${type}-hit-1`];
   if (type === "anima") aloft.shift()?.gain.setTargetAtTime(0, ctx.currentTime, hit ? 0.02 : 0.12);
   if (!hit) return known ? playSfx(sfxBuffers[`${type}-miss`] ? `${type}-miss` : take("miss"), 1, about()) : playMiss();
   if (crit) {
-    if (sfxBuffers[`${type}-critical`]) ring(`${type}-critical`); else playCritHit();
+    if (sfxBuffers[`${on}-critical`]) ring(`${on}-critical`); else playCritHit();
     return hush(1, 0.5, 0.6);
   }
   if (!known) return dead ? playFinalHit() : dmg === 0 ? playNoDamage() : playAttackHit();
-  return playSfx(dead ? `${type}-kill` : dmg === 0 ? `${type}-block` : take(`${type}-hit`), 1, about());
+  return playSfx(dead ? `${on}-kill` : dmg === 0 ? `${type}-block` : take(`${on}-hit`), 1, about());
 }
 /* the music drops back while a critical builds up, to HUSHED of its level.
    Seconds from now, how slowly, and whether it is to follow on what has been

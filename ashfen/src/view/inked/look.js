@@ -77,6 +77,8 @@ const { lerp, smoothstep } = THREE.MathUtils;
 /* whose body a unit has: the one made for his name. There are two Brigands, and the second has a body of his own */
 const BODY = { u10: "brigand2" };
 const keyOf = (u) => BODY[u.id] ?? u.name.toLowerCase();
+/* who wears steel over the chest, where a blow lands. It rings on them, and cuts through everyone else, see playBlow in audio.js */
+const PLATED = new Set(["kaelen", "bram", "nessa", "garrick", "soldier"]);
 
 /* One at a time. React mounts everything twice while it is being worked on, and
    two of these side by side would each build a keep, one for the board and the
@@ -226,6 +228,7 @@ export function createLook({ renderer, scene, isEnabled }) {
     },
     /* and where he stands on one */
     stand: (u, out) => foothold(u.x, u.y, out),
+    plated: (u) => PLATED.has(keyOf(u)),
 
     figure(u) {
       const f = figures[keyOf(u)];

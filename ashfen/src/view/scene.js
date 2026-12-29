@@ -1081,8 +1081,9 @@ export function mountScene({ mount, menuRef, forecastRef, hudRef, g, camRef, set
               // crit always gets its own sound, even on a killing or 0-damage
               // blow. finalHit is for a *non-crit* kill specifically; a
               // crit that also kills still gets Death.wav right after, from
-              // the "death" event below. The look has a sound for every weapon
-              if (look) playBlow(wep(src).type, { ...e, dead: e.hpAfter <= 0 });
+              // the "death" event below. The look has a sound for every weapon,
+              // and another for whoever wears no plate
+              if (look) playBlow(wep(src).type, { ...e, dead: e.hpAfter <= 0, bare: !look.plated(tgt) });
               else if (crit) playCritHit();
               else if (e.hpAfter <= 0) playFinalHit();
               else if (e.dmg === 0) playNoDamage();

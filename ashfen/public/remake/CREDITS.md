@@ -41,7 +41,7 @@ to the timing of the close-up.
 
 ## The sounds of the weapons
 
-Everything in `public/audio/weapons/` is cut out of film recordings from the USC
+Nearly everything in `public/audio/weapons/` is cut out of film recordings from the USC
 Cinema and Sunset Editorial collections, which the
 [USC Sound Effects Archive](https://archive.org/details/usc-sound-effect-archive)
 on the Internet Archive gives away under
@@ -49,9 +49,13 @@ on the Internet Archive gives away under
 
 | Recordings | Of |
 | --- | --- |
-| [Red Library: Weapons Swords](https://archive.org/details/Red_Library_Weapons_Swords) | swings, cuts, stabs, steel on steel |
+| [Red Library: Weapons Swords](https://archive.org/details/Red_Library_Weapons_Swords) | swings, cuts, stabs, plunges, steel on steel |
 | [Red Library: Impacts](https://archive.org/details/Red_Library_Impacts) | an axe on a wooden door, thumps, sand bags |
-| [SSE Library: WEAPONS](https://archive.org/details/SSE_Library_WEAPONS) | arrows shot, flying and striking, a machete in a door, a sword fight, a whip |
+| [SSE Library: WEAPONS](https://archive.org/details/SSE_Library_WEAPONS) | arrows shot, flying and striking, a machete in a door, a sword striking something large, a sword fight, a whip |
 | [SSE Library: FIRE](https://archive.org/details/SSE_Library_FIRE) | flame throwers, gas jets, a torch, a fire bomb, fires burning |
+
+Only the squelch in the blows on people without armor comes from elsewhere: it is by
+an author on [OpenGameArt](https://opengameart.org), also CC0, from the npm package
+`game-sound-effects` 0.2.
 
 Single blows were cut out of them, layered, evened out and pressed together.
