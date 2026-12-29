@@ -342,7 +342,7 @@ export const nessa = {
   skin: 0xd8ab8c, skinShade: 0x6b3f48,
   dye: { cloth: COAT, leather: LEATHER, metal: 0x8a8a80 },
   build: [0.86, 1.03, 0.88], head: 1.03,
-  thick: { hand: 0.82, neck: 0.8 },
+  thick: { hand: 0.82 },
   // at her ease, the bow before her and low: ARCHER.rest in archery.js, as it is on her
   stance: { from: "Idle_Loop", turn: -0.5, arm: {
     upperarm_l: [-0.2809, 0.4785, -0.4063, 0.726], lowerarm_l: [0.3574, -0.1444, -0.056, 0.921], hand_l: [0.046, -0.157, -0.0756, 0.9836],
@@ -367,7 +367,7 @@ export const nessa = {
     const head = at("Head"), pale = (o) => ink({ kind: "skin", drawn: true, facing: f.facing, ...o });
     const fit = fitted(moods.calm, head, SKULL), { head: skull, face } = carve({ at: head, skin: SKIN, ink: "#1d1210", moods, make: (map, crease) => pale({ map, crease }) });
     f.bolt("Head", skull);
-    f.rig.add(neck({ bones: [bones.neck_01, bones.Head], foot: at("neck_01"), at: head, make: (map) => pale({ map }), skin: SKIN, nape: 0.016, tuck: 0.003, girth: 0.95, of: skull, thick: f.thick.neck }));
+    f.rig.add(neck({ bones: [bones.neck_01, bones.Head], foot: at("neck_01"), at: head, make: (map) => pale({ map }), skin: SKIN, nape: 0.016, tuck: 0.003, girth: 1.05, soft: true, of: skull }));
     const hair = ink({ kind: "hair", loose: true, color: HAIR, shade: 0x3a2440 });
     const knot = fit(crown(TIE, 0.021)), grows = growth({ fit, line: LINE, thick: 0.0085 }); f.bolt("Head", grows.shell(hair));
     f.cloths.push(f.hair = new Hair({ bone: bones.Head, neck: bones.neck_01, collar: { y: 1.48, z: -0.02, h: 0.1 }, face, material: hair, locks: swept(grows, knot, fit), skull: fit.skull }));
@@ -384,7 +384,7 @@ export const nessa = {
 
     /* her collar: it stands to her jaw, and is closed with a stone at the throat */
     const round = (u) => (u - 0.5) * 2 * PI - PI;      // its seam is behind
-    const collar = (u, v) => { const th = round(u), c = cos(th), r = mix(0.079, 0.074, ease(0, 0.6, v)) + 0.005 * v; return V(sin(th) * r, mix(1.578 - 0.012 * c, 1.5 - 0.012 * c, 1 - v), -0.034 - 0.006 * v + c * r * 0.98); };
+    const collar = (u, v) => { const th = round(u), c = cos(th), k = ease(0, 0.85, v); return V(sin(th) * mix(0.081, 0.0615, k), mix(1.5 - 0.012 * c, 1.586 - 0.008 * c, v), mix(-0.032, -0.0245, k) + c * mix(0.086, 0.0735, k)); };
     const stands = (u, v) => collar(u, 1 - v), neckline = (u, v) => [["neck_01", mix(0.75, 0.3, v)], ["spine_03", mix(0.25, 0.7, v)]];
     wear(stands, neckline, cloth({ matter: "cloth", leaf: true, color: COAT, gilt: 0xb99a58, gild: gilding((x, w, h) => { for (let i = 0; i < 12; i++) scroll(x, (i + 0.4) * w / 12, h * 0.2, i % 2 ? 0.5 : -0.5, 17, i % 2 ? 1 : -1, 1); }) }), { nu: 60, nv: 10, thick: 0.0035, round: true });
     hem(stands, neckline, 0, 0.0034, m.gold, { n: 56, round: true });
@@ -442,7 +442,7 @@ export const nessa = {
     hem(cuirass, holds, 1, 0.0046, m.gold, { n: 100, round: true });
     for (const o of [0.25, 0.75]) { const us = Array.from({ length: 31 }, (_, i) => o + (i / 30 - 0.5) * 0.27); cord(us.map((u) => cuirass(u, 0)), us.map((u) => holds(u, 0)), 0.0046, m.gold, { n: 60 }); }      // the rest of that edge is under the gorget
     // and a gorget above it, from the foot of her collar to where the breastplate begins
-    const gorget = (u, v) => { const th = round(u), t = facing(th), y = mix(1.548 - 0.012 * cos(t), low(t), v); return trunk(th, y, 0.007 + 0.013 * v); }, rides = (u, v) => [["spine_03", mix(0.75, 1, v)], ["neck_01", mix(0.25, 0, v)]];
+    const gorget = (u, v) => { const th = round(u), t = facing(th), y = mix(1.548 - 0.012 * cos(t), low(t), v); return trunk(th, y, 0.007 + 0.013 * v + 0.0125 * (1 - v) * pow(max(0, cos(t)), 0.8)); }, rides = (u, v) => [["spine_03", mix(0.75, 1, v)], ["neck_01", mix(0.25, 0, v)]];
     wear(gorget, rides, steel({ gild: gilding((x, w, h) => { x.save(); x.scale(1, 2.4); for (const o of [0, w]) for (const d of [1, -1]) for (const [dx, a, k] of [[0.04, -0.5, 0.04], [0.095, 0.5, 0.036], [0.145, -0.5, 0.03]]) scroll(x, o + d * w * dx, h * (a < 0 ? 0.25 : 0.2), d > 0 ? a : PI - a, w * k, d * (a < 0 ? 1 : -1), 1); x.restore(); }, 2048) }), { nu: 90, nv: 14, thick: 0.004, round: true });
     for (const v of [0, 1]) hem(gorget, rides, v, 0.0042, m.gold, { n: 90, round: true });
 

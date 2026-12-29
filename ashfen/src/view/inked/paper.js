@@ -59,6 +59,7 @@ const INK = `
   uniform vec2 uTexel; uniform vec3 uRim, uSparkCol; uniform vec4 uSpark; uniform float uPx, uSpan, uClose, uFaint, uDist, uHorizon;
   ${NOISE} ${FAINT} ${VEILED}
   bool loose(vec4 f){ return f.w > .5 && fract(f.w) > .6; }     // hair, which has no outline
+  bool plain(vec4 f){ return f.w > .5 && abs(fract(f.w) - .25) < .1; }     // a neck, which has its folds painted on it
   bool before(vec4 f, vec4 o){ return loose(f) != loose(o) && (loose(f) ? f.z - o.z : o.z - f.z) > .012; }
   vec3 facing(vec4 f){ if (f.x > 2.) f.x -= 4.; return vec3(f.xy, sqrt(max(0., 1.-dot(f.xy,f.xy)))); }
   // on the map a unit is a hand high, and has to be told from the night at a glance: its darks are opened up and its colour made strong
@@ -95,11 +96,12 @@ const INK = `
         if (strand || loose(a) || loose(b)) { if (r < 2 && (before(f, a) || before(f, b))) inner = max(inner, k*.9); continue; }
         float bend = 1. - dot(facing(a), facing(b)), jump = a.z + b.z - 2.*f.z;
         if (fig) {
-          if (!hair) inner = max(inner, (r==2 ? .6*uClose : k)*smoothstep(.95, 1.2, bend));
+          bool still = hair || (plain(f) && plain(a) && plain(b)), jaw = plain(a) != plain(b);
+          if (!still) inner = max(inner, (r==2 ? .6*uClose : k)*smoothstep(.95, 1.2, bend));
           if (r > (uClose > .5 ? 1 : 0)) continue;
           if (abs(a.w-f.w) > .5 || abs(b.w-f.w) > .5) inner = max(inner, k*.9);
-          inner = max(inner, k*smoothstep(.8, 1.6, jump/((hair ? .012 : .0035) + reach*.9)));
-          if (!hair) inner = max(inner, k*.8*smoothstep(.34, .75, bend));
+          inner = max(inner, k*smoothstep(.8, 1.6, jump/((still ? .012 : jaw ? .0008 : .0035) + reach*(jaw ? .5 : .9))));
+          if (!still) inner = max(inner, k*.8*smoothstep(.34, .75, bend));
         } else if (r < 2) {
           bool board = f.w < -.5 && (a.w < -.5 || b.w < -.5);
           float s = smoothstep(.8, 1.8, jump/(.05 + reach*1.6));

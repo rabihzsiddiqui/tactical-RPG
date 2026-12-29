@@ -163,7 +163,7 @@ export const mira = {
   skin: 0xb58863, skinShade: 0x6b3f48,
   dye: { cloth: 0x79573a, leather: BOOT, metal: 0x8a8a80 },
   build: [0.86, 0.97, 0.9], head: 1.07,
-  thick: { hand: 0.82, neck: 0.8, upperarm: 0.94, lowerarm: 0.94, calf: 0.9 },
+  thick: { hand: 0.82, upperarm: 0.94, lowerarm: 0.94, calf: 0.9 },
   // the staff upright beside her
   stance: { from: "Idle_Loop", turn: -0.5, arm: {
     upperarm_l: [-0.3721, 0.567, -0.4587, 0.5742], lowerarm_l: [0.6478, -0.0092, -0.0078, 0.7617], hand_l: [0, -0.012, 0, 0.9999],
@@ -202,7 +202,7 @@ export const mira = {
     put(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(Array.from({ length: 48 }, (_, i) => scarf(i / 48, 0)), true), 120, 0.0024, 7, true), m.wine);
     // what is behind her ears, down to the nape
     put(sheet((u, v) => over(head, toward(PI + (u - 0.5) * 3.7, mix(0.9, -0.75, v)), 1), 40, 24, 0.0002), m.wine);
-    f.rig.add(neck({ bones: [bones.neck_01, bones.Head], foot: at("neck_01"), at: head, make: () => m.wine, skin: SKIN, nape: 0.016, tuck: 0.003 }));
+    f.rig.add(neck({ bones: [bones.neck_01, bones.Head], foot: at("neck_01"), at: head, make: () => m.wine, skin: SKIN, nape: 0.016, girth: 1.2, soft: true }));
     f.bolt("Head", new THREE.Mesh(sheet((u, v) => over(head, toward((u - 0.5) * 2 * PI + PI, mix(1.5707, 0.75, 1 - v)), 6), 48, 14, 0.0002), m.linen));
     for (const t of TURNS) f.bolt("Head", new THREE.Mesh(sheet(((g) => (u, v) => g(u, 1 - v))(turnOf(head, t)), 96, 18, 0.0002), m.linen));
     // what holds it: a silver tulip with a blue stone over her left temple, lavender behind that, and a string of small leaves across her brow
@@ -240,8 +240,8 @@ export const mira = {
     wear(shawl, holds, cloth({ map: stitched({ field: MADDER, dark: UMBER, thread: THREAD, w: 2048, h: 512, deep: 100, n: 14, climb: 0, seed: 3, folds: (x, w, h) => fallen(x, w, h, { n: 17, seed: 9 }) }) }), { nu: 120, nv: 22, thick: 0.003, round: true, tent });
     hem(shawl, holds, 1, 0.004, m.thread, { n: 180, round: true, tent });
     const roll = (u, v) => {      // and the rest of it lies in a roll round her neck
-      const th = round(u) + PI, c = cos(th), roll = abs(sin((v * 1.9 + 0.14 * sin(th * 2 + 0.6)) * PI)), r = mix(0.074, 0.118, pow(v, 0.8)) + 0.017 * pow(roll, 0.7);
-      return V(sin(th) * r, mix(1.594 - 0.024 * c, 1.518 - 0.016 * c, v), -0.026 - 0.004 * v + c * r * 0.97);
+      const th = round(u) + PI, c = cos(th), roll = abs(sin((v * 1.9 + 0.14 * sin(th * 2 + 0.6)) * PI)), r = mix(0.07, 0.118, pow(v, 0.8)) + 0.017 * pow(roll, 0.7);
+      return V(sin(th) * r, mix(1.616 - 0.022 * c, 1.518 - 0.016 * c, v), mix(-0.0215, -0.03, v) + c * r * mix(1.08, 0.97, v));
     }, IN = 0.13, cowl = (u, v) => {      // that goes in to her neck again, or one could see down past it when she bows her head
       const p = roll(u, max(0, v - IN) / (1 - IN)), k = max(0, 1 - v / IN), th = round(u) + PI;
       return k ? p.lerp(V(sin(th) * 0.03, 1.548 - 0.02 * cos(th), -0.03 + cos(th) * 0.03), k) : p;

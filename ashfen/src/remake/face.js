@@ -20,7 +20,7 @@
 import * as THREE from "three";
 import { INNER, SHEET, paint, toned, turned, umbra } from "./drawn.js";
 import { ear } from "./ear.js";
-import { shaped } from "./ink.js";
+import { shaped, whole } from "./ink.js";
 import { canvas, texture } from "./ornament.js";
 import { kept } from "./tape.js";
 
@@ -196,11 +196,10 @@ export const WOMAN = {
 const CORNER = 25;
 /* and Kaelen's own: his brow, his eyes and his mouth are as they are on his sheet, and only the light and the pen are new */
 const HAND = {
-  lashes: [2, 3.6, 1], socket: 0.56, bristle: 0.7, lip: 0.8, tuft: 0.9, feather: 4,
-  crown: [[-80, 106], [-64, 112], [-54, 126, 1], [-44, 116], [-34, 122, 1], [-20, 119], [0, 114.5], [20, 119], [34, 122, 1], [46, 116], [56, 124, 1], [66, 110], [80, 104]],
-  cheek: [[52, 150, 1], [58, 128], [62.5, 112], [65, 101], [64, 90], [60, 79], [52, 68], [44, 58], [35, 50, 1], [43, 47], [49, 39], [50, 27], [44, 13], [34, 1], [22, -9, 1], [15, -22]],
-  nose: [[8, 104, 1], [5.4, 95], [3.4, 82], [2.2, 66], [2.2, 55], [4.5, 49.5, 1], [10, 44.5], [20, 40, 1], [17, 49], [14.4, 56], [12, 66], [11.4, 77], [13.6, 87], [19, 93, 1], [14.5, 100]],
-  hatch: [[60, 83, -18, -7, 4, -1.6, -3, 0.42]],
+  lashes: [2, 3.6, 1], socket: 0.56, bristle: 0.7, lip: 0.8, tuft: 0.9,
+  brim: [[-15, 139], [-10, 137.4], [-6.4, 131], [0, 125, 1], [6.4, 131], [10, 137.4], [15, 139], [60, 139], [117, 139]],
+  cheek: [[60, 150, 1], [66, 128], [70, 110], [71, 98], [69.8, 86], [66.8, 74], [63.8, 62], [60.4, 48], [55.6, 32], [47.6, 15], [36.5, 0], [23, -9, 1], [16, -22]],
+  nose: [[8, 104, 1], [5.6, 95], [3.8, 82], [2.8, 66], [2.8, 55], [4.6, 49.5, 1], [9.5, 45], [17, 41.4, 1], [13.6, 49], [10.4, 57], [8.4, 67], [7.8, 78], [9.6, 88], [15.6, 95, 1], [13, 101]],
 };
 export const MOODS = {
   calm: {
@@ -439,17 +438,18 @@ export function fitted(m, at, skull) {
    nape it goes on up, narrowing, so what shows is where it runs into the head
    and not where it ends. of: the head from carve(), so that the one goes over into
    the other behind with no line between them. trap: how far out the muscle from his nape to his
-   shoulders has gone by the foot of it, in metres. tuck: how much slimmer it is under the jaw, in metres. thick: what Fighter.thicken() makes of
-   it afterwards */
-export function neck({ bones, foot, at, make, skin, girth = 1, nape = 0, trap = 0, tuck = 0, of = null, thick = 1 }) {
+   shoulders has gone by the foot of it, in metres. tuck: how much slimmer it is under the jaw, in metres. soft: a woman's, with no apple and next to
+   nothing of the cords. thick: what Fighter.thicken() makes of it afterwards.
+   Bare skin is as light or as dark as the face over it, see whole() in ink.js, and has no lines but those painted here: that is plain, see paint.js */
+export function neck({ bones, foot, at, make, skin, girth = 1, nape = 0, trap = 0, tuck = 0, soft = false, of = null, thick = 1 }) {
   const lo = foot.y - 0.03, hi = at.y + 0.045, end = hi + (nape ? 0.04 : 0), clay = nape ? of?.userData.clay : null;
   const g = grid(nape ? 56 : 40, nape ? 30 : 16, (u, v) => {
     const th = u * PI * 2 - PI, y = mix(lo, end, v), k = min(1, (y - lo) / (hi - lo)), front = cos(th);
     let r = mix(0.05, 0.045, k) + 0.016 * bell(k, 0.3);
-    r += 0.0028 * bell(abs(th) - mix(0.32, 1.5, k), 0.26) - 0.0015 * bell(abs(th) - mix(0.72, 1.9, k), 0.25);      // the cords, from behind the ear to the pit of the throat
-    if (front > 0) r += 0.004 * bell(th, 0.22) * bell(k - 0.55, 0.16);                                             // the apple
+    r += (soft ? 0.4 : 1) * (0.0028 * bell(abs(th) - mix(0.32, 1.5, k), 0.26) - 0.0015 * bell(abs(th) - mix(0.72, 1.9, k), 0.25));      // the cords, from behind the ear to the pit of the throat
+    if (front > 0 && !soft) r += 0.004 * bell(th, 0.22) * bell(k - 0.55, 0.16);                                   // the apple
     if (nape) {
-      r += 0.0022 * bell(abs(th) - mix(0.3, 1.55, k), 0.2) - 0.0016 * bell(abs(th) - mix(0.6, 1.9, k), 0.2);      // the cords stand out more on a bare one
+      if (!soft) r += 0.0022 * bell(abs(th) - mix(0.3, 1.55, k), 0.2) - 0.0016 * bell(abs(th) - mix(0.6, 1.9, k), 0.2);      // the cords stand out more on a bare one
       r += 0.012 * clamp(1 - k / 0.34) ** 2 * clamp(0.55 - front) - 0.0025 * bell(k - 0.62, 0.2);                  // it is slimmest under the jaw, and spreads out to the shoulders below
     }
     if (trap) r += trap / girth * min(0.5, clamp(1 - k / 0.66) ** 1.6) * (bell(abs(th) - 1.7, 0.6) + 0.25 * clamp(-front));      // from half way up behind it slopes down and out on either side, and leaves the throat alone
@@ -492,13 +492,13 @@ export function neck({ bones, foot, at, make, skin, girth = 1, nape = 0, trap = 
     }
     c.strokeStyle = "#5a2c1c"; c.lineCap = "round";
     const X = (th) => (th + PI) / (2 * PI) * 256, Y = (k) => 256 * (1 - k * (hi - lo) / (end - lo));
-    for (const s of [1, -1]) for (const [k0, k1, off, w, a] of [[0.2, 0.62, 0.13, 1.5, 0.6], [0.24, 0.4, -0.16, 1.1, 0.4]]) for (let i = 0; i < 24; i++) {
+    for (const s of [1, -1]) for (const [k0, k1, off, w, a] of soft ? [[0.2, 0.5, 0.13, 1.1, 0.4]] : [[0.2, 0.62, 0.13, 1.5, 0.6], [0.24, 0.4, -0.16, 1.1, 0.4]]) for (let i = 0; i < 24; i++) {
       const at = (t) => { const k = mix(k0, k1, t); return [X(s * (mix(0.3, 1.55, k) + off)), Y(k)]; }, t = i / 24;
       c.globalAlpha = a; c.lineWidth = w * Math.sin(PI * (t * 0.92 + 0.06)); c.beginPath(); c.moveTo(...at(t)); c.lineTo(...at(t + 1 / 24)); c.stroke();
     }
     c.globalAlpha = 1;
   }));
-  const m = new THREE.SkinnedMesh(g, make(map));
+  const m = new THREE.SkinnedMesh(g, whole(make(map), 0.8));
   m.bind(new THREE.Skeleton(bones), new THREE.Matrix4());
   // beside and behind it spreads out to meet his skull. Lit as that it would be in shade, with an edge right across his nape, so there it is lit as a plain column
   // and right by the skull it is lit as that is, or there would be an edge, and a line along it, where the one goes into the other behind his ear
@@ -516,6 +516,7 @@ export function neck({ bones, foot, at, make, skin, girth = 1, nape = 0, trap = 
     }).n);
   };
   m.userData.even();
+  m.userData.plain = true;
   if (of) {
     const faces = of.children.filter((o) => o.userData.mood);
     for (const o of [m, ...faces]) o.userData.as = faces[0].id;

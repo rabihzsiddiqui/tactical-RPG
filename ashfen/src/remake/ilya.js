@@ -200,7 +200,7 @@ export const ilya = {
   skin: 0xd9ae90, skinShade: 0x7a4a50,
   dye: { cloth: 0x11363b, leather: SHOE, metal: 0x8a8a80 },
   build: [0.83, 1.0, 0.86], head: 1.07,
-  thick: { hand: 0.8, neck: 0.8, upperarm: 0.92, lowerarm: 0.92 },
+  thick: { hand: 0.8, upperarm: 0.92, lowerarm: 0.92 },
   // the branch in her left hand, and the right one open at her side
   stance: { from: "Idle_Loop", turn: -0.5, arm: {
     upperarm_l: [-0.33, 0.3, -0.3914, 0.8049], lowerarm_l: [0.5814, -0.12, -0.0872, 0.8], hand_l: [-0.1016, -0.1439, -0.0489, 0.9832],
@@ -236,7 +236,7 @@ export const ilya = {
     const head = at("Head"), pale = (o) => ink({ kind: "skin", drawn: true, facing: f.facing, ...o });
     const fit = fitted(moods.calm, head, SKULL), { head: skull, face } = carve({ at: head, skin: SKIN, ink: "#24120a", moods, make: (map, crease) => pale({ map, crease }) });
     f.bolt("Head", skull);
-    f.rig.add(neck({ bones: [bones.neck_01, bones.Head], foot: at("neck_01"), at: head, make: (map) => pale({ map }), skin: "#d9ae8e", nape: 0.016, tuck: 0.003, girth: 0.94, of: skull, thick: f.thick.neck }));
+    f.rig.add(neck({ bones: [bones.neck_01, bones.Head], foot: at("neck_01"), at: head, make: (map) => pale({ map }), skin: "#d9ae8e", nape: 0.016, tuck: 0.003, girth: 1.02, soft: true, of: skull }));
     const gold = ink({ kind: "hair", loose: true, color: HAIR, shade: 0x6e5548 }), size = () => f.head / ilya.head;
     const grows = growth({ fit, line: LINE, thick: 0.0225, soft: 0.062 }); f.bolt("Head", grows.shell(gold));
     f.cloths.push(f.hair = new Hair({ bone: bones.Head, neck: bones.neck_01, collar: { y: 1.48, z: -0.02, h: 0.1 }, face, material: gold, locks: locks(grows, fit), skull: fit.skull }));
@@ -261,7 +261,7 @@ export const ilya = {
     f.bolt("Head", circlet(head, jewels));
 
     /* the collar: it stands to her jaw and is open a finger in front */
-    const collar = (u, v) => { const gap = mix(0.1, 0.34, v), th = gap + u * (2 * PI - gap * 2), c = cos(th), r = mix(0.082, 0.077, v) + 0.006 * v * max(0, -c); return V(sin(th) * r, mix(1.505, 1.578 - 0.01 * c, v), -0.03 - 0.006 * v + c * r); }, neckline = (u, v) => [["neck_01", 0.3 + 0.5 * v], ["spine_03", 0.7 - 0.5 * v]];
+    const collar = (u, v) => { const gap = mix(0.1, 0.34, v), th = gap + u * (2 * PI - gap * 2), c = cos(th), k = ease(0, 0.9, v); return V(sin(th) * mix(0.082, 0.0605, k), mix(1.505, 1.586 - 0.008 * c, v), mix(-0.031, -0.0245, k) + c * mix(0.085, 0.072, k)); }, neckline = (u, v) => [["neck_01", 0.3 + 0.5 * v], ["spine_03", 0.7 - 0.5 * v]];
     wear((u, v) => collar(u, 1 - v), (u, v) => neckline(u, 1 - v), m.night, { nu: 48, nv: 8, thick: 0.004 });
     const lip = [...Array.from({ length: 6 }, (_, i) => [0, i / 6]), ...Array.from({ length: 31 }, (_, i) => [i / 30, 1]), ...Array.from({ length: 6 }, (_, i) => [1, 1 - (i + 1) / 6])];
     cord(lip.map(([u, v]) => collar(u, v)), lip.map(([u, v]) => neckline(u, v)), 0.0032, m.gold, { n: 110 });
@@ -297,7 +297,7 @@ export const ilya = {
     { const o = new THREE.Mesh(new THREE.SphereGeometry(0.0115, 14, 10), m.amber); f.bolt("pelvis", o, seat.x, seat.y - 0.018, seat.z + 0.006); }
 
     /* the cape of petals on her shoulders */
-    const hung = drape({ joint: at("upperarm_l"), side: 0.23, front: 0.17, back: 0.164, deep: 0.206, folds: 0.5 }), N7 = 7;
+    const hung = drape({ joint: at("upperarm_l"), side: 0.23, front: 0.17, back: 0.164, neck: 0.067, high: 1.569, deep: 0.206, folds: 0.5 }), N7 = 7;
     const mantle = cloth({ matter: "silk", thread: true, map: stitched({ field: PEACOCK, dark: DEEP, thread: THREAD, w: 2048, h: 512, deep: 84, n: 14, climb: 0, seed: 3, folds: (x, w, h) => fallen(x, w, h, { n: 18, seed: 2 }) }), lining: EMBER });
     const far = (th) => mix(0.6, 1.0, petal(th, N7, PI)), over = (u, v) => hung.at(round(u), 0.045 + v * (far(round(u)) - 0.045), 0.004 + 0.012 * v * v * petal(round(u), N7, PI)), holds = (u, v) => hung.by(round(u), 0.045 + v * (far(round(u)) - 0.045));
     const tent = { on: (u, v) => hung.at(round(u), v, 0.004), by: (u, v) => hung.by(round(u), v) }, cape = wear(over, holds, mantle, { nu: 168, nv: 20, thick: 0.0035, round: true, tent, few: [4, 0, 3, 7, 11, 15, 20] });

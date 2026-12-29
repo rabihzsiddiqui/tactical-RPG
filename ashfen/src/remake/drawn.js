@@ -79,10 +79,11 @@ const on = (pts, t) => { const k = clamp(t) * (pts.length - 1), i = min(pts.leng
    socket   how much of the hollow under the brow lies in shade, from the nose outward: 0 none, 1 as far as the outer corner of the eye
    bristle  how far the hairs of the brow stand up out of it, in parts of its width
    crown    the lower edge of the shade that the hair or a brim throws on the brow, all the way across
+   hollow   shade that is there whatever the light, on the cheek under the eye, as outlines of it
    hatch    strokes of the pen over the cheek: [x, y, dx, dy, how many, step x, step y, half their width]
    lines    the same as single strokes [x, y, half the width], for the lines of a face: a hollow cheek, the fold beside the mouth
    gleam    pale lights, as strokes: on the cheekbone, down the nose, on the lower lip
-   lip      how dark the upper lip is, tuft: how broad the mark under the lower one is
+   lip      how dark the upper lip is, tuft: how broad the mark under the lower one is, and pout: how broad the shade there, for a full one
    square   a nose with a blunt end: the shade under it is cut straight across, with a corner on either side
    sideOf(m, s): what it is like on one side */
 export function paint({ skin, ink }, mood, PX, { sideOf, parting: PARTING, corner: CORNER, span: SPAN, gaze: GAZE }) {
@@ -98,6 +99,7 @@ export function paint({ skin, ink }, mood, PX, { sideOf, parting: PARTING, corne
       const at = (p) => p.map(([x, y, ...w]) => [x * s, y, ...w]), m = sideOf(mood, s), h = m.hand ?? {}, [from, to] = m.span ?? SPAN, [ex, ey] = m.gaze ?? GAZE, brow = m.brow, tall = m.tall ?? 1, wide = to - from;
       const under = (t) => { const [x, y, w] = on(brow, t); return [x, y - w * 0.7]; }, over = (x) => m.lid(x) + 1.2;
 
+      for (const p of h.hollow ?? []) flat(at(p), shade, 0.85);
       /* the hollow between brow and eye: deepest by the nose */
       if (socket && !soft) {
         const [bx, by] = under(0.12), end = mix(from, to, socket);
@@ -231,6 +233,7 @@ export function paint({ skin, ink }, mood, PX, { sideOf, parting: PARTING, corne
       stroke([[C * 0.42, y(C * 0.42), 0.15], [C * 0.72, y(C * 0.72) + 0.5 * k, 0.75], [C * 0.96, y(C * 0.72) + 2.2 * k, 0.85], [C * 1.14, y(C * 0.72) + 4.8 * k, 0.2]].map(([x, h, w]) => [x * s, h, w]), line, 0.9);
       stroke([[C * 1.16, y(C * 0.72) + 7.4 * k, 0.1], [C * 1.28, y(C * 0.72) + 4.2 * k, 0.55], [C * 1.24, y(C * 0.72) + 1, 0.1]].map(([x, h, w]) => [x * s, h, w]), line, 0.7);
     }
+    if (hand.pout) { const k = hand.pout, y = meet(0) + up; flat([[-13 * k, y - 5.6, 1], [-7 * k, y - 8], [0, y - 8.6], [7 * k, y - 8], [13 * k, y - 5.6, 1], [8.4 * k, y - 11], [0, y - 13], [-8.4 * k, y - 11]], shade); }
     if (tuft) { const y = 18.8 + up, k = (soft ? 5.6 : 8.4) * tuft * by, d = (soft ? 3.2 : 3.8) * tuft; flat([[-k, y, 1], [0, y - 0.8], [k, y, 1], [k * 0.42, y - d * 0.8], [0, y - d], [-k * 0.42, y - d * 0.8]], soft ? "#3a1512" : deep); }
   }));
 }
@@ -238,9 +241,10 @@ export function paint({ skin, ink }, mood, PX, { sideOf, parting: PARTING, corne
 /* the shade on the side turned from the light, as it lies round his left side. ink.js lays it on the right as well.
    cheek: its front edge, from the hair down to the jaw. nose: all round the side of the nose. Both in [x, y], and
    bearing says how far round the head that is, in degrees.
-   feather: how many strokes of the pen run out of it into the light */
+   feather: how many strokes of the pen run out of it into the light
+   brim: the lower edge of the shade under a circlet, all the way round, in degrees and y */
 export function umbra(mood, bearing) {
-  const N = 512, { cheek, nose, feather = 0 } = mood.hand ?? {};
+  const N = 512, { cheek, nose, brim, feather = 0 } = mood.hand ?? {};
   return texture(canvas(N, N, (g) => {
     g.fillStyle = "#000"; g.fillRect(0, 0, N, N);
     const spot = (a, y) => [((a - ROUND.a0) / (ROUND.a1 - ROUND.a0)) * N, (1 - (y - ROUND.y0) / (ROUND.y1 - ROUND.y0)) * N], { flat, flick } = tools(g, spot), round = (pts) => pts.map(([x, y, c]) => [bearing(x, y), y, c]);
@@ -250,6 +254,7 @@ export function umbra(mood, bearing) {
       for (let i = 0; i < feather; i++) { const t = mix(0.34, 0.62, feather > 1 ? i / (feather - 1) : 0.5), k = t * (front.length - 1), j = min(front.length - 2, Math.floor(k)), a = mix(front[j][0], front[j + 1][0], k - j), y = mix(front[j][1], front[j + 1][1], k - j); flick(a + 3, y + 1, -mix(11, 17, (i * 0.37) % 1), -5.5, 0.8, "#fff"); }
     }
     if (nose) flat(round(nose), "#fff");
+    if (brim) flat([[ROUND.a0 - 9, 210, 1], [ROUND.a0 - 9, brim[0][1], 1], ...brim, [ROUND.a1 + 9, brim.at(-1)[1], 1], [ROUND.a1 + 9, 210, 1]], "#fff");
   }), { srgb: false });
 }
 /* and where on that picture a place is */

@@ -108,7 +108,7 @@ export function inkMaterial(o) {
     uGloss: { value: o.gloss ?? 1 }, uSheen: { value: o.sheen ?? 1 },
     uWash: { value: o.wash ?? 0.06 },
     uFacing: { value: o.facing || null },
-    ...(o.drawn ? { uUmbra: { value: null }, uShaped: { value: false }, uSkin: { value: new THREE.Color() } } : {}),
+    ...(o.drawn ? { uUmbra: { value: null }, uShaped: { value: false }, uWhole: { value: 0 }, uSkin: { value: new THREE.Color() } } : {}),
     ...o.all,
   };
   known.set(m, { o, own });
@@ -150,7 +150,7 @@ export function inkMaterial(o) {
           uniform vec3 uGilt, uShade; uniform float uGloss, uSheen, uWash, uWear; uniform vec4 uMatter; uniform vec2 uGold;
           #ifdef INK_DRAWN
             const bool inkDrawn = true;
-            varying vec2 vTurn; uniform sampler2D uUmbra; uniform bool uShaped; uniform vec3 uSkin;
+            varying vec2 vTurn; uniform sampler2D uUmbra; uniform bool uShaped; uniform float uWhole; uniform vec3 uSkin;
           #else
             const bool inkDrawn = false;
           #endif
@@ -193,7 +193,7 @@ export function inkMaterial(o) {
         #define RE_Direct inkDirect`)
       .replace("#include <lights_physical_fragment>", `
         #ifdef INK_DRAWN
-          if (uShaped) normal = normalize(mix(normal, (viewMatrix*vec4(uFacing, 0.)).xyz, .8));      // its shade is drawn, so the light is for the whole of a face at once
+          if (uWhole > 0.) normal = normalize(mix(normal, (viewMatrix*vec4(uFacing, 0.)).xyz, uWhole));      // the light is for the whole of a face at once
         #endif
         Matter material; float rough = 1.;
         vec3 bend = max(abs(dFdx(nonPerturbedNormal)), abs(dFdy(nonPerturbedNormal)));
@@ -356,8 +356,11 @@ export function inkMaterial(o) {
   return m;
 }
 
-/* gives the paint of a face the shade that is drawn for it: see umbra() in drawn.js */
-export function shaped(m, round, skin) { const { own } = known.get(m); own.uUmbra.value = round; own.uShaped.value = true; own.uSkin.value.set(skin); return m; }
+/* how much of the light on bare skin is that of the face over it, 0 none and 1 all: a neck that catches the light under a face in the dark looks like somebody
+   else's. Cloth wound round it keeps its own */
+export function whole(m, k) { const { own } = known.get(m); if (own.uWhole) own.uWhole.value = k; return m; }
+/* gives the paint of a face the shade that is drawn for it: see umbra() in drawn.js. Its light is for all of it at once, then */
+export function shaped(m, round, skin) { const { own } = known.get(m); own.uUmbra.value = round; own.uShaped.value = true; own.uSkin.value.set(skin); return whole(m, 0.8); }
 
 /* one paint that does the work of many, for whoever is so small that all of
    him can be drawn at once: see view/inked/bundle.js. What the others are
