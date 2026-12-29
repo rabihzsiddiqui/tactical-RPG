@@ -403,6 +403,9 @@ export class Fighter {
     const clip = this.clips[name];
     const next = this.mixer.clipAction(clip);
     if (this.run?.act === next) this.run = null;
+    /* with no fade the rest has to stop at once. A fade of no length leaves it to rounding which of the two he is in until the next step,
+       and closeUp() in moves.js measures where his head is before that */
+    if (!fade) { this.mixer.stopAllAction(); this.run = null; }
     next.reset();
     next.setLoop(loop ? THREE.LoopRepeat : THREE.LoopOnce, Infinity);
     next.clampWhenFinished = true;
@@ -411,7 +414,7 @@ export class Fighter {
     next.enabled = true;
     next.setEffectiveWeight(1);
     next.play();
-    if (this.now && this.now !== next) next.crossFadeFrom(this.now, fade, false);
+    if (fade && this.now && this.now !== next) next.crossFadeFrom(this.now, fade, false);
     this.now = next;
     if (this.hair) this.hair.gustTo = 0;
     this.twistWas = this.twist;
