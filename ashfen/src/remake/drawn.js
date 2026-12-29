@@ -85,14 +85,19 @@ const on = (pts, t) => { const k = clamp(t) * (pts.length - 1), i = min(pts.leng
    gleam    pale lights, as strokes: on the cheekbone, down the nose, on the lower lip
    lip      how dark the upper lip is, tuft: how broad the mark under the lower one is, and pout: how broad the shade there, for a full one
    square   a nose with a blunt end: the shade under it is cut straight across, with a corner on either side
+   tone     what a shade makes of this skin, if not SHADE. A fair face wants a lighter one
+   flush    warm colour, soft at its edges: [stroke, colour, how strong]
+   bag      how dark it is under the lower lid, and glints: how many lights there are in an eye
+   white    the white of the eye, and line: the colour of the pen where it is not the ink of the lashes
+   clean    a face that stays handsome in a rage: two short lines between the brows and no more, and one pale band of teeth
    sideOf(m, s): what it is like on one side */
 export function paint({ skin, ink }, mood, PX, { sideOf, parting: PARTING, corner: CORNER, span: SPAN, gaze: GAZE }) {
   return texture(canvas(PX, PX, (g) => {
     g.fillStyle = skin; g.fillRect(0, 0, PX, PX);
     const px = (x, y) => [((x - SHEET.x0) / 160) * PX, (1 - (y - SHEET.y0) / 160) * PX], mm = PX / 160;
     const { flat, stroke, flick, wash } = tools(g, px), hand = mood.hand ?? {};
-    const shade = toned(skin), deep = toned(skin, [0.34, 0.17, 0.13]), line = "#2c1410", any = seeded(5), rnd = (a, b) => a + any() * (b - a);
-    const { lashes: [many, long, few] = [3, 4.5, 2], socket = 0.62, bristle = 0.9, lip = 1, tuft = 1, soft } = hand;
+    const { lashes: [many, long, few] = [3, 4.5, 2], socket = 0.62, bristle = 0.9, lip = 1, tuft = 1, soft, tone = SHADE, flush, bag = 0.75, glints = 2, clean } = hand;
+    const shade = toned(skin, tone), deep = toned(skin, [0.34, 0.17, 0.13]), line = hand.line ?? "#2c1410", any = seeded(5), rnd = (a, b) => a + any() * (b - a);
 
     if (hand.crown) flat([[-90, 140, 1], [90, 140, 1], ...hand.crown.map((p) => [...p]).reverse()], shade);
     for (const s of [1, -1]) {
@@ -100,6 +105,7 @@ export function paint({ skin, ink }, mood, PX, { sideOf, parting: PARTING, corne
       const under = (t) => { const [x, y, w] = on(brow, t); return [x, y - w * 0.7]; }, over = (x) => m.lid(x) + 1.2;
 
       for (const p of h.hollow ?? []) flat(at(p), shade, 0.85);
+      if (flush) for (const [pts, col, a] of flush) wash(at(pts), col, a);
       /* the hollow between brow and eye: deepest by the nose */
       if (socket && !soft) {
         const [bx, by] = under(0.12), end = mix(from, to, socket);
@@ -109,12 +115,12 @@ export function paint({ skin, ink }, mood, PX, { sideOf, parting: PARTING, corne
         flat(at([[bx + 2.5, by - 2, 1], [mix(bx, from, 0.7) + 3, m.lid(from) + 9], [end, over(end) + 1.2, 1], [mix(from, end, 0.4), over(mix(from, end, 0.4))], [from - 2.5, m.lid(from) - 3.4, 1], [from - 4.4, m.lid(from) + 3]]), shade, 0.8);
       }
       // the lower lid stands out a little, and is dark underneath
-      if (!soft) flat(at([[from + wide * 0.12, m.under(from + wide * 0.12) - 0.4, 1], [from + wide * 0.5, m.under(from + wide * 0.5) - 1], [to - 1, m.under(to - 1) - 0.6, 1], [from + wide * 0.62, m.under(from + wide * 0.62) - 4.4], [from + wide * 0.3, m.under(from + wide * 0.3) - 3.4]]), shade, 0.75);
+      if (!soft && bag) flat(at([[from + wide * 0.12, m.under(from + wide * 0.12) - 0.4, 1], [from + wide * 0.5, m.under(from + wide * 0.5) - 1], [to - 1, m.under(to - 1) - 0.6, 1], [from + wide * 0.62, m.under(from + wide * 0.62) - 4.4], [from + wide * 0.3, m.under(from + wide * 0.3) - 3.4]]), shade, bag);
 
       if (!m.shut) {
         const edge = Array.from({ length: 41 }, (_, i) => mix(from, to, i / 40)), high = m.lid(ex) - m.under(ex);
         const slit = (up = 0, down = 0) => { g.beginPath(); for (const x of edge) g.lineTo(...px(x * s, m.lid(x) + up)); for (const x of edge.toReversed()) g.lineTo(...px(x * s, m.under(x) - down)); g.closePath(); };
-        g.fillStyle = m.white ?? "#f1e9dc"; slit(); g.fill(); g.save(); slit(0.2, 0.2); g.clip();
+        g.fillStyle = m.white ?? hand.white ?? "#f1e9dc"; slit(); g.fill(); g.save(); slit(0.2, 0.2); g.clip();
         // the lid throws a shade on the white, and it is cold
         g.fillStyle = "#93a0b4"; g.beginPath(); for (const x of edge) g.lineTo(...px(x * s, m.lid(x) + 1)); for (const x of edge.toReversed()) g.lineTo(...px(x * s, m.lid(x) - high * mix(0.3, 0.42, (x - from) / wide))); g.fill();
         const disc = (x, y, r, fill, k = tall) => { g.fillStyle = fill; g.beginPath(); g.ellipse(...px(x * s, y), r * mm, r * k * mm, 0, 0, 7); g.fill(); };
@@ -129,8 +135,8 @@ export function paint({ skin, ink }, mood, PX, { sideOf, parting: PARTING, corne
         // and the shade of the lid lies on it too
         g.globalAlpha = 0.66; g.fillStyle = "#0d080c"; g.beginPath(); for (const x of edge) g.lineTo(...px(x * s, m.lid(x) + 1)); for (const x of edge.toReversed()) g.lineTo(...px(x * s, m.lid(x) - min(high * 0.3, m.veil ?? 1.6) - 0.6)); g.save(); g.fill(); g.restore(); g.globalAlpha = 1;
         // a large light and a small one across from it, on the same side in both eyes
-        const lit = soft ? 1 : 0.82, hx = ex - s * R * 0.4, hy = min(ey + R * 0.3 * tall, m.lid(hx) - R * 0.42 * tall);
-        disc(hx, hy, R * 0.25 * lit, "#ffffff", 1.35); disc(ex + s * R * 0.42, ey - R * 0.42 * tall, R * 0.13 * lit, "#ffffff", 1.1); if (soft) disc(ex + s * R * 0.14, ey - R * 0.68 * tall, R * 0.08, "#ffffff", 1);
+        const lit = soft ? 1 : clean ? 0.66 : 0.82, hx = ex - s * R * 0.4, hy = min(ey + R * 0.3 * tall, m.lid(hx) - R * 0.42 * tall);
+        disc(hx, hy, R * 0.25 * lit, "#ffffff", 1.35); if (glints > 1) disc(ex + s * R * 0.42, ey - R * 0.42 * tall, R * 0.13 * lit, "#ffffff", 1.1); if (soft) disc(ex + s * R * 0.14, ey - R * 0.68 * tall, R * 0.08, "#ffffff", 1);
         g.restore();
       }
 
@@ -161,8 +167,9 @@ export function paint({ skin, ink }, mood, PX, { sideOf, parting: PARTING, corne
       for (const l of h.gleam ?? []) stroke(at(l), "#fff4e2", 0.75);
       if (m.gape) {
         // in a rage the skin is drawn together between the brows and over the nose, and there is a fold from the wing of the nose to the corner of the mouth
-        stroke(at([[2.8, 98, 0.1], [4, 104, soft ? 0.6 : 0.95], [6.2, 110.5, soft ? 0.5 : 0.8], [9.4, 116.5, 0.1]]), line, 0.92);
-        if (!soft) { stroke(at([[0.8, 91.4, 0.1], [5.4, 94.4, 0.75], [10.6, 93.6, 0.1]]), line, 0.85); if (!h.lines) stroke(at([[19, 56, 0.1], [25.4, 47, 0.95], [31, 36, 0.8], [33, 25, 0.1]]), line, 0.9); }
+        if (clean) stroke(at([[4, 101, 0.1], [4.8, 106, 0.62], [5.6, 111, 0.55], [6.6, 116, 0.1]]), line, 0.85);
+        else stroke(at([[2.8, 98, 0.1], [4, 104, soft ? 0.6 : 0.95], [6.2, 110.5, soft ? 0.5 : 0.8], [9.4, 116.5, 0.1]]), line, 0.92);
+        if (!soft && !clean) { stroke(at([[0.8, 91.4, 0.1], [5.4, 94.4, 0.75], [10.6, 93.6, 0.1]]), line, 0.85); if (!h.lines) stroke(at([[19, 56, 0.1], [25.4, 47, 0.95], [31, 36, 0.8], [33, 25, 0.1]]), line, 0.9); }
       }
     }
     if (mood.blush) for (const s of [1, -1]) wash([[s * 34, 70, 2], [s * 46, 72, 9], [s * 60, 76, 3]], "#c0563c", mood.blush);
@@ -206,6 +213,16 @@ export function paint({ skin, ink }, mood, PX, { sideOf, parting: PARTING, corne
         const teeth = (k) => { g.beginPath(); for (let x = -C; x <= C; x += 0.5) g.lineTo(...px(x, edge(0, x) + 1)); for (let x = C; x >= -C; x -= 0.5) g.lineTo(...px(x, edge(0, x) - k * mood.cry * sqrt(clamp(1 - pow(abs(x) / (C * 0.9), 2))))); g.closePath(); };
         g.fillStyle = "#fbf3e6"; teeth(1); g.fill(); g.fillStyle = "#a9b2c0"; teeth(0.36); g.fill();
         g.restore(); return;
+      }
+      if (clean) {
+        // clenched teeth on a face that is to stay handsome in a rage: one pale band in the shade of the upper lip, dark at the corners, and a line low down where the two rows meet
+        const at = (x, k) => mix(edge(1, x), edge(0, x), k), run = (k0, k1, C1 = C + 1) => { g.beginPath(); for (let x = -C1; x <= C1; x += 0.5) g.lineTo(...px(x, k0(x))); for (let x = C1; x >= -C1; x -= 0.5) g.lineTo(...px(x, k1(x))); g.fill(); };
+        g.fillStyle = "#e0cbb6"; g.fill(); g.save(); g.clip();
+        g.fillStyle = "#a5847a"; run((x) => edge(0, x) + 1, (x) => at(x, mix(0.8, 0.5, pow(abs(x) / C, 2))));
+        for (const s of [1, -1]) flat([[s * (C + 2), 44, 1], [s * C * 0.78, at(C * 0.78, 1) + 1, 1], [s * C * 0.7, at(C * 0.7, 0.62)], [s * C * 0.56, at(C * 0.56, 0.38), 1], [s * C * 0.7, at(C * 0.7, 0.2)], [s * C * 0.76, at(C * 0.76, 0) - 1, 1], [s * (C + 2), 8, 1]], "#35110f");
+        stroke([-0.62, -0.36, 0, 0.36, 0.62].map((k) => [C * k, at(C * k, 0.38), 0.34 + 0.4 * k * k]), "#6a3a32");
+        g.restore();
+        return;
       }
       // clenched teeth, dark at the corners and where the two rows meet
       g.fillStyle = "#f6ecdc"; g.fill(); g.save(); g.clip();
