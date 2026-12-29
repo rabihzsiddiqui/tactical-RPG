@@ -282,7 +282,7 @@ export const ilya = {
       for (const v of [0, 1]) hem(guard, own, v, 0.0034, m.gold, { n: 32, round: true });
       for (const v of [0.36, 0.42, 0.7]) hem((u, w) => guard(u, w).add(V(0, 0, 0)), own, v, 0.0044, m.cord, { n: 28, round: true });
     }
-    const robe = skirt({ bones, trunk, top: (th) => 1.044 - 0.008 * sin(th + 0.6), wide: 0.288, deep: 0.27, scale: 1.05, pleats: [12, 0.016], material: cloth({ matter: "cloth", thread: true, map: stitched({ field: NIGHT, dark: "#14121f", thread: THREAD, w: 2048, h: 1100, deep: 96, n: 18, climb: 0, seed: 5, folds: (x, w, h) => hanging(x, w, h, { n: 15, seed: 3 }) }), lining: 0x15101c }) });
+    const robe = skirt({ bones, trunk, top: (th) => 1.044 - 0.008 * sin(th + 0.6), wide: 0.288, deep: 0.27, scale: 1.05, shin: 0.026, pleats: [12, 0.016], material: cloth({ matter: "cloth", thread: true, map: stitched({ field: NIGHT, dark: "#14121f", thread: THREAD, w: 2048, h: 1100, deep: 96, n: 18, climb: 0, seed: 5, folds: (x, w, h) => hanging(x, w, h, { n: 15, seed: 3 }) }), lining: 0x15101c }) });
     f.cloths.push(robe);
     const COUNT = 5, long = (th) => { const k = petal(th, COUNT, PI); return [mix(0.3, 0.76, k) - 0.05 * max(0, cos(th)), k]; };
     f.cloths.push(new Petals({ on: robe, reach: long, off: 0.013, material: cloth({ matter: "silk", thread: true, map: stitched({ field: PEACOCK, dark: DEEP, thread: THREAD, w: 2048, h: 900, deep: 96, n: 15, seed: 7, folds: (x, w, h) => hanging(x, w, h, { n: 14, seed: 12, wide: 0.17, deep: 0.85 }) }), lining: EMBER }) }));
