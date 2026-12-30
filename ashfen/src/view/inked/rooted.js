@@ -103,9 +103,9 @@ const V = (x, y, z) => new THREE.Vector3(x, y, z), NEAR = 0.06, ZERO = V(0, 0, 0
    hips: [time, ahead, up] through the whole of it. back, turn: bends of his back on the way, [time, how far forward] and [time, how far round to his left].
    nod: the same for his head. feet: the moves of the hind one and of the front one, as in course(). x runs toward the enemy.
    chest, look, rises: instead of those bends, for someone whose chest is told which way to be, see carried(). pelvis: how his hips are bent then, see SPINE
-   stay: he does not come back out of it at the end, for another is to follow */
+   stay: he does not come back out of it at the end, for another is to follow. slump: how he goes down from it instead, if he can hardly stand, see slump.js */
 export class Planted extends Rooted {
-  constructor(line, unit) { super(line, unit, -1); this.at = [{}, {}]; this.late = null; }
+  constructor(line, unit) { super(line, unit, -1); this.at = [{}, {}]; this.late = null; this.slump = null; }
   hold() { super.hold(); this.f.feet.push.bears = [0, 0]; }
   /* Takes his stance, for someone who may still be in the middle of a step. Held as they were, his feet would be up on their toes from then on,
      or in the air, and point where he was going while his legs turn to the enemy. So whichever is up comes down where it belongs in his stance,
@@ -173,6 +173,7 @@ export class Planted extends Rooted {
     this.go.forEach((go, i) => { const at = this.at[i], on = this.stair?.[i]; go(t, at); at.on = on ? on.d * smoothstep(at.x / on.x, 0.4, 1) : 0; });
     const still = this.late ? this.comes(t) : 0, by = this.late?.hips ?? ZERO;
     this.at.forEach((at, i) => { this.f.feet.push.bears[i] = 1 - smoothstep(at.y, 0, 0.04); at.y += at.on; });
-    this.place({ x: this.x(t) + by.x * still, y: this.y(t) + by.y * still, z: by.z * still, flex }, this.at, stay ? 1 : 1 - smoothstep(t, this.end - 0.18, this.end));
+    const low = this.slump?.step(t * 1000, flex) ?? ZERO;
+    this.place({ x: this.x(t) + by.x * still + low.x, y: this.y(t) + by.y * still + low.y, z: by.z * still + low.z, flex }, this.at, stay ? 1 : 1 - smoothstep(t, this.end - 0.18, this.end));
   }
 }

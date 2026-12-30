@@ -513,12 +513,12 @@ export function createExchange({ fx, cast, isEnabled, onHit, onStrike }) {
         coming = coming.slice(1);
         const [then] = coming;
         const both = [src.view, tgt.view];
-        for (const v of both) v.detail(true);       // with the cinematics off it is fought up on the map
+        for (const v of both) { v.keeps = !!then; v.detail(true); }       // with the cinematics off it is fought up on the map
         /* whoever can hardly stand gets up into his guard for it first. Not the one who is to be healed, that does it for him */
         const heals = src.team === tgt.team, up = both.filter((v, i) => (!i || !heals) && v.rallies()).length;
         if (up) await tween(UP_IN * 1000, () => {});
-        await (heals ? mend : strike)({ fx, cam }, src.view, tgt.view, { hit, dmg, crit, dead, again, more: then?.srcId === src.id, next: then?.crit ? (crit ? AFTER_CRIT_MS : AFTER_BLOW_MS) / 1000 : null,
-          then: flows ? { hit: then.hit, dmg: then.dmg, crit: then.hit && then.crit, dead: then.hit && then.hpAfter <= 0 } : null,
+        await (heals ? mend : strike)({ fx, cam }, src.view, tgt.view, { hit, dmg, crit, dead, again, last: !then, more: then?.srcId === src.id, next: then?.crit ? (crit ? AFTER_CRIT_MS : AFTER_BLOW_MS) / 1000 : null,
+          then: flows ? { hit: then.hit, dmg: then.dmg, crit: then.hit && then.crit, dead: then.hit && then.hpAfter <= 0, last: coming.length === 1 } : null,
           onImpact: () => { onImpact(); tgt.view.low = weary(tgt); } });      // how he takes it depends on what it has left him, see hurt() in struck.js
         if (!pair && !src.view.flow) for (const v of both) v.detail(false);
       },

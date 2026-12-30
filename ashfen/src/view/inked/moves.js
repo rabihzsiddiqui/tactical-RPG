@@ -28,8 +28,9 @@ import { closeup } from "./closeups.js";
 import { DRIVE, Drive } from "./drive.js";
 import { LUNGE, Lunge } from "./lunge.js";
 import { add, bend, HEAD, Planted, SPINE } from "./rooted.js";
+import { Slump } from "./slump.js";
 import { Stride } from "./stride.js";
-import { Struck } from "./struck.js";
+import { Struck, stoops } from "./struck.js";
 import { SWALLOW, Swallow } from "./swallow.js";
 import { Thanks } from "./thanks.js";
 import { WHIRL, Whirl } from "./whirl.js";
@@ -234,8 +235,10 @@ function rocker({ joints, heel }, print) {
 
 /* Garrick kicks himself back to where he came from: he sinks over his near
    foot, drives off it until the leg is straight, comes down on the hind one
-   and slides to a stop with his weight in the knee, then rises. */
-async function springBack({ fx, cam }, line, A, sw, spear) {
+   and slides to a stop with his weight in the knee, then rises. worn: he can hardly
+   stand, and this was his last one, so he goes right on down from there, see slump.js */
+async function springBack(stage, line, A, sw, spear, worn) {
+  const { fx, cam } = stage;
   const f = A.fighter, { feet } = f, S = SWING[A.key], { sink, coil, kick, high, clear, give, rise, heel, arms: held } = S.back, arms = sw.jars ? ALOFT : held, step = line.up;
   const world = feet.mark(), prints = world.map((p) => line.local(p)), { push } = feet; footed(line, A);
   const near = prints[0].x > prints[1].x ? 0 : 1, far = 1 - near;
@@ -249,11 +252,12 @@ async function springBack({ fx, cam }, line, A, sw, spear) {
   const bent = f.now, foot = V(0, 0, 0);
   const once = [
     [coil, () => cam.home(420)],
-    [coil + kick, () => { puff(fx, prints[near], 1, 20); fx.streak(prints[near].x, lerp(up.x, 0, 0.7), S.trail); cam.shake(0.6); haunt(fx, f, air, 3, S.ghost, 0.55); f.idle(0); }],
+    [coil + kick, () => { puff(fx, prints[near], 1, 20); fx.streak(prints[near].x, lerp(up.x, 0, 0.7), S.trail); cam.shake(0.6); haunt(fx, f, air, 3, S.ghost, 0.55); if (sinks) sinks.begins(0); else f.idle(0); }],
     [coil + kick + air, () => { push.aloft = false; cam.shake(0.6); }],
     ...[0, 0.15, 0.3, 0.45].map((t) => [coil + kick + air + t * slid, () => { for (const b of ["ball_l", "ball_r"]) { f.point(b, foot); puff(fx, line.local(foot), 1, 5); } }]),
   ];
-  const total = coil + kick + air + Math.max(slid, rise), hip = V(0, 0, 0);
+  const lands = coil + kick + air, sinks = worn && new Slump(stage, line, A, { from: lands, down: rise * 0.38, up: rise * 1.1, set: touch.y - stood.y, falls: (up.y - touch.y + 4 * high) / air }), hip = V(0, 0, 0), rests = V(0, 0, 0);
+  const total = Math.max(lands + Math.max(slid, rise), sinks?.end ?? 0), lets = sinks ? [lands - 60, lands + rise * 0.62] : [lands + rise * 0.35, total];      // when his arms let go of what they were doing
   push.over = !!sw.lunge;
   const rocks = heel && rocker(feet.legs[near], world[near]), flat = rocks ? 0.1 : 0.2, keeps = (t) => 1 - smoothstep(t, ...(rocks ? [coil + kick * 0.6, coil + kick + air * 0.75] : [coil + kick + air * 0.3, coil + kick + air]));      // how firmly that foot keeps to its place. A leg that was let go of all at once would snap shut
   const ahead = sw.lunge || sw.clip === "Sword_Attack" ? null : track([[0, 0], [coil + kick, 1], [coil + kick + air, 1], [total, 0]]);      // the other swings leave him with a knee turned out, which would flick round all at once
@@ -264,7 +268,7 @@ async function springBack({ fx, cam }, line, A, sw, spear) {
     while (once.length && t >= once[0][0]) once.shift()[1]();
     const rouse = (w) => { f.now.setEffectiveWeight(w); bent.setEffectiveWeight(1 - w); };   // how far he has come up out of his bow
     line.put(A, skid, fall(now));
-    if (arms) f.pose = { on: all < 1 ? smoothstep(now, 0, coil + kick) * (1 - smoothstep(now, coil + kick + air + rise * 0.35, total)) : 0, ...arms };
+    if (arms) f.pose = { on: all < 1 ? smoothstep(now, 0, coil + kick) * (1 - smoothstep(now, ...lets)) : 0, ...arms };
     if (t < coil) hip.lerpVectors(from, low, easeInOutQuad(t / coil));
     else if ((t = (t - coil) / kick) < 1) {
       hip.set(lerp(low.x, up.x, t * t), lerp(low.y, up.y, smoothstep(t, 0, 1)), low.z);
@@ -279,7 +283,7 @@ async function springBack({ fx, cam }, line, A, sw, spear) {
       push.hold[far] = 0.5 * (1 - smoothstep(t, 0, 0.5));
       push.tip[near] = rocks ? lerp(-heel, near === hind ? 0.6 : flat, smoothstep(t, 0.15, 1)) : lerp(1, near === hind ? 0.6 : 0.2, t); push.tip[far] = lerp(0.8, far === hind ? 0.6 : 0.2, t);
       push.lift[hind] = clear * Math.sin(Math.PI * t); push.lift[fore] = clear * Math.sin(Math.PI * 0.8 * t);
-      rouse(0.35 * smoothstep(t, 0, 1));
+      rouse((sinks ? 0.45 : 0.35) * smoothstep(t, 0, 1));
     } else {
       const ms = (t - 1) * air, sunk = smoothstep(ms, 0, rise * 0.28), back = smoothstep(ms, rise * 0.28, rise), x = lerp(skid, 0, easeOutQuart(Math.min(1, ms / slid)));
       line.put(A, x, 0);
@@ -288,11 +292,13 @@ async function springBack({ fx, cam }, line, A, sw, spear) {
       push.hold[0] = push.hold[1] = 0;
       push.tip[hind] = 0.6 * (1 - smoothstep(ms, 0, 70)); push.tip[fore] = (fore === near ? flat : 0.2) * (1 - smoothstep(ms, 0, 90));
       push.lift[hind] = 0; push.lift[fore] = clear * Math.sin(Math.PI * 0.8) * (1 - smoothstep(ms, 0, 80));
-      rouse(lerp(0.35, 1, back));
+      if (sinks) { sinks.hips(now, rests); hip.set(x + stood.x + rests.x, stood.y + rests.y, stood.z + rests.z); push.lean = 0.05 * sunk * (1 - back); rouse(lerp(0.45, 1, smoothstep(ms, 0, rise * 0.7))); }
+      else rouse(lerp(0.35, 1, back));
     }
     push.hip.copy(hip).applyMatrix4(line.out);
-    if (push.own) push.on = 1 - smoothstep(now, total - 160, total);      // toes on the very edge of a step may be on it or not from one breath to the next
-    if (spear) spear.ease(now / 1000, total / 1000);
+    if (push.own || sinks) push.on = 1 - smoothstep(now, total - 160, total);      // toes on the very edge of a step may be on it or not from one breath to the next
+    if (spear) spear.ease(now / 1000, total / 1000, sinks ? lets.map((ms) => ms / 1000) : undefined);
+    if (sinks) { const flex = { ...(spear && f.flex) }; sinks.lay(flex, now, push.lean); f.flex = all < 1 ? flex : null; sinks.thuds(now); }
   });
   bent.stop();
   feet.push = null;
@@ -300,21 +306,23 @@ async function springBack({ fx, cam }, line, A, sw, spear) {
 
 /* Kaelen and the Mercenary go home in one unhurried breath. How fast his hips go is drawn
    once, from the push to the last of it, and where they are follows from
-   that; his arms and his blade trail toward the enemy and come down last. */
-async function dashBack({ fx, cam }, line, A, sw) {
+   that; his arms and his blade trail toward the enemy and come down last. worn: as in springBack() */
+async function dashBack(stage, line, A, sw, spear, worn) {
+  const { fx, cam } = stage;
   const f = A.fighter, { feet } = f, S = SWING[A.key], { coil, kick, fly, land, rise } = S.back, step = line.up;
   const world = feet.mark(), start = world.map((p) => line.local(p)), { push } = feet, from = line.local(push.hip); footed(line, A);
   const a = start[0].x > start[1].x ? 0 : 1, b = 1 - a;   // the leg that pushes, and the other
   const end = (push.own ?? feet.legs.map((l) => l.own)).map(({ ball }) => line.own(f, ball)), stood = line.own(f, push.stood ?? feet.stood);
   const hind = end[0].x < end[1].x ? 0 : 1, fore = 1 - hind;   // as he stands at home
   const T1 = coil, T2 = T1 + kick, T3 = T2 + fly, T4 = T3 + land, T5 = T4 + rise;   // the push, off the floor, the first foot down, the second, standing
+  const sinks = worn && new Slump(stage, line, A, { from: T3, down: land + 70, up: rise * 1.9, set: 0.95 - stood.y, falls: 0.0005 }), ends = Math.max(T5, sinks?.end ?? 0), rests = V(0, 0, 0);
 
   const pace = track([[0, 0], [T1 * 0.6, -0.04], [T1, 0.08], [T2, 1], [T3, 0.86], [T4, 0.3], [T4 + rise * 0.4, -0.035], [T5, 0]]), gone = [0];
   for (let t = 1; t <= T5 + 1; t++) gone.push(gone[t - 1] + pace(t - 0.5));
   const hipX = (t) => { const i = Math.min(Math.floor(t), Math.floor(T5)); return from.x + (stood.x - from.x) * lerp(gone[i], gone[i + 1], t - i) / gone[Math.floor(T5) + 1]; };
   const hipY = track([[0, from.y - step], [T1 * 0.7, from.y - step - 0.02], [T2, 0.88], [T2 + fly * 0.5, 1.01], [T3, 0.95], [T4 + 30, 0.86], [T5, stood.y]]);
   const lean = track([[0, 0], [T2 - 40, 0.06], [T2 + fly * 0.4, 0.16], [T4 + 20, -0.05], [T5, 0]]);
-  const risen = track([[T1 * 0.5, 0], [T3, 1]]);   // out of his bow, into the stance
+  const risen = track(sinks ? [[T1 * 0.5, 0], [T3, 0.6], [T4 + 60, 1]] : [[T1 * 0.5, 0], [T3, 1]]);   // out of his bow, into the stance
 
   /* on the map he has less far to go, so his legs open less */
   const open = clamp(Math.abs(from.x - stood.x) / 2.2, 0.55, 1), ahead = (t, by) => [t, hipX(t) + by * open], paths = [];
@@ -337,7 +345,7 @@ async function dashBack({ fx, cam }, line, A, sw) {
     };
   });
   const knee = track([[0, 0], [T2, 1.2], [T4, 1.2], [T5, 0]]);
-  const hold = track([[0, 0], [T2 + 50, 1], [T4 + rise * 0.3, 1], [T5, 0]]);
+  const hold = track([[0, 0], [T2 + 50, 1], ...(sinks ? [[T3, 1], [T4 + rise * 0.8, 0]] : [[T4 + rise * 0.3, 1], [T5, 0]])]);
   const pose = tracks([
     [T1, sw.after ?? DROP],
     [T2 + fly * 0.35, { twist: -0.24, l: { upper: [0.5, -0.65, 0.6], fore: [0.15, -0.12, 1], thumb: [-0.6, 0.8, 0] }, r: { upper: [0.5, -1, 0.2], fore: [0.25, -0.35, 1], blade: [0.2, 0.25, 1], edge: [0, -1, 0.2] } }],
@@ -352,19 +360,21 @@ async function dashBack({ fx, cam }, line, A, sw) {
   blow.setEffectiveWeight(1); bent.setEffectiveWeight(0);      // the two are mixed below, and not by play()
   push.like = [0, 0];
   const once = [
-    [T1 * 0.5, () => { cam.home(T5 - T1); f.idle(0); }],
+    [T1 * 0.5, () => { cam.home(T5 - T1); if (sinks) sinks.begins(0); else f.idle(0); }],
     [T2, () => { puff(fx, start[a], 1, 20); fx.streak(start[a].x, lerp(hipX(T2), 0, 0.85), S.trail); haunt(fx, f, fly + land * 0.5, 4, S.ghost, 0.6); }],
     [down[fore], () => puff(fx, end[fore], -1, 5)],
     [down[hind], () => puff(fx, end[hind], -1, 8)],
     [T4 - 10, () => fx.trail(f, S.trail, 0.4)],
     [T4 + rise * 0.45, () => fx.endTrail()],
   ].sort((x, y) => x[0] - y[0]);
-  await tween(T5, (all) => {
-    const t = all * T5, over = step * (1 - smoothstep(t, T2, T3));
+  await tween(ends, (all) => {
+    const t = all * ends, over = step * (1 - smoothstep(t, T2, T3));
     while (once.length && t >= once[0][0]) once.shift()[1]();
     line.put(A, 0, over);
-    push.hip.copy(line.world(hipX(t), hipY(t) + over, lerp(from.z, stood.z, easeInOutQuad(all))));
-    push.lean = lean(t); push.knee = knee(t); push.on = 1 - smoothstep(t, T5 - rise * 0.5, T5); f.pose = { on: hold(t), ...pose(t) };
+    if (sinks) sinks.hips(t, rests);
+    push.hip.copy(line.world(hipX(Math.min(t, T5)) + rests.x, (sinks && t > T3 ? stood.y + rests.y : hipY(t)) + over, lerp(from.z, stood.z, easeInOutQuad(all)) + rests.z));
+    push.lean = lean(t); push.knee = knee(t); push.on = 1 - smoothstep(t, ends - rise * 0.5, ends); f.pose = { on: hold(t), ...pose(t) };
+    if (sinks) { const flex = {}; sinks.lay(flex, t, push.lean); f.flex = all < 1 ? flex : null; sinks.thuds(t); }
     paths.forEach((p, i) => {
       push.like[i] = p.like(t); push.tip[i] = p.tip(t);
       world[i].copy(line.world(p.x(t), p.y(t) + p.over(t), lerp(start[i].z, end[i].z, push.like[i])));
@@ -432,6 +442,7 @@ export async function strike(stage, A, D, how) {
   A.busy = D.busy = true;
   const pace = near ? 0 : A.led;      // he is still walking, at so many metres a second
   A.led = 0; A.gait = "idle";
+  if (A.low) stoops(A);      // for the way home. It has to be found out while he still stands
   const foe = new Struck(stage, line, D), barred = bars(ends, foe), sw = short(S[near ? "crit" : again ? "again" : "first"], ends === "block" && foe.own.wall);
   if (near) await closeUp(stage, line, A);
   const spear = sw.lunge && new (sw.lunge.close ? Drive : Lunge)(line, A, sw.lunge, { pace, to: d.point("spine_03", V(0, 0, 0)).addScaledVector(line.x, (ends === "block" ? -0.22 : -0.14) - barred).setY(d.point("spine_03").y - (sw.lunge.low ?? 0)), ends, near: cam.toward.dot(line.z) > 0 });
@@ -488,7 +499,7 @@ export async function strike(stage, A, D, how) {
 
 /* The frame of contact and all that comes after it, until he is back where he stood, or on his way into the next one. sw: which of his blows
    it is. how: as in strike(). spot: where he strikes from, hold: how long he stays there, over: how far he slides on, ahead: how far from there the leap in his clip has taken him */
-async function lands(stage, line, A, foe, sw, { dmg, crit, dead, next, then, onImpact }, { ends, spot, hold, over, barred, spear, ahead = 0 }) {
+async function lands(stage, line, A, foe, sw, { dmg, crit, dead, next, last, then, onImpact }, { ends, spot, hold, over, barred, spear, ahead = 0 }) {
   const { fx, cam } = stage, S = SWING[A.key], a = A.fighter, d = foe.D.fighter, at = V(0, 0, 0), flows = then && S.twin && !spear && !sw.leap;
   d.point("spine_03", at); at.addScaledVector(line.x, -0.22 - barred).addScaledVector(cam.toward, 0.1); at.y += ends === "hurt" ? 0.08 : 0.2;
   if (spear) spear.tip(spear.at, at).addScaledVector(cam.toward, 0.1);
@@ -503,14 +514,14 @@ async function lands(stage, line, A, foe, sw, { dmg, crit, dead, next, then, onI
   await wait(80);
   fx.endTrail();
   await wait(hold * 1000 - 80);
-  await leaves(stage, line, A, foe, sw, { dead, next, spear });
+  await leaves(stage, line, A, foe, sw, { dead, next, last, spear });
 }
 /* and he goes home */
-async function leaves(stage, line, A, foe, sw, { dead, next, spear }) {
+async function leaves(stage, line, A, foe, sw, { dead, next, last, spear }) {
   const { cam } = stage, S = SWING[A.key];
   if (dead) await wait(220); else foe.recover();
   if (!spear) tip(A.fighter, 0, 260);
-  await (S.back.light ? dashBack : springBack)(stage, homeward(stage, line, A, foe.D), A, sw, spear);
+  await (S.back.light ? dashBack : springBack)(stage, homeward(stage, line, A, foe.D), A, sw, spear, A.low && last);
   A.shift.set(0, 0, 0);
   if (next == null) A.sags();
   await foe.over;
@@ -602,7 +613,7 @@ async function rising(stage, line, A, foe, { how, told, slide, leaves: lead = "r
   cam.shake(0.8);
   a.follow();
   await wait(130);
-  await leaves(stage, line, A, foe, sw, { dead: how.dead, next: how.next });
+  await leaves(stage, line, A, foe, sw, { dead: how.dead, next: how.next, last: how.last });
 }
 async function twin(stage, line, A, foe, { crit, how, told, slide }) {
   const { fx, cam } = stage, { D } = foe, S = SWING[A.key], a = A.fighter, ends = fate(D, how), sw = short(S.twin, ends === "block" && foe.own.wall), barred = bars(ends, foe), rest = crit ? 170 : 45;
@@ -740,6 +751,12 @@ const QUICK = 30, SOONEST = 0.17, LATEST = 0.36;   // how fast an arrow goes, me
 const ARC = 0.022;                                  // how high it rises on the way, by how far it goes
 const EDGE = 0.24;                                  // how far before the middle of someone's chest it strikes
 
+/* Whoever stands still for it and can hardly stand at all sinks out of it as the arms come down, if it was the last one. how: as in strike(), end: when the arms would be at rest again, seconds */
+function spent(stage, line, A, { last }, end) {
+  if (A.low) stoops(A);      // even if another one is to come. By that one he will be in the middle of it
+  return A.low && last ? new Slump(stage, line, A, { from: (end - 0.54) * 1000, down: 290, up: 520, slow: true }) : null;
+}
+
 /* how an archer stands for it: the hind foot goes back, the weight goes down onto it as the string is drawn, and comes forward again with a
    jerk when it is let go. sw: one of shots(). wide: how far back, sink: how far down, metres. kick: how much of that jerk goes into the back.
    set: whether the feet are there already. stays: whether they are to be there for another one */
@@ -772,15 +789,17 @@ async function shoot(stage, A, D, how) {
   A.busy = D.busy = true;
   const foe = new Struck(stage, line, D);
   const end = stays ? sw.loose + 0.55 : sw.down;      // with another to come the bow stays up
+  const sinks = !stays && spent(stage, line, A, both ? then : how, end), all = sinks ? Math.max(end, sinks.end / 1000) : end;
   let over = false;
   if (A.gait === "walk") { A.gait = "idle"; a.idle(0.5); }      // straight out of her last step
   const stand = (a.planted ?? new Planted(line, A).sets(near)).begin(braced(sw, S.stand, a.planted || near, stays));
   a.planted = stays ? stand : null;
-  const arms = tween(end * 1000, (k) => {
+  if (sinks) { stand.slump = sinks; stand.end = all; }
+  const arms = tween(all * 1000, (k) => {
     if (over) return;
-    const t = k * end;
+    const t = k * all;
     stand.step(t, stays);
-    a.pose = { on: (near || going ? 1 : smoothstep(t, 0, 0.1)) * (stays ? 1 : 1 - smoothstep(k, 0.86, 1)), ...raise(sw.at(t), up) };
+    a.pose = { on: (near || going ? 1 : smoothstep(t, 0, 0.1)) * (stays ? 1 : 1 - (sinks ? sinks.much(t * 1000) : smoothstep(k, 0.86, 1))), ...raise(sw.at(t), up) };
     a.pitch = -up * 0.6 * a.pose.arrow * a.pose.on;
   });
   if (sw.draw) wait(sw.draw * 1000).then(playBowDraw); else playBowDraw();
@@ -792,7 +811,7 @@ async function shoot(stage, A, D, how) {
     const stay = (crit ? 420 : 330) + (dead ? 260 : 0);
     await wait(crit ? 420 : 330);
     if (dead) await wait(260); else foe.recover();
-    if (near) a.idle(0.4);
+    if (near && !sinks) a.idle(0.4);
     if (stays) { cam.shot("aim", line.x, false, 520); await wait(360); }
     else {
       const left = (end - loose - fly) * 1000 - stay;
@@ -917,13 +936,14 @@ async function cast(stage, A, D, how) {
   let thrown = 0, spark = 0, over = false;      // thrown: how many have left her hand
   A.gait = "idle";
   if (!near) a.play("Spell_Simple_Enter", { fade: 0.25, speed: 0.53 / sw.take });
-  const end = stays ? sw.loose + 0.8 : sw.down, stand = new Planted(line, A).sets(near).begin(hurled(sw, end));
-  const arms = tween(end * 1000, (k) => {
+  const end = stays ? sw.loose + 0.8 : sw.down, sinks = !stays && spent(stage, line, A, both ? then : how, end), all = sinks ? Math.max(end, sinks.end / 1000) : end, stand = new Planted(line, A).sets(near).begin(hurled(sw, end));
+  if (sinks) { stand.slump = sinks; stand.end = all; }
+  const arms = tween(all * 1000, (k) => {
     if (over) return;
-    const t = k * end, pose = sw.at(t), n = thrown, { crit: hot } = (n && then) || how, big = hot ? 1.5 : 1;
+    const t = k * all, pose = sw.at(t), n = thrown, { crit: hot } = (n && then) || how, big = hot ? 1.5 : 1;
     stand.step(t);
     if (pose.touch > 0.001) { const { upper, fore } = touch(a, a.blade.localToWorld(coal.copy(a.fire))); pose.r.upper = pose.r.upper.map((x, i) => lerp(x, upper[i], pose.touch)); pose.r.fore = pose.r.fore.map((x, i) => lerp(x, fore[i], pose.touch)); }
-    a.pose = { on: (near ? 1 : smoothstep(t, 0, 0.16)) * (1 - smoothstep(t, end - 0.4, end)), ...pose };
+    a.pose = { on: (near ? 1 : smoothstep(t, 0, 0.16)) * (1 - (sinks ? sinks.much(t * 1000) : smoothstep(t, end - 0.4, end))), ...pose };
     a.pitch = pose.lean - up * 0.5 * smoothstep(t, sw.take, sw.loose) * a.pose.on;
     a.posing?.pose();
     /* the flame: it wakes on the coal, goes over into her hand and grows there until she lets go of it. A second one wakes in the hand itself */
@@ -955,7 +975,7 @@ async function cast(stage, A, D, how) {
     if (dead) await wait(260); else foe.recover();
     if (stays) { cam.shot(cam.far ? "aim" : "close", line.x, false, 480); await arms; if (cam.far) await wait(340); }      // it has all the way back to her to go
     else {
-      a.idle(0.45);
+      if (!sinks) a.idle(0.45);
       const left = (end - loose - fly) * 1000 - stay - (dead ? 260 : 0);
       cam.home(Math.max(500, left));
       await wait(Math.max(dead ? 0 : 430, left));
@@ -1054,15 +1074,18 @@ export async function mend(stage, A, D, { onImpact }) {
   A.busy = D.busy = true;
   if (A.gait === "walk") { A.gait = "idle"; a.idle(0.3); }
   cam.shot("mend", line.x, false, 660);
+  const sinks = spent(stage, line, A, { last: true }, sw.down), all = sinks ? Math.max(sw.down, sinks.end / 1000) : sw.down;
   const stand = new Planted(line, A).sets().begin({ ...sw.body, end: sw.down }), looks = [[0.14, "lowered"], [0.6, "calm"]], feet = d.root.position.clone();
   let spark = 0, before = [0, 0], pour = null;
   const far = (t) => t < sw.there ? clamp((t - sw.send) / (sw.there - sw.send), 0, 1) ** 1.15 : 2 - (1 - clamp((t - sw.there) / (sw.lands - sw.there), 0, 1)) ** 1.2;      // how far the light has come by then, see pours()
   a.blade.localToWorld(was.copy(a.stone));
-  const arms = tween(sw.down * 1000, (k) => {
-    stand.step(k * sw.down);
-    const t = k * sw.down, lit = smoothstep(t, 0.2, sw.send) * (1 - smoothstep(t, sw.there + 0.4, sw.down - 0.3));
+  if (sinks) { stand.slump = sinks; stand.end = all; }
+  const arms = tween(all * 1000, (k) => {
+    const t = k * all;
+    stand.step(t);
+    const lit = smoothstep(t, 0.2, sw.send) * (1 - smoothstep(t, sw.there + 0.4, sw.down - 0.3));
     while (looks.length && t >= looks[0][0]) a.mood(looks.shift()[1]);
-    a.pose = { on: smoothstep(t, 0, 0.2) * (1 - smoothstep(t, sw.down - 0.5, sw.down)), ...sw.at(t) };
+    a.pose = { on: smoothstep(t, 0, 0.2) * (1 - (sinks ? sinks.much(t * 1000) : smoothstep(t, sw.down - 0.5, sw.down))), ...sw.at(t) };
     // the bones have not moved yet, so the stone is where it was in the last picture, and as much further as it has gone since the one before that
     a.blade.localToWorld(p.copy(a.stone)); stone.copy(p).addScaledVector(up.subVectors(p, was), clamp((t - before[1]) / Math.max(1e-3, before[1] - before[0]), 0, 1.5)); was.copy(p); before = [before[1], t];
     const flare = Math.exp(-(((t - sw.send) / 0.11) ** 2));
@@ -1104,7 +1127,7 @@ export async function mend(stage, A, D, { onImpact }) {
   d.pitch = 0;
   await arms;
   a.pose = { on: 0 }; a.flash(0, 0, 0); spells.halo(stone, 0, 0, 0);
-  await wait(Math.max(0, thanks.ms - HEEDS - (sw.down - sw.there) * 1000 + SOAKS));
+  await wait(Math.max(0, thanks.ms - HEEDS - (all - sw.there) * 1000 + SOAKS));
   cam.home(HEEDS);
   await Promise.all([told, cam.live && wait(SEEN).then(() => new Thanks(stage, line, A, p, -1).play())]);
   A.busy = false; D.busy = false;

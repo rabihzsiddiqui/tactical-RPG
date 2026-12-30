@@ -143,8 +143,8 @@ export class Lunge extends Rooted {
   }
 
   /* he is on his way home and has it in his guard again by and by. Both arms keep to that until he stands, or his spear and his shield would dip
-     with his back as he lands. t: how long he has been on his way, total: how long it takes him */
-  ease(t, total) {
+     with his back as he lands. t: how long he has been on his way, total: how long it takes him, frees: from when until when they let go of it */
+  ease(t, total, frees = [total - 0.22, total]) {
     const { f } = this, { push } = f.feet;
     this.was ??= { pose: f.pose, flex: f.flex, off: this.point.clone().sub(push.hip) };
     const { pose, flex, off } = this.was, e = smoothstep(t, 0, 0.28), g = this.guard, left = 1 - smoothstep(t, 0, 0.25);
@@ -153,7 +153,7 @@ export class Lunge extends Rooted {
     const level = leveled(push.lean);
     const blade = pose.r.blade.map((v, i) => lerp(v, g.blade[i], e)), { l, r } = pose;
     f.pose = {
-      on: 1 - smoothstep(t, total - 0.22, total), twist: pose.twist * left, steady: pose.steady,
+      on: 1 - smoothstep(t, ...frees), twist: pose.twist * left, steady: pose.steady,
       l: { upper: level(l.upper), fore: level(l.fore), thumb: level(l.thumb) },
       r: { ...r, upper: level(g.upper), fore: level(g.fore), blade: level(blade), edge: level(edged(blade, this.rolls(this.all) * (1 - e))), fist: off.clone().add(push.hip), grip: r.grip * (1 - e), elbow: pose.steady ? r.elbow.map((v, i) => lerp(v, g.elbow[i], smoothstep(t, 0, 0.16))) : r.elbow },
     };

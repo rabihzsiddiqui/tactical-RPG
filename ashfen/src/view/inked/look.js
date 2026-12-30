@@ -31,6 +31,7 @@
      gale.js         the wind, as lines in the air. What stirs in it goes by remake/wind.js
      lunge.js        a thrust with a spear
      struck.js       what a blow does to whoever it is meant for
+     slump.js        and how somebody worn out goes down after one of his own
      rooted.js       hips and feet moved by hand, for that and for shots and spells
      makeway.js      stepping aside on the map for somebody who has to come by
      berth.js        and where to

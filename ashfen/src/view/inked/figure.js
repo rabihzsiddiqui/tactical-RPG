@@ -116,6 +116,7 @@ export class Figure {
     this.fallen = false;
     this.low = false;              // there is less than half of his life left in him, and he stands and walks like it, see worn.js
     this.firm = this.fought = false;      // and he has pulled himself together all the same, for a blow, see rallies(). fought: whether he was in the middle of one a frame ago
+    this.keeps = false;            // whether there is another one to come in this fight, his or the other's, so that he stays like that in between
     this.mats = [];                // what scene.js would tint or fade. Nothing does, here
     this.haze = { value: new THREE.Vector3() };
     this.veil = 1;
@@ -173,7 +174,7 @@ export class Figure {
     mend(f); this.group.visible = true;
     f.feet.push = f.feet.roams = null; f.flex = f.planted = null; f.pose = { on: 0 }; f.pitch = f.peers = 0; f.flash(0, 0, 0); f.archery?.gather(); f.breeze = null;
     f.mixer.stopAllAction(); f.now = null; f.restless = "Stance";
-    this.gait = "idle"; this.busy = this.fallen = this.picked = this.low = this.firm = this.fought = false; this.led = this.haste = this.thrown = this.whirl = 0; this.flow = this.home = this.gives = this.slips = null; this.shift.set(0, 0, 0);
+    this.gait = "idle"; this.busy = this.fallen = this.picked = this.low = this.firm = this.fought = this.keeps = false; this.led = this.haste = this.thrown = this.whirl = 0; this.flow = this.home = this.gives = this.slips = null; this.shift.set(0, 0, 0);
     this.ready.reset();
     this.grow(0);
     f.idle(0); f.mixer.update(0.4);
@@ -243,7 +244,7 @@ export class Figure {
      as far as still looks like walking */
   walk(speed) {
     const gait = speed > 0 ? "walk" : "idle", quick = this.quick(speed), { fighter: f } = this;
-    if (this.fought && !this.busy) this.firm = false;
+    if (this.fought && !this.busy && !this.keeps) this.firm = false;
     this.fought = this.busy;
     const stand = this.picked && gait === "idle" && !this.busy ? "Ready" : this.low && !this.firm ? "Worn" : "Stance", settled = f.restless === stand;
     f.restless = stand;
@@ -265,9 +266,10 @@ export class Figure {
     f.idle(fade); if (!eased) f.mood("fierce");
     return true;
   }
-  /* and then he goes down again */
-  sags(fade = DOWN_IN) {
+  /* and then he goes down again, unless the next blow is on its way already. anyway: that one leaves him no choice */
+  sags(fade = DOWN_IN, anyway = false) {
     const { fighter: f } = this;
+    if (this.keeps && !anyway) return;
     this.firm = false;
     if (!this.low || this.fallen) return;
     f.restless = "Worn";

@@ -76,7 +76,7 @@ const SEES = 250;              // how long before it lands he sees it coming, at
 
 /* how far from his hips in his guard they are when he is worn out, from his root. It is asked for before the blow is there, for he has to be taken out of the pose he is in for it */
 const stooped = new WeakMap();
-function stoops({ fighter: f, build: { k } }) {
+export function stoops({ fighter: f, build: { k } }) {
   const known = stooped.get(f);
   if (known?.k === k) return known.at;
   const { still } = f.feet, [up, low] = ["Stance", "Worn"].map((clip) => f.during(clip, 0, () => f.root.worldToLocal(f.point("pelvis")))), at = low.sub(up);
@@ -85,8 +85,17 @@ function stoops({ fighter: f, build: { k } }) {
   return at;
 }
 
+/* What he holds is on its way down as well, from his guard to where he leans on it or lets it hang. It has to go round his legs, and to stay clear of his knees while they are bent.
+   round: how far ahead of him and how far out to his side, see gives in WAYS. e: how far he is into standing like that, crouch: how much further down in his knees than he stands then, both from 0 to 1.
+   tilt: how far his whole body is bent over, radians, for what stands on the ground stays upright */
+export function lowers(f, flex, { round: [ahead, out] = [0, 0] }, e, crouch, tilt) {
+  const left = f.weapon.parent === f.bones.hand_l, by = Math.sin(Math.PI * e);
+  add(flex, `upperarm_${left ? "l" : "r"}`, -0.1 * crouch - ahead * by, 0, (left ? 1 : -1) * (0.26 * crouch + out * by));
+  if (f.prop) add(flex, `hand_${left ? "l" : "r"}`, -tilt * e, 0, 0);
+}
+
 /* A little before the moment in the way he stands then at which he gets his head up to look at the other, in seconds of the clip. He is to do that as he pushes himself up */
-const glares = ({ droop, clips: { Worn: { duration } } }) => { for (let t = 0; t < duration; t += 0.05) if (droop(t) < droop(0) - 0.15) return Math.max(0, t - 0.4); return 0; };
+export const glares = ({ droop, clips: { Worn: { duration } } }) => { for (let t = 0; t < duration; t += 0.05) if (droop(t) < droop(0) - 0.15) return Math.max(0, t - 0.4); return 0; };
 
 export class Struck extends Rooted {
   constructor({ fx, cam }, line, D) {
@@ -116,6 +125,15 @@ export class Struck extends Rooted {
 
   /* his weapon held away from his legs, see clear in WAYS. k: how much of it, from 0 to 1 */
   apart(flex, k) { const { own, f } = this, left = f.weapon.parent === f.bones.hand_l; if (own.clear) add(flex, left ? "upperarm_l" : "upperarm_r", 0, 0, (left ? 1 : -1) * own.clear * k); }
+
+  /* He has got away with it, and can let go of his guard. If he can hardly stand, he does so on his way home and not once he is there, or he would come up straight first.
+     anew: another clip than that of his guard has him, and he has to be got out of it */
+  tires(anew = false) {
+    const { f, D } = this;
+    if (!this.held) D.sags();
+    if (anew) f.idle(0.35);
+    if (f.now.getClip() === f.clips.Worn) f.now.time = glares(f);
+  }
 
   /* he has seen it: his weight goes onto the hind leg, his knees give and his hands come up. ms: how long it is until it is there */
   wary(ms) {
@@ -226,7 +244,7 @@ export class Struck extends Rooted {
      to lean on. Then he pushes himself up as far as he still can, one heavy step after the other, and never stands up straight in between */
   buckles({ way, crit = false, force = 1, thrown = 0 }) {
     this.hold();
-    const mine = ++this.turn, { own, now, f, D, fx, cam, line, hind } = this, { gives } = own, [ahead, out] = gives.round ?? [0, 0], fore = 1 - hind, from = structuredClone(now), was = this.feet ?? [], o = this.driven;
+    const mine = ++this.turn, { own, now, f, D, fx, cam, line, hind } = this, { gives } = own, fore = 1 - hind, from = structuredClone(now), was = this.feet ?? [], o = this.driven;
     this.square();
     const j = V(way.dot(line.z), way.y, -way.dot(line.x)).multiplyScalar(0.62).add(V(0, 0, -0.62)); j.normalize();
     const much = (crit ? 1.5 : 1.15) * force, s = own.ms / 1000 * (crit ? 1.2 : thrown ? 1.1 : 1), light = own.feet === "skip" || (thrown && own.feet !== "slide"), slides = own.feet === "slide", room = Math.max(0.1, this.free - o);
@@ -256,7 +274,7 @@ export class Struck extends Rooted {
       if (mine !== this.turn) return;
       if (posed) f.pose = { ...posed, on: posed.on * (1 - smoothstep(k * T, 0, 160)) };
       const t = k * T, flex = {}, e = goes(t), b = B[0] * back(t), r = round(t), n = nod(t), q = spun(t), a = fling(t), l = lash(t), w = keep(t);
-      if (!over && t > LETS) { over = true; D.sags(GOES / 1000); if (own.stock) f.idle(GOES / 1000); f.mood("lowered"); f.now.time = glares(f); }
+      if (!over && t > LETS) { over = true; D.sags(GOES / 1000, true); if (own.stock) f.idle(GOES / 1000); f.mood("lowered"); f.now.time = glares(f); }
       bend(flex, SPINE, b, B[1] * r, B[2] * r); bend(flex, HEAD, H[0] * n, H[1] * q, H[2] * q);
       const [armed, bare] = own.arms, [L, R] = left ? [armed, bare] : [bare, armed];
       for (const [o, much1, out] of [["l", L * much, 1], ["r", R * much, -1]]) {
@@ -266,9 +284,8 @@ export class Struck extends Rooted {
       }
       this.apart(flex, Math.min(1, Math.max(0, -y(t)) / own.sink) * (1 - e));
       if (own.level) add(flex, `hand_${left ? "l" : "r"}`, -own.level * (b + lean(t) - (0.7 * a + 0.72 * l) * armed * much) * (1 - e), 0, 0);
-      const crouch = e * clamp((rest.y - y(t)) / 0.2, 0, 1);      // his knees come forward, and what he holds has to stay clear of them
-      add(flex, `upperarm_${left ? "l" : "r"}`, -0.1 * crouch - ahead * Math.sin(Math.PI * e), 0, (left ? 1 : -1) * (0.26 * crouch + out * Math.sin(Math.PI * e)));
-      if (f.prop) add(flex, `hand_${left ? "l" : "r"}`, -(b + lean(t)) * e, 0, 0);      // what stands on the ground stays upright, however far he is bent over it
+      const crouch = e * clamp((rest.y - y(t)) / 0.2, 0, 1);
+      lowers(f, flex, gives, e, crouch, b + lean(t));
       if (gives.shakes) { const [bone, i, far, often, a0, a1] = gives.shakes, u = ((t - LIES) / gives.ms - a0) / (a1 - a0); if (u > 0 && u < 1) { const v = [0, 0, 0]; v[i] = far * Math.sin(u * often * Math.PI * 2) * Math.sin(u * Math.PI); add(flex, bone, ...v); } }
       if (w > 0) for (const bone in from.flex) add(flex, bone, ...from.flex[bone].map((v) => v * w));
       Object.assign(now, { x: x(t), y: y(t), z: z(t), lean: lean(t), flex });
@@ -316,7 +333,7 @@ export class Struck extends Rooted {
       if (mine !== this.turn) return;
       const t = this.lapse(k * T, 380), flex = {}, a = jar(t), w = keep(t);
       if (own.bar) f.pose = { ...own.bar, on: 1 - smoothstep(t, 380, 760) };
-      if (!lowered && t > 400) { lowered = true; if (!this.held) this.D.sags(); if (!own.bar) f.idle(0.35); }
+      if (!lowered && t > 400) { lowered = true; this.tires(!own.bar); }
       bend(flex, SPINE, -0.24 * a, 0.3 * jx * a, 0);
       bend(flex, HEAD, 0.2 * a, -0.2 * jx * a, 0);
       add(flex, `upperarm_${arm}`, 0.3 * a, 0, 0); add(flex, `lowerarm_${arm}`, -0.45 * Math.max(0, a), 0, 0);
@@ -382,7 +399,7 @@ export class Struck extends Rooted {
       Object.assign(now, { x: x(t), y: y(t), z: z(t), lean: tilt, flex });
       this.place(now, feet.map((go, i) => go(t, at[i])), 1 - smoothstep(k, 0.84, 1));
       while (once.length && t > once[0][0]) once.shift()[1]();
-      if (!sunk && t > UP + 120) { sunk = true; if (!this.held) this.D.sags(); }
+      if (!sunk && t > UP - 40) { sunk = true; this.tires(); }
       if (k === 1) { f.pose = { on: 0 }; this.release(); f.mood("calm"); }
     }));
   }
@@ -415,7 +432,7 @@ export class Struck extends Rooted {
       this.place(now, go.feet.map((step, i) => step(t, at[i])), 1 - smoothstep(k, 0.86, 1));
       while (dust.length && t > dust[0][0]) { const [, i, to, n] = dust.shift(), p = prints[i]; fx.puff(p.x + at[i].x, p.z + at[i].z, to, n); }
       if (dash && t > dash[0]) { ghosts(dash[1], 3); dash = null; }
-      if (!sunk && k > 0.62) { sunk = true; if (!this.held) this.D.sags(); }
+      if (!sunk && t > go.home) { sunk = true; this.tires(); }
       if (k === 1) { D.whirl = 0; this.release(); }
     }));
   }

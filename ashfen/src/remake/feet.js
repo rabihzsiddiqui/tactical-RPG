@@ -26,7 +26,7 @@ const RAMP = 0.14;     // and the same for one who is on the move
 const NEAR = 0.3;      // and how much shorter at the most
 const EASY = 0.94, DEEP = 0.12, YIELD = 0.07;      // how far a leg that bears weight is stretched at the most, as a part of its length, how much lower his hips may go for that, metres, and how quickly they give, seconds
 const AHEAD = [0.06, 0.11, 0.17];      // how far ahead he looks as he walks, to have what he holds up in time where the ground rises, seconds
-const SINKS = 0.14, DROPS = 0.05, TURNS = 7;      // how quickly it comes down again after that, and in the middle of a blow, seconds, and how quickly somebody who walks turns, the share of the way a second. See scene.js
+const SINKS = 0.14, DROPS = 0.05, STANDS = 0.2, TURNS = 7;      // how quickly it comes down again after that, in the middle of a blow, and for somebody who sets it up to lean on it, seconds, and how quickly somebody who walks turns, the share of the way a second. See scene.js
 const ROUNDS = 9, WIDE = 0.04;      // how often he tries, and how far to either side he looks for which way the ground there falls, in the rig's space
 const TWIST = 0.06;      // how far his forearm would rather come up than have his wrist turned by a whole radian, metres
 const CLIMBS = 2;      // how fast a foot that slides along gets over the edge of a step, metres a second
@@ -470,12 +470,12 @@ export class Feet {
      and lets go of at his ease, for if he began anew in every picture a weapon would be flung over to his other side as soon as that is the shorter way.
      And unless he is in the middle of a blow he sees a little ahead, and has it up by the time he gets there instead of snatching it up */
   carries(held, dt) {
-    const { up, hand } = held, { fallen } = this, slides = this.walks || fallen, ahead = dt && (this.calm || fallen) && this.about;
+    const { up, hand } = held, { fallen } = this, slides = this.walks || fallen, rises = dt && this.leans && up.w < 0.9998 && this.erect(held), ahead = dt && !rises && (this.calm || fallen) && this.about;
     here.setFromMatrixPosition(hand.matrixWorld); turn.setFromRotationMatrix(m.extractRotation(hand.matrixWorld));
     if (dt) { held.went.subVectors(here, held.at).divideScalar(dt); held.swung.copy(held.held).invert().premultiply(turn); }
     held.at.copy(here); held.held.copy(turn);
     if (up.w < 1 || held.high || held.lift) {
-      const less = dt ? Math.exp(-dt / (this.calm || fallen ? SINKS : DROPS)) : 0, { high, lift } = held, rests = fallen || this.calm && !this.walks && this.still === 1, had = dt && rests && up.clone();
+      const less = dt ? Math.exp(-dt / (rises ? STANDS : this.calm || fallen ? SINKS : DROPS)) : 0, { high, lift } = held, rests = !rises && (fallen || this.calm && !this.walks && this.still === 1), had = dt && rests && up.clone();
       up.slerp(NONE, 1 - less); held.high *= less; held.lift *= less;
       if (up.w > 1 - 1e-6) up.identity(); if (held.high < 1e-3) held.high = 0; if (held.lift < 1e-3) held.lift = 0;
       this.raise(held, up, held.high); if (held.lift) this.elbow(held, held.lift);
@@ -489,6 +489,7 @@ export class Feet {
       this.raise(held, by, slide * part); up.premultiply(by); held.high += slide * part;
       if (left > 0.002) { this.elbow(held, left * part); held.lift += left * part; }
     };
+    if (rises) { const need = this.needs(held, CLEAR, this.now(), null, true); if (need) does(need); }
     if (ahead) {
       let most = 0, soon = 0, what = null;
       for (const s of AHEAD) {
@@ -537,7 +538,7 @@ export class Feet {
 
   /* What he would have to do for all of what he holds to be so far clear of the ground, or null if it is. A pole that he has upright goes up through his
      fist, slide metres. Anything else, and what is left of that, is lifted at the wrist: turn, in the rig's space. way: how it goes until then, see swings() */
-  needs({ hand, parts, of, pole, up: has }, least, ground = this.now(), way = null) {
+  needs({ hand, parts, of, pole, up: has }, least, ground = this.now(), way = null, slips = false) {
     const { rig, about } = this, find = { turn: Q(), slide: 0, left: 0 };
     let short = -Infinity;      // how much too low the worst of its points is
     const look = (which) => { for (const part of parts) for (const p of part[which]) { t.copy(p).applyMatrix4(part[0].matrixWorld); if (way) t.applyMatrix4(way); short = Math.max(short, ground(t.x, t.z, pole, t.y - least) + least - t.y); } };
@@ -548,7 +549,7 @@ export class Feet {
 
     let rises = 0;
     if (pole) {
-      const { elements: e } = of.matrixWorld, up = e[5] / Math.hypot(e[4], e[5], e[6]), share = smoothstep(up, ...LEANS);
+      const { elements: e } = of.matrixWorld, up = e[5] / Math.hypot(e[4], e[5], e[6]), share = slips ? 1 : smoothstep(up, ...LEANS);
       if (share) {
         const { elements: f } = hand.matrixWorld, { x, y, z } = to.copy(Y).applyQuaternion(of.quaternion);
         rises = short * share; find.slide = rises / (f[1] * x + f[5] * y + f[9] * z);
@@ -591,6 +592,9 @@ export class Feet {
     }
     hand.updateMatrixWorld(true);
   }
+
+  /* whether what he leans on would stand upright, if it were not turned to keep it out of the ground on its way there. Then he sets it up again, and it goes through his fist as far as it has to */
+  erect({ of, pole }) { const { elements: e } = of.matrixWorld; return pole && e[5] > LEANS[1] * Math.hypot(e[4], e[5], e[6]); }
 
   /* If no turn of his wrist will do, as for a shield under someone who lies there, or a haft with high ground at either end, his forearm comes up as well, so
      many metres at the wrist. His hand stays turned the way it is */
