@@ -210,7 +210,7 @@ function footed({ x, out }, A) {
    nearer or further off for it, and he stays where he is then, or he would slide over the edge. Some clips leap by themselves, two metres and more, and leave his root behind.
    The ground he is on then is what is under his hips: starts and ahead are how far on those are as it begins and when it lands. On level ground it is all the same */
 const BOOT = [-0.24, 0.18];      // from the ball of a foot to its heel and to its toes, with a little to spare, metres
-function foothold(line, f, { clip, at, go, leap, jars }, spot) {
+function vantage(line, f, { clip, at, go, leap, jars }, spot) {
   const over = jars ? -SLIP : SLIP;
   if (leap || !line.step) return { spot, over, starts: 0, ahead: 0 };
   const [left, right, hips] = f.footing(clip, at).map((p) => p.z), fore = spot + Math.max(left, right), leaps = go ? { starts: 0, ahead: 0 } : { starts: f.footing(clip, 0)[2].z, ahead: hips };
@@ -435,7 +435,7 @@ export async function strike(stage, A, D, how) {
   const foe = new Struck(stage, line, D), barred = bars(ends, foe), sw = short(S[near ? "crit" : again ? "again" : "first"], ends === "block" && foe.own.wall);
   if (near) await closeUp(stage, line, A);
   const spear = sw.lunge && new (sw.lunge.close ? Drive : Lunge)(line, A, sw.lunge, { pace, to: d.point("spine_03", V(0, 0, 0)).addScaledVector(line.x, (ends === "block" ? -0.22 : -0.14) - barred).setY(d.point("spine_03").y - (sw.lunge.low ?? 0)), ends, near: cam.toward.dot(line.z) > 0 });
-  const hold = spear ? spear.all - spear.at : sw.hold, { spot, over, starts, ahead } = spear ? { spot: spear.spot, over: 0, ahead: 0 } : foothold(line, a, sw, line.len - sw.close - barred);
+  const hold = spear ? spear.all - spear.at : sw.hold, { spot, over, starts, ahead } = spear ? { spot: spear.spot, over: 0, ahead: 0 } : vantage(line, a, sw, line.len - sw.close - barred);
   line.up = line.rise(Math.max(0, spot + over + ahead));      // how high he is when he strikes, against where he came from
   const bow = spear ? 0 : Math.atan2(line.up - step, sw.close - ahead) * AIM + (sw.lift ?? 0);
 
