@@ -5,15 +5,15 @@
    blow()  the number comes down hard, is cut in two like whoever was hit, and
            bleeds: the lower half soaks through, and the blood flies on the
            way the blow went. The halves slide off each other and fall. A
-           critical is larger, in gold, and bleeds more. Whoever is burnt has
-           flames there in place of blood. A blow that does nothing is a dull
-           number, whole and without either.
+           critical is larger, in gold, and bleeds more. A blow that does nothing
+           is a dull number, whole and without any. Fire does not cut: what it
+           cost burns up, see pyre.js.
    heal()  the number is there but empty. A ribbon of light comes up round it,
            the same light Mira's staff sends, and the number fills with it
            from below like a cup. No ring that lies level, for over a head
            that is a halo.
 
-   Both give { half: [w, h], ms, draw(c, t) }: how far it reaches from its
+   All three give { half: [w, h], ms, draw(c, t) }: how far it reaches from its
    middle in px, how long it lasts, and the picture at t ms. */
 
 import { INK } from "./gilt.js";
@@ -21,7 +21,7 @@ import { INK } from "./gilt.js";
 export const TOLL_ROOM = { blow: [70, 48], crit: [98, 62], heal: [128, 74] };      // px to each side of its middle, what of it has to be inside the picture
 
 const TAU = Math.PI * 2, clamp = (x) => Math.min(1, Math.max(0, x)), lerp = (a, b, k) => a + (b - a) * k;
-const smooth = (x, a, b) => { const k = clamp((x - a) / (b - a)); return k * k * (3 - 2 * k); }, out = (k) => 1 - (1 - clamp(k)) ** 3;
+export const smooth = (x, a, b) => { const k = clamp((x - a) / (b - a)); return k * k * (3 - 2 * k); }, out = (k) => 1 - (1 - clamp(k)) ** 3;
 /* chance that is the same every time for the same number */
 export const seeded = (s) => () => { s = (s + 0x6d2b79f5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 
@@ -29,10 +29,10 @@ export const seeded = (s) => () => { s = (s + 0x6d2b79f5) | 0; let t = Math.imul
 const face = (c, px) => { c.font = `700 ${px}px "Libertinus Sans", serif`; c.textAlign = "center"; c.lineJoin = "round"; };
 const TALL = 0.68;      // of the size, how high a figure is
 let ruler;
-const width = (text, px) => { ruler ??= document.createElement("canvas").getContext("2d"); face(ruler, px); return ruler.measureText(text).width; };
-/* paint: from top to bottom, [where, colour]. S: device px to one of ours */
-function letters(text, px, S, paint, { rim = 0, lean = 0 } = {}) {
-  const w = width(text, px) + 26, h = px * TALL + 26, el = document.createElement("canvas"), c = el.getContext("2d"), b = px * TALL / 2;
+export const width = (text, px) => { ruler ??= document.createElement("canvas").getContext("2d"); face(ruler, px); return ruler.measureText(text).width; };
+/* paint: from top to bottom, [where, colour]. S: device px to one of ours. read: when their dots are to be looked at, not only shown */
+export function letters(text, px, S, paint, { rim = 0, lean = 0, read = false } = {}) {
+  const w = width(text, px) + 26, h = px * TALL + 26, el = document.createElement("canvas"), c = el.getContext("2d", { willReadFrequently: read }), b = px * TALL / 2;
   el.width = Math.ceil(w * S); el.height = Math.ceil(h * S);
   c.setTransform(S, 0, -lean * S, S, el.width / 2, el.height / 2); face(c, px);
   if (rim) { c.strokeStyle = INK; c.lineWidth = rim; c.strokeText(text, 0, b); }
@@ -43,7 +43,7 @@ function letters(text, px, S, paint, { rim = 0, lean = 0 } = {}) {
 }
 
 /* ---- blood */
-const BLOOD = ["#b6202a", "#5f0c17"], EMBER = ["#f08a34", "#a32a17"];
+const BLOOD = ["#b6202a", "#5f0c17"];
 /* tongues all round, longest the way the blow went: wide at the root and thin where they end. And drops that have come loose */
 export function splash(seed, wide, high, n, way) {
   const r = seeded(seed);
@@ -80,29 +80,6 @@ function spill(c, { tongues, loose, wide, high }, t, [lit, deep], gone) {
   }
   c.lineWidth = 2; c.stroke(); c.fillStyle = lit; c.fill();
 }
-/* and fire, for whoever is burnt: tongues that lick up from under the number, bent the way it came, and sparks */
-export function blaze(seed, wide, high, n) {
-  const r = seeded(seed);
-  return { wide, high, tongues: Array.from({ length: n }, (_, i) => ({ x: (i + 0.5) / n * 2 - 1, up: (0.62 + 0.38 * Math.cos(((i + 0.5) / n - 0.5) * 2.4)) * (0.7 + 0.5 * r()), beat: r() * TAU, late: r() * 60 })), sparks: Array.from({ length: n * 2 }, () => ({ x: r() * 2 - 1, up: 0.5 + r(), w: 0.7 + 1.1 * r(), late: 60 + r() * 420 })) };
-}
-function burn(c, { tongues, sparks, wide, high }, t, [lit, deep], gone, way) {
-  const n = tongues.length, low = high * 0.36;
-  const trace = (m) => {
-    const W = wide * m, up = (q) => high * m * q.up * 1.25 * out((t - q.late) / 170) * (1 - gone) * (1 + 0.12 * Math.sin(t / 55 + q.beat));
-    c.beginPath(); c.moveTo(-W, low * 0.5);
-    tongues.forEach((q, i) => {
-      const x0 = (i / n * 2 - 1) * W, x1 = ((i + 1) / n * 2 - 1) * W, h = up(q), tx = q.x * W * 0.86 + way * h * 0.3 + Math.sin(t / 90 + q.beat) * 3, dip = (x) => low * 0.5 - high * m * 0.5 * (1 - (x / W) ** 2) * (1 - gone);
-      const y = low * 0.5 - h, s = W / n * 0.42, bend = tx - way * h * 0.2;      // the stem of a tongue leans less than its tip
-      c.bezierCurveTo(x0, dip(x0) - h * 0.3, bend - s, y + h * 0.42, tx, y);
-      c.bezierCurveTo(bend + s, y + h * 0.5, x1, dip(x1) - h * 0.3, x1, i < n - 1 ? dip(x1) : low * 0.5);
-    });
-    c.bezierCurveTo(W * 0.96, low * 1.3, W * 0.5, low * 1.8, 0, low * 1.8); c.bezierCurveTo(-W * 0.5, low * 1.8, -W * 0.96, low * 1.3, -W, low * 0.5); c.closePath();
-  };
-  trace(1); c.lineJoin = "round"; c.strokeStyle = INK; c.lineWidth = 3; c.stroke(); c.fillStyle = deep; c.fill();
-  c.save(); c.clip(); c.translate(0, 2); trace(0.76); c.fillStyle = lit; c.fill(); c.restore();
-  c.beginPath(); for (const q of sparks) { const k = (t - q.late) / 420; if (k <= 0 || k >= 1) continue; const x = q.x * wide + way * 26 * k, y = low - high * 2.1 * q.up * k, w = q.w * (1 - k); c.moveTo(x + w, y); c.arc(x, y, w, 0, TAU); }
-  c.fillStyle = "#ffcf7d"; c.fill();
-}
 /* a stroke of a blade, thicker past its middle, from k0 to k1 of its length */
 function stroke(c, long, wide, k0 = 0, k1 = 1) {
   const p = (i, s) => { const k = lerp(k0, k1, i / 16); c.lineTo((k - 0.5) * long, s * Math.sin(Math.PI * k ** 1.35) * wide); };
@@ -114,7 +91,7 @@ const BONE = [[0, "#fffaf0"], [1, "#f7e6cb"]], BONE_LOW = [[0.3, "#f7e6cb"], [1,
 const SOAKED = (dry, mid) => [[0.3, dry], [0.62, mid], [1, "#dd3f38"]], DULL = [[0, "#c9ced8"], [0.5, "#9aa2b3"], [0.52, "#717b90"], [1, "#a3abba"]];
 
 /* way: 1 when the blow goes to the right on the screen, -1 to the left */
-export function blow(text, S, { crit = false, fire = false, dull = false, way = 1, seed = 1, still = false } = {}) {
+export function blow(text, S, { crit = false, dull = false, way = 1, seed = 1, still = false } = {}) {
   const px = dull ? 34 : crit ? 52 : 40, ms = 900, w = width(text, px), how = { rim: 7, lean: 0.12 }, tilt = -0.42 * way, half = [w / 2 + (crit ? 112 : 88), crit ? 104 : 84];
   const jolt = (t) => (still ? 0 : Math.exp(-t / 90) * Math.sin(t / 9) * 5 * way), slam = (t) => lerp(2.1, 1, out(t / 80));
   if (dull) {
@@ -122,17 +99,17 @@ export function blow(text, S, { crit = false, fire = false, dull = false, way = 
     return { half, ms, draw(c, t) { if (still) t = 400; c.save(); c.globalAlpha *= 1 - smooth(t, 620, ms); c.translate(jolt(t), 10 * smooth(t, 560, ms) ** 2); c.scale(lerp(1.35, 1, out(t / 90)), lerp(1.35, 1, out(t / 90))); all(c); c.restore(); } };
   }
   const upper = letters(text, px, S, crit ? GOLD : BONE, how), lower = letters(text, px, S, crit ? GOLD_LOW : BONE_LOW, how), soaked = letters(text, px, S, crit ? SOAKED("#ffe08a", "#f0a63c") : SOAKED("#f7e6cb", "#e7a184"), how), white = letters(text, px, S, [[0, "#fff"]], how);
-  const blood = fire ? blaze(seed, w / 2 + (crit ? 40 : 28), crit ? 58 : 44, crit ? 7 : 5) : splash(seed, w / 2 + (crit ? 50 : 36), crit ? 50 : 38, crit ? 19 : 15, way > 0 ? tilt : Math.PI + tilt), tones = fire ? EMBER : BLOOD, slip = crit ? 3.6 : 2.5, long = w + (fire ? 6 : crit ? 120 : 88);
+  const blood = splash(seed, w / 2 + (crit ? 50 : 36), crit ? 50 : 38, crit ? 19 : 15, way > 0 ? tilt : Math.PI + tilt), slip = crit ? 3.6 : 2.5, long = w + (crit ? 120 : 88);
   return {
     half, ms,
     draw(c, t) {
       const real = t; if (still) t = 420;
       const gone = smooth(t, 640, ms), fall = gone * gone, cut = smooth(t, 70, 130), big = still ? 1 : slam(t);
       c.save(); c.globalAlpha *= still ? smooth(real, 0, 120) * (1 - smooth(real, 700, ms)) : 1 - smooth(t, 740, ms);
-      if (t > 30 && t < 830) { c.save(); c.globalAlpha *= 1 - smooth(t, 700, 830); const k = 0.7 + 0.3 * out(t / 90); c.scale(k, k); (fire ? burn : spill)(c, blood, t - 30, tones, smooth(t, 560, 830), way); c.restore(); }
+      if (t > 30 && t < 830) { c.save(); c.globalAlpha *= 1 - smooth(t, 700, 830); const k = 0.7 + 0.3 * out(t / 90); c.scale(k, k); spill(c, blood, t - 30, BLOOD, smooth(t, 560, 830)); c.restore(); }
       c.translate(jolt(t), 0);
       // the line it leaves, seen in the gap: over the figures it would make another figure of them
-      if (t > 90 && gone < 1) { c.save(); c.globalAlpha *= 1 - gone; c.rotate(tilt); if (way < 0) c.scale(-1, 1); stroke(c, long, 1 + 2 * (1 - smooth(t, 90, 260))); c.fillStyle = tones[1]; c.fill(); c.restore(); }
+      if (t > 90 && gone < 1) { c.save(); c.globalAlpha *= 1 - gone; c.rotate(tilt); if (way < 0) c.scale(-1, 1); stroke(c, long, 1 + 2 * (1 - smooth(t, 90, 260))); c.fillStyle = BLOOD[1]; c.fill(); c.restore(); }
       for (const side of [-1, 1]) {
         c.save(); c.rotate(tilt); c.translate(side * (slip * 0.8 * cut + 5 * fall), side * 0.9 * cut + (side > 0 ? 26 : -3) * fall); c.rotate(side * 0.16 * fall);
         c.beginPath(); c.rect(-400, side > 0 ? 0 : -400, 800, 400); c.clip(); c.rotate(-tilt); c.scale(big, big);
@@ -140,7 +117,7 @@ export function blow(text, S, { crit = false, fire = false, dull = false, way = 
         white(c, 1 - smooth(t, 60, 130)); c.restore();
       }
       // white while the blade goes through
-      if (t > 20 && t < 260 && !fire) { c.rotate(tilt); if (way < 0) c.scale(-1, 1); const from = smooth(t, 90, 260); stroke(c, long * 1.15, lerp(9, 1, from), from * 0.9, smooth(t, 20, 90)); c.fillStyle = "#fff"; c.fill(); }
+      if (t > 20 && t < 260) { c.rotate(tilt); if (way < 0) c.scale(-1, 1); const from = smooth(t, 90, 260); stroke(c, long * 1.15, lerp(9, 1, from), from * 0.9, smooth(t, 20, 90)); c.fillStyle = "#fff"; c.fill(); }
       c.restore();
     },
   };
@@ -148,7 +125,7 @@ export function blow(text, S, { crit = false, fire = false, dull = false, way = 
 
 /* ---- healing */
 const LIGHT = "127,232,180";      // the light itself, as in view/inked/moves.js
-function shine(c, x, y, rx, ry, rgb, a) {
+export function shine(c, x, y, rx, ry, rgb, a) {
   if (a <= 0) return;
   c.save(); c.translate(x, y); c.scale(rx, ry);
   const g = c.createRadialGradient(0, 0, 0, 0, 0, 1); g.addColorStop(0, `rgba(${rgb},${a})`); g.addColorStop(0.45, `rgba(${rgb},${a * 0.38})`); g.addColorStop(1, `rgba(${rgb},0)`);
