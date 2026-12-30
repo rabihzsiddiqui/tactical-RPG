@@ -65,9 +65,11 @@ const facets = ([x0, y0], [x1, y1], w, at = 0.4) => {
 
 const uri = (svg) => `url("data:image/svg+xml,${encodeURIComponent(svg).replace(/%20/g, " ").replace(/%3D/g, "=").replace(/%3A/g, ":").replace(/%2F/g, "/").replace(/%22/g, "'")}")`;
 const sheet = (w, h, body, defs = "") => uri(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}"><defs>${defs}</defs>${body}</svg>`);
+/* one without a size of its own: it is as large as what it is laid over, and a % in it goes by that */
+const spread = (body, defs) => uri(`<svg xmlns="http://www.w3.org/2000/svg"><defs>${defs}</defs>${body}</svg>`);
 
-/* light above and deep below, from y0 to y1 */
-const tones = (id, [light, mid, deep], y0, y1) => `<linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="${y0}" y2="${y1}"><stop stop-color="${light}"/><stop offset=".5" stop-color="${mid}"/><stop offset="1" stop-color="${deep}"/></linearGradient>`;
+/* light above and deep below, from y0 to y1, and all of it `down` further down */
+const tones = (id, list, y0, y1, down = 0) => `<linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="${y0}" y2="${y1}"${down ? ` gradientTransform="translate(0 ${down})"` : ""}>${list.map((c, k) => `<stop offset="${k / (list.length - 1)}" stop-color="${c}"/>`).join("")}</linearGradient>`;
 /* the ink goes round every piece, so that one leaf stands off the next */
 const inked = (w = 2.6) => `stroke="${INK}" stroke-width="${w}" stroke-miterlimit="3" paint-order="stroke"`;
 const paths = (list) => list.map((d) => `<path d="${d}"/>`).join("");
@@ -89,17 +91,35 @@ export function frame(metal) {
     + tones("a", metal, 0, S) + tones("t", [metal[0], metal[0], metal[1]], 0, 50) + tones("b", [metal[1], metal[1], metal[2]], 50, 0));
 }
 
-/* the plate of a button, for border-image with `fill`: hollowed corners with a
-   thorn in each, and its own ground, since a background would show in the hollows */
-export const PLATE_CUT = 30, PLATE_IN = 6, PLATE = 90;
+/* the plate of a button: hollowed corners with a thorn in each, and its own
+   ground, since a background would show in the hollows. In px, and as large as
+   the button: the corners stay as they are and the sides between them grow.
+
+   It must be one piece. Cut in nine and stretched, the way a border-image is,
+   a hairline of what is behind it shows along every cut as soon as the cut
+   falls between two dots of the screen, which the sheet's stretch
+   (HudLayer.jsx) sees to in nearly every window. So each quarter of the ground
+   reaches past the middle, each side runs in one go from hollow to hollow, and
+   the corners go on over the sides, their gilt a little further than their ink. */
+export const PLATE_IN = 3;       // px, from the edge of the drawing to the line
 export function plate(metal, [high, low]) {
-  const S = PLATE, i = PLATE_IN, e = S - i, r = 13;
-  const shape = (k, q = r) => `M${i + k + q} ${i + k}H${e - k - q}A${q} ${q} 0 0 0 ${e - k} ${i + k + q}V${e - k - q}A${q} ${q} 0 0 0 ${e - k - q} ${e - k}H${i + k + q}A${q} ${q} 0 0 0 ${i + k} ${e - k - q}V${i + k + q}A${q} ${q} 0 0 0 ${i + k + q} ${i + k}Z`;
-  const [lit, dark] = facets([i - 2, i - 2], [i + 14, i + 14], 3.4, 0.45);
-  return sheet(S, S,
-    `<path d="${shape(0)}" fill="url(#g)" stroke="${INK}" stroke-width="5"/><path d="${shape(0)}" fill="none" stroke="url(#a)" stroke-width="2"/><path d="${shape(5.5, r + 1)}" fill="none" stroke="${metal[1]}" stroke-opacity=".35"/>`
-    + MIRRORED(S).map((m, k) => `<g ${m} ${inked(2.4)}><path d="${lit}" fill="${metal[k < 2 ? 0 : 1]}"/><path d="${dark}" fill="${metal[k < 2 ? 1 : 2]}"/></g>`).join(""),
-    tones("a", metal, 0, S) + `<linearGradient id="g" x1="0" x2="0" y1="0" y2="1"><stop stop-color="${high}"/><stop offset="1" stop-color="${low}"/></linearGradient>`);
+  const i = PLATE_IN, o = i + 6.5, t = i + 2.75, u = t + 7, [lit, dark] = facets([i - 1, i - 1], [i + 7, i + 7], 1.7, 0.45);
+  const ink = `stroke="${INK}" stroke-width="2.5"`, gilt = (side) => `stroke="url(#a${side})"`, thread = `stroke="${metal[1]}" stroke-width=".5" stroke-opacity=".35"`;
+  /* what is drawn once and turned over for the rest. The lower ones are upside down, and so are their paints */
+  const at = (x, y, flip, body) => `<svg x="${x}" y="${y}"><g transform="scale(${flip})">${body}</g></svg>`;
+  const corners = (one) => at(0, 0, "1 1", one("")) + at("100%", 0, "-1 1", one("")) + at(0, "100%", "1 -1", one("-low")) + at("100%", "100%", "-1 -1", one("-low"));
+  /* the four sides of a line `a` px from the edge, but for `b` px at either end */
+  const sides = (a, b, looks) => {
+    const across = (side) => looks(side).map((l) => `<line x1="${b * 2}" y1="${a}" x2="100%" y2="${a}" ${l}/>`).join(""), down = looks("-side").map((l) => `<line x1="${a}" y1="${b * 2}" x2="${a}" y2="100%" ${l}/>`).join("");
+    return at(-b, 0, "1 1", across("")) + at(-b, "100%", "1 -1", across("-low")) + at(0, -b, "1 1", down) + at("100%", -b, "-1 1", down);
+  };
+  /* and what joins them: `on` is how far it goes on over them */
+  const hollow = (a, b, on, look) => `<path d="M${b + on} ${a}H${b}A${b - a} ${b - a} 0 0 1 ${a} ${b}V${b + on}" fill="none" ${look}/>`;
+  return spread("<style>svg{overflow:visible}</style>"
+    + corners((k) => `<g fill="url(#g${k})"><path d="M${o} ${i}A6.5 6.5 0 0 1 ${i} ${o}V${o + 1}H${o + 1}V${i}Z"/><rect x="${i}" y="${o}" width="50%" height="50%"/><rect x="${o}" y="${i}" width="50%" height="50%"/></g>`)
+    + sides(i, o, (k) => [ink, gilt(k)]) + sides(t, u, () => [thread])
+    + corners((k) => hollow(i, o, 1, ink) + hollow(i, o, 2, gilt(k)) + hollow(t, u, 0, thread) + `<g ${inked(1.2)}><path d="${lit}" fill="${metal[k ? 1 : 0]}"/><path d="${dark}" fill="${metal[k ? 2 : 1]}"/></g>`),
+    tones("g", [high, low], 0, "100%") + tones("g-low", [low, high], 0, "100%") + tones("a", metal, 0, "100%") + tones("a-low", [...metal].reverse(), 0, "100%") + tones("a-side", metal, 0, "100%", o));
 }
 
 /* the small frame round a face or a gauge, for border-image: a line and four studs */
