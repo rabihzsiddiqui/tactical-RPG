@@ -13,9 +13,10 @@ import { LEAN } from "../../remake/lean.js";
 import { gust } from "../../remake/wind.js";
 import { bare, bundle } from "./bundle.js";
 import { lighten } from "./light.js";
+import { when } from "./limp.js";
 import { Proportions } from "./proportions.js";
 import { Ready } from "./ready.js";
-import { clearing, even, footing, lowered, rise } from "./relief.js";
+import { clearing, cloth, even, footing, highest, lowered, rise } from "./relief.js";
 import { fuse } from "./shapes.js";
 
 const { clamp } = THREE.MathUtils;
@@ -39,13 +40,15 @@ export const land = {
 };
 
 const STRIDE = { kaelen: 0.98, garrick: 1.21, bram: 1.27, nessa: 0.95, ilya: 0.98, mira: 0.93, soldier: 1.1, sniper: 1.18, mercenary: 1.03, doran: 1.14, brigand: 1.2, brigand2: 1.01 };   // metres a second the walk covers as it was made, on their legs
-const BRISK = 1.9;                                // and how much quicker than that it may go before it stops looking like walking
+const BRISK = 1.9, HOBBLE = 1.6;                  // and how much quicker than that it may go before it stops looking like walking, or a limp like one
 const WIND = 3;                                   // the most wind walking may blow through his cape and hair, in metres a second
 const CLOSE = 0.3;                                // how far along from chibi to real he is when he takes on all his detail: halfway down, in the thick of the blur
 const go = new THREE.Vector3(), sole = new THREE.Vector3(), spot = new THREE.Vector3();
 /* how high the ground is under a point of a boot, in metres, and how high it would be there without its steps */
 const lies = (how) => (x, z) => { land.find(sole.set(x, 0, z), sole); return (how(sole.x, sole.z) - lowered(sole.x, sole.z)) * TILE; };
-const under = lies(footing), slope = lies(rise);
+const top = (x, z) => { land.find(sole.set(x, 0, z), sole); return highest(sole.x, sole.z) * TILE; };
+const under = lies(footing), slope = lies(rise), about = { steps: under, cloth: lies(cloth), top };
+const REACH = 1;                      // how far from him what he holds can be up on the map, tiles
 
 /* the corners of a box round everything that hangs from o, in its own space */
 const corners = (o) => {
@@ -90,7 +93,7 @@ export class Figure {
     this.build.to(0);
     this.ready = new Ready(this.fighter);
     this.fighter.feet.slope = slope;
-    this.spot = new THREE.Vector3(Infinity, 0, 0); this.even = false;      // where he was when it was last looked whether the ground is level round him, and whether it is
+    this.spot = new THREE.Vector3(Infinity, 0, 0); this.even = this.open = false;      // where he was when it was last looked whether the ground is level round him, whether it is, and whether it is as far as what he holds can reach
     this.picked = false;           // whether he is the one the player has selected
     // his weapon is made of twenty pieces that never move against each other
     const { blade } = this.fighter, still = (of, but) => { const out = []; const look = (o) => { if (o === but || o.userData.moves) return; if (o.isMesh && !o.isSkinnedMesh) out.push(o); o.children.forEach(look); }; look(of); return out; };
@@ -216,19 +219,24 @@ export class Figure {
     root.rotation.y = this.root.rotation.y + this.whirl;
     // where it is level round him his feet need not ask about every point of a boot. In a blow they go further than that
     const { x, z } = this.root.position;
-    if (x !== this.spot.x || z !== this.spot.z) { this.spot.set(x, 0, z); this.even = even(x, z); }
+    if (x !== this.spot.x || z !== this.spot.z) { this.spot.set(x, 0, z); this.even = even(x, z); this.open = this.even && even(x, z, REACH) && even(x, z, 0.75 * REACH); }
     this.fighter.feet.large = land.s;
     if (this.fighter.heft) this.fighter.heft.on = this.busy;
-    this.fighter.feet.under = this.even && !this.busy && !clearing.k && !this.shift.x && !this.shift.z ? null : under;
+    const still = !this.busy && !clearing.k && !this.shift.x && !this.shift.z;
+    this.fighter.feet.under = still && this.even ? null : under; this.fighter.feet.about = still && this.open ? null : about;
   }
 
   /* the place he belongs to, in tiles. He may have stepped aside from it for somebody */
   own(out) { out.copy(this.root.position); return this.gives ? out.sub(this.gives.at) : out; }
 
   /* how much quicker or slower than it was made his walk goes at that pace */
-  quick(speed) { return clamp(speed / this.stride, 0.55, BRISK); }
+  quick(speed) { return clamp(speed / this.stride, 0.55, this.low ? HOBBLE : BRISK); }
   /* and how far he is in it, from 0, as his left foot comes down, over 0.5, where his right one does, to 1 */
   get turned() { const { fighter: f } = this; return this.gait === "walk" ? f.now.time / f.clips.Walk.duration : 0; }
+  /* the clip he walks with. Somebody who has little life left in him limps, see limp.js */
+  get walks() { return this.low && this.fighter.clips.Limp ? "Limp" : "Walk"; }
+  /* how far he is in the clip once he is that far in his steps. The beat of a limp is not even */
+  when(step) { return this.walks === "Limp" ? when(this.key, step) : step; }
 
   /* walking, at so many metres a second over the ground, or standing. On the
      map that is more than any walk covers, so there his steps only quicken
@@ -242,7 +250,7 @@ export class Figure {
     if (this.busy || this.fallen) return;
     if (gait !== this.gait || (gait === "idle" && !settled)) {
       this.gait = gait;
-      if (speed > 0) f.play("Walk", { loop: true, speed: quick, fade: 0.2 }); else f.idle(this.picked ? 0.22 : 0.4);
+      if (speed > 0) { f.play(this.walks, { loop: true, speed: quick, fade: 0.2 }); if (this.low) f.mood("fierce"); } else f.idle(this.picked ? 0.22 : 0.4);
     } else if (speed > 0) f.now.timeScale = Math.max(0.1, quick + this.haste * f.clips.Walk.duration);
   }
 

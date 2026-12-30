@@ -497,8 +497,9 @@ async function lands(stage, line, A, foe, sw, { dmg, crit, dead, next, then, onI
   if (!spear) a.follow({ loose: sw.loose, jars: sw.jars && sw.at });
   if (sw.leap) crash(stage, line, A, sw, spot);
   if (!spear && !flows) tween(hold * 1000 - 20, (k) => { const x = spot + over * easeOutCubic(k); line.put(A, x, line.rise(x + ahead)); });      // his weight is still going forward
+  if (flows) foe.held = true;
   take(stage, line, foe, { ends, dmg, crit, dead, at, spray, rot: sw.rot, way: spear ? line.way(...spear.aim(spear.at)) : a.way.clone().applyQuaternion(a.root.quaternion), force: S.force ?? (S.back.light ? 1 : 1.2), thrown: S.thrown });
-  if (flows) { foe.held = true; return flow(stage, line, A, foe, { crit, then, next, spot, ahead, leaves: sw.leaves }); }
+  if (flows) return flow(stage, line, A, foe, { crit, then, next, spot, ahead, leaves: sw.leaves });
   await wait(80);
   fx.endTrail();
   await wait(hold * 1000 - 80);

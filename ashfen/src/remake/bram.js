@@ -244,6 +244,7 @@ export const bram = {
   // thicker in the limbs than the body he is made from
   thick: { upperarm: 1.08, lowerarm: 1.12, hand: 1.14, thigh: 1.12, calf: 1.17, foot: 1.1, ball: 1.1, neck: 1.22 },
   // a kite shield of oak and steel, and a lance as long as he is and a half
+  pole: true,      // he can have hold of the lance anywhere, see clears() in feet.js
   heft: { l: { quick: 10.5, tame: 0.45, most: 0.16, firm: 0.7, round: 11, far: 0.4 }, r: { quick: 13, tame: 0.45, most: 0.13, firm: 0.35, round: 8.5, far: 0.6 } },
   // close behind his shield, and the lance level at his hip. This arm of his is WARD in lunge.js
   stance: { from: "Idle_Shield_Loop", turn: -0.35, arm: {

@@ -36,6 +36,7 @@
      berth.js        and where to
      idle.js         how each of them stands, on the map and in a fight, and walks
      worn.js         and how with little life left
+     limp.js         and how he walks then
      paper.js        ink lines, motion blur, paper grain, the passes of a frame
      finish.js       how finely all of it is drawn
      prepare.js      getting all of it ready without holding up the page

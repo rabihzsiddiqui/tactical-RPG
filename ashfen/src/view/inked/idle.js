@@ -27,6 +27,7 @@
    Whoever is worn out has another one, laid over this, see worn.js. */
 
 import * as THREE from "three";
+import { LIMP, limpBy, steps } from "./limp.js";
 import { Prop, WORN, arms, hanging, wornBy } from "./worn.js";
 
 const FPS = 30;
@@ -521,11 +522,23 @@ export class Idle {
       if (one.length !== other.length) { const n = was.name.endsWith(".quaternion") ? 4 : 3; one = whole(one, n); other = whole(other, n); }
       return { was, one, other };
     }));
+    if (LIMP[key]) this.limps(sizes);
     const hangs = hanging(key);
     fighter.droop = (time) => hangs(time, this.k);
     fighter.prop = Prop.for(fighter);
     this.to(this.k);
   }
 
-  to(k) { this.k = k; this.stance.to(k); this.worn?.to(k); if (this.fighter.prop) this.fighter.prop.k = k; }
+  /* and how he walks then, "Limp", see limp.js */
+  limps(sizes) {
+    const { fighter } = this, { bones, clips, key } = fighter, { duration: long, tracks } = clips.Walk, times = ticks(long), stock = reader(clips.Walk), step = steps(key), at = (t) => step(t / long), read = (name, t = 0) => stock(name, at(t) * long);
+    const [map, fight] = ["map", "fight"].map((where, i) => {
+      const M = limpBy(key, where), out = overlay(bones, read, times, M, at);
+      this.short[`${where} limp`] = arms(fighter, M, read, times, at, out, sizes[i]);
+      return (name) => { const own = out[name]; return !own ? times.flatMap((t) => read(name, t)) : own.length > 4 ? own : times.flatMap(() => own); };
+    });
+    this.limp = new Both(fighter, "Limp", long, times, tracks.map((was) => ({ was, one: fight(was.name), other: map(was.name) })));
+  }
+
+  to(k) { this.k = k; this.stance.to(k); this.worn?.to(k); this.limp?.to(k); if (this.fighter.prop) this.fighter.prop.k = k; }
 }

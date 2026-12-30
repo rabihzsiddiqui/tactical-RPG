@@ -170,7 +170,7 @@ export class Fighter {
     this.weld(); this.sew();
     if (W.thick) this.thicken(W.thick);
     if (own) reshape(this, own, slim);
-    this.feet = new Feet(this.rig, this.bones, this.weapon, this.blade);
+    this.feet = new Feet(this.rig, this.bones, { weapon: this.weapon, blade: this.blade, shield: this.shield, pole: W.pole });
     this.faces = this.rig.children.filter((o) => o.userData.mood);
     this.mood("calm");
 
@@ -516,7 +516,7 @@ export class Fighter {
 
   step(dt) {
     this.heft?.feel(dt);
-    this.feet.undo();
+    this.feet.undo(); const { Walk, Limp, Stance, Ready, Worn, Death01 } = this.clips, plays = this.now.getClip(); this.feet.walks = plays === Walk || plays === Limp; this.feet.calm = this.feet.walks || [Stance, Ready, Worn].includes(plays); this.feet.fallen = plays === Death01 && this.now.time > Death01.duration - 0.05;
     for (const [b, was] of this.held.splice(0).reverse()) b.quaternion.copy(was);      // a bone may have been turned twice
     this.mixer.update(dt);
     const to = this.twistTo?.[Math.min(this.twistTo.length - 1, Math.round(this.now.time * 60))] ?? 0;
@@ -553,6 +553,8 @@ export class Fighter {
   poise(dt) {
     const h = this.bones.Head;
     this.feet.plant(dt);
+    const [{ turned, slid }] = this.feet.holds;
+    if ((turned || slid) && (this.second || this.braced || this.pose.l?.haft)) { this.clasp(); this.bones.upperarm_l.updateMatrixWorld(true); }      // his other hand goes with it
     h.matrixWorld.multiplyMatrices(h.parent.matrixWorld, h.matrix.compose(h.position, h.quaternion, ONE));
     h.matrixWorld.compose(spot.setFromMatrixPosition(h.matrixWorld), bearing(h, qh), size.setScalar(this.head));
     this.facing.set(0, 0, 1).applyQuaternion(qh);
@@ -562,7 +564,7 @@ export class Fighter {
   /* worn out, his head hangs, with his eyes shut, and comes up now and then, with his teeth clenched. Gives back how much of him that is by now */
   wilts() {
     const act = this.mixer.existingAction(this.clips.Worn), much = act?.isRunning() ? act.getEffectiveWeight() : 0, far = much ? this.droop(act.time) : 0, face = far > 0.5 ? "lowered" : "fierce";
-    this.sag = far * much; this.feet.wary = much ? (this.prop ? "stands" : "hangs") : null;
+    this.sag = far * much; this.feet.leans = much > 0 && !!this.prop;
     if (much > 0.5 && this.now === act && this.wears !== face) this.mood(face);
     return much;
   }

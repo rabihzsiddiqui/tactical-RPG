@@ -28,6 +28,7 @@ import { LEAN } from "../../remake/lean.js";
 import { playCritCharge } from "../audio.js";
 import { CX, CZ } from "../../core/map.js";
 import { LIFE, TILE, UP_IN, land } from "./figure.js";
+import { weary } from "./worn.js";
 import { charges, comes, mend, strike } from "./moves.js";
 import { Framing } from "./framing.js";
 import { climb, foothold, lowered, paved, rise } from "./relief.js";
@@ -140,7 +141,7 @@ function approach(from, via, end, begin, stride, togo, on = false) {
    steps he would have to be for that, in turns of his walk. He makes up for it on the way down, where nobody sees it. Before a critical
    comes a cut to his face, and it does not matter */
 function setsOut(walk, v, crit) {
-  const { duration } = v.fighter.clips.Walk, foot = comes(v.key), late = (SHORT[0] + SHORT[1]) / 2;
+  const { duration } = v.fighter.clips.Walk, foot = v.when(comes(v.key)), late = (SHORT[0] + SHORT[1]) / 2;
   let turned = v.turned, best = { at: walk.ms, more: 0, off: Infinity };
   for (let t = 5; t <= walk.ms; t += 5) {
     turned += (v.quick(walk.pace(t)) * 0.005) / duration;
@@ -158,7 +159,7 @@ function setsOut(walk, v, crit) {
    stance, or he would have to trade places with both of them. See sets() in rooted.js */
 const PASSES = 0.8;
 function arrives(walk, v) {
-  const { fighter: { clips: { Walk: { duration } }, feet: { legs: [l, r] } } } = v, foot = l.own.ball.z > r.own.ball.z ? PASSES : PASSES - 0.5;
+  const { fighter: { clips: { Walk: { duration } }, feet: { legs: [l, r] } } } = v, foot = v.when(l.own.ball.z > r.own.ball.z ? PASSES : PASSES - 0.5);
   let turned = v.turned;
   for (let t = 5; t <= walk.ms; t += 5) turned += (v.quick(walk.pace(t)) * 0.005) / duration;
   return { at: walk.ms, more: THREE.MathUtils.euclideanModulo(foot - turned + 0.5, 1) - 0.5 };
@@ -517,7 +518,8 @@ export function createExchange({ fx, cast, isEnabled, onHit, onStrike }) {
         const heals = src.team === tgt.team, up = both.filter((v, i) => (!i || !heals) && v.rallies()).length;
         if (up) await tween(UP_IN * 1000, () => {});
         await (heals ? mend : strike)({ fx, cam }, src.view, tgt.view, { hit, dmg, crit, dead, again, more: then?.srcId === src.id, next: then?.crit ? (crit ? AFTER_CRIT_MS : AFTER_BLOW_MS) / 1000 : null,
-          then: flows ? { hit: then.hit, dmg: then.dmg, crit: then.hit && then.crit, dead: then.hit && then.hpAfter <= 0 } : null, onImpact });
+          then: flows ? { hit: then.hit, dmg: then.dmg, crit: then.hit && then.crit, dead: then.hit && then.hpAfter <= 0 } : null,
+          onImpact: () => { onImpact(); tgt.view.low = weary(tgt); } });      // how he takes it depends on what it has left him, see hurt() in struck.js
         if (!pair && !src.view.flow) for (const v of both) v.detail(false);
       },
     },

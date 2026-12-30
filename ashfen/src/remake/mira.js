@@ -167,6 +167,7 @@ export const mira = {
   dye: { cloth: 0x79573a, leather: BOOT, metal: 0x8a8a80 },
   build: [0.86, 0.97, 0.9], head: 1.07,
   thick: { hand: 0.82, upperarm: 0.94, lowerarm: 0.94, calf: 0.9 },
+  pole: true,      // see clears() in feet.js
   // the staff upright beside her
   stance: { from: "Idle_Loop", turn: -0.5, arm: {
     upperarm_l: [-0.3721, 0.567, -0.4587, 0.5742], lowerarm_l: [0.6478, -0.0092, -0.0078, 0.7617], hand_l: [0, -0.012, 0, 0.9999],

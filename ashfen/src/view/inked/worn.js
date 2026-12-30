@@ -448,6 +448,7 @@ export function arms(fighter, { arms: how, shrug, add }, read, times, at, out, {
         to = turns(upper, fore, hand, c.q);
       }
       names.forEach((n, k) => { const q = to[k].clone(); if (own.upper && more[n]) q.multiply(Q().setFromEuler(new THREE.Euler(...more[n], "YXZ"))); put(out, n, i, q); hang(n, k ? names[k - 1] : clavicle); });
+      if (side === armed && !held) { const { p, q } = chain[names[2]]; held = { at: grip.clone().applyQuaternion(q).add(p), along: lies.clone().applyQuaternion(q) }; }      // held up in the air, it is wherever that arm has it
     }
   });
   return short;
@@ -456,6 +457,7 @@ export function arms(fighter, { arms: how, shrug, add }, read, times, at, out, {
    has hold of it too. That can only be worked out as he stands there, but on level ground nothing has to be.
    k: how far he is from the map into a fight. raised: how far off the ground it is, in metres, while he takes a step aside with it, see makeway.js */
 const REACH = 0.7, QUICK = 14;      // metres it may be higher or lower, for beyond that there is no ground but a river, and how quickly his hand is there: most of the way in 1 / QUICK seconds
+const SWAYS = [[0, 0], [0.08, 0], [-0.08, 0], [0, 0.08], [0, -0.08]];      // and how far its end goes to and fro as he does, metres. At the edge of a step it stands on the higher one, or it would hop up and down there
 const spot = V(), pole = V(), hinge = V(), hand = Q(), into = new THREE.Matrix4(), here = new THREE.Matrix4();
 export class Prop {
   static for(fighter) { const [map, fight] = ["map", "fight"].map((where) => wornBy(fighter.key, where).arms), side = ["l", "r"].find((s) => fight[s].stands); return side ? new Prop(fighter, side, map, fight) : null; }
@@ -471,7 +473,7 @@ export class Prop {
     let to = this.raised;
     if (feet.under) {
       spot.set(this.sign * (o + (o1 - o) * k), 0, a + (a1 - a) * k).applyQuaternion(root.quaternion).add(root.position);
-      const up = feet.under(spot.x, spot.z) - root.position.y;
+      const up = Math.max(...SWAYS.map(([x, z]) => feet.under(spot.x + x, spot.z + z))) - root.position.y;
       if (Math.abs(up) < REACH) to += up - feet.raised;
     }
     this.by += (to - this.by) * (dt ? 1 - Math.exp(-dt * QUICK) : 1);
