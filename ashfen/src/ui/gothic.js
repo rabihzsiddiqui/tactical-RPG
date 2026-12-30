@@ -11,7 +11,7 @@
 
 import { C, SERIF, INKED, LIFE, SCRIM_RGB, rgba } from "./theme.js";
 import { LIFE_CSS } from "./Life.jsx";
-import { GILT, BLOOD, INK, CUT, IN, FRAME, frame, PLATE_CUT, PLATE_IN, PLATE, plate, STUD_CUT, STUD, studded, CREST, crest, KNOT, knot, CLOTH, brocade } from "./gilt.js";
+import { GILT, BLOOD, INK, CUT, IN, FRAME, frame, PLATE_IN, plate, STUD_CUT, STUD, studded, CREST, crest, KNOT, knot, CLOTH, brocade } from "./gilt.js";
 
 /* the ornament is drawn at twice the size it is worn at */
 const half = (v) => v / 2 + "px";
@@ -26,13 +26,14 @@ const VELLUM = "#cbb78d";
 /* every piece of ornament there is, by the name the sheet below calls it */
 const ornaments = () => ({
   frame: frame(GILT), "frame-lost": frame(BLOOD), stud: studded(GILT), crest: crest(GILT), "crest-lost": crest(BLOOD), knot: knot(GILT),
-  plate: plate(GILT, ["rgba(38,30,57,0.95)", "rgba(12,9,20,0.95)"]), "plate-lit": plate(GILT, ["rgba(122,86,38,0.97)", "rgba(56,36,17,0.97)"]),
   cloth: brocade("rgba(176,156,220,0.075)"),
 });
+/* and those that are as large as what they are on, so they stay drawings */
+const plates = () => ({ plate: plate(GILT, ["#261e39", "#0c0914"]), "plate-lit": plate(GILT, ["#7a5626", "#382411"]) });
 const named = (list) => Object.entries(list).map(([name, url]) => `--${name}: ${url};`).join(" ");
 
 const css = () => `
-  .inked { ${named(ornaments())} --hairline: linear-gradient(to right, ${rgba(MID, 0)}, ${rgba(MID, 0.7)} 18%, ${rgba(MID, 0.7)} 82%, ${rgba(MID, 0)});
+  .inked { ${named({ ...ornaments(), ...plates() })} --hairline: linear-gradient(to right, ${rgba(MID, 0)}, ${rgba(MID, 0.7)} 18%, ${rgba(MID, 0.7)} 82%, ${rgba(MID, 0)});
     scrollbar-color: ${MID} transparent; }
 
   /* ---- panels: brocade on the night, in a frame that runs along their edge */
@@ -73,9 +74,9 @@ const css = () => `
     filter: drop-shadow(0 1px 0 ${INK}) drop-shadow(0 0 2px rgba(5,3,8,0.7)); }
   .inked .lost .metal { background-image: linear-gradient(#f7d5c8 0 46%, #dd8272 54%, #9c3436 88%); }
 
-  /* ---- buttons: a plate with hollowed corners */
+  /* ---- buttons: a plate with hollowed corners, laid over them whole: nothing is cut off its edges, and its middle is all of it */
   .inked ${PLATES} { background: none; border: 1px solid transparent; outline: none;
-    border-image: var(--plate) ${cut(PLATE_CUT, PLATE)} fill / ${half(PLATE_CUT)} / ${half(PLATE_IN)}; text-shadow: 0 1px 1px ${INK}; }
+    border-image: var(--plate) 0 fill / 0 / ${PLATE_IN}px; text-shadow: 0 1px 1px ${INK}; }
   .inked :is(.rbtn.strong, .rbtn[aria-pressed="true"]) { border-image-source: var(--plate-lit); color: #f7ebcf; }
   .inked :is(.rbtn, .pm-open):is(:hover, :focus-visible) { color: #fff3d6; filter: brightness(1.28); }
   .inked :is(.rbtn, .pm-open):active { filter: brightness(0.85); }

@@ -29,6 +29,7 @@ import HudLayer, { useHudScale, HUD_SIZES, HUD_MEDIUM, HUD_LAYER_CSS } from "./H
 import FieldHud, { FIELD_HUD_CSS } from "./FieldHud.jsx";
 import Curtain, { CURTAIN_CSS, DOWN_MS, UP_MS } from "./Curtain.jsx";
 import WeaponTriangle, { TRIANGLE_CSS } from "./WeaponTriangle.jsx";
+import { VERSION_CSS } from "./Version.jsx";
 import { hintFor } from "./hint.js";
 import { CAN_FILL, fill, screenSize, useFilled } from "./fullscreen.js";
 
@@ -453,7 +454,7 @@ export default function App() {
         ${END_CSS}
         ${TITLE_CSS}
         ${ZOOM_CSS}
-        ${FULL ? HUD_LAYER_CSS + TRIANGLE_CSS + FIELD_HUD_CSS + CURTAIN_CSS + GOTHIC_CSS : ""}
+        ${FULL ? HUD_LAYER_CSS + TRIANGLE_CSS + FIELD_HUD_CSS + CURTAIN_CSS + VERSION_CSS + GOTHIC_CSS : ""}
       `}</style>
 
       {curtain && <Curtain way={curtain} />}

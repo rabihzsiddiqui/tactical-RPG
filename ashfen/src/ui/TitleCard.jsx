@@ -2,6 +2,7 @@ import { LEVEL_NAME } from "../core/map.js";
 import { GAME_TITLE, TAGLINE } from "./meta.js";
 import { C, SERIF, INKED, rgba } from "./theme.js";
 import { Btn } from "./primitives.jsx";
+import Version from "./Version.jsx";
 
 /* the very first thing a visitor sees, and also the deliberate user gesture
    that unlocks audio (audio.js's global pointerdown listener fires on this
@@ -79,6 +80,7 @@ export default function TitleCard({ onBegin, onHelp, loading = null, optimize = 
           </div>
         )}
       </div>
+      <Version />
     </div>
   );
 }

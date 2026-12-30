@@ -98,6 +98,17 @@ in place of its own meshes, camera moves and post pass. `look.js` lists what eac
 file there does. Without `?duel` none of it loads and the full roster plays as
 before.
 
+### The version number
+
+The title card and the menu of `/?duel` show which version this is, such as 2.36.
+Version 1 is the original game and version 2 the remake. The number after the point
+counts the updates in it, so 2.9 is followed by 2.10. An update is a pull request
+merged into the remake.
+
+Nobody has to raise it. `ashfen/version.js` counts the merges in the git history
+whenever the game is built or started. Work that is not merged yet has the number it
+would get next, with "preview" after it.
+
 ## Renaming the game
 
 `GAME_TITLE` in `ashfen/src/ui/meta.js` feeds the title card and the manual.

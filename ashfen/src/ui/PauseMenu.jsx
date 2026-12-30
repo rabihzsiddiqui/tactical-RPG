@@ -3,6 +3,7 @@ import { LEVEL_NAME } from "../core/map.js";
 import { playActionSelect, playBack, playDrag, MUSIC_TRACK_NAMES } from "../view/audio.js";
 import { C, SERIF, DISPLAY, INKED, SCRIM_RGB, SCRIM_RAMP as RAMP, rgba } from "./theme.js";
 import { Slider } from "./primitives.jsx";
+import Version from "./Version.jsx";
 
 /* the map menu. It opens over the battlefield, the way the map menu does
    in Three Houses or Engage: a command list on the left, chapter status on
@@ -405,6 +406,7 @@ export default function PauseMenu({
             on={view === "log" ? undefined : () => open("log")} />}
           <Cmd id="options" lit={lit("cmds", "options")} label="Options"
             on={view === "options" ? undefined : () => open("options")} />
+          <Version />
         </div>
 
         {view === "log" ? (
