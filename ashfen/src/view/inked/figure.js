@@ -161,7 +161,7 @@ export class Figure {
     const { fighter: f } = this;
     f.posing?.release();
     mend(f); this.group.visible = true;
-    f.feet.push = null; f.flex = f.planted = null; f.pose = { on: 0 }; f.pitch = f.peers = 0; f.flash(0, 0, 0); f.archery?.gather(); f.breeze = null;
+    f.feet.push = f.feet.roams = null; f.flex = f.planted = null; f.pose = { on: 0 }; f.pitch = f.peers = 0; f.flash(0, 0, 0); f.archery?.gather(); f.breeze = null;
     f.mixer.stopAllAction(); f.now = null; f.restless = "Stance";
     this.gait = "idle"; this.busy = this.fallen = this.picked = false; this.led = this.haste = this.thrown = this.whirl = 0; this.flow = this.home = this.gives = this.slips = null; this.shift.set(0, 0, 0);
     this.ready.reset();

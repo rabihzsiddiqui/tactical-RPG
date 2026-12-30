@@ -8,7 +8,9 @@
    the floor is lifted at the wrist. In the air none of this does anything.
 
    A foot can also be held on the print it stood in while the body goes away
-   from it, so that whoever springs off the floor is seen to push; see mark(). */
+   from it, so that whoever springs off the floor is seen to push; see mark().
+   And someone whose clip carries him off a long way comes down on whatever
+   ground there is by then; see roam(). */
 
 import * as THREE from "three";
 
@@ -21,6 +23,7 @@ const STEP = [-0.08, 0.14];      // the furthest one of his feet stands below or
 const RAMP = 0.14;     // and the same for one who is on the move
 const NEAR = 0.3;      // and how much shorter at the most
 const EASY = 0.94, DEEP = 0.12, YIELD = 0.07;      // how far a leg that bears weight is stretched at the most, as a part of its length, how much lower his hips may go for that, metres, and how quickly they give, seconds
+const CLIMBS = 2;      // how fast a foot that slides along gets over the edge of a step, metres a second
 const JOINTS = ["thigh", "calf", "foot", "ball"];
 
 /* the ways a foot can come down on something: flat, on an edge, on its heel or on its toes */
@@ -75,6 +78,7 @@ export class Feet {
     this.pelvis = bones.pelvis;
     this.leant = false; this.upright = Q();
     this.push = null;   // see mark()
+    this.roams = null;   // for a clip that carries him off from his root over ground that is not level: how far he has gone into his knees for it by now, and how far each foot is above the slope, or below it, for the step it is on. See roam()
     this.rest = V(0, 0, 0);   // where the clip alone would have his hips
     this.stood = V(0, 0, 0);   // and where they are in his stance, from his root
     this.tilted = false; this.held = Q();
@@ -93,7 +97,7 @@ export class Feet {
       for (const p of heel) foot.worldToLocal(p);
       for (const p of toes) ball.worldToLocal(p);
       return {
-        joints, heel, toes, bent: false, print: spot(), own: spot(), on: V(0, 0, 0), to: V(0, 0, 0), sole: [], off: 0, part: 1, firm: 1, was: joints.map(Q), goal: joints.map(Q), turns: joints.map(Q), at: joints.map(() => V(0, 0, 0)),
+        joints, heel, toes, bent: false, print: spot(), own: spot(), on: V(0, 0, 0), to: V(0, 0, 0), from: V(0, 0, 0), sole: [], off: 0, part: 1, firm: 1, edge: 0, sinks: 0, was: joints.map(Q), goal: joints.map(Q), turns: joints.map(Q), at: joints.map(() => V(0, 0, 0)),
         across: V(-1, 0, 0).applyQuaternion(ball.getWorldQuaternion(Q()).invert()),   // the line the toes bend about
       };
     });
@@ -147,6 +151,7 @@ export class Feet {
      and his hips will be there, instead of in his stance on a floor, see
      lands(). on goes down to 0 to hand him back to the clip little by little. */
   mark() {
+    this.roams = null;
     this.push = { hip: V(0, 0, 0).setFromMatrixPosition(this.pelvis.matrixWorld), lean: 0, aloft: true, hold: [1, 1], lift: [0, 0], tip: [0, 0], like: null, knee: 0, over: false, free: false, bears: null, sunk: 0, own: null, stood: null, on: 1 };
     return this.legs.map((l) => this.note(l, l.print));
   }
@@ -171,6 +176,7 @@ export class Feet {
   /* gives the legs back as the clip had them. The mixer leaves alone what has
      not changed since its last frame, so this has to come before it runs */
   undo() {
+    for (const l of this.legs) l.sinks = 0;
     for (const l of this.legs) if (l.bent) { l.joints.forEach((b, i) => b.quaternion.copy(l.was[i])); l.bent = false; }
     if (this.leant) { this.pelvis.quaternion.copy(this.upright); this.leant = false; }
     if (this.tilted) { this.hand.quaternion.copy(this.held); this.tilted = false; }
@@ -186,7 +192,7 @@ export class Feet {
     rig.parent.updateMatrixWorld(true);
     if (this.stand === null) return;
     this.rest.setFromMatrixPosition(this.pelvis.matrixWorld);
-    if (!this.push) this.alone();
+    if (!this.push) { if (this.roams && this.under) this.roam(dt); else this.alone(); }
     else { if (this.push.on < 1 && !this.push.free) this.aims(); this.reach(dt); }
     let moved = this.tilt(CLEAR);
     // a stretched arm turns his hand a little otherwise than it was told to, so look again
@@ -268,6 +274,48 @@ export class Feet {
     up = Math.min(up, spare);
     if (down > 0 || up > 0) { rig.position.y += Math.max(0, up) - Math.min(down, 0.16); rig.parent.updateMatrixWorld(true); }
     for (const l of legs) { this.read(l); to.copy(l.to).applyMatrix4(toRig); this.fold(l); }
+    rig.parent.updateMatrixWorld(true);
+  }
+
+  /* A clip with a leap in it leaves his root behind and comes down in a lunge a step or two ahead of that, so what counts is the ground there. His hips go
+     as much higher or lower as it is under them, and each foot as it is where that one comes down. Nobody takes a shorter lunge for the ground's sake, as he
+     does with his stance. Only a foot that his leg cannot reach from there is dragged in after him, once he has gone as far into his knees as he will.
+     In the middle of a leap nobody sees a foot in the edge of a step, but they would see it jump. So it takes a moment to get over one */
+  roam(dt) {
+    const { rig, legs, slope, roams } = this, { y } = rig.parent.position, tall = rig.scale.y, was = rig.position.y;
+    for (const l of legs) l.off = Math.min(this.low(l.joints[2], l.heel), this.low(l.joints[3], l.toes));
+    this.settle(Math.min(legs[0].off, legs[1].off));
+    const { elements: e } = this.pelvis.matrixWorld, x = e[12], z = e[14], up = slope(x, z) - y;
+    const goes = (l, i, part) => {      // where his ankle is with a step that part as long
+      const { on, firm, from } = l, ramp = slope(x + on.x * part, z + on.z * part) - y, step = firm && firm * (this.lies(l, part) - ramp), most = CLIMBS * dt;
+      l.edge = dt ? clamp(step, roams.edges[i] - most, roams.edges[i] + most) : step; l.sinks = Math.max(0, step - l.edge);
+      return l.to.set(on.x * (part - 1), ramp + l.edge, on.z * (part - 1)).add(from);
+    };
+    let down = 0;
+    for (const [i, l] of legs.entries()) {
+      const { on, sole, joints, heel, toes } = l, own = l.off - was + rig.position.y;
+      on.setFromMatrixPosition(joints[3].matrixWorld); on.x -= x; on.z -= z; l.from.setFromMatrixPosition(joints[2].matrixWorld);
+      l.firm = 1 - smoothstep(own, 0.02, 0.1); sole.length = 0;
+      for (const [bone, points] of [[joints[2], heel], [joints[3], toes]]) for (const p of points) { t.copy(p).applyMatrix4(bone.matrixWorld); sole.push(t.x, t.z, t.y - own); }
+      this.read(l);
+      const [h, k, a] = l.at, whole = h.distanceTo(k) + k.distanceTo(a);
+      l.most = Math.max(0.985 * whole, h.distanceTo(a));
+      to.copy(goes(l, i, 1)).applyMatrix4(toRig).sub(h);
+      down = Math.max(down, l.firm * (up - (to.y + Math.sqrt(Math.max(0, l.most * l.most - to.x * to.x - to.z * to.z))) * tall));
+    }
+    down = Math.min(down, DEEP); roams.sunk = dt ? lerp(roams.sunk, down, 1 - Math.exp(-dt / YIELD)) : down;
+    rig.position.y += up - roams.sunk; rig.parent.updateMatrixWorld(true);
+    for (const [i, l] of legs.entries()) {
+      this.read(l);
+      const [h] = l.at, reaches = (part) => to.copy(goes(l, i, part)).applyMatrix4(toRig).distanceTo(h) <= l.most;
+      if (!reaches(1)) {
+        let part = NEAR;
+        for (let most = 1, k = 0; k < 7; k++) { const half = (part + most) / 2; if (reaches(half)) part = half; else most = half; }
+        reaches(part);
+      }
+      roams.edges[i] = l.edge;
+      this.fold(l);
+    }
     rig.parent.updateMatrixWorld(true);
   }
 
@@ -372,13 +420,13 @@ export class Feet {
   /* lifts a foot out of the floor */
   bend(l) {
     const { joints, heel, toes, turns, at } = l, [, , foot, ball] = joints, { rig } = this;
-    let lift = Math.max(0, -this.clear(foot, heel)), flex = 0;
-    if (!lift && this.clear(ball, toes) >= 0) return false;
+    let lift = Math.max(0, -this.clear(foot, heel) - l.sinks), flex = 0;
+    if (!lift && this.clear(ball, toes) >= -l.sinks) return false;
 
     this.read(l);
 
     // the toes first, as far as they go, and the leg takes up what is left
-    const tall = rig.scale.y, ground = this.under ? Math.max(...toes.map((p) => { t.copy(p).applyMatrix4(ball.matrixWorld); return this.under(t.x, t.z); })) : this.floor, floor = (ground - rig.matrixWorld.elements[13] - lift) / tall;
+    const tall = rig.scale.y, ground = this.under ? Math.max(...toes.map((p) => { t.copy(p).applyMatrix4(ball.matrixWorld); return this.under(t.x, t.z); })) - l.sinks : this.floor, floor = (ground - rig.matrixWorld.elements[13] - lift) / tall;
     side.copy(l.across).applyQuaternion(turns[3]);
     const clear = (by) => { turn.setFromAxisAngle(side, by).multiply(turns[3]); let y = Infinity; for (const p of toes) y = Math.min(y, t.copy(p).applyQuaternion(turn).y); return y + at[3].y - floor; };
     if (clear(0) < 0) {

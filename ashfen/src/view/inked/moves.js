@@ -165,6 +165,8 @@ class Line {
   tread(x, z = 0) { return this.rise(x, z, tread); }
   /* how far someone who stands at x may be driven on along it before there is no more ground to stand on, as on the bank of the river. No further than upto */
   room(x, upto = 1.8) { let d = 0; for (let y = this.rise(x), y2; d < upto && Math.abs((y2 = this.rise(x + d + 0.1)) - y) < 0.2; d += 0.1) y = y2; return d; }
+  /* whether it goes on level for so far from x */
+  level(x, far) { const y = this.rise(x); for (let d = 0.2; d < far; d += 0.2) if (Math.abs(this.rise(x + d) - y) > 0.02) return false; return true; }
   /* its frame, tipped the way the ground goes, for dust and wind */
   tipped(out) { return out.copy(this.out).multiply(lean.makeShear(this.step / this.len, 0, 0, 0, 0, 0)); }
   /* a figure's own left, up and ahead, along the line */
@@ -202,6 +204,19 @@ function footed({ x, out }, A) {
   position.copy(was); f.root.updateMatrixWorld(true);
   const { still } = f.feet;
   f.feet.plant(); f.feet.still = still;      // that took him out of the pose he is in, and this frame has yet to be drawn
+}
+
+/* Where along the line he strikes from, and how far he slides on from there. On a stair his front foot has to come down whole on one step, so he may be a hand's breadth
+   nearer or further off for it, and he stays where he is then, or he would slide over the edge. Some clips leap by themselves, two metres and more, and leave his root behind.
+   The ground he is on then is what is under his hips: starts and ahead are how far on those are as it begins and when it lands. On level ground it is all the same */
+const BOOT = [-0.24, 0.18];      // from the ball of a foot to its heel and to its toes, with a little to spare, metres
+function foothold(line, f, { clip, at, go, leap, jars }, spot) {
+  const over = jars ? -SLIP : SLIP;
+  if (leap || !line.step) return { spot, over, starts: 0, ahead: 0 };
+  const [left, right, hips] = f.footing(clip, at).map((p) => p.z), fore = spot + Math.max(left, right), leaps = go ? { starts: 0, ahead: 0 } : { starts: f.footing(clip, 0)[2].z, ahead: hips };
+  if (![0.4, 0.5, 0.6].some((k) => Math.abs(line.tread(line.len * k) - line.rise(line.len * k)) > 0.01)) return { spot, over, ...leaps };      // a slope
+  const by = [0, -4, 4, -8, 8, -12, 12, -16, 16, -20, 20].find((cm) => Math.abs(line.tread(fore + cm / 100 + BOOT[0]) - line.tread(fore + cm / 100 + BOOT[1])) < 0.01) ?? 0;
+  return { spot: spot + by / 100, over: 0, ...leaps };
 }
 
 /* leaves afterimages behind while something moves */
@@ -420,9 +435,9 @@ export async function strike(stage, A, D, how) {
   const foe = new Struck(stage, line, D), barred = bars(ends, foe), sw = short(S[near ? "crit" : again ? "again" : "first"], ends === "block" && foe.own.wall);
   if (near) await closeUp(stage, line, A);
   const spear = sw.lunge && new (sw.lunge.close ? Drive : Lunge)(line, A, sw.lunge, { pace, to: d.point("spine_03", V(0, 0, 0)).addScaledVector(line.x, (ends === "block" ? -0.22 : -0.14) - barred).setY(d.point("spine_03").y - (sw.lunge.low ?? 0)), ends, near: cam.toward.dot(line.z) > 0 });
-  const spot = spear ? spear.spot : line.len - sw.close - barred, hold = spear ? spear.all - spear.at : sw.hold, over = spear ? 0 : sw.jars ? -SLIP : SLIP;
-  line.up = line.rise(Math.max(0, spot + over));      // how high he is when he strikes, against where he came from
-  const bow = spear ? 0 : Math.atan2(line.up - step, sw.close) * AIM + (sw.lift ?? 0);
+  const hold = spear ? spear.all - spear.at : sw.hold, { spot, over, starts, ahead } = spear ? { spot: spear.spot, over: 0, ahead: 0 } : foothold(line, a, sw, line.len - sw.close - barred);
+  line.up = line.rise(Math.max(0, spot + over + ahead));      // how high he is when he strikes, against where he came from
+  const bow = spear ? 0 : Math.atan2(line.up - step, sw.close - ahead) * AIM + (sw.lift ?? 0);
 
   let stride = pace && sw.go && sw.clip !== "Dash_Cut" && new Stride(line, A, sw.clip, sw.go, pace);
   if (stride && !stride.fits) { stride.release(); stride = null; }
@@ -436,8 +451,9 @@ export async function strike(stage, A, D, how) {
   if (spear) await plunge(stage, line, A, spear);
   else if (sw.leap) await leap(stage, line, A, sw, { spot, bow, pitch });
   else if (!sw.go) {
-    /* a two metre leap of its own, so it starts from a step behind him. On the cut, where that cannot be seen */
-    const low = line.rise(Math.max(0, spot - 1.8));
+    /* a leap of its own, which begins on the cut */
+    const low = line.rise(Math.max(0, spot + starts));
+    if (ahead) a.feet.roams = { sunk: 0, edges: [0, 0] };
     line.put(A, spot, low);
     a.play(sw.clip, { fade: 0.09 });
     pitch(bow, sw.at * 1000);
@@ -456,6 +472,7 @@ export async function strike(stage, A, D, how) {
       const t = k * (till + ms) - till, u = clamp(t / till + 1, 0, 1), way = !pace ? 0 : stride ? stride.x(u) : run * lerp(u, u * u, 0.5), x = t < 0 ? way : lerp(run, spot, easeOutQuad(t / ms));
       if (t >= 0 && !off) {
         off = true;
+        if (step) a.feet.roams = { sunk: 0, edges: [0, 0] };
         a.now.timeScale = 1;
         pitch(bow, ms);
         fx.puff(run, 0, -1, 12);
@@ -466,12 +483,12 @@ export async function strike(stage, A, D, how) {
       if (off || pace) line.put(A, x, line.rise(x));
     });
   }
-  await lands(stage, line, A, foe, sw, how, { ends, spot, hold, over, barred, spear });
+  await lands(stage, line, A, foe, sw, how, { ends, spot, hold, over, barred, spear, ahead });
 }
 
 /* The frame of contact and all that comes after it, until he is back where he stood, or on his way into the next one. sw: which of his blows
-   it is. how: as in strike(). spot: where he strikes from, hold: how long he stays there, over: how far he slides on */
-async function lands(stage, line, A, foe, sw, { dmg, crit, dead, next, then, onImpact }, { ends, spot, hold, over, barred, spear }) {
+   it is. how: as in strike(). spot: where he strikes from, hold: how long he stays there, over: how far he slides on, ahead: how far from there the leap in his clip has taken him */
+async function lands(stage, line, A, foe, sw, { dmg, crit, dead, next, then, onImpact }, { ends, spot, hold, over, barred, spear, ahead = 0 }) {
   const { fx, cam } = stage, S = SWING[A.key], a = A.fighter, d = foe.D.fighter, at = V(0, 0, 0), flows = then && S.twin && !spear && !sw.leap;
   d.point("spine_03", at); at.addScaledVector(line.x, -0.22 - barred).addScaledVector(cam.toward, 0.1); at.y += ends === "hurt" ? 0.08 : 0.2;
   if (spear) spear.tip(spear.at, at).addScaledVector(cam.toward, 0.1);
@@ -479,9 +496,9 @@ async function lands(stage, line, A, foe, sw, { dmg, crit, dead, next, then, onI
   onImpact();
   if (!spear) a.follow({ loose: sw.loose, jars: sw.jars && sw.at });
   if (sw.leap) crash(stage, line, A, sw, spot);
-  if (!spear && !flows) tween(hold * 1000 - 20, (k) => { const x = spot + over * easeOutCubic(k); line.put(A, x, line.rise(x)); });      // his weight is still going forward
+  if (!spear && !flows) tween(hold * 1000 - 20, (k) => { const x = spot + over * easeOutCubic(k); line.put(A, x, line.rise(x + ahead)); });      // his weight is still going forward
   take(stage, line, foe, { ends, dmg, crit, dead, at, spray, rot: sw.rot, way: spear ? line.way(...spear.aim(spear.at)) : a.way.clone().applyQuaternion(a.root.quaternion), force: S.force ?? (S.back.light ? 1 : 1.2), thrown: S.thrown });
-  if (flows) { foe.held = true; return flow(stage, line, A, foe, { crit, then, next, spot, leaves: sw.leaves }); }
+  if (flows) { foe.held = true; return flow(stage, line, A, foe, { crit, then, next, spot, ahead, leaves: sw.leaves }); }
   await wait(80);
   fx.endTrail();
   await wait(hold * 1000 - 80);
@@ -506,8 +523,8 @@ async function leaves(stage, line, A, foe, sw, { dead, next, spear }) {
    the picture jumps to his face from where the first has left him, and he is home again before it is back on the two of them. Unless he has one of his own for it, see rising() */
 const CLEARS = 0.55;                // how much further off from someone who will slip the second one it is struck. He has no room to leap as far as he does from a first one, metres
 const READS = 190, HEARD = 60;      // how long the first is to be seen before a close-up cuts in, and before scene.js goes on, ms
-async function flow(stage, line, A, foe, { crit, then, next, spot, leaves }) {
-  const { fx, cam } = stage, { D } = foe, a = A.fighter, slide = (ms) => tween(ms, (k) => { const x = spot + SLIP * easeOutCubic(k); line.put(A, x, line.rise(x)); });
+async function flow(stage, line, A, foe, { crit, then, next, spot, ahead, leaves }) {
+  const { fx, cam } = stage, { D } = foe, a = A.fighter, slide = (ms) => tween(ms, (k) => { const x = spot + SLIP * easeOutCubic(k); line.put(A, x, line.rise(x + ahead)); });
   const own = then.crit && SWING[A.key].rising;
   if (then.crit && cam.live && !own) {
     slide(80 + READS);
@@ -515,7 +532,7 @@ async function flow(stage, line, A, foe, { crit, then, next, spot, leaves }) {
     fx.endTrail();
     await wait(READS);
     playCritCharge(next + RISE);
-    A.flow = (how) => { foe.forget(); homeward(stage, line, A, D); A.shift.set(0, 0, 0); a.pitch = 0; a.flex = null; A.place(); D.place(); return strike(stage, A, D, how); };
+    A.flow = (how) => { foe.forget(); homeward(stage, line, A, D); A.shift.set(0, 0, 0); a.pitch = 0; a.flex = a.feet.roams = null; A.place(); D.place(); return strike(stage, A, D, how); };
     return;
   }
   let tell;
@@ -668,6 +685,7 @@ function crash({ fx, cam }, line, A, { hold, leap: { sink } }, spot) {
 
 /* what a blow does to whoever it was meant for, from the frame of contact on: the light and the noise of it, struck.js has the
    rest. at: where it lands, spray: which way the sparks go, way: which way the weapon does, force: how hard, against a sword */
+const FLUNG = 3.5;      // how much level ground there has to be behind whoever is thrown off his feet at the top of a slope or at the foot of one, metres
 const SLIPS = 250, GUARDS = 170;      // how long before the blow lands someone who slips it is on the way out of it, and someone who stops it has his shield on the way up, ms
 /* what he does about it before it is there. due: how long that is, ms. shot: whether it is something that flies */
 function ready({ fx, cam }, line, foe, ends, due, shot = false) {
@@ -693,7 +711,7 @@ function take({ fx, cam }, line, foe, { ends, dmg, crit, dead, at, spray, rot, w
     tween(190, (k) => d.flash(0.028 * (1 - k), 0.017 * (1 - k), 0.010 * (1 - k)));
     if (dead) {
       D.fallen = true;
-      const flung = crit && cam.live && !line.step && foe.free > 1.3, rest = line.step ? -0.1 : -0.5;      // so that he lies on his own tile in the end, and not down the steps
+      const flung = crit && cam.live && foe.free > 1.3 && (!line.step || line.level(line.len, FLUNG)), rest = line.step ? -0.1 : -0.5;      // so that he lies on his own tile in the end, and not down the steps
       cam.shot(flung ? "flung" : "fall", line.x, false, flung ? 700 : 1300, foe.driven * 0.5);
       if (flung) foe.fly({ way, rest }); else foe.fall({ way, rest });
     } else {
