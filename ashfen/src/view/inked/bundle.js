@@ -53,6 +53,9 @@ export function bundle(fighter, wear, features) {
     for (const o of [c.mesh, c.coat]) if (o && joins(o.material) && o.geometry.attributes.position.count < MANY) hung.push(o);
     for (const [o] of c.beads ?? []) if (joins(o.material)) parts.push({ o, g: o.geometry });
   }
+  /* a picture that goes all the way round a skirt would be too coarse among the others, see layers.js, for the gold that is sewn on it. So that skirt is still
+     painted by itself, and only its lines and its shadow are drawn with the rest */
+  const rich = new Set(hung.filter((o) => o.material.map?.image?.width > FINE * 2));
 
   /* the bones: every one that any piece hangs on, as that piece was bound to it. A piece that is not bound to any hangs on itself */
   const bones = [], inverses = [];
@@ -68,8 +71,8 @@ export function bundle(fighter, wear, features) {
   const sketched = sketch(fighter), rowOf = (o) => { const i = rows.findIndex(([m, shaded]) => m === o.material && shaded === o.receiveShadow); return i < 0 ? rows.push([o.material, o.receiveShadow]) - 1 : i; };
   const add = (list, o, joined) => {
     const key = joined ? "joined" : [o.material.uuid, o.receiveShadow, o.renderOrder].join();
-    if (!sets.has(key)) sets.set(key, { like: o, joined, list: [] });
-    for (const to of [sets.get(key).list, all, ...(o.castShadow ? [dark] : [])]) for (const i of list) to.push(i);
+    if (!rich.has(o) && !sets.has(key)) sets.set(key, { like: o, joined, list: [] });
+    for (const to of [...(rich.has(o) ? [] : [sets.get(key).list]), all, ...(o.castShadow ? [dark] : [])]) for (const i of list) to.push(i);
   };
   for (const { o, g, gives } of parts) {
     const clad = o.castShadow && !bare(o) && !gives, few = sketched(o, g);
@@ -108,7 +111,7 @@ export function bundle(fighter, wear, features) {
   /* each point of what hangs on him lies where its bone is, and faces the way that points */
   let last = bones.length;
   for (const o of hung) {
-    const { index, attributes: { position: { count }, uv: map } } = o.geometry, first = position.length / 3, tag = tagOf(o)(0), row = rowOf(o);
+    const { index, attributes: { position: { count }, uv: map } } = o.geometry, first = position.length / 3, tag = tagOf(o)(0), row = rich.has(o) ? 0 : rowOf(o);
     for (let i = 0; i < count; i++) { position.push(0, 0, 0); normal.push(0, 0, 1); uv.push(map.getX(i), map.getY(i)); skinIndex.push(last++, 0, 0, 0); skinWeight.push(1, 0, 0, 0); part.push(tag); ink.push(row); }
     add(Array.from(index.array, (i) => first + i), o, true);
   }
@@ -147,7 +150,7 @@ export function bundle(fighter, wear, features) {
     }
   };
 
-  const drawn = [...paints, lines], pieces = [...parts.map(({ o }) => o), ...hung].map((o) => [o, o.layers.mask]);
+  const drawn = [...paints, lines], pieces = [...parts.map(({ o }) => o), ...hung].map((o) => [o, o.layers.mask, rich.has(o) ? o.layers.mask & ~(1 << INK_LAYER) : 0]);
   let on = null;
   return {
     /* whether each of his pieces throws a shadow of its own close to, for a picture of him that leaves some of them out */
@@ -157,7 +160,8 @@ export function bundle(fighter, wear, features) {
       if (is === on) return;
       on = is; shade.visible = closer.visible = false;
       for (const m of drawn) m.visible = is;
-      for (const [o, mask] of pieces) o.layers.mask = is ? 0 : mask;
+      for (const [o, mask, left] of pieces) o.layers.mask = is ? left : mask;
+      for (const o of rich) o.castShadow = !is;
     },
     /* while his shadow is being drawn, and only then */
     set dark(is) {
