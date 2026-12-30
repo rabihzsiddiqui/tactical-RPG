@@ -257,7 +257,9 @@ export function createPaper(renderer) {
   const draw = (mat, target) => { quad.material = mat; renderer.setRenderTarget(target); renderer.render(quadScene, quadCam); };
 
   return {
-    away: false,             // draws where nobody sees it, and waits until it is done
+    away: false,             // draws where nobody sees it
+    /* until the graphics card is done with all of that */
+    wait() { renderer.readRenderTargetPixels(rtAway, 0, 0, 1, 1, pixel); },
     sheet: sheet.uniforms,
     /* nothing of a blow is left on the sheet */
     clear() { for (const k of ["uHit", "uShock", "uLines"]) sheet.uniforms[k].value = 0; },
@@ -361,7 +363,6 @@ export function createPaper(renderer) {
       });
       sheet.uniforms.tIn.value = out.texture; sheet.uniforms.uPlain.value = plain ? 1 : 0; sheet.uniforms.uTime.value = time;
       draw(sheet, this.away ? rtAway : null);
-      if (this.away) renderer.readRenderTargetPixels(rtAway, 0, 0, 1, 1, pixel);
 
       renderer.shadowMap.autoUpdate = auto; renderer.autoClear = clear; renderer.setClearColor(back, alpha);
     },

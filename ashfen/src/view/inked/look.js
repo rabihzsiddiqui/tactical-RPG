@@ -79,7 +79,7 @@ const figures = {}, view = { w: 640, h: 420, dw: 640, dh: 420 };
 const posed = new Set();                              // whose portraits are done
 let drawn = false;                                    // whether everything there is has been drawn once, see prepare()
 export { easel } from "./prepare.js";
-const { lerp, smoothstep } = THREE.MathUtils;
+const { clamp, lerp, smoothstep } = THREE.MathUtils;
 /* whose body a unit has: the one made for his name. There are two Brigands, and the second has a body of his own */
 const BODY = { u10: "brigand2" };
 const keyOf = (u) => BODY[u.id] ?? u.name.toLowerCase();
@@ -143,6 +143,7 @@ const MOST = 16;              // marks on the map at once: one for each of the c
 const PACE = 2.9;             // tiles a second over the map. His steps do not keep up with that, see walk() in figure.js
 const LEAST_MS = 9.5;         // on a phone, the least there is from one picture to the next. Its screen may show 120 a second, and to draw as many only makes it hot, and then slow
 const SHUTTER_MS = 80;        // how long the shutter is open while the camera falls
+const RUN_MS = 250;           // about how long each level of detail is tried for, see rehearse()
 const still = matchMedia("(prefers-reduced-motion: reduce)");     // for whoever has asked their machine for less of that, neither of these two
 const SHOCK_MS = 60, LINES_MS = 330;      // how long the picture is flat ink when a critical lands, and how long lines run in on a blow
 
@@ -168,7 +169,9 @@ export function createLook({ renderer, scene, isEnabled }) {
   const sight = createSight(scene, night.lights, cast);
   const { director, attacks } = createExchange({ fx, cast, isEnabled, onHit: (v) => { paper.sheet.uHit.value = v; }, onStrike: (k, great) => { if (!still.matches) blow = { k, great, t: 0 }; } });
   const middle = new THREE.Vector3(), head = new THREE.Vector3();
-  let time = 0, row = null, dark = 0, blow = null;    // dark: how long ago the shadows on the map were drawn. blow: the last one that landed, how strong it was and how long ago
+  /* dark: how long ago the shadows on the map were drawn. calm: whether the last picture was the map with nobody doing more than stand about. blow: the last
+     one that landed, how strong it was and how long ago */
+  let time = 0, row = null, dark = 0, calm = false, blow = null;
 
   /* the land as it lies now, and all that stands on it */
   const lay = (near = 0) => {
@@ -249,7 +252,7 @@ export function createLook({ renderer, scene, isEnabled }) {
     crumble: (v) => ash.take(v.fighter),
 
     size(w, h) {
-      const dpr = Math.min(window.devicePixelRatio || 1, 2, row.widest / w, Math.sqrt(row.most / (w * h))) * row.scale;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2, row.widest / w, Math.sqrt(row.most / (w * h)));
       Object.assign(view, { w, h, dw: Math.round(w * dpr), dh: Math.round(h * dpr) });
       if (posing) return;
       if (!paper.away) renderer.setSize(view.dw, view.dh, false);      // that wipes the canvas, and what is on it may be in sight
@@ -257,9 +260,10 @@ export function createLook({ renderer, scene, isEnabled }) {
     },
     aim(camera, orbit, dtMs) { camera.aspect = view.w / view.h; director.apply(camera, orbit, dtMs, view); },
 
-    /* dt is the animation's time, which stands still in a hit stop. graphics: "Auto", or a row of FINISH by name */
-    frame(camera, units, dt, dtMs, { outlines: lines, graphics = "Auto" }) {
-      if (!paper.away && (finish.choose(graphics) || finish.count(dtMs, director.mix === 0 || director.mix === 1))) refine();
+    /* dt is the animation's time, which stands still in a hit stop, and dtMs the clock's, which never goes further than 50 at once. graphics: "Auto", or a row
+       of FINISH by name. wait: how long ago the last picture really was, and soonest: how long ago it would have been without the drawing */
+    frame(camera, units, dt, dtMs, { outlines: lines, graphics = "Auto" }, wait, soonest) {
+      if (!paper.away && (finish.choose(graphics) || finish.count(wait, calm, soonest))) refine();
       time += dtMs / 1000;
       const { mix } = director, near = smoothstep(mix, 0.1, 0.95), dist = camera.position.distanceTo(director.target);
       lay(near);
@@ -287,7 +291,8 @@ export function createLook({ renderer, scene, isEnabled }) {
       if (blow) { blow.t += Math.max(dtMs, 0); const { uShock, uLines } = paper.sheet; uShock.value = blow.great && blow.t < SHOCK_MS ? 1 : 0; uLines.value = blow.k * Math.max(0, 1 - blow.t / LINES_MS) * 0.8; if (blow.t > LINES_MS) blow = null; }
       director.between(wash.uGone.value);
       // while nobody does more than stand about, their shadows can do with half as many drawings as they have themselves, and on a phone a quarter
-      const hold = mix === 0 && dt > 0 && cast.every((v) => v.calm || v.dozing || !v.group.visible) && (dark += dt) < TICK;
+      calm = mix === 0 && dt > 0 && cast.every((v) => v.calm || v.dozing || !v.group.visible);
+      const hold = calm && (dark += dt) < TICK;
       if (!hold) dark = 0;
       light(near, director.scene(middle), Math.exp(lerp(Math.log(26), Math.log(11), near)), hold);
       for (const f of cast) if (f.group.visible && f.seen && f.moved) { f.moved = false; f.fighter.hair?.draw(2 * camera.position.distanceTo(f.fighter.point("Head", head)) * Math.tan(camera.fov * Math.PI / 360) / view.dh); }
@@ -407,7 +412,7 @@ export function createLook({ renderer, scene, isEnabled }) {
       if (!a || !b) return;
       const was = [a, b].map((u) => [u, u.view.root.position.clone(), u.view.root.rotation.y, u.anim.state]);
       const picture = () => { look.aim(camera, orbit, 0); look.frame(camera, units, 1 / 60, 17, options); };
-      const SIDES = [[0, 1], [0, -1], [-1, 0]], WAY = [0.2, 0.5, 0.8, 1], share = again || !finish.tried(size.w, size.h) ? 0.55 : 1;
+      const SIDES = [[0, 1], [0, -1], [-1, 0]], WAY = [0.2, 0.5, 0.8, 1], pane = `${size.w}x${size.h}`, share = again || !finish.tried(pane) ? 0.55 : 1;
       let done = 0;
       paper.away = true;
       look.size(size.w, size.h);
@@ -418,26 +423,28 @@ export function createLook({ renderer, scene, isEnabled }) {
             director.pose(src, b, k);
             if (k < 0.5) for (const v of [a.view, b.view]) { v.place(); v.fighter.settle(); }
             if (k === 1) bare(true);
-            picture();
+            picture(); paper.wait();
             onProgress(share * (++done / (SIDES.length * WAY.length)));
             await painted();
           }
           bare(false);
         }
         if (share < 1) {
+          done = share;
           await finish.measure(async (to) => {
             await refine(to);
-            const took = [], begin = performance.now();
-            while (took.length < 5 || (took.length < 12 && performance.now() - begin < 500)) {
-              const t = performance.now();
-              picture();
-              took.push(performance.now() - t);
-              onProgress(done = lerp(done > 1 ? share : done, 1, 0.06));
-              await painted();
-            }
-            return took.slice(2).sort((p, q) => p - q)[(took.length - 2) >> 1];      // the first two are still getting ready
-          }, LEAN ? 1 : 0);
-          finish.note(size.w, size.h);
+            let one = 0;
+            for (let i = 0; i < 2; i++) { const t = performance.now(); picture(); paper.wait(); one = performance.now() - t; await painted(); }      // the first is still getting ready
+            /* then a few without a wait in between. In the game the code is at work on the next one while the card still draws the last, so what counts
+               is the slower of the two, and not both together */
+            const n = clamp(Math.round(RUN_MS / one), 2, 12), begin = performance.now();
+            for (let i = 0; i < n; i++) picture();
+            paper.wait();
+            const took = (performance.now() - begin) / n;
+            onProgress(done = lerp(done, 1, 0.4));
+            await painted();
+            return took;
+          }, pane, LEAN ? 1 : 0);
         }
       } finally {
         paper.away = false;

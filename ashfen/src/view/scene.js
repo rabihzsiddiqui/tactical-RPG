@@ -153,7 +153,7 @@ export function mountScene({ mount, menuRef, forecastRef, hudRef, g, camRef, set
   renderer.shadowMap.type = LIGHTS.shadowType;
   mount.appendChild(renderer.domElement);
   const speed = createSpeed(mount, renderer);
-  let last = 0;                // when the frame before this one began, for that
+  let last = 0, worked = 0;    // when the frame before this one began, for that, and how long the page was at work on it
   const cv = renderer.domElement;
   Object.assign(cv.style, {
     width: "100%", height: "100%", display: "block",
@@ -1812,7 +1812,7 @@ export function mountScene({ mount, menuRef, forecastRef, hudRef, g, camRef, set
     raf = requestAnimationFrame(frame);
     if (away || (pace && !pace.due(now))) return;
     const begun = performance.now();
-    const dt = Math.min(0.05, (now - prevT) / 1000);
+    const waited = now - prevT, dt = Math.min(0.05, waited / 1000);
     prevT = now;
     const o = camRef.current;
     if (o.res !== lastRes) applyRes();
@@ -1912,8 +1912,9 @@ export function mountScene({ mount, menuRef, forecastRef, hudRef, g, camRef, set
     }
 
     if (look) {
-      if (g.banner.n >= 0 || idle++ < 3) look.frame(camera, g.units, animDt, dt * 1000, o);      // behind the title card there is nothing to see
+      if (g.banner.n >= 0 || idle++ < 3) look.frame(camera, g.units, animDt, dt * 1000, o, waited, pace.soonest(worked));      // behind the title card there is nothing to see
       speed.show(o.speed && g.banner.n >= 0, begun, begun - last, () => `${pace.rate} Hz, ${look.how()}, ${card ??= cardOf(renderer)}`); last = begun;
+      worked = performance.now() - begun;
       return;
     }
 

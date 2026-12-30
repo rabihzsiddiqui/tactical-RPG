@@ -47,6 +47,14 @@ describe("pace", () => {
     const { waits } = run(144, (k) => (k < 600 && k % 3 === 0 ? 9 : 4), 5.5, 40);
     expect(share(waits.slice(-500), 1000 / 144)).toBe(1);
   });
+  it("knows how soon a picture could come if there were nothing to draw", () => {
+    const phone = run(120, () => 5, 9.5).pace;
+    expect(phone.soonest(5)).toBeCloseTo(1000 / 60);
+    expect(phone.soonest(15)).toBeCloseTo(3000 / 120);
+    expect(run(60, () => 5).pace.soonest(15)).toBeCloseTo(2000 / 60);
+    expect(createPace(0).soonest(5)).toBeCloseTo(1000 / 60);      // before it knows the screen
+    expect(run(20, () => 5).pace.soonest(5)).toBeCloseTo(1000 / 60);      // or where the drawing is so slow that the browser asks for fewer
+  });
   it("knows the rate of the screen", () => {
     expect(run(165, (k) => (k % 2 ? 4 : 8), 5.5).pace.rate).toBe(165);
   });
