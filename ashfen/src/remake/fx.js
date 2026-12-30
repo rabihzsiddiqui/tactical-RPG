@@ -233,6 +233,7 @@ export function createFx(depth, flames, { weather = true, gone = { value: new TH
         return { o, m, loose };
       });
       group.visible = false;
+      group.updateMatrixWorld = () => {};      // ghost() puts them where they belong. three.js would go through all of them in every picture, seen or not, and there are thousands
       scene.add(group);
       return { group, ms, parts, life: 0, max: 1 };
     });

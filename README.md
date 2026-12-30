@@ -86,9 +86,11 @@ npm run dev     # then open http://localhost:5173/?duel
 ```
 
 It has a Graphics setting in the menu's Options (Auto, High, Medium or Low). Auto
-steps down by itself when frames are missed. "Optimize first", on the title card
-and in Options, draws a fight once out of sight and picks the level this device
-keeps up with; see `rehearse()` in `src/view/inked/look.js` and `finish.js`.
+is always one of those three: High on a computer, Medium on a phone, and a lower
+one only where the drawing is what is slow and the lower level gives at least a
+quarter more frames. "Optimize first", on the title card and in Options, finds
+that out before the battle by drawing a fight at each level out of sight; see
+`rehearse()` in `src/view/inked/look.js` and `finish.js`.
 
 Begin opens it fullscreen where the browser allows that. The Fullscreen switch in
 Options turns that off, and the choice is remembered; see `src/ui/fullscreen.js`.

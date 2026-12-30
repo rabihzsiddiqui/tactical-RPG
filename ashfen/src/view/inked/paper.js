@@ -23,7 +23,7 @@ import { INK_LAYER } from "../../remake/fighter.js";
 import { grain, grains } from "../../remake/grain.js";
 import { inkShared } from "../../remake/ink.js";
 import { VEILED, faintU } from "../../remake/ash.js";
-import { BLUR, BRIGHT, BRUSHED, pieces } from "../../remake/paint.js";
+import { BRIGHT, BRUSHED, pieces } from "../../remake/paint.js";
 import { NO_OUTLINE_LAYER } from "../meshes.js";
 import { byKind, byPaint } from "./prepare.js";
 import { TILE, land } from "./figure.js";
@@ -180,6 +180,13 @@ const SMEAR = `
     gl_FragColor = vec4(c, 1.);
   }`;
 
+/* the glow, spread out one way. remake/paint.js goes over it twice, the second time in longer strides. This is what the two of them come to in one go,
+   weight for weight, because to a phone it is the taking up of another sheet that costs, and not the few hairs more on the brush */
+const GLOW = `
+  precision highp float; varying vec2 vUv; uniform sampler2D tIn; uniform vec2 uDir;
+  vec3 pair(float off){ return texture2D(tIn, vUv + uDir*off).rgb + texture2D(tIn, vUv - uDir*off).rgb; }
+  void main(){ gl_FragColor = vec4(texture2D(tIn, vUv).rgb*.0956 + pair(1.4933)*.1891 + pair(3.4401)*.1505 + pair(5.3947)*.0741 + pair(7.3688)*.0296 + pair(9.2833)*.0084, 1.); }`;
+
 const SHEET = `
   precision highp float; varying vec2 vUv;
   uniform sampler2D tIn, tB0, tB1, tB2; uniform vec2 uTexel; uniform float uPx, uAspect, uHit, uClose, uPlain, uTime, uGrain, uLines, uShock; uniform vec2 uOff, uBlow; uniform vec3 uTint;
@@ -249,22 +256,24 @@ export function createPaper(renderer) {
   const brushOf = (hairs) => (brushes[hairs] ??= pass(BACKDROP, { tScene: U(rtScene.texture), tFig: U(rtFig.texture), uTexel: texel, uPx: inkShared.uPx }, { BRUSH: hairs, HAIR: (REACH / hairs).toFixed(2) }));
   let brush = null, wanted = null;
   const smear = pass(SMEAR, { tIn: U(rtInk.texture), tDepth: U(rtScene.depthTexture), tFig: U(rtFig.texture), uBack: U(new THREE.Matrix4()), uThen: U(new THREE.Matrix4()), uAt: U(new THREE.Vector3()), uGrown: U(1), uShut: U(0), uAspect: U(1.7), uTaps: U(22), ...faintU });
-  const bright = pass(BRIGHT, { tIn: U(null) }), blur = pass(BLUR, { tIn: U(null), uDir: U(new THREE.Vector2()) });
+  const bright = pass(BRIGHT, { tIn: U(null) }), glow = pass(GLOW, { tIn: U(null), uDir: U(new THREE.Vector2()) });
   const sheet = pass(SHEET, { tIn: U(null), tB0: U(blooms[0][0].texture), tB1: U(blooms[1][0].texture), tB2: U(blooms[2][0].texture), uTexel: texel, uPx: inkShared.uPx, uAspect: U(1.7), uHit: U(0), uClose: close, uPlain: U(0), uTime: U(0), uGrain: inkShared.uPx, uLines: U(0), uShock: U(0), uBlow: U(new THREE.Vector2(0.5, 0.5)), uTint: U(new THREE.Color(0.30, 0.012, 0.022)), uOff: U(new THREE.Vector2()) });
   const rtAway = new THREE.WebGLRenderTarget(4, 4, { depthBuffer: false }), pixel = new Uint8Array(4);
-  const then = { view: new THREE.Matrix4(), s: 1, moving: false };       // the camera and the land a frame ago
+  const then = { view: new THREE.Matrix4(), s: 1, moving: false, lined: false };       // the camera and the land a frame ago, and whether its lines are still there
   const shapes = pieces(), moon = new THREE.Vector3(), level = new THREE.Vector3();
   const draw = (mat, target) => { quad.material = mat; renderer.setRenderTarget(target); renderer.render(quadScene, quadCam); };
 
   return {
-    away: false,             // draws where nobody sees it, and waits until it is done
+    away: false,             // draws where nobody sees it
+    /* until the graphics card is done with all of that */
+    wait() { renderer.readRenderTargetPixels(rtAway, 0, 0, 1, 1, pixel); },
     sheet: sheet.uniforms,
     /* nothing of a blow is left on the sheet */
     clear() { for (const k of ["uHit", "uShock", "uLines"]) sheet.uniforms[k].value = 0; },
     sheets: { scene: rtScene, ink: rtInk },
     /* asks for the programs of all passes at once, and gives back what is made with them. They are ready when forged() in prepare.js says so */
     make() {
-      const all = [ink, brush, smear, bright, blur, sheet, sheet], to = [rtInk, rtBrushed, rtSmear, rtInk, rtInk, rtAway, null];
+      const all = [ink, brush, smear, bright, glow, sheet, sheet], to = [rtInk, rtBrushed, rtSmear, rtInk, rtInk, rtAway, null];
       all.forEach((m, i) => { quad.material = m; renderer.setRenderTarget(to[i]); renderer.compile(quadScene, quadCam); });
       renderer.setRenderTarget(null);
       return all;
@@ -292,12 +301,14 @@ export function createPaper(renderer) {
       sheet.uniforms.uAspect.value = smear.uniforms.uAspect.value = w / h;
       inkShared.uPx.value = Math.max(0.6, h / 1080);
       this.depth.uRes.value.set(w, h);
+      then.lined = false;
     },
     /* dist: how far the camera is from what it looks at. near: 0 over the
        map, 1 in the 1 to 1 scene. shut: how many frames long the shutter is
        open, or 0 for no smear. plain: without the glow and the dark edge.
-       bars: whether there are any to be seen. spark: the light of a hit, from fx.js */
-    render(scene, fxScene, camera, { dist, near, lines = true, shut = 0, plain = false, spark = null, bars = false, time = 0 }) {
+       bars: whether there are any to be seen. spark: the light of a hit, from fx.js. again: whether the lines of the last frame will do for this one
+       as well, if the camera is where it was */
+    render(scene, fxScene, camera, { dist, near, lines = true, again = false, shut = 0, plain = false, spark = null, bars = false, time = 0 }) {
       this.depth.uNear.value = camera.near; this.depth.uFar.value = camera.far;
       shapes.uniforms.uFocus.value = dist;
       close.value = near;
@@ -320,13 +331,17 @@ export function createPaper(renderer) {
       renderer.render(scene, camera);
       renderer.shadowMap.autoUpdate = scene.matrixWorldAutoUpdate = false;      // both are done, and hold for the rest of the frame
 
-      renderer.setRenderTarget(rtFig);
-      if (lines) {
-        camera.layers.set(INK_LAYER);
-        scene.overrideMaterial = shapes; renderer.setOpaqueSort(byKind);
-        renderer.render(scene, camera);
-        scene.overrideMaterial = null; renderer.setOpaqueSort(byPaint);
-      } else renderer.clear();
+      const now = camera.projectionMatrix.clone().multiply(camera.matrixWorldInverse);
+      if (!(again && lines && then.lined && now.equals(then.view))) {
+        renderer.setRenderTarget(rtFig);
+        if (lines) {
+          camera.layers.set(INK_LAYER);
+          scene.overrideMaterial = shapes; renderer.setOpaqueSort(byKind);
+          renderer.render(scene, camera);
+          scene.overrideMaterial = null; renderer.setOpaqueSort(byPaint);
+        } else renderer.clear();
+      }
+      then.lined = lines;
       if (near > 0.02) draw(brush, rtBrushed);
       draw(ink, rtInk);
 
@@ -334,7 +349,7 @@ export function createPaper(renderer) {
       renderer.setRenderTarget(rtInk);
       if (fxScene) { camera.layers.set(0); renderer.render(fxScene, camera); }
 
-      const now = camera.projectionMatrix.clone().multiply(camera.matrixWorldInverse), su = smear.uniforms;
+      const su = smear.uniforms;
       let out = rtInk;
       if (shut > 0 && then.moving) {
         su.uBack.value.copy(now).invert(); su.uThen.value.copy(then.view); su.uShut.value = shut;
@@ -347,21 +362,15 @@ export function createPaper(renderer) {
       camera.layers.set(0);
       renderer.autoClear = scene.matrixWorldAutoUpdate = true;
 
-      let src = out;
-      blooms.forEach(([a, b], i) => {
-        const mat = i ? blur : bright;
-        mat.uniforms.tIn.value = src.texture;
-        if (i) blur.uniforms.uDir.value.set(0, 0);
-        draw(mat, a);
-        for (let k = 0; k < 2; k++) {
-          blur.uniforms.tIn.value = a.texture; blur.uniforms.uDir.value.set((1 + k) / a.width, 0); draw(blur, b);
-          blur.uniforms.tIn.value = b.texture; blur.uniforms.uDir.value.set(0, (1 + k) / a.height); draw(blur, a);
-        }
-        src = a;
-      });
+      // each time on a sheet half as large as the last. That it becomes so by the way, the first time over it
+      bright.uniforms.tIn.value = out.texture; draw(bright, blooms[0][0]);
+      let src = blooms[0][0];
+      for (const [a, b] of blooms) {
+        glow.uniforms.tIn.value = src.texture; glow.uniforms.uDir.value.set(1 / a.width, 0); draw(glow, b);
+        glow.uniforms.tIn.value = b.texture; glow.uniforms.uDir.value.set(0, 1 / a.height); draw(glow, src = a);
+      }
       sheet.uniforms.tIn.value = out.texture; sheet.uniforms.uPlain.value = plain ? 1 : 0; sheet.uniforms.uTime.value = time;
       draw(sheet, this.away ? rtAway : null);
-      if (this.away) renderer.readRenderTargetPixels(rtAway, 0, 0, 1, 1, pixel);
 
       renderer.shadowMap.autoUpdate = auto; renderer.autoClear = clear; renderer.setClearColor(back, alpha);
     },

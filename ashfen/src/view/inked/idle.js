@@ -41,6 +41,7 @@ const turnBy = (x, y, z) => Q().setFromEuler(EULER.set(x, y, z, "YXZ"));
    he has gone over to it. For a weapon that takes two hands: haft(s) is where
    on it the other one is, see Fighter.clasp(), and fists keeps both closed */
 const AT = 0.32;
+const SOON = 0.4;           // seconds of it that are kept ready while he changes from one way of standing to the other. A picture never takes as long
 const wave = (s, n = 1, late = 0) => Math.sin((s * n - late) * Math.PI * 2), dip = (s, n) => (1 - Math.cos(s * n * Math.PI * 2)) / 2;
 /* the Soldier's long watch: he sinks slowly onto his spear until his chin is nearly on his chest, is up again with a start, and looks to the one side and the other */
 const { smoothstep } = THREE.MathUtils;
@@ -454,7 +455,7 @@ export class Idle {
   constructor(fighter) {
     const M = MAP[fighter.key], fight = fighter.clips.Stance, long = fight.duration * M.rounds, times = ticks(long), real = reader(fight), map = draw(fighter, M, long, times);
     const again = (name, t) => real(name, t % fight.duration || (t && fight.duration)), own = FIGHT[fighter.key] ? overlay(fighter.bones, again, times, FIGHT[fighter.key], (t) => ((t - AT) / long + 1) % 1) : {};
-    this.parts = [];
+    this.parts = []; this.fighter = fighter; this.long = long; this.last = times.length - 1;
     const F = FIGHT[fighter.key];
     if (M.haft) fighter.second = (time) => { const s = ((time - AT) / long + 1) % 1; return THREE.MathUtils.lerp(M.haft(s), F.haft(s), this.k); };
     gait(fighter);
@@ -471,13 +472,24 @@ export class Idle {
     this.k = 1;
   }
 
-  /* 0 is how he stands on the map, 1 in a fight */
+  /* 0 is how he stands on the map, 1 in a fight. On the way from one to the other that changes in every picture, and there are a hundred moments in it for
+     each of his bones. So then only those are worked out that come up before the next picture, and its beginning, which is looked at by itself: see
+     during() in fighter.js */
   to(k) {
     if (k === this.k) return;
     this.k = k;
+    const { last, long, fighter: { mixer, clips } } = this;
+    if (k <= 0 || k >= 1) { this.blend(k, 0, last); return; }
+    const now = Math.floor((mixer.existingAction(clips.Stance)?.time ?? 0) / long * last), soon = Math.ceil(SOON / long * last);
+    this.blend(k, 0, 1); this.blend(k, Math.max(0, now - 1), Math.min(last, now + soon));
+    if (now + soon > last) this.blend(k, 0, Math.min(last, now + soon - last));      // it goes round
+  }
+  /* from one of its moments to another */
+  blend(k, from, to) {
     for (const { values, real, map, turns } of this.parts) {
-      for (let i = 0; i < values.length; i++) values[i] = map[i] + (real[i] - map[i]) * k;
-      if (turns) for (let i = 0; i < values.length; i += 4) { const l = Math.hypot(values[i], values[i + 1], values[i + 2], values[i + 3]); for (let j = i; j < i + 4; j++) values[j] /= l; }
+      const size = values.length / (this.last + 1), end = (to + 1) * size;
+      for (let i = from * size; i < end; i++) values[i] = map[i] + (real[i] - map[i]) * k;
+      if (turns) for (let i = from * size; i < end; i += 4) { const l = Math.hypot(values[i], values[i + 1], values[i + 2], values[i + 3]); for (let j = i; j < i + 4; j++) values[j] /= l; }
     }
   }
 }

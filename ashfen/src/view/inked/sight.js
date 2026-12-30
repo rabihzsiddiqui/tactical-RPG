@@ -19,7 +19,8 @@ const SOON = 1.2;           // and how much sooner than that he is woken, so tha
 const BELOW = 1.6;          // how far under his feet the ground may lie that his shadow falls on: down in the river
 const LOW = 0.05;           // a light that comes in flatter than this throws a shadow without an end
 
-export function createSight(scene, lights, cast) {
+/* afar: the land, which throws its shadow in one piece as well, see afar.js */
+export function createSight(scene, lights, cast, afar) {
   const view = new THREE.Frustum(), m = new THREE.Matrix4(), end = new THREE.Vector3(), wide = new THREE.Sphere();
   let on = false;
 
@@ -46,9 +47,10 @@ export function createSight(scene, lights, cast) {
     shadow.updateMatrices = function (l) {
       was.call(this, l);
       for (const v of cast) v.shaded(!on || (!v.dozing && darkens(light, v.ball)));
+      afar.dark = true;
     };
   }
-  scene.onAfterRender = () => { for (const v of cast) v.shown(!on || v.seen); };
+  scene.onAfterRender = () => { for (const v of cast) v.shown(!on || v.seen); afar.dark = false; };
 
   return {
     /* off, everyone is drawn: for what is drawn ahead of time, and the portraits */

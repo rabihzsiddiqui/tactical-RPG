@@ -96,6 +96,7 @@ export class Figure {
     if (this.fighter.shield) fuse(still(this.fighter.shield), this.fighter.shield, { apart: true });
     this.wear = lighten(this.fighter);
     if (this.fighter.hair) this.carve();
+    if (LEAN) { this.fighter.hair?.coarse(); for (const c of this.fighter.cloths) c.once = true; }
     this.fighter.group.traverse((o) => { if (o.isMesh) o.renderOrder -= 5; });     // painted before what is behind him, which then need not be painted there
     this.one = bundle(this.fighter, this.wear, this.build.features);
     share(this.fighter.rig);
@@ -112,6 +113,7 @@ export class Figure {
     this.haze = { value: new THREE.Vector3() };
     this.veil = 1;
     this.last = new THREE.Vector3(); // where he stood a frame ago, in metres
+    this.shade = new THREE.Vector3(); // and where he did when the shadows were last drawn, see look.js
     this.faced = 0;                // and which way he was turned
     /* what sight.js goes by. screen is what he is hidden with when he is out of the picture: group.visible says whether there is anyone left to
        hide. hull and ball hold all of him, in metres, as measure() found it. dozing: nothing about him is being worked out */
@@ -127,9 +129,10 @@ export class Figure {
     this.turn = made++ % TURNS * TICK / TURNS;
     this.calm = false;
     this.moved = true;             // whether he has, since he was last drawn
-    const { root } = this.fighter, through = root.updateMatrixWorld, all = this.screen.updateMatrixWorld;
+    const { root } = this.fighter, through = root.updateMatrixWorld;
     root.updateMatrixWorld = (force) => { if (force || this.stale) through.call(root, force); };
-    this.screen.updateMatrixWorld = (force) => { if (!this.dozing) all.call(this.screen, force); };
+    this.screen.updateMatrixWorld = (force) => { if (!this.dozing) this.group.updateMatrixWorld(force); };
+    this.all = this.screen.children; this.sorted = null; this.found = [];      // see only()
     this.screen.matrixAutoUpdate = this.group.matrixAutoUpdate = false;      // or three.js would take both for moved in every picture, and all of him with them
     this.off = false; this.odd = made % 2 > 0;   // whether he has only been taken along, and whether he was moved last, see drift()
     this.adrift = false;           // whether the land is spreading under him while two others go to fight
@@ -174,11 +177,31 @@ export class Figure {
   /* 0 is the chibi, 1 the real build */
   grow(k) { this.build.to(k); this.detail(k > CLOSE); }
 
+  /* three.js goes through all there is four times for a picture: for the paint, the lines, the bars, and once more for each shadow. Of somebody on the map
+     that is a hundred and fifty things, his bones and the pieces that are drawn as one there, to get to the ten that are seen. So while a picture is
+     drawn it finds only what there is to draw. What he is made of stays as it was, and is there again afterwards */
+  only(on) {
+    if (!on) { this.screen.children = this.all; return; }
+    if (!this.sorted) {
+      this.sorted = [];
+      const news = () => { this.sorted = null; }, seen = (o) => o.layers.mask || o.children.some(seen), look = (o, within) => {
+        if (o.isMesh || o.isPoints || o.isLine) { if (seen(o)) this.sorted.push([o, within]); return; }
+        if (!o.userData.told) { o.userData.told = true; o.addEventListener("childadded", news); o.addEventListener("childremoved", news); }
+        for (const c of o.children) look(c, o.isBone ? within : [...within, o]);
+      };
+      look(this.group, []);
+    }
+    this.found.length = 0;
+    for (const [o, within] of this.sorted) if (within.every((g) => g.visible)) this.found.push(o);
+    this.screen.children = this.found;
+  }
+
   /* everything he is made of, or as much as shows from over the map */
   detail(all) {
+    if (this.whole !== all) this.sorted = null;
     this.one.on = !all; this.whole = all; this.rough = false;
     for (const [mesh, light, whole] of this.wear) mesh.geometry = all ? whole : light;
-    for (const c of this.fighter.cloths) { c.thin?.(!all); c.once = LEAN && !all; }
+    for (const c of this.fighter.cloths) c.thin?.(!all);
   }
 
   place() {
@@ -259,14 +282,15 @@ export class Figure {
     this.last.copy(root.position);
   }
 
-  /* how much time he is to be moved by in a frame of dt seconds, if at all. idle: whether he is only standing about on the map */
-  due(dt, idle) {
+  /* how much time he is to be moved by in a frame of dt seconds, if at all. idle: whether he is only standing about on the map. waits: whether that is
+     better left to the next one, see again in look.js */
+  due(dt, idle, waits) {
     const still = idle && this.root.rotation.y === this.faced && this.fighter.root.position.equals(this.last);
     this.quiet = still ? this.quiet + dt : 0;
     this.rest(this.quiet > SETTLED);
     if (!this.calm) return dt;
     this.owed += dt;
-    if ((this.tick += dt) < (LEAN && this.build.k > CLOSE ? TICK / 2 : TICK)) return 0;
+    if ((this.tick += dt) < (LEAN && this.build.k > CLOSE ? TICK / 2 : TICK) || waits) return 0;
     const all = this.owed;
     this.owed = this.tick = 0;
     return all;

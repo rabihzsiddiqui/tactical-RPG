@@ -15,6 +15,7 @@ const SLOWEST = 17.5;            // milliseconds between two pictures
 const BEATS = 40, PICTURES = 50; // how many beats the screen's rate is taken from, and how many pictures it is judged by
 const LATE = 0.16, WELL = 0.04;  // the share of them that came late from which it is too quick, and up to which all is well
 const REST = 4000, LONGEST = 64000;  // milliseconds until the quicker beat is tried again, the first time and at the most
+const OWN = 3, SIXTY = 1000 / 60;    // milliseconds the browser itself is at work on a picture, about, and between two of them at sixty a second
 
 /* least: how many milliseconds there are between two pictures at the least */
 export function createPace(least) {
@@ -51,6 +52,9 @@ export function createPace(least) {
       if (seen >= PICTURES) judge(now);
       return true;
     },
+    /* how long after the last one a picture can come at the soonest, if the page's own work on it takes so long and the drawing nothing. More than sixty
+       a second are not asked for. A screen shows no fewer than that either: if it looks slower, that is the drawing holding up the browser */
+    soonest(work) { const b = Math.min(beat || SIXTY, SIXTY); return Math.max(SIXTY, Math.ceil((work + OWN) / b) * b); },
     /* the screen's own rate, a second, or 0 if it is not known yet */
     get rate() { return beat && Math.round(1000 / beat); },
   };
