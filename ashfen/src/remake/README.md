@@ -59,7 +59,7 @@ if it cannot keep up.
 | `anatomy.js` | gives a figure a body of its own once it is dressed: moves its joints and draws every point of it over again, what is worn as well. What is cut to that body already stays as it is |
 | `bodies.js` | everyone's body in numbers, for `anatomy.js`: where the joints are and how full each side of the trunk, legs and arms is. Kaelen has the kit's own |
 | `bearing.js` | which way a bone is turned in the world, without the figure's stretch getting into it |
-| `feet.js` | keeps boots and weapons on the floor and out of it, whatever the clip does, and holds a foot on its print while someone kicks off it |
+| `feet.js` | keeps boots and weapons on the floor and out of it, whatever the clip does, holds a foot on its print while someone kicks off it, and has whoever lunges on a slope or on stairs come down on the ground that is there |
 | `hair.js` | collar-length hair: each lock is grown from the scalp, then sways and streams as a small chain. `crop()` is for hair too short to move |
 | `cloth.js` | capes and coat skirts |
 | `drapery.js` | the folds painted into everyone's clothes: hanging cloth, a tunic drawn in by a belt, sleeves and boots, shawls, and seams |
