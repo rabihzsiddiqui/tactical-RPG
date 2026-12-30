@@ -203,7 +203,7 @@ export function createWay(pace) {
         // he can turn so far, and then what he carries goes so far that way from him. It is asked for all over his tile, so it is noted down for every way round
         const turns = [0, 0.5, -0.5, 1, -1].map((k) => k * how.turn), held = turns.map((by) => turned(points, by - giver.turn)), far = [];
         const reach = (x, z) => (far[Math.round(Math.atan2(x, z) / SLICE) + 24] ??= Math.min(...held.map((ps) => ps.reduce((most, p) => Math.max(most, p[0] * x + p[1] * z), 0))));
-        const spot = berth(tiles.slice(n, n + 3), { wide: how.wide, reach }, { wide, reach: (left) => walks[left ? 0 : 1] }, beside);
+        const spot = berth(tiles.slice(n, n + 3), { wide: how.wide, reach }, { wide, reach: (left) => walks[left ? 0 : 1], was: W.swerves?.get(keyOf(tiles[n])) }, beside);
         const { at } = giver, x1 = spot.x - home.x, z1 = spot.z - home.z;
         // and how much too near that comes to whoever comes by, at any time from when that one sets out for his tile until he is off it, or to anybody beside him
         const early = n ? SOON : 1 + FIRST * pace, nears = (by, ps) => {

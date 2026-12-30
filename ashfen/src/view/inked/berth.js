@@ -67,7 +67,8 @@ const passes = ([a, b, c], side, by, k) => {
 const ALONG = [-0.8, -0.6, -0.4, -0.2, 0, 0.2, 0.4, 0.6, 0.8];
 
 /* way: the three tiles, from the one before his to the one after. wide: what he is wide himself, and reach(x, z) how far what he carries goes
-   that way from him, if he turns with it as he should. walker: the same for whoever comes by, reach(left) being that to either side of him.
+   that way from him, if he turns with it as he should. walker: the same for whoever comes by, reach(left) being that to either side of him,
+   and was how far he goes round somebody on the tile before that, if he does, for he does not weave more than he must.
    others: everyone else, as { x, z, wide, has }, has being the points of what that one carries, [x, z] in tiles.
    Gives back where to, how far whoever comes by goes round him and where that one is k of a tile past the middle of his, how much room there is between them,
    and how far past it that one is, in tiles, by when he can come back */
@@ -77,11 +78,13 @@ export function berth(way, { wide, reach }, walker, others) {
   const near = things(tx, ty), tight = [-1, 0, 1].some((by) => wet(tx, ty + by)), { all: uneven, flat } = ground(tx, ty);
   // the side whoever comes by goes to: the inside of a corner, and on a straight way the other one than he does
   const inside = unit(d2.x - d1.x, d2.z - d1.z), lines = {};
+  // whoever stands where he goes on to makes way for him as well, by the time he is there
+  const next = others.find((o) => Math.hypot(o.x - c.x, o.z - c.z) < 0.1), { was } = walker;
   const line = (side, by) => (lines[`${side.x.toFixed(2)} ${side.z.toFixed(2)} ${by}`] ??= (() => {
     const at = ALONG.map((k) => passes(spots, side, by, k));
     let bad = 0;
     if (by) for (const p of at) {
-      for (const o of others) bad += 2 * over((o.wide + walker.wide) / TILE - Math.hypot(p.x - o.x, p.z - o.z));
+      for (const o of others) if (o !== next) bad += 2 * over((o.wide + walker.wide) / TILE - Math.hypot(p.x - o.x, p.z - o.z));
       for (const [x, z, w] of near) bad += 3 * over(w + 0.12 - Math.hypot(p.x - x, p.z - z));
       if (!flat) bad += 0.25 * Math.max(0, rough(p.x, p.z, rise(p.x, p.z), 0.25) - rough(p.x - side.x * by, p.z - side.z * by, rise(p.x, p.z), 0.25));
     }
@@ -110,7 +113,7 @@ export function berth(way, { wide, reach }, walker, others) {
       for (const p of at) { const d = Math.hypot(p.x - x, p.z - z); if (d < sep) { sep = d; to = p; } }
       const w = unit(to.x - x, to.z - z), room = sep * TILE;
       const carries = walker.reach(left > 0);
-      const all = bad + worse + 0.4 * by + 3.6 * over(wide + walker.wide + AIR - room) + 0.45 * over(reach(w.x, w.z) + carries - room) + 1.5 * over(CHEST + carries - room);
+      const all = bad + worse + 0.4 * by + (was ? 0.2 * Math.hypot(side.x * by - was.x, side.z * by - was.z) : 0) + 3.6 * over(wide + walker.wide + AIR - room) + 0.45 * over(reach(w.x, w.z) + carries - room) + 1.5 * over(CHEST + carries - room);
       if (all < least - 1e-9) { least = all; best = { x, z, side, by, sep, faces: Math.atan2(w.x, w.z), ahead: over(dx * d2.x + dz * d2.z) }; }
     }
   }
