@@ -201,6 +201,7 @@ export class Fighter {
     this.lift = 1;                   // how far the head is raised out of the clip's pose
     this.chin = W.chin ?? 0;
     this.look = null;                // a way to look other than where he is turned, radians
+    this.peers = 0;                  // and how far round to his left he looks from there, after somebody who comes by, radians
     this.bow = this.bowTo = 0;       // and how much lower than usual he then holds it
     this.breeze = null;              // the wind, see windward()
     this.pitch = 0;                  // how far he bends forward out of the clip, for a blow at someone who stands lower. Back, if it is below 0
@@ -562,6 +563,7 @@ export class Fighter {
     face.set(0, 0, 1).applyQuaternion(qh);
     if (this.look !== null) aim.set(Math.sin(this.look), this.chin, Math.cos(this.look)).normalize();
     else aim.set(Math.sin(this.root.rotation.y), this.chin - this.bow, Math.cos(this.root.rotation.y) + 0.22 + (this.now.getClip() === this.clips.Brace ? this.aside : 0)).normalize();
+    if (this.peers) aim.applyAxisAngle(UP, this.peers);
     turn.setFromUnitVectors(face, aim).slerp(still, 1 - this.lift * 0.85);
     h.quaternion.copy(qp.invert().multiply(turn.multiply(qh)));
   }

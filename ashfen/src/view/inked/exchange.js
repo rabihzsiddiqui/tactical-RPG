@@ -89,7 +89,7 @@ const OWN = 4.6;                           // metres from the middle of such a f
 export const afar = (a, b) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y) > 1;
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const middle = (u) => { const p = V(u.x - CX, 0, u.y - CZ); return p.setY(rise(p.x, p.z)); };       // of the tile a unit is on
-const tiled = ({ root: { position: p } }) => V(Math.round(p.x + CX) - CX, p.y, Math.round(p.z + CZ) - CZ);       // and the same from where he stands
+const tiled = (v) => { const p = v.own(V(0, 0, 0)); return p.set(Math.round(p.x + CX) - CX, p.y, Math.round(p.z + CZ) - CZ); };       // and the same from where he stands
 const nextTo = (p, ...units) => units.some((u) => Math.max(Math.abs(p.x + CX - u.x), Math.abs(p.z + CZ - u.y)) < 1.5);        // whether that is on a tile beside one of theirs, corners too
 const { lerp, smoothstep, clamp } = THREE.MathUtils;
 const plunge = (k) => { const e = k * k * k * (k * (k * 6 - 15) + 10); return lerp(e, easeInOutQuad(k), 0.25); };   // off gently, then all at once
@@ -301,7 +301,7 @@ export function createExchange({ fx, cast, isEnabled, onHit, onStrike }) {
       if (v === A || v === D || v.fallen) continue;
       const home = tiled(v), go = home.clone().sub(at).multiplyScalar(TILE * LIFE).addScaledVector(way, (near - far) / 2), off = -go.dot(beside), along = Math.abs(go.dot(way));
       if (off < -1.5 || !nextTo(home, src, tgt)) { pair.before.push(v); continue; }
-      if (off < CLEAR) { if (along < pair.half + 1) pair.between.push([v, off - CLEAR + home.sub(v.root.position).dot(beside) * TILE * LIFE]); }
+      if (off < CLEAR) { if (along < pair.half + 1) pair.between.push([v, off - CLEAR + home.sub(v.own(spot)).dot(beside) * TILE * LIFE]); }
       else if (along > pair.half + 5 + off * 1.2) continue;
       pair.behind.push(v);
     }
@@ -386,7 +386,7 @@ export function createExchange({ fx, cast, isEnabled, onHit, onStrike }) {
     /* src walks, tgt waits for him. led is his pace if he is walking already.
        If he has come to stand beside him before this, he stays where he is */
     async flyIn(src, tgt) {
-      const A = src.view, from = A.root.position.clone(), { way, via, at } = meet(src, tgt);
+      const A = src.view, from = A.own(V(0, 0, 0)), { way, via, at } = meet(src, tgt);
       if (!A.led && (pair.half || from.distanceTo(foothold(src.x, src.y, home)) < 0.02)) {
         src.anim.targetYaw = Math.atan2(way.x, way.z);
         cut(framed("wide", way));

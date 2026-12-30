@@ -15,7 +15,7 @@ import { bare, bundle } from "./bundle.js";
 import { lighten } from "./light.js";
 import { Proportions } from "./proportions.js";
 import { Ready } from "./ready.js";
-import { clearing, even, lowered, rise, tread } from "./relief.js";
+import { clearing, even, footing, lowered, rise } from "./relief.js";
 import { fuse } from "./shapes.js";
 
 const { clamp } = THREE.MathUtils;
@@ -45,7 +45,7 @@ const CLOSE = 0.3;                                // how far along from chibi to
 const go = new THREE.Vector3(), sole = new THREE.Vector3(), spot = new THREE.Vector3();
 /* how high the ground is under a point of a boot, in metres, and how high it would be there without its steps */
 const lies = (how) => (x, z) => { land.find(sole.set(x, 0, z), sole); return (how(sole.x, sole.z) - lowered(sole.x, sole.z)) * TILE; };
-const under = lies(tread), slope = lies(rise);
+const under = lies(footing), slope = lies(rise);
 
 /* the corners of a box round everything that hangs from o, in its own space */
 const corners = (o) => {
@@ -134,6 +134,7 @@ export class Figure {
     this.off = false; this.odd = made % 2 > 0;   // whether he has only been taken along, and whether he was moved last, see drift()
     this.adrift = false;           // whether the land is spreading under him while two others go to fight
     this.away = false;             // and whether he fades meanwhile, for he is not to be seen in that
+    this.gives = null;             // what he does to make way for somebody, see makeway.js
     this.whirl = 0;                // how far round he is turned from the way he faces, in radians, in the middle of a blow. See whirl.js
     this.flow = null;              // what is to be done when his next blow is asked for, if he is on the way into it already. See flow() in moves.js
     this.thrown = 0;               // how far from where he stood he is to lie on the map, if a blow has thrown him further than that. See struck.js
@@ -160,9 +161,9 @@ export class Figure {
     const { fighter: f } = this;
     f.posing?.release();
     mend(f); this.group.visible = true;
-    f.feet.push = null; f.flex = f.planted = null; f.pose = { on: 0 }; f.pitch = 0; f.flash(0, 0, 0); f.archery?.gather(); f.breeze = null;
+    f.feet.push = null; f.flex = f.planted = null; f.pose = { on: 0 }; f.pitch = f.peers = 0; f.flash(0, 0, 0); f.archery?.gather(); f.breeze = null;
     f.mixer.stopAllAction(); f.now = null; f.restless = "Stance";
-    this.gait = "idle"; this.busy = this.fallen = this.picked = false; this.led = this.haste = this.thrown = this.whirl = 0; this.flow = this.home = null; this.shift.set(0, 0, 0);
+    this.gait = "idle"; this.busy = this.fallen = this.picked = false; this.led = this.haste = this.thrown = this.whirl = 0; this.flow = this.home = this.gives = null; this.shift.set(0, 0, 0);
     this.ready.reset();
     this.grow(0);
     f.idle(0); f.mixer.update(0.4);
@@ -193,6 +194,9 @@ export class Figure {
     if (this.fighter.heft) this.fighter.heft.on = this.busy;
     this.fighter.feet.under = this.even && !this.busy && !clearing.k && !this.shift.x && !this.shift.z ? null : under;
   }
+
+  /* the place he belongs to, in tiles. He may have stepped aside from it for somebody */
+  own(out) { out.copy(this.root.position); return this.gives ? out.sub(this.gives.at) : out; }
 
   /* how much quicker or slower than it was made his walk goes at that pace */
   quick(speed) { return clamp(speed / this.stride, 0.55, BRISK); }
@@ -292,9 +296,10 @@ export class Figure {
     this.moved = true;
     this.place();
     this.carry(dt); this.faced = this.root.rotation.y;
-    if (this.fallen) this.build.lie(); else this.build.regard(this.root.rotation.y);
+    if (this.fallen) this.build.lie(); else this.build.regard(this.root.rotation.y + (this.gives ? this.whirl + this.fighter.peers : 0));
     const waits = this.gait === "idle" && !this.busy;
     this.ready.step(dt, this.picked && waits, this.busy, this.root.rotation.y, waits && !this.fallen && this.build.k < 0.02);
+    if (this.gives && !this.busy) this.gives.bends();
     this.fighter.breeze = 0.25 + 0.75 * gust(this.root.position.x, this.root.position.z);
     this.fighter.step(dt);
   }
@@ -308,7 +313,7 @@ export class Figure {
     go.subVectors(root.position, this.last);
     this.last.copy(root.position);
     const over = 1 - WIND * dt / (go.length() || 1);
-    if ((this.gait !== "walk" && !this.adrift) || this.busy || over <= 0) return;
+    if ((this.gait !== "walk" && !this.adrift && !this.gives) || this.busy || over <= 0) return;
     go.multiplyScalar(over);
     for (const { pos, old, was } of cloths) {
       was?.add(go);
