@@ -31,6 +31,8 @@
      lunge.js        a thrust with a spear
      struck.js       what a blow does to whoever it is meant for
      rooted.js       hips and feet moved by hand, for that and for shots and spells
+     makeway.js      stepping aside on the map for somebody who has to come by
+     berth.js        and where to
      idle.js         how each of them stands, on the map and in a fight, and walks
      paper.js        ink lines, motion blur, paper grain, the passes of a frame
      finish.js       how finely all of it is drawn
@@ -64,7 +66,8 @@ import { press } from "./layers.js";
 import { drained, forged, hung, painted } from "./prepare.js";
 import { createBar } from "./bars.js";
 import { createReach } from "./reach.js";
-import { aside, climb, foothold, rise } from "./relief.js";
+import { climb, foothold } from "./relief.js";
+import { createWay } from "./makeway.js";
 import { createSight } from "./sight.js";
 import { sew, tailors } from "./tailors.js";
 import { createTurf } from "./turf.js";
@@ -206,7 +209,7 @@ export function createLook({ renderer, scene, isEnabled }) {
     board.visible = table.visible = land;
     return () => { for (const [o, v] of was) o.visible = v; };
   };
-  const onto = new THREE.Vector3();
+  const onto = new THREE.Vector3(), way = createWay(PACE);
 
   const look = {
     table, director, attacks, bar: createBar, pace: PACE,
@@ -225,11 +228,9 @@ export function createLook({ renderer, scene, isEnabled }) {
       return high;
     },
     reach, mark: marks.mark,
-    /* where he is on his way over the edge between two tiles, k from 0 to 1: how high, and how far to the right of the straight line */
-    way(from, to, k, out) {
-      foothold(from.x, from.y, out).lerp(foothold(to.x, to.y, onto), k).x += aside(from, to) * Math.sin(Math.PI * k);
-      return out.setY(rise(out.x, out.z));
-    },
+    /* somebody sets out on a walk of scene.js: whoever is on his way makes room for him. give(dt) lets them take their steps, and
+       way() has the walker where he is between two tiles, k from 0 to 1: how high, and how far beside the straight line */
+    clear: way.clear, give: way.step, way: way.way,
     /* and where he stands on one */
     stand: (u, out) => foothold(u.x, u.y, out),
     plated: (u) => PLATED.has(keyOf(u)),
@@ -268,15 +269,15 @@ export function createLook({ renderer, scene, isEnabled }) {
       for (const u of units) {
         const v = u.view, { state } = u.anim;
         if (!v.group.visible) continue;         // he has fallen to ash
-        if (state !== "led") v.led = state === "walk" ? PACE * TILE : 0;
+        if (state !== "led") v.led = state === "walk" && !(u.anim.walk?.t < 0) ? PACE * TILE : 0;      // he may have to wait for somebody to make way, see makeway.js
         v.picked = state === "ready" && mix === 0;
         v.walk(v.led); v.place();
         if (!sight.wants(v)) { v.doze(); continue; }
         v.rouse();
         // whoever looks on while two others fight only stands about too, but on a computer that may show
-        const idle = !v.led && !v.picked && !v.busy && !v.fallen;
+        const idle = !v.led && !v.picked && !v.busy && !v.fallen && !v.gives;
         v.stale = dt <= 0;
-        const by = dt <= 0 ? 0 : v.away || (LEAN && idle && v.adrift) ? v.drift(dt) : v.due(dt, idle && (mix === 0 || (LEAN && mix === 1 && !director.fights(v))));
+        const by = dt <= 0 ? 0 : (v.away && !v.gives) || (LEAN && idle && v.adrift) ? v.drift(dt) : v.due(dt, idle && (mix === 0 || (LEAN && mix === 1 && !director.fights(v))));
         if (by) v.step(by);
       }
       sight.sort();

@@ -591,7 +591,7 @@ export function mountScene({ mount, menuRef, forecastRef, hudRef, g, camRef, set
 
       const W = a.walk;
       W.t += dt * (look ? look.pace : 3.6);
-      const k = Math.min(1, W.t);
+      const k = clamp(W.t, 0, 1);
       const h0 = lvlH(W.from.x, W.from.y), h1 = lvlH(W.to.x, W.to.y);
       /* a step up or down onto a hill gets a small hop over it. The
          threshold tracks the shallowest real step in map.js, a hill at
@@ -602,9 +602,9 @@ export function mountScene({ mount, menuRef, forecastRef, hudRef, g, camRef, set
         h0 + (h1 - h0) * k + arc,
         W.from.y + (W.to.y - W.from.y) * k - CZ
       );
-      if (look) look.way(W.from, W.to, k, root.position);
+      if (look) look.way(W, k, root.position);
       const dx = W.to.x - W.from.x, dy = W.to.y - W.from.y;
-      a.targetYaw = dx > 0 ? Math.PI / 2 : dx < 0 ? -Math.PI / 2 : dy > 0 ? 0 : Math.PI;
+      a.targetYaw = (dx > 0 ? Math.PI / 2 : dx < 0 ? -Math.PI / 2 : dy > 0 ? 0 : Math.PI) + (W.veer ?? 0);
       if (W.path.length === 1 && k >= W.leave) {
         /* off to a fight, in the inked look: he counts as arrived, but goes
            on walking where he is, and the camera's fall takes him from
@@ -701,6 +701,7 @@ export function mountScene({ mount, menuRef, forecastRef, hudRef, g, camRef, set
       u.anim.state = "walk";
       u.anim.walk = { path: path.slice(), from, to: path[0], t: 0, done: res, leave };
       leave = Infinity;
+      look?.clear(u, u.anim.walk, g.units);      // there, whoever stands on the way steps aside for him
     });
   }
 
@@ -1868,6 +1869,7 @@ export function mountScene({ mount, menuRef, forecastRef, hudRef, g, camRef, set
     /* radial blur while the camera is in transit, see POST_FRAG */
     postMat.uniforms.uRush.value = director.rush;
 
+    look?.give(animDt);
     g.units.forEach((u) => animUnit(u, animDt));
     g.units.forEach((u) => u.view.haze.value.copy(u.view.root.position));
     effects?.update(animDt * 1000, camera);

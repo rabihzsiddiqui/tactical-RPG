@@ -16,7 +16,7 @@ import { seeded } from "../../remake/ornament.js";
 import { buildBridge } from "./bridge.js";
 import { LIFE } from "./figure.js";
 import { gouache, swept } from "./gouache.js";
-import { BED, LEDGE, RIVER, STEPS, TREAD, earth, paved, wet } from "./relief.js";
+import { BED, FALLEN, LEDGE, RIVER, STEPS, TREAD, WOOD, earth, paved, wet } from "./relief.js";
 import { dye, fuse, join, place, rooted, whole } from "./shapes.js";
 import { brink, buildSkyline } from "./skyline.js";
 
@@ -237,8 +237,7 @@ export function buildBoard() {
   const pines = [], bushes = [], low = [], timber = [], railings = [];
   for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) {
     const t = cell(x, y), X = x - CX, Z = y - CZ, stand = (geo, mat, off, size = 1) => { const m = add(geo, mat); (mat === paint.leaf ? bushes : pines).push(m); m.customDepthMaterial = swept; m.position.set(X + (rnd() - 0.5) * off, t.h, Z + (rnd() - 0.5) * off); m.rotation.y = rnd() * 6.28; m.scale.setScalar(size); return m; };
-    // a unit can stand in a wood, so its trees keep to the back and the sides of the tile
-    if (t.tree) for (const [dx, dz, s] of [[-0.30, -0.24, 1.25], [0.27, -0.30, 1.5], [0.36, 0.16, 0.8]]) { const m = stand(conifer(rnd, s), paint.pine, 0.06); m.position.add(V(dx, 0, dz)); m.userData.tall = s; }
+    if (t.tree) for (const [dx, dz, s] of WOOD) { const m = stand(conifer(rnd, s), paint.pine, 0.06); m.position.add(V(dx, 0, dz)); m.userData.tall = s; }
     if (t.bush) stand(brush(rnd), paint.leaf, 0.08, 1.1);
     if (t.bridge && !(inB(x - 1, y) && cell(x - 1, y).bridge)) { let w = 1; while (inB(x + w, y) && cell(x + w, y).bridge) w++; const { frame, rails } = buildBridge(seeded(x + 5), w, X + (w - 1) / 2, Z); timber.push(frame); railings.push(rails); for (let i = 0; i < 51; i++) rnd(); }      // the woods stand where they have always stood
   }
@@ -263,12 +262,11 @@ export function buildBoard() {
     });
   }
 
-  /* fallen rock at the foot of the hills, in the corners of the tiles, where nobody
-     walks or fights. In a fight it is no more than shin high, so it never has to leave the picture.
+  /* the fallen rock is no more than shin high in a fight, so it never has to leave the picture.
      And round the map a scatter of rock and trees, thicker with distance, so that it
      does not end at a line */
   const fallen = [], loose = [], woods = new THREE.Group();
-  for (const [x, y] of [[3.36, 1.42], [8.7, 2.4], [4.37, 3.3], [7.63, 3.3], [3.36, 0.4], [7.7, 0.36]]) for (const size of [0.07, 0.054, 0.042]) fallen.push(place(rock(rnd, size + rnd() * 0.012), { at: [x - CX + (rnd() - 0.5) * 0.16, 0.005, y - CZ + (rnd() - 0.5) * 0.16], turn: [0, rnd() * 6, 0] }));
+  for (const [x, y] of FALLEN) for (const size of [0.07, 0.054, 0.042]) fallen.push(place(rock(rnd, size + rnd() * 0.012), { at: [x - CX + (rnd() - 0.5) * 0.16, 0.005, y - CZ + (rnd() - 0.5) * 0.16], turn: [0, rnd() * 6, 0] }));
   const TALL = [0, 1, 2].map((i) => 1.5 + i * 0.28), kinds = TALL.map((tall) => conifer(rnd, tall)), spots = [[], [], []];
   for (let k = 0; k < 900; k++) {
     const a = rnd() * 6.283, r = 1 + 30 * rnd() ** 1.25, w = MW / 2 + r, h = MH / 2 + r, q = Math.max(Math.abs(Math.cos(a)), Math.abs(Math.sin(a)));
