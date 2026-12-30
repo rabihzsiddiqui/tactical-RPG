@@ -33,6 +33,7 @@ import { createWind } from "./wind.js";
 import { createSky, SKY_HORIZON } from "./sky.js";
 import { createPace } from "./pace.js";
 import { cardOf, createSpeed } from "./speed.js";
+import { PYRE_MS } from "../ui/pyre.js";
 import { TOLL_ROOM } from "../ui/toll.js";
 import { renderPortraits } from "./portrait.js";
 import {
@@ -536,21 +537,22 @@ export function mountScene({ mount, menuRef, forecastRef, hudRef, g, camRef, set
     setTimeout(() => setFloats((f) => f.filter((z) => z.id !== id)), 900);
   }
 
-  /* the inked look's numbers for a blow and for a heal, see ui/toll.js. They
-     stay with whoever they are for while the camera moves: over their head on
-     the map and in a tall window, and in a wide one, where a fight leaves no
-     room up there, beside it, on the far side from whoever strikes or heals.
-     `hold.draw` is there once the canvas is (ui/Toll.jsx) */
+  /* the inked look's numbers for a blow and for a heal, see ui/toll.js, and
+     for fire, see ui/pyre.js. They stay with whoever they are for while the
+     camera moves: over their head on the map and in a tall window, and in a
+     wide one, where a fight leaves no room up there, beside it, on the far
+     side from whoever strikes or heals. `hold.draw` is there once the canvas
+     is (ui/Toll.jsx) */
   const tolls = new Set();
   function toll(u, text, kind, src) {
     const near = !!g.cutIn && !g.cutIn.closing, from = src ?? g.units.find((z) => near && z.id === g.cutIn.srcId), side = from && from !== u && project(from, 0.5).x > project(u, 0.5, pt).x ? -1 : 1;
     // the one before it makes way
-    for (const h of tolls) if (h.u === u) h.born = Math.min(h.born, performance.now() - 760);
-    const wide = near && VW > VH;
-    const hold = { u, near, side, close: kind !== "heal", high: 0, born: performance.now(), room: TOLL_ROOM[kind === "hit" ? "blow" : kind], size: wide ? TOLL_WIDE : near ? TOLL_NEAR : TOLL_FAR, sharp: Math.min(2, window.devicePixelRatio || 1) * hudRef.current, how: { way: side, dull: text === "0", fire: src && wep(src).type === "anima" }, draw: null };
+    for (const h of tolls) if (h.u === u) h.born = Math.min(h.born, performance.now() - (h.burns ? 700 : 760));
+    const wide = near && VW > VH, dull = text === "0", burns = !dull && !!src && wep(src).type === "anima";
+    const hold = { u, near, side, close: kind !== "heal", high: 0, born: performance.now(), room: TOLL_ROOM[kind === "hit" ? "blow" : kind], size: wide ? TOLL_WIDE : near ? TOLL_NEAR : TOLL_FAR, sharp: Math.min(2, window.devicePixelRatio || 1) * hudRef.current, burns, how: { way: side, dull }, draw: null };
     const f = { id: ++floatId, text, kind, hold };
     tolls.add(hold); setFloats((all) => [...all, f]);
-    setTimeout(() => { tolls.delete(hold); setFloats((all) => all.filter((z) => z !== f)); }, kind === "heal" ? 1200 : 900);
+    setTimeout(() => { tolls.delete(hold); setFloats((all) => all.filter((z) => z !== f)); }, kind === "heal" ? 1200 : burns ? PYRE_MS : 900);
   }
   const foot = { x: 0, y: 0 };
   function beside(hold, out) {
