@@ -77,7 +77,8 @@ export const WORN = {
       },
     },
   },
-  // his axe is what keeps him up. He stands propped on it like on a stick, and the whole suit heaves
+  // his axe is what keeps him up. He stands propped on it like on a stick, and the whole suit heaves. Its head is up as in his guard: with the head on the
+  // ground it went all the way round for every blow and back again
   garrick: {
     long: 5.4,
     hangs: (s) => 0.9 - 0.8 * once(s, 0.56, 0.64, 0.88, 0.97),
@@ -93,13 +94,13 @@ export const WORN = {
     },
     arms: {
       l: { upper: [0.45, -1, 0.56], fore: [0.32, -1, 0.31], thumb: [-0.5, 0.3, 0.8] },
-      r: { stands: [0.32, 0.42], head: true, blade: [-0.3, -1, 0.1], edge: [0.2, 0, 1], elbow: [1, -0.1, -0.5] },
+      r: { stands: [0.44, 0.34], blade: [0.14, 1, 0.3], edge: [0.2, 0, 1], elbow: [1, -0.1, -0.5] },
     },
     map: {
       hangs: 0.6, bow: { pelvis: [0.06, 0, 0.04], spine_01: [0.08, 0, 0.06], spine_02: [0.08, 0, 0.03], spine_03: [0.06, 0, 0], neck_01: [0.05, 0, 0] },
       arms: {
         l: { upper: [0.95, -1, 0.08], fore: [0.16, -1, 0.18], thumb: [-0.5, 0.3, 0.8] },
-        r: { stands: [0.91, 0.25], head: true, blade: [-0.17, -1, 0.14], edge: [0.6, 0, 1], elbow: [1, -0.02, -0.5] },
+        r: { stands: [0.75, 0.35], blade: [0.5, 1, 0.3], edge: [0.2, 0, 1], elbow: [1, -0.02, -0.5] },
       },
     },
   },
