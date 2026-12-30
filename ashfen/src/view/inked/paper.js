@@ -259,6 +259,8 @@ export function createPaper(renderer) {
   return {
     away: false,             // draws where nobody sees it, and waits until it is done
     sheet: sheet.uniforms,
+    /* nothing of a blow is left on the sheet */
+    clear() { for (const k of ["uHit", "uShock", "uLines"]) sheet.uniforms[k].value = 0; },
     sheets: { scene: rtScene, ink: rtInk },
     /* asks for the programs of all passes at once, and gives back what is made with them. They are ready when forged() in prepare.js says so */
     make() {
@@ -363,6 +365,5 @@ export function createPaper(renderer) {
 
       renderer.shadowMap.autoUpdate = auto; renderer.autoClear = clear; renderer.setClearColor(back, alpha);
     },
-    dispose() { [rtScene, rtFig, rtBrushed, rtInk, rtSmear, rtAway, ...blooms.flat()].forEach((t) => t.dispose()); [...Object.values(brushes), ink, smear, bright, blur, sheet, shapes].forEach((m) => m.dispose()); },
   };
 }

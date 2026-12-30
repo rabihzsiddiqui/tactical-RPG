@@ -27,6 +27,7 @@ import PauseMenu, { MenuButton, MENU_CSS } from "./PauseMenu.jsx";
 import HelpOverlay from "./HelpOverlay.jsx";
 import HudLayer, { useHudScale, HUD_SIZES, HUD_MEDIUM, HUD_LAYER_CSS } from "./HudLayer.jsx";
 import FieldHud, { FIELD_HUD_CSS } from "./FieldHud.jsx";
+import Curtain, { CURTAIN_CSS, DOWN_MS, UP_MS } from "./Curtain.jsx";
 import WeaponTriangle, { TRIANGLE_CSS } from "./WeaponTriangle.jsx";
 import { hintFor } from "./hint.js";
 import { CAN_FILL, fill, screenSize, useFilled } from "./fullscreen.js";
@@ -65,6 +66,7 @@ const FULL = DUEL;
 const FIGURES = 0.65;
 /* until what was last rendered has been on the screen for a moment */
 const shown = () => new Promise((r) => { requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(r, 60))); setTimeout(r, 400); });
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 /* the camera a fresh board opens on. Pitch and yaw never change now; a
    drag pans instead (see the pan section in scene.js). The dev
    reference-pose key snaps back to it. */
@@ -108,6 +110,10 @@ export default function App() {
   const [tuned, setTuned] = useState(0);                // while it is "busy", how far along it is, 0 to 1
   const filled = useFilled();
   const starting = useRef(false);
+  /* the curtain over the full window while a battle begins again, "down" or "up", and null while there is none. See restart() */
+  const [curtain, setCurtain] = useState(null);
+  const restarting = useRef(false);
+  const boardReady = useRef(null);                      // what is told that the board can be drawn
   const [asked, setAsked] = useState(false);            // by the button on the title card, which then says how it went
   const [bannerCleared, setBannerCleared] = useState(false);
   const [paused, setPaused] = useState(false);
@@ -159,7 +165,7 @@ export default function App() {
     const mount = mountRef.current;
     if (!mount || look === null) return;
     const unmount = mountScene({ mount, menuRef, forecastRef, hudRef, g, camRef, setCam, setFloats, tick, apiRef, createLook: look ? look.createLook : undefined, easel: look ? look.easel : undefined,
-      onReady: (k) => setLoaded((was) => (was === null || k === 1 ? null : FIGURES + (1 - FIGURES) * k)) });
+      onReady: (k) => { setLoaded((was) => (was === null || k === 1 ? null : FIGURES + (1 - FIGURES) * k)); if (k === 1) boardReady.current?.(); } });
     tick();      // apiRef is another one now, and after a restart the buttons still hold the last one
     return unmount;
   }, [resetKey, look]);
@@ -208,7 +214,7 @@ export default function App() {
         else openHelp();
         return;
       }
-      if (help) return;
+      if (help || curtain === "down") return;
       if (paused) menuKeys.current?.(e);
       else if (e.key === "Escape" && !e.repeat && began && g.status === "playing") {
         e.preventDefault();
@@ -218,7 +224,7 @@ export default function App() {
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [help, openHelp, closeHelp, paused, began, g, openMenu, triOpen, triangle, flipTriangle]);
+  }, [help, openHelp, closeHelp, curtain, paused, began, g, openMenu, triOpen, triangle, flipTriangle]);
 
   /* see DEV_KEYS. The pan is in the camera fields too, so restoring them
      is the whole reference pose. */
@@ -238,18 +244,31 @@ export default function App() {
      event stream itself only emits that banner when returning from an
      enemy phase, not for a turn-1 start), same audio reset. restartAudio
      forces the track back to the default and replays the unlock sequence, so
-     a restarted run sounds exactly like a fresh one. */
-  function restart() {
+     a restarted run sounds exactly like a fresh one.
+
+     In the full window nearly all there is to see is the board, and a
+     fresh one takes a moment to be there. So a curtain comes down first,
+     the boards change behind it, and the banner and its sting wait until it
+     goes up. The original game does all of it at once, in the click. */
+  async function restart() {
+    if (restarting.current) return;
+    restarting.current = true;
     playActionSelect();
+    if (FULL) { setCurtain("down"); await shown(); await wait(DOWN_MS); }
     gs.current = newGame({ duel: DUEL });
-    gs.current.banner = { text: "Player Phase", side: "player", n: 0 };
     setFloats([]);
-    setResetKey((k) => k + 1);
     /* the menu can be open when the battle ends, since the enemy phase
        plays on behind it, and it would reopen over the new board */
     setPaused(false);
+    const board = FULL && new Promise((r) => { boardReady.current = r; });
+    setResetKey((k) => k + 1);
+    if (FULL) { await board; await shown(); }
+    gs.current.banner = { text: "Player Phase", side: "player", n: 0 };
+    tick();
     restartAudio();
     setTrack(DEFAULT_MUSIC_TRACK);
+    if (FULL) { setCurtain("up"); await wait(UP_MS); setCurtain(null); }
+    restarting.current = false;
   }
   function dismissOnboarding() {
     playActionSelect();
@@ -434,8 +453,10 @@ export default function App() {
         ${END_CSS}
         ${TITLE_CSS}
         ${ZOOM_CSS}
-        ${FULL ? HUD_LAYER_CSS + TRIANGLE_CSS + FIELD_HUD_CSS + GOTHIC_CSS : ""}
+        ${FULL ? HUD_LAYER_CSS + TRIANGLE_CSS + FIELD_HUD_CSS + CURTAIN_CSS + GOTHIC_CSS : ""}
       `}</style>
+
+      {curtain && <Curtain way={curtain} />}
 
       <HudLayer on={FULL} scale={hud} above>
         {!began && <TitleCard onBegin={onBegin} onHelp={() => openHelp()} loading={loaded}

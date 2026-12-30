@@ -177,6 +177,8 @@ export function createAsh(depth) {
       if (done && now.value >= DONE) { done(); done = null; }
       if (now.value >= LAST) flakes.visible = false;
     },
+    /* for a new battle: nobody burns, and no flake is in the air */
+    clear() { who = done = null; set(0); flakes.visible = false; },
     /* one of them half gone, for look.js to draw where nobody sees it, and back again */
     show(fighters, on) { for (const f of fighters) { if (on) crumble(f); alight(f, on); } set(on ? EAT / 2 : 0); flakes.visible = on; },
   };
