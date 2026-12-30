@@ -11,6 +11,7 @@
      shapes.js       what those two put their pieces together with
      relief.js       how high the ground is, slopes and steps
      night.js        the keep on it, the moon, the candles, the far towers
+     afar.js         all of that in one go, for its lines and shadows on the map
      horizon.js      what is painted to the west and the east of them
      gouache.js      the paint it is made of
      dabs.js         the brush dabs on the ground, seen from close by
@@ -48,6 +49,7 @@ import { loadWardrobe } from "../../remake/fighter.js";
 import { createAsh } from "../../remake/ash.js";
 import { createFx } from "../../remake/fx.js";
 import { LEAN } from "../../remake/lean.js";
+import { createAfar } from "./afar.js";
 import { buildBoard } from "./board.js";
 import { createClearing } from "./clearing.js";
 import { createExchange } from "./exchange.js";
@@ -74,7 +76,7 @@ import { createTurf } from "./turf.js";
 
 /* what takes long to make is made once, and used again after a restart. So are the passes of a picture and all that is only ever in the air, for
    each of those has programs of its own, and how finely it is drawn and how large goes on as it was */
-let kit = null, board = null, hall = null, clear = null, turf = null, paper = null, finish = null, fx = null, ash = null, gale = null;
+let kit = null, board = null, hall = null, afar = null, clear = null, turf = null, paper = null, finish = null, fx = null, ash = null, gale = null;
 const figures = {}, view = { w: 640, h: 420, dw: 640, dh: 420 };
 const posed = new Set();                              // whose portraits are done
 let drawn = false;                                    // whether everything there is has been drawn once, see prepare()
@@ -105,7 +107,7 @@ async function load(units, onProgress = () => {}) {
     hall ??= await buildHall();
     step(0.08);
     await painted();
-    if (!board) { board = buildBoard(); board.add(hall.group); clear = createClearing(board, [...board.userData.ground, { mesh: hall.floor, block: 4 }]); }
+    if (!board) { board = buildBoard(); board.add(hall.group); clear = createClearing(board, [...board.userData.ground, { mesh: hall.floor, block: 4 }]); afar = createAfar(board); }
     await painted();
     turf ??= createTurf(board);
     step(0.07);
@@ -167,7 +169,7 @@ export function createLook({ renderer, scene, isEnabled }) {
   const marks = createMarks(MOST);
   marks.mesh.layers.set(NO_OUTLINE_LAYER); table.add(marks.mesh);
   const cast = [];                                  // everyone on the board
-  const sight = createSight(scene, night.lights, cast);
+  const sight = createSight(scene, night.lights, cast, afar);
   const { director, attacks } = createExchange({ fx, cast, isEnabled, onHit: (v) => { paper.sheet.uHit.value = v; }, onStrike: (k, great) => { if (!still.matches) blow = { k, great, t: 0 }; } });
   const middle = new THREE.Vector3(), head = new THREE.Vector3();
   /* dark: how long ago the shadows on the map were drawn. skipped: whether the last picture went without something that a phone only does in every other one.
@@ -189,6 +191,7 @@ export function createLook({ renderer, scene, isEnabled }) {
     fx.hall.matrixAutoUpdate = false; fx.hall.matrix.copy(hall.group.matrixWorld); fx.hall.matrixWorldNeedsUpdate = true;
     fx.wick.value = land.s / LIFE; fx.air.visible = near > 0.5;
     board.userData.recede(near, where.yaw);        // what is far off makes way for the painted backdrop, which comes up behind it
+    afar.on = near === 0 && land.s === 1;
   };
   lay();
 
