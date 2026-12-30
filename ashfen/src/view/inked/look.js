@@ -35,6 +35,7 @@
      makeway.js      stepping aside on the map for somebody who has to come by
      berth.js        and where to
      idle.js         how each of them stands, on the map and in a fight, and walks
+     worn.js         and how with little life left
      paper.js        ink lines, motion blur, paper grain, the passes of a frame
      finish.js       how finely all of it is drawn
      prepare.js      getting all of it ready without holding up the page
@@ -54,6 +55,7 @@ import { buildBoard } from "./board.js";
 import { createClearing } from "./clearing.js";
 import { createExchange } from "./exchange.js";
 import { LIFE, TICK, TILE, land } from "./figure.js";
+import { weary } from "./worn.js";
 import { NO_OUTLINE_LAYER } from "../meshes.js";
 import { keepPortrait } from "../portrait.js";
 import { preloadCritical, preloadWeapons } from "../audio.js";
@@ -282,6 +284,7 @@ export function createLook({ renderer, scene, isEnabled }) {
         if (!v.group.visible) continue;         // he has fallen to ash
         if (state !== "led") v.led = state === "walk" && !(u.anim.walk?.t < 0) ? PACE * TILE : 0;      // he may have to wait for somebody to make way, see makeway.js
         v.picked = state === "ready" && mix === 0;
+        v.low = weary(u);
         v.walk(v.led); v.place();
         if (!sight.wants(v)) { v.doze(); continue; }
         v.rouse();

@@ -22,9 +22,12 @@
    GAIT has what each of them makes of it. Seen from close by a foot must not
    slide, so in both of these the feet stay where the clip has them and the
    legs bend to it. All of it is worked out while the game loads. What plays
-   afterwards is an ordinary clip, and costs what that costs. */
+   afterwards is an ordinary clip, and costs what that costs.
+
+   Whoever is worn out has another one, laid over this, see worn.js. */
 
 import * as THREE from "three";
+import { Prop, WORN, arms, hanging, wornBy } from "./worn.js";
 
 const FPS = 30;
 const EULER = new THREE.Euler(), Q = () => new THREE.Quaternion();
@@ -450,26 +453,18 @@ export function mapClip(fighter, name, M) {
   fighter.clips[name] = new THREE.AnimationClip(name, long, fighter.clips.Stance.tracks.map((was) => new was.constructor(was.name, times, values(was))));
 }
 
-export class Idle {
-  /* takes the place of the fighter's own stance, which is what it is at 1 */
-  constructor(fighter) {
-    const M = MAP[fighter.key], fight = fighter.clips.Stance, long = fight.duration * M.rounds, times = ticks(long), real = reader(fight), map = draw(fighter, M, long, times);
-    const again = (name, t) => real(name, t % fight.duration || (t && fight.duration)), own = FIGHT[fighter.key] ? overlay(fighter.bones, again, times, FIGHT[fighter.key], (t) => ((t - AT) / long + 1) % 1) : {};
-    this.parts = []; this.fighter = fighter; this.long = long; this.last = times.length - 1;
-    const F = FIGHT[fighter.key];
-    if (M.haft) fighter.second = (time) => { const s = ((time - AT) / long + 1) % 1; return THREE.MathUtils.lerp(M.haft(s), F.haft(s), this.k); };
-    gait(fighter);
-    if (F?.knees) braced(fighter, F);
-    const tracks = fight.tracks.map((was) => {
-      const what = was.name.split(".")[1], one = own[was.name] ?? times.flatMap((t) => again(was.name, t)), other = map(was);
+/* A clip with two sets of values, the map's and the fight's. tracks: for each of its tracks what that is like, and both of its sets */
+class Both {
+  constructor(fighter, name, long, times, tracks) {
+    Object.assign(this, { fighter, name, long, last: times.length - 1, parts: [], k: 1 });
+    fighter.clips[name] = new THREE.AnimationClip(name, long, tracks.map(({ was, one, other }) => {
+      const turns = was.name.endsWith(".quaternion"), size = turns ? 4 : 3;
       // the shorter way round from the one to the other
-      if (what === "quaternion") for (let i = 0; i < one.length; i += 4) if (one[i] * other[i] + one[i + 1] * other[i + 1] + one[i + 2] * other[i + 2] + one[i + 3] * other[i + 3] < 0) for (let k = i; k < i + 4; k++) other[k] = -other[k];
-      const track = new was.constructor(was.name, times, one);
-      this.parts.push({ values: track.values, real: Float32Array.from(one), map: Float32Array.from(other), turns: what === "quaternion" });
+      if (turns) for (let i = 0; i < one.length; i += 4) if (one[i] * other[i] + one[i + 1] * other[i + 1] + one[i + 2] * other[i + 2] + one[i + 3] * other[i + 3] < 0) for (let k = i; k < i + 4; k++) other[k] = -other[k];
+      const track = new was.constructor(was.name, one.length > size ? times : [0], one);
+      this.parts.push({ values: track.values, real: Float32Array.from(one), map: Float32Array.from(other), turns, size });
       return track;
-    });
-    fighter.clips.Stance = new THREE.AnimationClip("Stance", long, tracks);
-    this.k = 1;
+    }));
   }
 
   /* 0 is how he stands on the map, 1 in a fight. On the way from one to the other that changes in every picture, and there are a hundred moments in it for
@@ -478,18 +473,59 @@ export class Idle {
   to(k) {
     if (k === this.k) return;
     this.k = k;
-    const { last, long, fighter: { mixer, clips } } = this;
+    const { name, last, long, fighter: { mixer, clips } } = this;
     if (k <= 0 || k >= 1) { this.blend(k, 0, last); return; }
-    const now = Math.floor((mixer.existingAction(clips.Stance)?.time ?? 0) / long * last), soon = Math.ceil(SOON / long * last);
+    const now = Math.floor((mixer.existingAction(clips[name])?.time ?? 0) / long * last), soon = Math.ceil(SOON / long * last);
     this.blend(k, 0, 1); this.blend(k, Math.max(0, now - 1), Math.min(last, now + soon));
     if (now + soon > last) this.blend(k, 0, Math.min(last, now + soon - last));      // it goes round
   }
   /* from one of its moments to another */
   blend(k, from, to) {
-    for (const { values, real, map, turns } of this.parts) {
-      const size = values.length / (this.last + 1), end = (to + 1) * size;
+    for (const { values, real, map, turns, size } of this.parts) {
+      const end = Math.min(values.length, (to + 1) * size);
       for (let i = from * size; i < end; i++) values[i] = map[i] + (real[i] - map[i]) * k;
       if (turns) for (let i = from * size; i < end; i += 4) { const l = Math.hypot(values[i], values[i + 1], values[i + 2], values[i + 3]); for (let j = i; j < i + 4; j++) values[j] /= l; }
     }
   }
+}
+
+export class Idle {
+  /* takes the place of the fighter's own stance, which is what it is at 1 */
+  constructor(fighter) {
+    const M = MAP[fighter.key], fight = fighter.clips.Stance, long = fight.duration * M.rounds, times = ticks(long), real = reader(fight), map = draw(fighter, M, long, times);
+    const again = (name, t) => real(name, t % fight.duration || (t && fight.duration)), F = FIGHT[fighter.key], guard = (times) => (F ? overlay(fighter.bones, again, times, F, (t) => ((t - AT) / long + 1) % 1) : {}), own = guard(times);
+    this.fighter = fighter;
+    if (M.haft) fighter.second = (time) => { const s = ((time - AT) / long + 1) % 1; return THREE.MathUtils.lerp(M.haft(s), F.haft(s), this.k); };
+    // how he stands at his tallest, on the map and in a fight. That is what he goes down from when he is worn out, see tires()
+    const calm = guard([AT]), low = draw(fighter, M, long, [AT]);
+    this.well = [(name) => low({ name }), (name) => calm[name] ?? again(name, AT)];
+    gait(fighter);
+    if (F?.knees) braced(fighter, F);
+    this.stance = new Both(fighter, "Stance", long, times, fight.tracks.map((was) => ({ was, one: own[was.name] ?? times.flatMap((t) => again(was.name, t)), other: map(was) })));
+    this.k = 1;
+  }
+
+  /* and how he stands once there is little life left in him, "Worn", see worn.js. sizes: his measures on the map and in a fight, see arms() there */
+  tires(sizes) {
+    const { fighter } = this, W = WORN[fighter.key], { bones, clips, key } = fighter;
+    if (!W) return;
+    this.short = {};
+    const times = ticks(W.long), at = (t) => (t / W.long) % 1, [map, fight] = ["map", "fight"].map((where, i) => {
+      const M = wornBy(key, where), read = this.well[i], out = overlay(bones, read, times, M, at);
+      this.short[where] = arms(fighter, M, read, times, at, out, sizes[i]);
+      return (name) => out[name] ?? read(name);
+    });
+    const whole = (v, n) => (v.length > n ? v : times.flatMap(() => [...v]));
+    this.worn = new Both(fighter, "Worn", W.long, times, clips.Stance.tracks.map((was) => {
+      let one = [...fight(was.name)], other = [...map(was.name)];
+      if (one.length !== other.length) { const n = was.name.endsWith(".quaternion") ? 4 : 3; one = whole(one, n); other = whole(other, n); }
+      return { was, one, other };
+    }));
+    const hangs = hanging(key);
+    fighter.droop = (time) => hangs(time, this.k);
+    fighter.prop = Prop.for(fighter);
+    this.to(this.k);
+  }
+
+  to(k) { this.k = k; this.stance.to(k); this.worn?.to(k); if (this.fighter.prop) this.fighter.prop.k = k; }
 }

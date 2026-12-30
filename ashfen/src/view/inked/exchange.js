@@ -27,7 +27,7 @@ import { fade } from "../../remake/ash.js";
 import { LEAN } from "../../remake/lean.js";
 import { playCritCharge } from "../audio.js";
 import { CX, CZ } from "../../core/map.js";
-import { LIFE, TILE, land } from "./figure.js";
+import { LIFE, TILE, UP_IN, land } from "./figure.js";
 import { charges, comes, mend, strike } from "./moves.js";
 import { Framing } from "./framing.js";
 import { climb, foothold, lowered, paved, rise } from "./relief.js";
@@ -418,6 +418,7 @@ export function createExchange({ fx, cast, isEnabled, onHit, onStrike }) {
         if (!landed) { landed = true; shake = Math.max(shake, 0.45); if (!on) move(framed(pair.half ? "aim" : "wide", way), Math.max(300, walk.ms - FALL_MS) + SETTLE_MS * 0.6); }
         if (!on) return;
         if (crit && !charged && t > leaves.at - SETTLE_MS) { charged = true; playCritCharge(SETTLE_MS / 1000 + RISE); }
+        if (t > leaves.at - UP_IN * 1000) tgt.view.rallies();      // he sees him coming
         if (t >= leaves.at || k === 1) { A.home = goal; go(); go = null; }
       };
       const walked = tween(walk.ms, step);
@@ -512,7 +513,10 @@ export function createExchange({ fx, cast, isEnabled, onHit, onStrike }) {
         const [then] = coming;
         const both = [src.view, tgt.view];
         for (const v of both) v.detail(true);       // with the cinematics off it is fought up on the map
-        await (src.team === tgt.team ? mend : strike)({ fx, cam }, src.view, tgt.view, { hit, dmg, crit, dead, again, more: then?.srcId === src.id, next: then?.crit ? (crit ? AFTER_CRIT_MS : AFTER_BLOW_MS) / 1000 : null,
+        /* whoever can hardly stand gets up into his guard for it first. Not the one who is to be healed, that does it for him */
+        const heals = src.team === tgt.team, up = both.filter((v, i) => (!i || !heals) && v.rallies()).length;
+        if (up) await tween(UP_IN * 1000, () => {});
+        await (heals ? mend : strike)({ fx, cam }, src.view, tgt.view, { hit, dmg, crit, dead, again, more: then?.srcId === src.id, next: then?.crit ? (crit ? AFTER_CRIT_MS : AFTER_BLOW_MS) / 1000 : null,
           then: flows ? { hit: then.hit, dmg: then.dmg, crit: then.hit && then.crit, dead: then.hit && then.hpAfter <= 0 } : null, onImpact });
         if (!pair && !src.view.flow) for (const v of both) v.detail(false);
       },

@@ -132,7 +132,7 @@ export class Struck extends Rooted {
     this.turn++; this.jolted = false; this.over = Promise.resolve();
     this.release(); f.pose = { on: 0 }; D.shift.set(0, 0, 0); D.whirl = 0; f.idle(0); f.mood("calm");
   }
-  recover() { if (this.jolted) { this.jolted = false; this.f.idle(0.35); this.shove(this.line.len, 430); } }
+  recover() { if (this.jolted) { this.jolted = false; this.D.sags(); this.f.idle(0.35); this.shove(this.line.len, 430); } }
   shove(x, ms) { const { line, D } = this, from = line.local(this.f.root.position); return tween(ms, (k) => { const e = easeOutCubic(k); line.put(D, lerp(from.x, x, e), line.step, lerp(from.z, 0, e)); }); }
 
   reel({ way, crit = false, force = 1, thrown = 0 }) {
@@ -174,7 +174,7 @@ export class Struck extends Rooted {
       if (mine !== this.turn) return;
       if (posed) f.pose = { ...posed, on: posed.on * (1 - smoothstep(k * T, 0, 160)) };
       const t = this.lapse(k * T, low * T), flex = {}, b = shuts ? shuts(t) : B[0] * back(t), r = round(t), n = nod(t), q = spun(t), a = fling(t), l = lash(t), w = keep(t);
-      if (!opened && t > low * T) { opened = true; f.mood("fierce"); }      // his eyes were shut, and now he is angry
+      if (!opened && t > low * T) { opened = true; f.mood("fierce"); if (!this.held) this.D.sags(); }      // his eyes were shut, and now he is angry. If there is not much left in him, that is all he has
       bend(flex, SPINE, b, B[1] * r, B[2] * r);
       bend(flex, HEAD, H[0] * n, H[1] * q, H[2] * q);
       const [armed, bare] = own.arms, [L, R] = left ? [armed, bare] : [bare, armed];
@@ -232,7 +232,7 @@ export class Struck extends Rooted {
       if (mine !== this.turn) return;
       const t = this.lapse(k * T, 380), flex = {}, a = jar(t), w = keep(t);
       if (own.bar) f.pose = { ...own.bar, on: 1 - smoothstep(t, 380, 760) };
-      else if (!lowered && t > 400) { lowered = true; f.idle(0.35); }
+      if (!lowered && t > 400) { lowered = true; if (!this.held) this.D.sags(); if (!own.bar) f.idle(0.35); }
       bend(flex, SPINE, -0.24 * a, 0.3 * jx * a, 0);
       bend(flex, HEAD, 0.2 * a, -0.2 * jx * a, 0);
       add(flex, `upperarm_${arm}`, 0.3 * a, 0, 0); add(flex, `lowerarm_${arm}`, -0.45 * Math.max(0, a), 0, 0);
@@ -288,6 +288,7 @@ export class Struck extends Rooted {
     feet[fore] = course([[10, SPENT - 10, o + g - ahead, 0, 0, 0], [UP - 20, UP + 170, 0, 0, 0.1, 0]], was[fore]);
     const once = [[25, () => this.dust(hind, at, 14)], [70, () => this.dust(fore, at, 9)], [140, () => this.dust(hind, at, 10)], [210, () => this.dust(fore, at, 7)], [UP + 172, () => { this.dust(fore, at, 9, -1); cam.shake(0.3); }]];
     this.went = o + g;
+    let sunk = false;
     return (this.over = tween(T, (k) => {
       if (mine !== this.turn) return;
       const t = this.lapse(k * T, SPENT), flex = {}, a = jar(t), n = nods(t), tilt = lean(t);
@@ -297,6 +298,7 @@ export class Struck extends Rooted {
       Object.assign(now, { x: x(t), y: y(t), z: z(t), lean: tilt, flex });
       this.place(now, feet.map((go, i) => go(t, at[i])), 1 - smoothstep(k, 0.84, 1));
       while (once.length && t > once[0][0]) once.shift()[1]();
+      if (!sunk && t > UP + 120) { sunk = true; if (!this.held) this.D.sags(); }
       if (k === 1) { f.pose = { on: 0 }; this.release(); f.mood("calm"); }
     }));
   }
@@ -310,7 +312,7 @@ export class Struck extends Rooted {
     const mine = ++this.turn, { now, f, fx, D, prints, hips, hind } = this, from = structuredClone(now), side = 0.3 * aside, how = { from: { ...from, yaw: D.whirl }, was: this.feet?.map((p) => ({ ...p })) ?? [], o: this.driven, lead, aside, prints, hips, hind };
     const room = Math.max(0.1, this.free - how.o) / 1.12, go = shot ? under(D.key, { ...how, room }) : away(D.key, { ...how, room, near: how.o ? 0.6 : 9, side, feet: this.astride(side, 1.2, 1) });
     const { open, dust, pose } = go, at = [{}, {}], T = lead + go.end, armed = f.weapon.parent === f.bones.hand_l ? "l" : "r", keep = track([[0, 1], [150, 0]]);
-    let dash = go.dash;
+    let dash = go.dash, sunk = false;
     this.went = go.went;
     return (this.over = tween(T, (k) => {
       if (mine !== this.turn) return;
@@ -329,6 +331,7 @@ export class Struck extends Rooted {
       this.place(now, go.feet.map((step, i) => step(t, at[i])), 1 - smoothstep(k, 0.86, 1));
       while (dust.length && t > dust[0][0]) { const [, i, to, n] = dust.shift(), p = prints[i]; fx.puff(p.x + at[i].x, p.z + at[i].z, to, n); }
       if (dash && t > dash[0]) { ghosts(dash[1], 3); dash = null; }
+      if (!sunk && k > 0.62) { sunk = true; if (!this.held) this.D.sags(); }
       if (k === 1) { D.whirl = 0; this.release(); }
     }));
   }

@@ -67,6 +67,7 @@ const BLOWS = ["Sword_Regular_A", "Sword_Regular_C", "Sword_Attack", "Sword_Bloc
 const BONES = [["spine_01", 0.32], ["spine_03", 0.34], ["neck_01", -0.4], ["upperarm_r", 0.36]], WRIST = [["lowerarm_r", 0.5], ["hand_r", 0.45]], TURNS = [[0.6, 0.09], [0.42, 0.45]];
 const basis = (x, y) => new THREE.Quaternion().setFromRotationMatrix(shape.makeBasis(x, y, x.clone().cross(y))), squared = (v, from) => v.clone().addScaledVector(from, -v.dot(from)).normalize();   // a turn from two of its axes, and one direction squared up with another
 const TRUNK = ["pelvis", "spine_01", "spine_02", "spine_03", "neck_01", "Head"], LIMBS = ["l", "r"].flatMap((s) => ["clavicle", "upperarm", "lowerarm", "hand", "thigh", "calf"].map((n) => `${n}_${s}`));
+const HANGS = 1.1;   // how far down he looks when his head hangs as low as it goes, for every metre ahead
 const FAST = 18;   // how fast the point of a weapon goes, in metres a second, for as long as it is still the clip that swings it
 
 /* the part of him a bone belongs to, whichever side it is on. Fingers go with the hand */
@@ -203,6 +204,9 @@ export class Fighter {
     this.look = null;                // a way to look other than where he is turned, radians
     this.peers = 0;                  // and how far round to his left he looks from there, after somebody who comes by, radians
     this.bow = this.bowTo = 0;       // and how much lower than usual he then holds it
+    this.droop = null;               // how far it hangs once he is worn out, from 0 to 1, by how far he is into standing like that, see view/inked/worn.js
+    this.sag = 0;                    // and how far it does now
+    this.prop = null;                // what he leans on then, see there as well
     this.breeze = null;              // the wind, see windward()
     this.pitch = 0;                  // how far he bends forward out of the clip, for a blow at someone who stands lower. Back, if it is below 0
     this.heft = W.heft ? new Heft(this, W.heft) : null;      // how what he holds hangs back and runs on, see heft.js
@@ -470,6 +474,7 @@ export class Fighter {
   }
   /* puts on one of the faces in face.js. A unit in a helmet has none, only a light behind the eye slits */
   mood(name) {
+    this.wears = name;
     for (const o of this.faces) o.visible = o.userData.mood === name;
     this.coal?.color.setRGB(...(name === "fierce" ? [7, 1.2, 0.28] : [0.01, 0.005, 0.005]));
   }
@@ -520,12 +525,14 @@ export class Fighter {
     const facing = this.now.getClip() === this.clips[this.restless] || this.now.getClip() === this.clips.Brace;
     this.lift += ((facing ? 1 : 0) - this.lift) * Math.min(1, dt * 7);
     this.bow += (this.bowTo - this.bow) * Math.min(1, dt * 26);
+    const worn = this.droop ? this.wilts() : 0;
     this.gaze();
     this.carry(dt);
     if (this.pitch) for (const n of ["spine_01", "spine_03"]) this.bend(this.bones[n], AHEAD, this.pitch / 2);
     this.sway(TRUNK);
     if (this.regard) this.lookTo();
     this.hold(dt);
+    this.prop?.step(dt, worn);
     this.sway(LIMBS);
     if (this.heft?.swings) this.heft.lay({ r: 1 - (this.pose.r?.grip ?? 0) * this.pose.on });
     if (this.open) for (const [n, to] of Object.entries(this.open.to)) { const b = this.bones[n]; this.held.push([b, b.quaternion.clone()]); b.quaternion.slerp(qh.fromArray(to), this.open.on); }
@@ -552,6 +559,14 @@ export class Fighter {
     for (const c of h.children) c.updateMatrixWorld(true);
   }
 
+  /* worn out, his head hangs, with his eyes shut, and comes up now and then, with his teeth clenched. Gives back how much of him that is by now */
+  wilts() {
+    const act = this.mixer.existingAction(this.clips.Worn), much = act?.isRunning() ? act.getEffectiveWeight() : 0, far = much ? this.droop(act.time) : 0, face = far > 0.5 ? "lowered" : "fierce";
+    this.sag = far * much; this.feet.wary = much ? (this.prop ? "stands" : "hangs") : null;
+    if (much > 0.5 && this.now === act && this.wears !== face) this.mood(face);
+    return much;
+  }
+
   /* the stock guard stance looks at the floor. While standing, bring the
      head up to look at whoever is opposite. */
   gaze() {
@@ -562,7 +577,7 @@ export class Fighter {
     qh.copy(qp).multiply(h.quaternion);
     face.set(0, 0, 1).applyQuaternion(qh);
     if (this.look !== null) aim.set(Math.sin(this.look), this.chin, Math.cos(this.look)).normalize();
-    else aim.set(Math.sin(this.root.rotation.y), this.chin - this.bow, Math.cos(this.root.rotation.y) + 0.22 + (this.now.getClip() === this.clips.Brace ? this.aside : 0)).normalize();
+    else aim.set(Math.sin(this.root.rotation.y), this.chin * (1 - this.sag) - this.bow - HANGS * this.sag, Math.cos(this.root.rotation.y) + 0.22 + (this.now.getClip() === this.clips.Brace ? this.aside : 0)).normalize();
     if (this.peers) aim.applyAxisAngle(UP, this.peers);
     turn.setFromUnitVectors(face, aim).slerp(still, 1 - this.lift * 0.85);
     h.quaternion.copy(qp.invert().multiply(turn.multiply(qh)));

@@ -150,6 +150,8 @@ export class Proportions {
     this.idle = new Idle(fighter);
     fighter.mixer.stopAllAction(); fighter.now = null; fighter.idle(0); fighter.mixer.update(0.4);
     this.stops = STOPS.map((k) => this.measure(k));
+    // that says how high he stands, and what he leans on when he is worn out has to reach the ground from there
+    this.idle.tires([[C.scale, C.weapon[1], 0], [this.real.scale, this.weapon.size, 1]].map(([scale, long, k]) => ({ scale, long, stand: this.stops[k ? STOPS.length - 1 : 0].stand, bulk: (b) => (k ? ONE : bulkOf(C, b) ?? ONE) })));
     this.to(1);
   }
 

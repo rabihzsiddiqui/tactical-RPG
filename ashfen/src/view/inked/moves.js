@@ -511,6 +511,7 @@ async function leaves(stage, line, A, foe, sw, { dead, next, spear }) {
   if (!spear) tip(A.fighter, 0, 260);
   await (S.back.light ? dashBack : springBack)(stage, homeward(stage, line, A, foe.D), A, sw, spear);
   A.shift.set(0, 0, 0);
+  if (next == null) A.sags();
   await foe.over;
   if (next != null && cam.live) playCritCharge(0.15 + next + RISE);
   if (!dead) await wait(150);
@@ -1085,6 +1086,7 @@ export async function mend(stage, A, D, { onImpact }) {
 
   // it is there, and goes through whoever it is meant for
   onImpact();
+  D.rallies(SOAKS / 1000, true);
   wait((sw.lands - sw.there) * 1000 - 60).then(() => spells.grace(feet, BALM, 1.3, lerp(1, wide, 0.5)));
   let rise = 0;
   const glow = tween(1050, (k) => {

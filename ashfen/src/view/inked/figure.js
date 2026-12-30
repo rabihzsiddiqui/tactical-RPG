@@ -58,6 +58,8 @@ const SETTLED = LEAN ? 0.3 : 0.8;        // seconds he has to have stood still b
 export const TICK = LEAN ? 0.062 : 0.031;      // and then this many go by between one move and the next, or as many as a frame takes. He sways by less than a dot in that time, or two on a phone
 const TURNS = LEAN ? 4 : 2;                    // in how many groups they take turns, so that they do not all move in the same frame
 const FLESH = 0.42;         // metres that he may be thick about one of his joints. That is his head on the map, which is far larger than it should be
+export const UP_IN = 0.24;     // seconds in which someone who is worn out is up in his guard
+const DOWN_IN = 0.6;           // and in which he is down again
 const hem = new THREE.Box3(), NOWHERE = new THREE.Vector3();
 
 /* What is bound to his bones lies in the rig just as the rig itself does. So one matrix will do for all of it, and one for the way back, where
@@ -109,6 +111,8 @@ export class Figure {
     this.gait = "idle";
     this.busy = false;             // a blow or a fall has the body, so leave its clips alone
     this.fallen = false;
+    this.low = false;              // there is so little life left in him that he can hardly stand, see worn.js
+    this.firm = this.fought = false;      // and he has pulled himself together all the same, for a blow, see rallies(). fought: whether he was in the middle of one a frame ago
     this.mats = [];                // what scene.js would tint or fade. Nothing does, here
     this.haze = { value: new THREE.Vector3() };
     this.veil = 1;
@@ -166,7 +170,7 @@ export class Figure {
     mend(f); this.group.visible = true;
     f.feet.push = f.feet.roams = null; f.flex = f.planted = null; f.pose = { on: 0 }; f.pitch = f.peers = 0; f.flash(0, 0, 0); f.archery?.gather(); f.breeze = null;
     f.mixer.stopAllAction(); f.now = null; f.restless = "Stance";
-    this.gait = "idle"; this.busy = this.fallen = this.picked = false; this.led = this.haste = this.thrown = this.whirl = 0; this.flow = this.home = this.gives = this.slips = null; this.shift.set(0, 0, 0);
+    this.gait = "idle"; this.busy = this.fallen = this.picked = this.low = this.firm = this.fought = false; this.led = this.haste = this.thrown = this.whirl = 0; this.flow = this.home = this.gives = this.slips = null; this.shift.set(0, 0, 0);
     this.ready.reset();
     this.grow(0);
     f.idle(0); f.mixer.update(0.4);
@@ -231,13 +235,35 @@ export class Figure {
      as far as still looks like walking */
   walk(speed) {
     const gait = speed > 0 ? "walk" : "idle", quick = this.quick(speed), { fighter: f } = this;
-    const stand = this.picked && gait === "idle" && !this.busy ? "Ready" : "Stance", settled = f.restless === stand;
+    if (this.fought && !this.busy) this.firm = false;
+    this.fought = this.busy;
+    const stand = this.picked && gait === "idle" && !this.busy ? "Ready" : this.low && !this.firm ? "Worn" : "Stance", settled = f.restless === stand;
     f.restless = stand;
     if (this.busy || this.fallen) return;
     if (gait !== this.gait || (gait === "idle" && !settled)) {
       this.gait = gait;
       if (speed > 0) f.play("Walk", { loop: true, speed: quick, fade: 0.2 }); else f.idle(this.picked ? 0.22 : 0.4);
     } else if (speed > 0) f.now.timeScale = Math.max(0.1, quick + this.haste * f.clips.Walk.duration);
+  }
+
+  /* Worn out or not, for a blow he pulls himself together, his own or one that is coming at him: he is up in his guard in so many seconds, and
+     stays there until it is over. All that is done in a fight was made for someone who stands like that. eased: whether it is because he has been
+     healed. Gives back whether he had to */
+  rallies(fade = UP_IN, eased = false) {
+    const { fighter: f } = this;
+    this.firm = true;
+    if (f.restless === "Worn") f.restless = "Stance";
+    if (f.now.getClip() !== f.clips.Worn) return false;
+    f.idle(fade); if (!eased) f.mood("fierce");
+    return true;
+  }
+  /* and then he goes down again */
+  sags(fade = DOWN_IN) {
+    const { fighter: f } = this;
+    this.firm = false;
+    if (!this.low || this.fallen) return;
+    f.restless = "Worn";
+    if (f.now.getClip() === f.clips.Stance) f.idle(fade);
   }
 
   /* a box and a ball round him as he is now */
@@ -322,7 +348,8 @@ export class Figure {
     this.carry(dt); this.faced = this.root.rotation.y;
     if (this.fallen) this.build.lie(); else this.build.regard(this.root.rotation.y + (this.gives ? this.whirl + this.fighter.peers : 0));
     const waits = this.gait === "idle" && !this.busy;
-    this.ready.step(dt, this.picked && waits, this.busy, this.root.rotation.y, waits && !this.fallen && this.build.k < 0.02);
+    this.ready.step(dt, this.picked && waits, this.busy, this.root.rotation.y, waits && !this.fallen && this.build.k < 0.02 && this.fighter.restless !== "Worn");
+    if (this.fighter.prop) this.fighter.prop.raised = this.ready.raised;
     if (!this.busy) (this.gives ?? this.slips)?.bends();
     this.fighter.breeze = 0.25 + 0.75 * gust(this.root.position.x, this.root.position.z);
     this.fighter.step(dt);

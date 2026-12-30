@@ -85,6 +85,7 @@ export class Feet {
     this.arms = [[weapon, ends(weapon, blade)], [blade, ends(blade)]];   // the hilt, or the haft, and then the blade
     this.under = null;   // how high the ground lies at (x, z), for a figure on uneven ground. Null where it is level with his root
     this.slope = null;   // and the same without its steps, as a ramp
+    this.wary = null;   // what he holds hangs so low that it has to be clear of that ground as well, wherever it is higher than where he stands: "hangs", or "stands" if he leans on it
     this.raised = 0;   // how much higher the ground had him stand the last time it was up to the clip, or would have if it had been, see aims()
     this.goal = V(0, 0, 0);   // where the rig is to be once he is let go, see aims()
     this.large = this.was = 1;   // how large the land under him is drawn, now and the last time. While it grows for a fight, or shrinks again after it, it moves under his feet
@@ -443,17 +444,23 @@ export class Feet {
 
   /* turns the hand until the lowest point of what it holds is clear */
   tilt(least) {
-    if (Math.min(...this.arms.map(([o, points]) => this.low(o, points))) >= least) return false;
-    const { hand, rig } = this, points = [], [h] = this.legs[0].at, floor = (CLEAR + this.floor - rig.matrixWorld.elements[13]) / rig.scale.y;
+    const { hand, rig, floor, arms, wary } = this, ground = wary && this.under ? (wary === "stands" ? this.under : this.slope) : null;
+    /* how high a point has to be, and how far off that it is. What swings to and fro goes by the slope of a stair, or it would leap at the edge of each step, and that is a little lower than those are */
+    const rises = (p) => { const up = ground(p.x, p.z); return up + (wary === "stands" ? 0 : Math.min(0.05, Math.abs(up - floor))); }, off = (o, points) => { let y = Infinity; for (const p of points) { t.copy(p).applyMatrix4(o.matrixWorld); y = Math.min(y, t.y - rises(t)); } return y; };
+    if (Math.min(...arms.map(([o, points]) => (ground ? off(o, points) : this.low(o, points)))) >= least) return false;
+    const points = [], [h] = this.legs[0].at, high = (y) => (CLEAR + y - rig.matrixWorld.elements[13]) / rig.scale.y, level = high(floor);
     toRig.copy(rig.matrixWorld).invert();
     h.setFromMatrixPosition(m.multiplyMatrices(toRig, hand.matrixWorld));
     const now = Q().setFromRotationMatrix(m), arm = Q().setFromRotationMatrix(m.multiplyMatrices(toRig, hand.parent.matrixWorld));
-    for (const [o, ps] of this.arms) { m.multiplyMatrices(toRig, o.matrixWorld); for (const p of ps) points.push(p.clone().applyMatrix4(m).sub(h)); }
+    for (const [o, ps] of arms) { m.multiplyMatrices(toRig, o.matrixWorld); for (const p of ps) points.push(p.clone().applyMatrix4(m).sub(h)); }
     if (!this.tilted) this.held.copy(hand.quaternion);
     this.tilted = true;
     // lifting one point can put another lowest, so go round again
+    const wants = ground ? (p) => high(rises(t.copy(p).add(h).applyMatrix4(rig.matrixWorld))) - h.y : () => level - h.y;
     for (let k = 0; k < 4; k++) {
-      const p = points.reduce((a, b) => (b.y < a.y ? b : a)), l = p.length(), want = floor - h.y;
+      let p = null, want = 0, most = -Infinity;
+      for (const q of points) { const w = wants(q); if (w - q.y > most) { p = q; want = w; most = w - q.y; } }
+      const l = p.length();
       if (p.y >= want - 1e-4) break;
       side.set(-p.z, 0, p.x).normalize();
       turn.setFromAxisAngle(side, Math.asin(Math.min(1, Math.max(-1, want / l))) - Math.asin(Math.max(-1, p.y / l)));
