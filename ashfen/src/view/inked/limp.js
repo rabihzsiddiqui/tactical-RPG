@@ -1,4 +1,4 @@
-/* how somebody walks who has a third of his life left, or less: he limps, and
+/* how somebody walks who has less than half of his life left: he limps, and
    comes on all the same. One of his legs is hurt. He drops on to it, over to
    that side, and is off it again as quickly as he can, and then takes his time
    on the good one, so the beat of it is short and long, short and long. But

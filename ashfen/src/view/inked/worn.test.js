@@ -8,8 +8,8 @@ const round = Array.from({ length: 200 }, (_, i) => i / 200);
 const bent = ({ add }, s) => { const by = add(s); return ["pelvis", "spine_01", "spine_02", "spine_03"].reduce((sum, bone) => sum + (by[bone]?.[0] ?? 0), 0); };
 
 describe("when somebody is worn out", () => {
-  test("with a third of his life left, or less, for as long as there is any", () => {
-    for (const [hp, maxHp, worn] of [[10, 30, true], [6, 18, true], [6, 20, true], [1, 23, true], [7, 20, false], [8, 23, false], [30, 30, false], [0, 30, false]]) expect(weary({ hp, maxHp }), `${hp} of ${maxHp}`).toBe(worn);
+  test("with less than half of his life left, for as long as there is any", () => {
+    for (const [hp, maxHp, worn] of [[14, 30, true], [9, 20, true], [11, 23, true], [1, 23, true], [15, 30, false], [10, 20, false], [12, 23, false], [30, 30, false], [0, 30, false]]) expect(weary({ hp, maxHp }), `${hp} of ${maxHp}`).toBe(worn);
   });
 });
 

@@ -38,7 +38,7 @@ const V = (x, y, z) => new THREE.Vector3(x, y, z);
    wall: for one with a great shield and the weight to stand behind it, how he holds both while he stops a blow, as poses for hold(): set before it is there,
    and jams when it is driven back into his shoulder. See braces() and bears().
    stock: a blow that hurts him is left to the stock clip, and he does not show that he sees one coming.
-   gives: how he goes down under the one that leaves him with hardly any life, see buckles(). sink: how much further his knees give then, goes: how
+   gives: how he goes down under the one that leaves him with less than half of his life, see buckles(). sink: how much further his knees give then, goes: how
    much further back he stumbles, sways: how far he rocks from side to side until he has his balance, metres, a minus to begin on his right. ms: how long
    he takes to get up from there as far as he still can. round: how far ahead of him and how far out to his side what he holds goes on its way down, so that it stays off his legs, radians. thud: how hard what he leans on comes down on the ground. shakes: like after, but in those ms
    after: something of his own once he has his feet under him again: [bone, which of its three ways, how far, how often, from, to], the times as parts of ms */
@@ -221,7 +221,7 @@ export class Struck extends Rooted {
     }));
   }
 
-  /* The one that leaves him with hardly any life. It throws him back like any other, but he does not get over it. His knees give, he stumbles a step further, and from where
+  /* The one that leaves him with less than half of his life. It throws him back like any other, but he does not get over it. His knees give, he stumbles a step further, and from where
      it has doubled him up he goes straight on into the way he stands from now on, see worn.js: his hand goes to where it hurts, or what he holds comes down on the ground for him
      to lean on. Then he pushes himself up as far as he still can, one heavy step after the other, and never stands up straight in between */
   buckles({ way, crit = false, force = 1, thrown = 0 }) {

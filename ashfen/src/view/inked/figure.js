@@ -114,7 +114,7 @@ export class Figure {
     this.gait = "idle";
     this.busy = false;             // a blow or a fall has the body, so leave its clips alone
     this.fallen = false;
-    this.low = false;              // there is so little life left in him that he can hardly stand, see worn.js
+    this.low = false;              // there is less than half of his life left in him, and he stands and walks like it, see worn.js
     this.firm = this.fought = false;      // and he has pulled himself together all the same, for a blow, see rallies(). fought: whether he was in the middle of one a frame ago
     this.mats = [];                // what scene.js would tint or fade. Nothing does, here
     this.haze = { value: new THREE.Vector3() };

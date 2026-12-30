@@ -1,4 +1,4 @@
-/* how somebody stands who has a third of his life left, or less. Everyone has
+/* how somebody stands who has less than half of his life left. Everyone has
    a way of his own to be worn out, on the map and in a fight: see WORN.
 
    Each of them is a clip like any other, "Worn", laid over the way he stands
@@ -15,7 +15,7 @@ import * as THREE from "three";
 import { fingers } from "../../remake/robes.js";
 
 /* whether somebody is as far gone as that */
-export const weary = ({ hp, maxHp }) => hp > 0 && hp * 3 <= maxHp;
+export const weary = ({ hp, maxHp }) => hp > 0 && hp * 2 < maxHp;
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Q = () => new THREE.Quaternion();
 const wave = (s, n = 1, late = 0) => Math.sin((s * n - late) * Math.PI * 2);
