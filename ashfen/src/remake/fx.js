@@ -350,6 +350,8 @@ export function createFx(depth, flames, { weather = true, gone = { value: new TH
        loading screen, or the first blow would stutter while it is made */
     ready(fighters) { for (const f of fighters) for (const g of (ghosts[f.key] ??= haunt(f))) g.group.visible = true; bolt.visible = lines.visible = trail.visible = flare.visible = wake.visible = true; spells.ready(); },
     calm() { bolt.visible = lines.visible = flare.visible = wake.visible = false; for (const g of Object.values(ghosts).flat()) { g.life = 0; g.group.visible = false; } for (const d of dust) d.life = 0; spells.calm(); },
+    /* for a new battle: that, and what is left of the last weapon's ribbon and the last sparks */
+    clear() { this.calm(); owner = null; trail.visible = false; for (const s of sp) s.life = 0; },
     trail(fighter, color, gain = 1) { owner = fighter; letGo = false; past.length = 0; rp.fill(0); trailU.uCol.value.set(color); trailU.uGain.value = gain; trail.visible = true; },
     endTrail() { letGo = true; },
     wake(from, to, color, gain = 1) { waning = false; wakeU.uFrom.value.copy(from); wakeU.uTo.value.copy(to); wakeU.uCol.value.set(color); wakeU.uGain.value = gain; wake.visible = true; },

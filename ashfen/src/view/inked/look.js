@@ -69,9 +69,12 @@ import { createSight } from "./sight.js";
 import { sew, tailors } from "./tailors.js";
 import { createTurf } from "./turf.js";
 
-/* what takes long to make is made once, and used again after a restart */
-let kit = null, board = null, hall = null, clear = null, turf = null;
-const figures = {}, posed = new Set();                // posed: whose portraits are done
+/* what takes long to make is made once, and used again after a restart. So are the passes of a picture and all that is only ever in the air, for
+   each of those has programs of its own, and how finely it is drawn and how large goes on as it was */
+let kit = null, board = null, hall = null, clear = null, turf = null, paper = null, finish = null, fx = null, ash = null, gale = null;
+const figures = {}, view = { w: 640, h: 420, dw: 640, dh: 420 };
+const posed = new Set();                              // whose portraits are done
+let drawn = false;                                    // whether everything there is has been drawn once, see prepare()
 export { easel } from "./prepare.js";
 const { lerp, smoothstep } = THREE.MathUtils;
 /* whose body a unit has: the one made for his name. There are two Brigands, and the second has a body of his own */
@@ -150,17 +153,18 @@ export function createLook({ renderer, scene, isEnabled }) {
      to it, it would ask after the program of every paint again, in every frame */
   scene.traverse((o) => { if (o.isLight) o.layers.enableAll(); });
 
-  const paper = createPaper(renderer), finish = new Finish();
-  const fx = createFx(paper.depth, hall.flames, { gone: wash.uGone, glow: wash.uGlow });
-  const ash = createAsh(paper.depth);
+  if (!paper) {
+    paper = createPaper(renderer); finish = new Finish();
+    fx = createFx(paper.depth, hall.flames, { gone: wash.uGone, glow: wash.uGlow }); ash = createAsh(paper.depth); gale = createGale(paper.depth);
+    fx.scene.add(ash.flakes, gale.strokes);
+  }
+  fx.clear(); ash.clear(); paper.clear();          // of the last battle something may still be in the air
   const marks = createMarks(MOST);
   marks.mesh.layers.set(NO_OUTLINE_LAYER); table.add(marks.mesh);
-  const gale = createGale(paper.depth);
-  fx.scene.add(ash.flakes, gale.strokes);
   const cast = [];                                  // everyone on the board
   const sight = createSight(scene, night.lights, cast);
   const { director, attacks } = createExchange({ fx, cast, isEnabled, onHit: (v) => { paper.sheet.uHit.value = v; }, onStrike: (k, great) => { if (!still.matches) blow = { k, great, t: 0 }; } });
-  const view = { w: 640, h: 420, dw: 640, dh: 420 }, middle = new THREE.Vector3(), head = new THREE.Vector3();
+  const middle = new THREE.Vector3(), head = new THREE.Vector3();
   let time = 0, row = null, dark = 0, blow = null;    // dark: how long ago the shadows on the map were drawn. blow: the last one that landed, how strong it was and how long ago
 
   /* the land as it lies now, and all that stands on it */
@@ -328,7 +332,10 @@ export function createLook({ renderer, scene, isEnabled }) {
 
     /* everything there is, made ready and drawn once out of sight, or the game would stand still for a moment when it is first needed: the
        programs, the pictures, what only shows in a fight, the smear of the camera's fall, and the washes over the tiles. All of it in short
-       steps, so that the page goes on. onProgress: how far along it is, 0 to 1. gone: whether it is still wanted */
+       steps, so that the page goes on. onProgress: how far along it is, 0 to 1. gone: whether it is still wanted.
+
+       It is drawn on the game's own canvas, small, and stretched over the window, so only the title card keeps it out of sight. After a restart
+       there is no card, and no need: all of it is still there, and the paints are only told about the new scene's lights */
     async prepare(units, onProgress = () => {}, gone = () => false) {
       const part = (from, to) => (k) => onProgress(lerp(from, to, k)), made = new Set(), eye = new THREE.PerspectiveCamera(40, 1, 0.5, 200);
       eye.position.set(0, 42, 42); eye.lookAt(0, 0, 0); eye.updateMatrixWorld();
@@ -340,6 +347,7 @@ export function createLook({ renderer, scene, isEnabled }) {
       // the programs are asked for all at once, for they can be made side by side
       take(board, paper.sheets.scene); take(table, paper.sheets.scene); take(scene, paper.sheets.scene);
       await painted();
+      if (drawn) return;
       ash.show(all, true); take(scene, paper.sheets.scene); ash.show(all, false);
       await painted();
       // the images a dash leaves behind are made here, and are as detailed as he is at that moment
@@ -387,6 +395,7 @@ export function createLook({ renderer, scene, isEnabled }) {
         }
       } finally { posing = false; refine(); }
       lay(0);
+      drawn = true;
     },
 
     /* "Optimize first". Goes down to a fight from each side before there is one, where nobody sees it, so that the
@@ -440,7 +449,7 @@ export function createLook({ renderer, scene, isEnabled }) {
     dispose() {
       for (const f of cast) { f.screen.removeFromParent(); f.root.removeFromParent(); }
       board.removeFromParent();
-      land.spread(1); night.dispose(); paper.dispose();
+      land.spread(1); night.dispose();
     },
   };
   refine();

@@ -193,6 +193,16 @@ const LAMP = { candle: new THREE.Color(0xffb066), moon: new THREE.Color(0xc2d0ea
 const OVER = 0.09;                           // seconds it takes to turn from one into the other, about
 const MOON_HIGH = V(-0.5, 0.95, -0.62).normalize(), MOON_LOW = V(-0.5, 0.45, -0.8).normalize();   // over the map, and over the fight
 
+/* what is painted all round it, far off. Its pictures are large, so there is only one, and after a restart it is hung into the new scene */
+let far = null, backdrop = null;
+function paintFar() {
+  far = new THREE.Group(); backdrop = createBackdrop(far);
+  createHorizon(far);
+  // painted first, whatever else is in the picture, and never in front of any of it
+  for (const o of far.children) Object.assign(o.material, { transparent: false, depthTest: false, blending: o.material.map ? THREE.CustomBlending : THREE.NoBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor });
+  far.traverse((o) => { o.frustumCulled = false; });
+}
+
 export function createNight(scene, hall) {
   scene.fog = new THREE.FogExp2(0x14100f, 0);
   scene.add(new THREE.HemisphereLight(0x32465c, 0x2a1410, 0.75));
@@ -216,11 +226,7 @@ export function createNight(scene, hall) {
 
   const pools = POOLS.map(({ color = 0xff9440 }) => { const l = new THREE.PointLight(color, 0, 1, FADE); scene.add(l); return l; });
 
-  const far = new THREE.Group(), backdrop = createBackdrop(far);
-  createHorizon(far);
-  // painted first, whatever else is in the picture, and never in front of any of it
-  for (const o of far.children) Object.assign(o.material, { transparent: false, depthTest: false, blending: o.material.map ? THREE.CustomBlending : THREE.NoBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor });
-  far.traverse((o) => { o.frustumCulled = false; });
+  if (!far) paintFar();
   scene.add(far);
 
   const sharpen = ({ shadow }, px) => {
@@ -291,6 +297,7 @@ export function createNight(scene, hall) {
       far.position.copy(mid);
       backdrop.step(time);
     },
-    dispose() { far.removeFromParent(); scene.fog = null; },
+    /* the lights go with the scene, and their shadow maps with them, which take up a good deal of the graphics card's memory */
+    dispose() { moon.dispose(); key.dispose(); far.removeFromParent(); scene.fog = null; },
   };
 }
