@@ -183,7 +183,7 @@ export function Hp({ u, right, drain, loss, gain }) {
   return (
     <div className="min-w-0">
       <div className="flex items-center gap-1.5 min-w-0" style={row}>
-        {INKED ? <Life team={u.team} hp={hp / u.maxHp} loss={lost / u.maxHp} gain={gained / u.maxHp} right={right} /> : <div className="flex-1 flex" style={{
+        {INKED ? <Life team={u.team} hp={hp / u.maxHp} loss={lost / u.maxHp} gain={gained / u.maxHp} drain={drain} right={right} /> : <div className="flex-1 flex" style={{
           height: 6, background: C.table, border: "1px solid " + rgba(C.rule, 0.55),
           justifyContent: right ? "flex-end" : "flex-start",
         }}>
