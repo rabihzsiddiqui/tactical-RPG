@@ -274,7 +274,7 @@ export function createLook({ renderer, scene, isEnabled }) {
       const { mix } = director, near = smoothstep(mix, 0.1, 0.95), dist = camera.position.distanceTo(director.target);
       lay(near);
       table.visible = mix < 0.15;                // marks, bars and washes belong to the map, and would grow with it
-      if (table.visible) { marks.draw(time); reach.step(Math.max(dtMs, 0) / 1000); for (const u of units) u.view.hpBar?.step(Math.max(dtMs, 0) / 1000); }
+      if (table.visible) { marks.draw(time); reach.step(Math.max(dtMs, 0) / 1000); }
       sight.on = true; sight.aim(camera);
       /* over the map, while nobody does more than stand about, the lines go once more in every other picture on a phone, for all that moves there is the grass.
          So whoever sways does that in the ones in between, or his lines would be a little off him, and their shadows are drawn in these */

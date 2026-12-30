@@ -1,10 +1,11 @@
 /* a health bar on a panel of the inked battle, drawn like the ones under the
    figures on the map (view/inked/bars.js): a slim strip that runs out to a
-   point at both ends, light above and deep below. What a blow takes stays
-   there pale for a moment and then runs out too.
+   point at both ends, light above and deep below.
 
-   Every part of it is as long as the strip and slides along it, so that a
-   blow moves it without anything being painted again. */
+   On the panel of a fight it drains: what a blow takes stays there pale for a
+   moment and then runs out too. Every part of it is as long as the strip and
+   slides along it, so that a blow moves it without anything being painted
+   again. The panels over the map show what he has left at once. */
 
 import { LIFE } from "./theme.js";
 
@@ -20,20 +21,23 @@ export const LIFE_CSS = `
   .life { position: relative; flex: 1 1 0; min-width: 0; height: ${HIGH}px; clip-path: ${POINTED}; background: linear-gradient(#b99a62, #5d4424); }
   .life.right { transform: scaleX(-1); }
   .life-way { position: absolute; inset: 1px; overflow: hidden; clip-path: ${POINTED}; background: ${LIFE.none}; }
-  .life-way i { position: absolute; inset: 0; clip-path: polygon(0 0, 100% 0, calc(100% - 4px) 100%, 0 100%); transition: transform ${FALLS}ms ease-out; }
-  .life-way .was { background: ${LIFE.lost}; transition: transform ${RUNS}ms ease-in ${STAYS}ms; }
-  @media (prefers-reduced-motion: reduce) { .life-way i, .life-way .was { transition: none; } }
+  .life-way i { position: absolute; inset: 0; clip-path: polygon(0 0, 100% 0, calc(100% - 4px) 100%, 0 100%); }
+  .life-way .was { background: ${LIFE.lost}; }
+  .life.drain i { transition: transform ${FALLS}ms ease-out; }
+  .life.drain .was { transition: transform ${RUNS}ms ease-in ${STAYS}ms; }
+  @media (prefers-reduced-motion: reduce) { .life.drain i, .life.drain .was { transition: none; } }
 `;
 
 const flat = ([light, deep]) => `linear-gradient(${light} 0 52%, ${deep} 52%)`;
 const upTo = (k) => ({ transform: `translateX(${(Math.max(0, Math.min(1, k)) - 1) * 100}%)` });
 
 /* all of them from 0 to 1. `loss` is what may be lost of `hp`, and `gain` what
-   may be added to it: they pulse. `right` runs it from the right to the left */
-export default function Life({ team, hp, loss = 0, gain = 0, right }) {
+   may be added to it: they pulse. `drain` lets it move, in a fight. `right`
+   runs it from the right to the left */
+export default function Life({ team, hp, loss = 0, gain = 0, drain, right }) {
   const tone = flat(LIFE[team] ?? LIFE.enemy);
   return (
-    <div className={"life" + (right ? " right" : "")}>
+    <div className={"life" + (drain ? " drain" : "") + (right ? " right" : "")}>
       <div className="life-way">
         {!loss && !gain && <i className="was" style={upTo(hp)} />}
         {gain > 0 && <i className="hp-mend" style={{ ...upTo(hp + gain), background: flat(LIFE.mend) }} />}
