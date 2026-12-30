@@ -61,7 +61,7 @@ const SETTLED = LEAN ? 0.3 : 0.8;        // seconds he has to have stood still b
 export const TICK = LEAN ? 0.062 : 0.031;      // and then this many go by between one move and the next, or as many as a frame takes. He sways by less than a dot in that time, or two on a phone
 const TURNS = LEAN ? 4 : 2;                    // in how many groups they take turns, so that they do not all move in the same frame
 const FLESH = 0.42;         // metres that he may be thick about one of his joints. That is his head on the map, which is far larger than it should be
-export const UP_IN = 0.24;     // seconds in which someone who is worn out is up in his guard
+const UP_IN = 0.24;            // seconds in which someone who is worn out is up in his guard
 const DOWN_IN = 0.6;           // and in which he is down again
 const hem = new THREE.Box3(), NOWHERE = new THREE.Vector3();
 
@@ -116,7 +116,7 @@ export class Figure {
     this.fallen = false;
     this.low = false;              // there is less than half of his life left in him, and he stands and walks like it, see worn.js
     this.firm = this.fought = false;      // and he has pulled himself together all the same, for a blow, see rallies(). fought: whether he was in the middle of one a frame ago
-    this.keeps = false;            // whether there is another one to come in this fight, his or the other's, so that he stays like that in between
+    this.keeps = false;            // whether the next one in this fight is his, so that he stays like that until then
     this.mats = [];                // what scene.js would tint or fade. Nothing does, here
     this.haze = { value: new THREE.Vector3() };
     this.veil = 1;
@@ -174,7 +174,7 @@ export class Figure {
     mend(f); this.group.visible = true;
     f.feet.push = f.feet.roams = null; f.flex = f.planted = null; f.pose = { on: 0 }; f.pitch = f.peers = 0; f.flash(0, 0, 0); f.archery?.gather(); f.breeze = null;
     f.mixer.stopAllAction(); f.now = null; f.restless = "Stance";
-    this.gait = "idle"; this.busy = this.fallen = this.picked = this.low = this.firm = this.fought = this.keeps = false; this.led = this.haste = this.thrown = this.whirl = 0; this.flow = this.home = this.gives = this.slips = null; this.shift.set(0, 0, 0);
+    f.heeds = f.heed = 0; this.gait = "idle"; this.busy = this.fallen = this.picked = this.low = this.firm = this.fought = this.keeps = false; this.led = this.haste = this.thrown = this.whirl = 0; this.flow = this.home = this.gives = this.slips = null; this.shift.set(0, 0, 0);
     this.ready.reset();
     this.grow(0);
     f.idle(0); f.mixer.update(0.4);
@@ -255,18 +255,23 @@ export class Figure {
     } else if (speed > 0) f.now.timeScale = Math.max(0.1, quick + this.haste * f.clips.Walk.duration);
   }
 
-  /* Worn out or not, for a blow he pulls himself together, his own or one that is coming at him: he is up in his guard in so many seconds, and
-     stays there until it is over. All that is done in a fight was made for someone who stands like that. eased: whether it is because he has been
-     healed. Gives back whether he had to */
+  /* Worn out or not, for a blow of his own he pulls himself together: he comes up into his guard, in so many seconds, and stays there until it is over.
+     He does not wait for that, but strikes on his way up, see hunch in rooted.js. For one that is coming at him he stays down. eased: whether it is
+     because he has been healed. Gives back whether he had to */
   rallies(fade = UP_IN, eased = false) {
     const { fighter: f } = this;
-    this.firm = true;
-    if (f.restless === "Worn") f.restless = "Stance";
-    if (f.now.getClip() !== f.clips.Worn) return false;
+    if (!this.firms()) return false;
     f.idle(fade); if (!eased) f.mood("fierce");
     return true;
   }
-  /* and then he goes down again, unless the next blow is on its way already. anyway: that one leaves him no choice */
+  /* the same for someone who goes straight on into something else. Gives back whether he was worn out until now */
+  firms() {
+    const { fighter: f } = this;
+    this.firm = true;
+    if (f.restless === "Worn") f.restless = "Stance";
+    return f.now.getClip() === f.clips.Worn;
+  }
+  /* and then he goes down again, unless the next blow is his as well. anyway: the one he has just taken leaves him no choice */
   sags(fade = DOWN_IN, anyway = false) {
     const { fighter: f } = this;
     if (this.keeps && !anyway) return;

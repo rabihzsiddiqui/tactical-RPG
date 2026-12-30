@@ -7,9 +7,10 @@
    a blow, a walk or a guard, finds his feet in their places. It is all worked
    out while the game loads, and costs nothing afterwards, but for those who
    lean on something on a slope or on steps, see Prop. idle.js puts it together,
-   figure.js says when he stands like that, and that he gets up into his guard
-   for a blow, see rallies() there. His head, and the face that goes with it,
-   are in fighter.js, see wilts(). */
+   figure.js says when he stands like that. He does not get up into his guard
+   for a blow first, neither for his own nor for one that is coming at him: all
+   of that begins in the way he stands here, see hunch in rooted.js. His head,
+   and the face that goes with it, are in fighter.js, see wilts(). */
 
 import * as THREE from "three";
 import { fingers } from "../../remake/robes.js";
@@ -208,16 +209,16 @@ export const WORN = {
       },
     },
   },
-  // his knees will not stop shaking, and it is only his spear that keeps him up
+  // it is only his spear that keeps him up. His helmet shakes a little, but what he holds must not, or his shield flutters at us on the map
   soldier: {
     long: 4.6,
     hangs: (s) => 0.9 - 0.65 * once(s, 0.45, 0.5, 0.64, 0.72),
-    hips: (s) => [-0.04 + 0.006 * wave(s, 26), 0.03, -0.12 - 0.024 * (1 - pant(s, 5)) - 0.005 * wave(s, 23)],
-    shrug: (s) => [0.2 + 0.12 * pant(s, 5, 0.04), 0.3],
+    hips: (s) => [-0.04 + 0.0015 * wave(s, 26), 0.03, -0.12 - 0.024 * (1 - pant(s, 4)) - 0.0015 * wave(s, 23)],
+    shrug: (s) => [0.2 + 0.09 * pant(s, 4, 0.04), 0.3],
     bow: { pelvis: [0.12, 0, 0.05], spine_01: [0.18, 0, 0.07], spine_02: [0.18, 0, 0.05], spine_03: [0.16, 0, 0.02], neck_01: [0.12, 0, 0] },
     add: (s) => ({
-      pelvis: [0, 0.01 * wave(s, 24), 0.01 * wave(s, 26, 0.2)], spine_01: [-0.03 * pant(s, 5) + 0.009 * wave(s, 23), 0, 0], spine_02: [-0.04 * pant(s, 5, 0.03), 0, 0], spine_03: [-0.08 * pant(s, 5, 0.06) + 0.008 * wave(s, 25, 0.3), 0, 0],
-      neck_01: [0.04 * pant(s, 5, 0.12) - 0.18 * once(s, 0.44, 0.5, 0.64, 0.74), 0.025 * wave(s, 24, 0.1), 0], upperarm_l: [0.025 * wave(s, 24, 0.3), 0, 0], lowerarm_l: [0.035 * wave(s, 24, 0.5), 0, 0],
+      pelvis: [0, 0.002 * wave(s, 24), 0], spine_01: [-0.022 * pant(s, 4), 0, 0], spine_02: [-0.028 * pant(s, 4, 0.03), 0, 0], spine_03: [-0.055 * pant(s, 4, 0.06), 0, 0],
+      neck_01: [0.04 * pant(s, 4, 0.12) - 0.18 * once(s, 0.44, 0.5, 0.64, 0.74), 0.018 * wave(s, 24, 0.1), 0], upperarm_l: [-0.08 * pant(s, 4, 0.04), 0, 0],
     }),
     arms: {
       l: { upper: [0.5, -1, 0.35], fore: [0, -0.45, 1], thumb: [0, 1, 0.4] },
@@ -467,9 +468,9 @@ export class Prop {
     this.stands = [map, fight].map((arms) => arms[side].stands); this.sign = side === "l" ? 1 : -1;
     this.hands = ["l", "r"].filter((s) => fight[s].stands || fight[s].haft);
   }
-  /* much: how far he is into standing like that */
-  step(dt, much) {
-    const { fighter, k, went, stands: [[o, a], [o1, a1]] } = this, { feet, rig, root, bones } = fighter;
+  /* worn: how far he is into standing like that. Once his arms are busy with a blow it no longer stands there */
+  step(dt, worn) {
+    const { fighter, k, went, stands: [[o, a], [o1, a1]] } = this, { feet, rig, root, bones } = fighter, much = feet.leans ? worn : worn * Math.max(0, 1 - 2 * fighter.pose.on);
     if (!much) { this.by = 0; went.clear(); return; }
     let to = this.raised;
     if (feet.under) {

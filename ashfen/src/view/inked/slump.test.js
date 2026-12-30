@@ -5,7 +5,7 @@ import { WAYS } from "./struck.js";
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z), WORN = 0.19;
 /* somebody whose hips are so much lower once he is worn out, and a line that runs the way he looks */
-const someone = (key) => ({ key, build: { k: 1 }, fighter: { feet: { still: 1, plant() {} }, prop: null, during: (clip) => (clip === "Worn" ? V(0.02, 1 - WORN, 0.05) : V(0, 1, 0)) } });
+const someone = (key) => ({ key, build: { k: 1 }, fighter: { feet: { still: 1, plant() {} }, prop: null, during: (clip) => [clip === "Worn" ? V(0.02, 1 - WORN, 0.05) : V(0, 1, 0), V(0.2, 1.5, 0)] } });
 const line = { own: (_, { x, y, z }) => V(z, y, -x) };
 
 describe("the way down after a blow of his own", () => {

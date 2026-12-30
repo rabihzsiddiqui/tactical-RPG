@@ -67,6 +67,7 @@ const BLOWS = ["Sword_Regular_A", "Sword_Regular_C", "Sword_Attack", "Sword_Bloc
 const BONES = [["spine_01", 0.32], ["spine_03", 0.34], ["neck_01", -0.4], ["upperarm_r", 0.36]], WRIST = [["lowerarm_r", 0.5], ["hand_r", 0.45]], TURNS = [[0.6, 0.09], [0.42, 0.45]];
 const basis = (x, y) => new THREE.Quaternion().setFromRotationMatrix(shape.makeBasis(x, y, x.clone().cross(y))), squared = (v, from) => v.clone().addScaledVector(from, -v.dot(from)).normalize();   // a turn from two of its axes, and one direction squared up with another
 const TRUNK = ["pelvis", "spine_01", "spine_02", "spine_03", "neck_01", "Head"], LIMBS = ["l", "r"].flatMap((s) => ["clavicle", "upperarm", "lowerarm", "hand", "thigh", "calf"].map((n) => `${n}_${s}`));
+const HEEDS = 0.28;  // seconds in which he gets it up to look at somebody
 const HANGS = 1.1;   // how far down he looks when his head hangs as low as it goes, for every metre ahead
 const FAST = 18;   // how fast the point of a weapon goes, in metres a second, for as long as it is still the clip that swings it
 
@@ -204,6 +205,7 @@ export class Fighter {
     this.look = null;                // a way to look other than where he is turned, radians
     this.peers = 0;                  // and how far round to his left he looks from there, after somebody who comes by, radians
     this.bow = this.bowTo = 0;       // and how much lower than usual he then holds it
+    this.heeds = this.heed = 0;      // whether he has got it up all the same to look at whoever is coming for him, and how far up that is by now
     this.droop = null;               // how far it hangs once he is worn out, from 0 to 1, by how far he is into standing like that, see view/inked/worn.js
     this.sag = 0;                    // and how far it does now
     this.prop = null;                // what he leans on then, see there as well
@@ -525,7 +527,7 @@ export class Fighter {
     const facing = this.now.getClip() === this.clips[this.restless] || this.now.getClip() === this.clips.Brace;
     this.lift += ((facing ? 1 : 0) - this.lift) * Math.min(1, dt * 7);
     this.bow += (this.bowTo - this.bow) * Math.min(1, dt * 26);
-    const worn = this.droop ? this.wilts() : 0;
+    const worn = this.droop ? this.wilts(dt) : 0;
     this.gaze();
     this.carry(dt);
     if (this.pitch) for (const n of ["spine_01", "spine_03"]) this.bend(this.bones[n], AHEAD, this.pitch / 2);
@@ -562,9 +564,10 @@ export class Fighter {
   }
 
   /* worn out, his head hangs, with his eyes shut, and comes up now and then, with his teeth clenched. Gives back how much of him that is by now */
-  wilts() {
-    const act = this.mixer.existingAction(this.clips.Worn), much = act?.isRunning() ? act.getEffectiveWeight() : 0, far = much ? this.droop(act.time) : 0, face = far > 0.5 ? "lowered" : "fierce";
-    this.sag = far * much; this.feet.leans = much > 0 && !!this.prop;
+  wilts(dt) {
+    this.heed += THREE.MathUtils.clamp(this.heeds - this.heed, -dt / HEEDS, dt / HEEDS);
+    const act = this.mixer.existingAction(this.clips.Worn), much = act?.isRunning() ? act.getEffectiveWeight() : 0, far = much ? this.droop(act.time) * (1 - this.heed) : 0, face = far > 0.5 ? "lowered" : "fierce";
+    this.sag = far * much; this.feet.leans = much > 0 && this.now === act && !!this.prop;
     if (much > 0.5 && this.now === act && this.wears !== face) this.mood(face);
     return much;
   }
@@ -605,7 +608,9 @@ export class Fighter {
      The right hand may also have a fist, the place in the world where it is
      to hold what it holds, elbow, which way that points then, and grip, from
      0 to 1, how much of the arm is worked out from there. swift is how fast
-     that elbow may go round, radians a second. See lunge.js */
+     that elbow may go round, radians a second. round is about how far round the
+     hand is from the elbow when a steady one begins, for someone whose arm is
+     so far from there that it could be taken for the other way. See lunge.js */
   hold(dt = 0) {
     const { on } = this.pose;
     if (!on || on > 0.999) this.went.clear();
@@ -628,6 +633,7 @@ export class Fighter {
         hand = basis(y.clone().cross(z), y);
       } else hand = basis(fore.clone().cross(off(way(p.thumb), fore)), fore);
       if (p.fist && p.grip) { this.grasp(p, hand, way(p.elbow), upper, fore, dt); hinge = upper.clone().cross(fore).normalize(); }
+      if (this.pose.steady) this.rolled[s] ??= p.round;
       this.lay(s, hinge, upper, fore, hand, on, this.went, this.pose.steady && this.rolled);
     }
   }

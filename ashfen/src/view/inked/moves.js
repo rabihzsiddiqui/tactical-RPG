@@ -27,10 +27,10 @@ import { even, rise, tread } from "./relief.js";
 import { closeup } from "./closeups.js";
 import { DRIVE, Drive } from "./drive.js";
 import { LUNGE, Lunge } from "./lunge.js";
-import { add, bend, HEAD, Planted, SPINE } from "./rooted.js";
+import { add, bend, HEAD, Planted, SPINE, stoops } from "./rooted.js";
 import { Slump } from "./slump.js";
 import { Stride } from "./stride.js";
-import { Struck, stoops } from "./struck.js";
+import { Struck } from "./struck.js";
 import { SWALLOW, Swallow } from "./swallow.js";
 import { Thanks } from "./thanks.js";
 import { WHIRL, Whirl } from "./whirl.js";
@@ -177,6 +177,7 @@ class Line {
 
 /* whether he goes at the enemy for it, and does not stand still to shoot, to throw or to heal */
 export const charges = (key) => { const { shot, cast, mend } = SWING[key]; return !shot && !cast && !mend; };
+const LABOURS = 0.1, COMES_UP = 0.85, SKIPS = 0.5;    // how much longer he gathers himself for a swing if he can hardly stand, seconds, how much of that it takes him to come up into it, and how much of the way from his guard into it he leaves out then
 const EAGER = 1.5;        // how much quicker he gets out of a swing's first moment, his body gathered for it, if he is walking already
 /* where he is to be in his walk as he goes into his first blow, see `turned` in figure.js. It is the foot he pushes himself off from that has just come down,
    for the other one takes the next step, see stride.js. Kaelen goes down so low that his legs are the clip's all the way */
@@ -444,6 +445,8 @@ export async function strike(stage, A, D, how) {
   A.led = 0; A.gait = "idle";
   if (A.low) stoops(A);      // for the way home. It has to be found out while he still stands
   const foe = new Struck(stage, line, D), barred = bars(ends, foe), sw = short(S[near ? "crit" : again ? "again" : "first"], ends === "block" && foe.own.wall);
+  const rises = A.firms() && !near;      // whoever can hardly stand gathers himself for it on his way up out of that, and is not in his guard first
+  if (rises) { if (sw.lunge) A.rallies(sw.lunge.draw + sw.lunge.drive * 0.5); a.mood("fierce"); }
   if (near) await closeUp(stage, line, A);
   const spear = sw.lunge && new (sw.lunge.close ? Drive : Lunge)(line, A, sw.lunge, { pace, to: d.point("spine_03", V(0, 0, 0)).addScaledVector(line.x, (ends === "block" ? -0.22 : -0.14) - barred).setY(d.point("spine_03").y - (sw.lunge.low ?? 0)), ends, near: cam.toward.dot(line.z) > 0 });
   const hold = spear ? spear.all - spear.at : sw.hold, { spot, over, starts, ahead } = spear ? { spot: spear.spot, over: 0, ahead: 0 } : vantage(line, a, sw, line.len - sw.close - barred);
@@ -452,7 +455,7 @@ export async function strike(stage, A, D, how) {
 
   let stride = pace && sw.go && sw.clip !== "Dash_Cut" && new Stride(line, A, sw.clip, sw.go, pace);
   if (stride && !stride.fits) { stride.release(); stride = null; }
-  const gathers = stride ? stride.time : sw.go / (sw.coil * (pace ? EAGER : 1)), run = stride ? stride.run : pace * gathers * 2;      // how long he gathers himself for a swing, seconds, and how far that takes him if he is walking
+  const gathers = stride ? stride.time : sw.go / (sw.coil * (pace ? EAGER : 1)) + (rises ? LABOURS : 0), run = stride ? stride.run : pace * gathers * 2;      // how long he gathers himself for a swing, seconds, and how far that takes him if he is walking
   const due = (spear ? spear.at : sw.leap ? sw.leap.crouch + sw.leap.air : sw.go ? gathers + sw.at - sw.go : sw.at) * 1000;      // until it lands
   if (sw.turn) wait(due - 110).then(() => tween(110, (k) => { A.whirl = sw.turn * k * k; })).then(() => tween(hold * 1000 - 40, (k) => { A.whirl = sw.turn * (1 - easeInOutQuad(k)); }));
   if (near) { const jumps = sw.leap || spear; cam.shot(jumps ? "leap" : "low", line.x, true); if (jumps) cam.shot("low", line.x, false, due); } else cam.shot(again ? "low" : "close", line.x);
@@ -474,7 +477,8 @@ export async function strike(stage, A, D, how) {
     haunt(fx, a, 200, 4, S.ghost, 0.6);
     await wait(lead * 1000);
   } else {
-    a.play(sw.clip, { fade: pace ? 0.1 : sw.fade ?? 0.14, speed: sw.go / gathers });
+    const from = rises ? sw.go * SKIPS : 0;
+    a.play(sw.clip, { fade: pace ? 0.1 : rises ? gathers * COMES_UP : sw.fade ?? 0.14, from, speed: (sw.go - from) / gathers });
     if (stride) tween(stride.all * 1000, (k) => stride.step(k * stride.all));
     /* he gathers himself, quicker and quicker if he walks, and dashes. All in one piece, or he would stand still for a frame between the two */
     const till = gathers * 1000, ms = (sw.at - sw.go) * 1000;
@@ -523,7 +527,7 @@ async function leaves(stage, line, A, foe, sw, { dead, next, last, spear }) {
   if (!spear) tip(A.fighter, 0, 260);
   await (S.back.light ? dashBack : springBack)(stage, homeward(stage, line, A, foe.D), A, sw, spear, A.low && last);
   A.shift.set(0, 0, 0);
-  if (next == null) A.sags();
+  A.sags();      // but for whoever has another one coming
   await foe.over;
   if (next != null && cam.live) playCritCharge(0.15 + next + RISE);
   if (!dead) await wait(150);
@@ -699,7 +703,7 @@ function crash({ fx, cam }, line, A, { hold, leap: { sink } }, spot) {
 /* what a blow does to whoever it was meant for, from the frame of contact on: the light and the noise of it, struck.js has the
    rest. at: where it lands, spray: which way the sparks go, way: which way the weapon does, force: how hard, against a sword */
 const FLUNG = 3.5;      // how much level ground there has to be behind whoever is thrown off his feet at the top of a slope or at the foot of one, metres
-const SLIPS = 250, GUARDS = 170;      // how long before the blow lands someone who slips it is on the way out of it, and someone who stops it has his shield on the way up, ms
+const SLIPS = 250, GUARDS = 170, GETS_UP = 260;      // how long before the blow lands someone who slips it is on the way out of it, and someone who stops it has his shield on the way up, the last if he can hardly stand, ms
 /* what he does about it before it is there. due: how long that is, ms. shot: whether it is something that flies */
 function ready({ fx, cam }, line, foe, ends, due, shot = false) {
   if (!foe.feet) foe.wary(due);      // not while he still has to do with the one before
@@ -707,7 +711,7 @@ function ready({ fx, cam }, line, foe, ends, due, shot = false) {
     const lead = Math.min(SLIPS, due);
     wait(due - lead).then(() => { const ghosts = (ms, n) => haunt(fx, foe.f, ms, n, SWING[foe.D.key].ghost, 0.9); foe.slip({ lead, aside: -cam.right(line.x), shot, ghosts }); ghosts(lead + 130, 5); });      // away from the lens, so that he is seen past whoever comes by
   }
-  if (ends === "block") { const lead = Math.min(GUARDS, due); wait(due - lead).then(() => foe.guard(lead)); }
+  if (ends === "block") { const lead = Math.min(foe.hunched ? GETS_UP : GUARDS, due); wait(due - lead).then(() => foe.guard(lead)); }
 }
 function take({ fx, cam }, line, foe, { ends, dmg, crit, dead, at, spray, rot, way, force, slash = true, thrown = 0 }) {
   const { D } = foe, d = D.fighter;
@@ -787,6 +791,7 @@ async function shoot(stage, A, D, how) {
   const up = Math.atan2(line.step, line.len) + ARC * 4;
   line.tipped(fx.frame);
   A.busy = D.busy = true;
+  A.rallies();
   const foe = new Struck(stage, line, D);
   const end = stays ? sw.loose + 0.55 : sw.down;      // with another to come the bow stays up
   const sinks = !stays && spent(stage, line, A, both ? then : how, end), all = sinks ? Math.max(end, sinks.end / 1000) : end;
@@ -934,7 +939,7 @@ async function cast(stage, A, D, how) {
   A.busy = D.busy = true;
   const foe = new Struck(stage, line, D);
   let thrown = 0, spark = 0, over = false;      // thrown: how many have left her hand
-  A.gait = "idle";
+  A.gait = "idle"; if (A.firms()) a.mood("fierce");
   if (!near) a.play("Spell_Simple_Enter", { fade: 0.25, speed: 0.53 / sw.take });
   const end = stays ? sw.loose + 0.8 : sw.down, sinks = !stays && spent(stage, line, A, both ? then : how, end), all = sinks ? Math.max(end, sinks.end / 1000) : end, stand = new Planted(line, A).sets(near).begin(hurled(sw, end));
   if (sinks) { stand.slump = sinks; stand.end = all; }
@@ -1072,6 +1077,7 @@ export async function mend(stage, A, D, { onImpact }) {
   const { fx, cam } = stage, { spells } = fx, line = new Line(A, D), sw = SWING[A.key].mend, a = A.fighter, d = D.fighter, stone = V(0, 0, 0), p = V(0, 0, 0), up = V(0, 0, 0), was = V(0, 0, 0);
   line.tipped(fx.frame);
   A.busy = D.busy = true;
+  A.rallies();
   if (A.gait === "walk") { A.gait = "idle"; a.idle(0.3); }
   cam.shot("mend", line.x, false, 660);
   const sinks = spent(stage, line, A, { last: true }, sw.down), all = sinks ? Math.max(sw.down, sinks.end / 1000) : sw.down;

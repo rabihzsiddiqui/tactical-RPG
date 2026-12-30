@@ -5,7 +5,8 @@
 
 import { track } from "../../remake/track.js";
 import * as THREE from "three";
-import { WAYS, glares, lowers, stoops } from "./struck.js";
+import { stoops } from "./rooted.js";
+import { WAYS, glares, lowers } from "./struck.js";
 
 const { clamp, smoothstep, lerp } = THREE.MathUtils;
 
@@ -17,7 +18,7 @@ export class Slump {
      Times are in ms, and everything else is along the line of the fight, in metres */
   constructor(stage, line, unit, { from = 0, down, up, set = 0, falls = 0, slow = false }) {
     const { gives } = WAYS[unit.key], f = unit.fighter, low = from + down, at = (k) => low + up * k;
-    this.rest = line.own(f, stoops(unit));
+    this.rest = line.own(f, stoops(unit).at);
     const { rest } = this, deep = Math.min(rest.y - Math.max(LOWEST, gives.sink * 0.8), set - 0.04);
     Object.assign(this, { stage, line, unit, f, gives, from, low, deep, end: at(1), lies: [from, at(slow ? 0.36 : 0.12)], heavy: f.prop ? gives.thud ?? 0 : 0, at: new THREE.Vector3(), begun: false });
     this.x = track([[from, 0], [at(0.2), rest.x * 1.15], [at(1), rest.x]]);

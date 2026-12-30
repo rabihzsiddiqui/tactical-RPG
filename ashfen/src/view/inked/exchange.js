@@ -27,7 +27,7 @@ import { fade } from "../../remake/ash.js";
 import { LEAN } from "../../remake/lean.js";
 import { playCritCharge } from "../audio.js";
 import { CX, CZ } from "../../core/map.js";
-import { LIFE, TILE, UP_IN, land } from "./figure.js";
+import { LIFE, TILE, land } from "./figure.js";
 import { weary } from "./worn.js";
 import { charges, comes, mend, strike } from "./moves.js";
 import { Framing } from "./framing.js";
@@ -45,6 +45,7 @@ const HUD_ROOM = 0.075;                    // the battle panel lies over the foo
 const PANEL = { tall: 118, flat: 68, wide: 700, off: 8, w: 900, h: 560 };      // how high that panel is, how high from which width on, how far from the edge, and the size of the window it is drawn for, in px: see ui/BattleHud.jsx and ui/HudLayer.jsx
 const MORE = { garrick: 0.22 };              // how much further up than other heads his horns go, in metres
 const BROAD = 1.5, LEVEL = 0.1;             // in a tall window both of them are seen through a lens that much broader, and from this angle over the ground
+const HEARS = 420;                         // how long before somebody is off to strike the other one looks up at him, ms
 const NEAREST = 0.5;                       // metres the lens keeps from the ground
 
 /* the shots of duel.js. x runs along the pair, toward whoever is struck, z
@@ -419,7 +420,7 @@ export function createExchange({ fx, cast, isEnabled, onHit, onStrike }) {
         if (!landed) { landed = true; shake = Math.max(shake, 0.45); if (!on) move(framed(pair.half ? "aim" : "wide", way), Math.max(300, walk.ms - FALL_MS) + SETTLE_MS * 0.6); }
         if (!on) return;
         if (crit && !charged && t > leaves.at - SETTLE_MS) { charged = true; playCritCharge(SETTLE_MS / 1000 + RISE); }
-        if (t > leaves.at - UP_IN * 1000) tgt.view.rallies();      // he sees him coming
+        if (t > leaves.at - HEARS && tgt.view.low) tgt.view.fighter.heeds = 1;      // he sees him coming
         if (t >= leaves.at || k === 1) { A.home = goal; go(); go = null; }
       };
       const walked = tween(walk.ms, step);
@@ -513,13 +514,14 @@ export function createExchange({ fx, cast, isEnabled, onHit, onStrike }) {
         coming = coming.slice(1);
         const [then] = coming;
         const both = [src.view, tgt.view];
-        for (const v of both) { v.keeps = !!then; v.detail(true); }       // with the cinematics off it is fought up on the map
-        /* whoever can hardly stand gets up into his guard for it first. Not the one who is to be healed, that does it for him */
-        const heals = src.team === tgt.team, up = both.filter((v, i) => (!i || !heals) && v.rallies()).length;
-        if (up) await tween(UP_IN * 1000, () => {});
-        await (heals ? mend : strike)({ fx, cam }, src.view, tgt.view, { hit, dmg, crit, dead, again, last: !then, more: then?.srcId === src.id, next: then?.crit ? (crit ? AFTER_CRIT_MS : AFTER_BLOW_MS) / 1000 : null,
-          then: flows ? { hit: then.hit, dmg: then.dmg, crit: then.hit && then.crit, dead: then.hit && then.hpAfter <= 0, last: coming.length === 1 } : null,
+        both.forEach((v, i) => { v.keeps = then?.srcId === [src, tgt][i].id; v.detail(true); });       // with the cinematics off it is fought up on the map
+        /* whoever can hardly stand strikes straight out of that, see strike(), and is struck like that as well. Until then he only looks up */
+        const heals = src.team === tgt.team, eyes = tgt.view.fighter;
+        if (!heals && tgt.view.low) eyes.heeds = 1;
+        await (heals ? mend : strike)({ fx, cam }, src.view, tgt.view, { hit, dmg, crit, dead, again, last: then?.srcId !== src.id, more: then?.srcId === src.id, next: then?.crit ? (crit ? AFTER_CRIT_MS : AFTER_BLOW_MS) / 1000 : null,
+          then: flows ? { hit: then.hit, dmg: then.dmg, crit: then.hit && then.crit, dead: then.hit && then.hpAfter <= 0, last: coming[1]?.srcId !== src.id } : null,
           onImpact: () => { onImpact(); tgt.view.low = weary(tgt); } });      // how he takes it depends on what it has left him, see hurt() in struck.js
+        eyes.heeds = 0;
         if (!pair && !src.view.flow) for (const v of both) v.detail(false);
       },
     },

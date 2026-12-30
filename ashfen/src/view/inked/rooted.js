@@ -47,18 +47,39 @@ export function footing(line, spot, stance) {
   return { up, soles, sits: soles[hind] + rises * (rises > 0 ? 0.8 : 0.3), rakes: Math.atan2(rises, Math.abs(right[0] - left[0])), keeps: true };
 }
 
+/* how far from his hips in his guard they are when he is worn out, and where his right shoulder is in his guard, from his hips, both from his root. It has to be asked for before a blow is there, for he is taken out of the pose he is in for it */
+const stooped = new WeakMap();
+export function stoops({ fighter: f, build: { k } }) {
+  const known = stooped.get(f);
+  if (known?.k === k) return known;
+  const { still } = f.feet, at = (bone) => f.root.worldToLocal(f.point(bone)), [[up, shoulder], [low]] = ["Stance", "Worn"].map((clip) => f.during(clip, 0, () => [at("pelvis"), at("upperarm_r")])), found = { k, at: low.sub(up), shoulder: shoulder.sub(up) };
+  f.feet.plant(); f.feet.still = still;      // and this frame has yet to be drawn
+  stooped.set(f, found);
+  return found;
+}
+
 /* someone on his feet, whose hips and feet are moved by hand along the line of the fight and not by his clip.
    back: which way along it is behind him, 1 for whoever is struck and -1 for whoever strikes */
 export class Rooted {
-  constructor(line, { fighter }, back = 1) { this.f = fighter; this.line = line; this.back = back; this.steep = 0.4; this.feet = null; }   // steep: the highest step he takes, metres. feet: where each of them is from its print, once they have moved
+  constructor(line, unit, back = 1) { const { fighter } = unit; this.unit = unit; this.f = fighter; this.began = 0; this.line = line; this.back = back; this.steep = 0.4; this.feet = null; }   // steep: the highest step he takes, metres. feet: where each of them is from its print, once they have moved
 
-  /* his hips and his feet are his own from here on, and not the clip's */
+  /* Someone who can hardly stand does not get up into his guard first, neither to strike nor to be struck: whatever he does begins in the way he stands then, see worn.js.
+     hunched: how much of him stands like that, from 0 to 1 */
+  get hunched() { const { f } = this, act = f.mixer.existingAction(f.clips.Worn); return act?.time > 0 ? act.getEffectiveWeight() : 0; }      // before its first step it says 1
+  /* and where his hips are then, against his guard */
+  get hunch() { const { f, line, unit } = this; return line.local(line.world(0, 0).add(stoops(unit).at.clone().applyQuaternion(f.root.quaternion))); }
+  /* how much of that is left in his hips. A blow of his own takes him out of it for good. began: how much it was the last time */
+  get remains() { return (this.began &&= Math.min(this.began, this.hunched)); }
+
+  /* his hips and his feet are his own from here on, and not the clip's. All that is done with his hips is counted from where they are in his guard */
   hold() {
     const { f, line } = this;
     if (f.feet.push) return;
+    const { hunched } = this, low = hunched && this.hunch.multiplyScalar(-hunched);
     this.world = f.feet.mark(); this.prints = this.world.map((p) => line.local(p));
     f.feet.push.like = [0, 0]; f.feet.push.over = true;
-    this.hips = line.local(f.feet.push.hip);
+    this.hips = line.local(f.feet.push.hip); if (hunched) this.hips.add(low);
+    this.began = hunched;
     this.hind = (this.prints[0].x - this.prints[1].x) * this.back > 0 ? 0 : 1;
   }
   /* which way their chest is in their stance, in their own space, from one shoulder to the other and up along the back */
@@ -82,10 +103,12 @@ export class Rooted {
   release() { this.f.feet.push = null; this.f.flex = null; this.feet = null; }
 
   /* puts him where he is by now. feet: where each of them is from its print, left then right, or null for where they were.
-     on: 0 is as the clip has him */
-  place({ x, y, z = 0, lean = 0, flex = null }, feet, on = 1) {
-    const { f, line, world, prints, hips } = this, { push } = f.feet;
+     on: 0 is as the clip has him. knows: whether that he cannot stand up straight is in x, y and z already. Otherwise his hips are further down the more he is
+     hunched, or he would straighten up at once and, if he stays like that, sink into it again at the end */
+  place({ x, y, z = 0, lean = 0, flex = null }, feet, on = 1, knows = false) {
+    const { f, line, world, prints, hips } = this, left = knows ? 0 : this.remains, { push } = f.feet;
     let sunk = 0;
+    if (left) { const by = this.hunch; x += by.x * left; y += by.y * left; z += by.z * left; }
     if (feet) this.feet = feet;
     this.feet?.forEach((at, i) => {
       const p = prints[i], by = line.step && at.x ? line.rise(p.x + at.x) - line.rise(p.x) : 0, up = Math.abs(by) < this.steep ? by : 0;      // on a slope a step goes up or down as well, but nobody steps into the river

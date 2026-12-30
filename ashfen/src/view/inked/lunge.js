@@ -14,7 +14,7 @@
 
 import * as THREE from "three";
 import { track, tracks } from "../../remake/track.js";
-import { HEAD, Rooted, SPINE, add, bend } from "./rooted.js";
+import { HEAD, Rooted, SPINE, add, bend, stoops } from "./rooted.js";
 
 const { clamp, lerp, smoothstep } = THREE.MathUtils;
 
@@ -51,6 +51,8 @@ const edged = ([, up, ahead], roll) => { const c = Math.cos(roll); return [-Math
 
 /* how long the arm is that these places are meant for, metres. A shorter one does not go back as far */
 const USUAL = 0.53;
+/* how far round his hand is from his elbow as he begins, for somebody who comes up out of a crouch: his spear stands on the ground then, and his arm could be wound up either way, radians */
+const ROUND = 0.6;
 /* how far behind him his hind foot is before he pushes himself off it, metres */
 const BRACE = -0.44;
 /* and if he comes walking: how far his hips are past the foot he stands on when the other one comes down, and how far ahead of them that is */
@@ -70,6 +72,8 @@ export class Lunge extends Rooted {
     const { draw, drive, out, hold, from, elbow, deep, turn, bow, sink, reach, start = 0, high = 0, close } = kind, stop = ends === "block";
     /* long arms and high shoulders go further than short ones */
     const [top, joint, wrist, hip] = ["upperarm_r", "lowerarm_r", "hand_r", "pelvis"].map((n) => f.point(n, new THREE.Vector3())), arm = top.distanceTo(joint) + joint.distanceTo(wrist);
+    if (this.began) this.round = ROUND;
+    if (this.began) top.copy(stoops(A).shoulder).applyQuaternion(f.root.quaternion).add(hip.copy(line.world(hips.x, hips.y, hips.z)));      // he will be up in his guard by then
     this.up = top.y - hip.y + from[1]; this.back = (from[0] * arm) / USUAL;
     const at = draw + drive, all = at + hold, [heel, home] = [draw + drive * 0.12, at - 0.012];
     this.at = at; this.all = all;
@@ -139,7 +143,7 @@ export class Lunge extends Rooted {
     const w = this.grip(t), g = this.guard, sag = this.sags(t), up = way.clone().setY(way.y + this.lifts(t) / this.long).normalize(), blade = [up.z, up.y - sag, up.x].map((v, i) => lerp(g.blade[i], v, w));
     this.point = this.end.clone().addScaledVector(way, this.s(t) - this.far).addScaledVector(up, -this.long); this.point.y -= this.drops(t); this.point.z += this.aside(t); this.point.applyMatrix4(line.out);
     const { upper, fore, thumb } = this.shield(t), { steady } = kind;
-    f.pose = { on: kind.cut ? 1 : smoothstep(t, 0, kind.draw * (steady ? 0.75 : 0.5)), twist: twist * 0.65, steady: !!steady, l: { upper: level(upper), fore: level(fore), thumb: level(thumb) }, r: { upper: level(g.upper), fore: level(g.fore), blade: level(blade), edge: level(edged(blade, this.rolls(t))), fist: this.point, elbow: level(this.elbow(t)), grip: w, swift: steady } };
+    f.pose = { on: kind.cut ? 1 : smoothstep(t, 0, kind.draw * (steady ? 0.75 : 0.5)), twist: twist * 0.65, steady: !!steady, l: { upper: level(upper), fore: level(fore), thumb: level(thumb) }, r: { upper: level(g.upper), fore: level(g.fore), blade: level(blade), edge: level(edged(blade, this.rolls(t))), fist: this.point, elbow: level(this.elbow(t)), grip: w, swift: steady, round: this.round } };
   }
 
   /* he is on his way home and has it in his guard again by and by. Both arms keep to that until he stands, or his spear and his shield would dip
