@@ -184,8 +184,8 @@ export class Figure {
     if (!on) { this.screen.children = this.all; return; }
     if (!this.sorted) {
       this.sorted = [];
-      const news = () => { this.sorted = null; }, look = (o, within) => {
-        if (o.isMesh || o.isPoints || o.isLine) { if (o.layers.mask || o.children.length) this.sorted.push([o, within]); return; }
+      const news = () => { this.sorted = null; }, seen = (o) => o.layers.mask || o.children.some(seen), look = (o, within) => {
+        if (o.isMesh || o.isPoints || o.isLine) { if (seen(o)) this.sorted.push([o, within]); return; }
         if (!o.userData.told) { o.userData.told = true; o.addEventListener("childadded", news); o.addEventListener("childremoved", news); }
         for (const c of o.children) look(c, o.isBone ? within : [...within, o]);
       };
