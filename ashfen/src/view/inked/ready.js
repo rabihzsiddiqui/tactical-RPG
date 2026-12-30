@@ -238,15 +238,16 @@ export class Ready {
     mapClip(fighter, "Ready", R.body);
     this.reset();
   }
-  /* on: how far his arms are in all this. up: how much of that is his guard, and the rest of it is that he has his weapon on the ground. t: how long ago he was picked */
-  reset() { this.on = this.t = 0; this.up = this.row.stands ? 0 : 1; }
+  /* on: how far his arms are in all this. up: how much of that is his guard, and the rest of it is that he has his weapon on the ground. t: how long ago he was picked.
+     raised: how far off the ground that weapon is while he takes a step with it, metres */
+  reset() { this.on = this.t = this.raised = 0; this.up = this.row.stands ? 0 : 1; }
 
   /* where his fist has to be, in the world, for the foot of his weapon to stand on the ground where it should */
   planted() {
     const { f: { root, weapon, feet }, row: { stands: { foot: [side, front], pose: { r: { blade } } } } } = this, { position: p, quaternion: q } = root;
     const long = foot.set(0, this.low, 0).applyMatrix4(weapon.matrixWorld).distanceTo(fist.setFromMatrixPosition(weapon.matrixWorld)) / Math.hypot(...blade);
     out.set(-1, 0, 0).applyQuaternion(q); ahead.set(0, 0, 1).applyQuaternion(q);
-    foot.copy(p).addScaledVector(out, side).addScaledVector(ahead, front); foot.y += THREE.MathUtils.clamp(feet.slope(foot.x, foot.z) - feet.slope(p.x, p.z), -0.3, 0.3);
+    foot.copy(p).addScaledVector(out, side).addScaledVector(ahead, front); foot.y += THREE.MathUtils.clamp(feet.slope(foot.x, foot.z) - feet.slope(p.x, p.z), -0.3, 0.3) + this.raised;
     return foot.addScaledVector(out, blade[0] * long).addScaledVector(ahead, blade[2] * long).setY(foot.y + blade[1] * long).clone();
   }
 
@@ -258,7 +259,8 @@ export class Ready {
     this.on = THREE.MathUtils.clamp(this.on + (there ? dt / UP_IN : -dt / (rush ? CUT_IN : DOWN_IN)), 0, 1);
     if (stands && there) this.up = THREE.MathUtils.clamp(this.up + (picked ? dt / LIFTS : -dt / SETS), 0, 1);
     this.t += dt;
-    if (this.back && !rush) f.flex = this.up && this.on ? this.bends() : null;
+    this.bent = this.back && !rush && this.up && this.on ? this.bends() : null;
+    if (this.back && !rush) f.flex = this.bent;
     if (!this.on) { f.pose = { on: 0 }; return; }
     const { t, last } = this, up = smoothstep(this.up, 0, 1), on = smoothstep(this.on, 0, 1);
     let pose = stands?.pose;

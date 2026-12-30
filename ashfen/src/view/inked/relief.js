@@ -46,6 +46,13 @@ const over = (X, Z, share) => { const e = earth(X, Z), x = Math.round(X + CX), y
 
 /* what a foot comes down on */
 export const tread = (X, Z) => { const d = off(X, Z); return over(X, Z, d >= FEET ? 0 : d <= LEDGE ? 1 : 1 - Math.ceil((d - LEDGE) / TREAD) / STEPS); };
+/* a bridge has a railing along either side, and nobody stands on the kerb of it. How far from the middle of the last tile that begins, and on which sides
+   of a tile there is one. See bridge.js */
+const KERB = 0.43;
+export const bridged = (x, y) => inB(x, y) && !!cell(x, y).bridge;
+export const railed = (x, y) => (bridged(x, y) ? [-1, 1].filter((s) => !bridged(x + s, y)) : []);
+/* so that is no ground for a boot either */
+export const footing = (X, Z) => { const x = Math.round(X + CX), y = Math.round(Z + CZ), by = X + CX - x; return Math.abs(by) > KERB && bridged(x, y) && !bridged(x + Math.sign(by), y) ? BED : tread(X, Z); };
 /* the way up or down as a walker has it: over the steps without a jolt */
 export const rise = (X, Z) => over(X, Z, 1 - clamp(off(X, Z) / (FEET + TREAD / 2), 0, 1));
 /* and what lies on it all like a cloth: from edge to edge of the steps */
@@ -81,6 +88,8 @@ const ROUND = Array.from({ length: 8 }, (_, i) => [Math.sin(i * Math.PI / 4), Ma
 const unlevel = (X, Z, far) => { const h = rise(X, Z); let sum = 0; for (const [x, z] of ROUND) sum += Math.min(0.1, Math.abs(rise(X + x * far, Z + z * far) - h)); return sum; };
 export const STANCE = 0.45;      // as far from him as any of them puts a foot on the map
 export const even = (X, Z, far = STANCE) => unlevel(X, Z, far) < 0.004 && unlevel(X, Z, far / 2) < 0.004;
+/* and how bad the ground is to stand on there, for someone who belongs at height h */
+export const rough = (X, Z, h, far = STANCE) => unlevel(X, Z, far) + unlevel(X, Z, far * 0.7) + 8 * Math.abs(rise(X, Z) - h);
 
 /* Where on a tile to stand. That is its middle, unless there are steps or a slope so near it that a foot would come down on them: then he
    keeps up to ASIDE tiles away from those, wherever there is the most level ground */
@@ -91,7 +100,7 @@ export function foothold(x, y, out = new THREE.Vector3()) {
     const h = rise(X, Z);
     let best = [X, Z], least = Infinity;
     if (!even(X, Z)) for (let i = -4; i <= 4; i++) for (let j = -4; j <= 4; j++) {
-      const a = X + i / 4 * ASIDE, b = Z + j / 4 * ASIDE, bad = unlevel(a, b, STANCE) + unlevel(a, b, STANCE * 0.7) + 8 * Math.abs(rise(a, b) - h) + 0.5 * ((a - X) ** 2 + (b - Z) ** 2);
+      const a = X + i / 4 * ASIDE, b = Z + j / 4 * ASIDE, bad = rough(a, b, h) + 0.5 * ((a - X) ** 2 + (b - Z) ** 2);
       if (bad < least - 1e-6) { least = bad; best = [a, b]; }
     }
     spots.set(key, new THREE.Vector3(best[0], rise(...best), best[1]));
@@ -104,6 +113,11 @@ export function foothold(x, y, out = new THREE.Vector3()) {
    to an opening: so many tiles to the right of the straight way */
 const GAPS = { "5,0": 0.19, "7,0": -0.22 };
 export const aside = (a, b) => (a.x === b.x ? GAPS[`${a.x},${Math.min(a.y, b.y)}`] ?? 0 : 0);
+
+/* what stands on a tile where a man might step. The trees of a wood keep to the back and the sides of theirs, for a unit can stand in it:
+   how far each is from the middle, and how tall. And there is fallen rock at the foot of the hills, in the corners of the tiles, where nobody walks or fights */
+export const WOOD = [[-0.30, -0.24, 1.25], [0.27, -0.30, 1.5], [0.36, 0.16, 0.8]];
+export const FALLEN = [[3.36, 1.42], [8.7, 2.4], [4.37, 3.3], [7.63, 3.3], [3.36, 0.4], [7.7, 0.36]];
 
 /* whether a whole tile lies level, so that a wash on it can be one flat piece */
 export function flat(x, y) {
