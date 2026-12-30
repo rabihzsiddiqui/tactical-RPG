@@ -5,7 +5,7 @@
 import { describe, expect, it } from "vitest";
 import { CLIMB, CX, CZ, MH, MW, cell, inB, lvlH, walkable } from "../../core/map.js";
 import { DIRS } from "../../core/util.js";
-import { berth } from "./berth.js";
+import { berth, shifts } from "./berth.js";
 import { FALLEN, WOOD, foothold, footing, rise } from "./relief.js";
 
 const TILE = 2.2, WIDE = 0.55;       // metres
@@ -72,6 +72,23 @@ describe("berth", () => {
       }
       const spot = makes(way, others);
       for (const o of others) expect(far(spot, o) * TILE, named(way)).toBeGreaterThan(2 * WIDE);
+    }
+  });
+
+  /* three broad ones side by side on a bridge, which is two tiles wide */
+  it("has whoever stands beside him on a bridge move over, and stay on it", () => {
+    const wide = 0.75, him = { wide, reach: () => 0.8 }, walker = { wide, reach: () => 0.9 }, over = ways.filter(([a, b, c]) => cell(b.x, b.y).bridge && a.x === b.x && c.x === b.x);
+    expect(over.length).toBeGreaterThan(0);
+    for (const way of over) {
+      const [, here] = way, side = [-1, 1].map((d) => ({ x: here.x + d, y: here.y })).find((t) => cell(t.x, t.y).bridge), beside = { ...stands(side), wide };
+      const tight = berth(way, him, walker, [beside]), name = named(way);
+      expect(tight.short, name).toBeGreaterThan(0.02);
+      const to = shifts(side, him, walker, [-0.8, -0.4, 0, 0.4, 0.8].map(tight.passes), [{ x: tight.x, z: tight.z, wide, more: tight.short }]), roomy = berth(way, him, walker, [{ ...beside, ...to }]);
+      expect(Math.round(to.x + CX), name).toBe(side.x);
+      expect(footing(to.x + 0.1, to.z), name).toBeGreaterThan(-0.05);
+      expect(footing(to.x - 0.1, to.z), name).toBeGreaterThan(-0.05);
+      expect(roomy.short, name).toBeLessThan(tight.short);
+      expect(roomy.room, name).toBeGreaterThan(tight.room - 0.01);
     }
   });
 });

@@ -134,7 +134,7 @@ export class Figure {
     this.off = false; this.odd = made % 2 > 0;   // whether he has only been taken along, and whether he was moved last, see drift()
     this.adrift = false;           // whether the land is spreading under him while two others go to fight
     this.away = false;             // and whether he fades meanwhile, for he is not to be seen in that
-    this.gives = null;             // what he does to make way for somebody, see makeway.js
+    this.gives = this.slips = null;             // what he does to make way for somebody, and to get by where it is tight, see makeway.js
     this.whirl = 0;                // how far round he is turned from the way he faces, in radians, in the middle of a blow. See whirl.js
     this.flow = null;              // what is to be done when his next blow is asked for, if he is on the way into it already. See flow() in moves.js
     this.thrown = 0;               // how far from where he stood he is to lie on the map, if a blow has thrown him further than that. See struck.js
@@ -163,7 +163,7 @@ export class Figure {
     mend(f); this.group.visible = true;
     f.feet.push = null; f.flex = f.planted = null; f.pose = { on: 0 }; f.pitch = f.peers = 0; f.flash(0, 0, 0); f.archery?.gather(); f.breeze = null;
     f.mixer.stopAllAction(); f.now = null; f.restless = "Stance";
-    this.gait = "idle"; this.busy = this.fallen = this.picked = false; this.led = this.haste = this.thrown = this.whirl = 0; this.flow = this.home = this.gives = null; this.shift.set(0, 0, 0);
+    this.gait = "idle"; this.busy = this.fallen = this.picked = false; this.led = this.haste = this.thrown = this.whirl = 0; this.flow = this.home = this.gives = this.slips = null; this.shift.set(0, 0, 0);
     this.ready.reset();
     this.grow(0);
     f.idle(0); f.mixer.update(0.4);
@@ -299,7 +299,7 @@ export class Figure {
     if (this.fallen) this.build.lie(); else this.build.regard(this.root.rotation.y + (this.gives ? this.whirl + this.fighter.peers : 0));
     const waits = this.gait === "idle" && !this.busy;
     this.ready.step(dt, this.picked && waits, this.busy, this.root.rotation.y, waits && !this.fallen && this.build.k < 0.02);
-    if (this.gives && !this.busy) this.gives.bends();
+    if (!this.busy) (this.gives ?? this.slips)?.bends();
     this.fighter.breeze = 0.25 + 0.75 * gust(this.root.position.x, this.root.position.z);
     this.fighter.step(dt);
   }

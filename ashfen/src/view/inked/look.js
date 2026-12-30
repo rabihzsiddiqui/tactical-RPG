@@ -269,7 +269,7 @@ export function createLook({ renderer, scene, isEnabled }) {
       for (const u of units) {
         const v = u.view, { state } = u.anim;
         if (!v.group.visible) continue;         // he has fallen to ash
-        if (state !== "led") v.led = state === "walk" ? PACE * TILE : 0;
+        if (state !== "led") v.led = state === "walk" && !(u.anim.walk?.t < 0) ? PACE * TILE : 0;      // he may have to wait for somebody to make way, see makeway.js
         v.picked = state === "ready" && mix === 0;
         v.walk(v.led); v.place();
         if (!sight.wants(v)) { v.doze(); continue; }
