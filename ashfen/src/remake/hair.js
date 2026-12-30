@@ -292,11 +292,20 @@ export class Hair {
     this.time = 0; this.left = 0;
     this.calm = this.once = false; this.pace = 1;      // whether he stands about far off, and whether that is on a phone, see paced() in cloth.js
     this.posed = 0;       // for his portrait, 1 if he looks right in it and -1 if left: out of the wind, and the hair over the ear on our side put away behind it
-    this.locks = locks;
-    const M = N + 1, count = this.locks.length * M;
     this.bind = bone.matrixWorld.clone().invert();
     this.collar = collar; this.neck = neck; this.neckBind = neck.matrixWorld.clone().invert(); this.body = new THREE.Matrix4(); this.unbody = new THREE.Matrix4();
     this.now = new THREE.Matrix4(); this.back = new THREE.Matrix4();
+    this.joint(locks);
+    this.whole = this.head = this.cut(1, 1, 1, 1);
+    this.mesh = new THREE.Mesh(this.whole.shape, material);
+    this.mesh.frustumCulled = false;
+    this.mesh.userData.light = true;
+  }
+
+  /* everything about it that goes by how many joints a lock has */
+  joint(locks) {
+    this.locks = locks;
+    const n = (this.n = locks[0].path.length - 1), M = n + 1, count = locks.length * M;
     this.turns = HANG.map(() => Array.from({ length: M }, () => new THREE.Matrix4()));
     this.to = new Float32Array(count * 3); this.pos = new Float32Array(count * 3); this.old = new Float32Array(count * 3);
     /* what is the same at every step, for each joint: the way it was grown on from the one above, how much
@@ -304,25 +313,33 @@ export class Hair {
     this.on = new Float64Array(count * 3); this.bend = new Float64Array(count); this.late = new Float64Array(count); this.pull = new Float64Array(count).fill(-1);
     this.long = new Float64Array(count);      // and how far it is from the one above. That goes by his size
     this.locks.forEach(({ path, hold }, k) => {
-      for (let i = 1; i <= N; i++) {
-        const j = k * M + i, u = (i / N - hold) / (1 - hold);
+      for (let i = 1; i <= n; i++) {
+        const j = k * M + i, u = (i / n - hold) / (1 - hold);
         this.on.set([path[i].x - path[i - 1].x, path[i].y - path[i - 1].y, path[i].z - path[i - 1].z], j * 3);
         if (u > 0) { this.bend[j] = pow(u, 1.6); this.late[j] = u * 2.6; this.pull[j] = mix(0.42, 0.05, pow(u, 0.7)); }
       }
     });
-    this.fast = new Float64Array(count); this.fastAt = 0;      // the same for longer steps, and for how long ones
+    this.fast = new Map([[1, this.pull]]);      // the same for longer steps, by how long they are
     // how wide a lock is along its length: soon full, then running out to a long point
-    this.taper = Array.from({ length: M }, (_, i) => { const u = i / N; return max(0.05, mix(0.5, 1, eased(0, 0.2, u)) * (1 - pow(max(0, u - 0.3) / 0.7, 1.5))); });
-    this.whole = this.head = this.cut(1, 1, 1, 1);
-    this.mesh = new THREE.Mesh(this.whole.shape, material);
-    this.mesh.frustumCulled = false;
-    this.mesh.userData.light = true;
+    const taper = Array.from({ length: M }, (_, i) => { const u = i / n; return max(0.05, mix(0.5, 1, eased(0, 0.2, u)) * (1 - pow(max(0, u - 0.3) / 0.7, 1.5))); });
+    /* and for draw(): how wide it is at each, and how far its face is turned round it there, as a cosine and a sine */
+    this.blade = new Float64Array(count * 3);
+    locks.forEach((l, k) => { for (let i = 0; i <= n; i++) this.blade.set([l.wide * taper[i], cos(l.twist * i / n), sin(l.twist * i / n)], (k * M + i) * 3); });
+  }
+
+  /* for a phone. Whoever fights has fifty thousand points in his hair, and all of them are worked out and handed to the graphics card for every
+     picture, for two people at once. On a screen as large as a hand a lock with half the joints and half the strips across is still a smooth curve.
+     Call it when carved() has been, for that goes by all of them */
+  coarse() {
+    this.joint(this.locks.map((l) => ({ ...l, path: l.path.filter((_, i) => i % 2 === 0) })));
+    this.whole.shape.dispose();
+    this.whole = this.head = this.cut(1, 1, 2, 1); this.mesh.geometry = this.whole.shape;
   }
 
   /* a head of hair made of every so many-th lock, drawn at every so many-th
      joint and strip across, each lock so much wider than it is */
   cut(every, rows, cols, wide) {
-    const of = this.locks.map((_, k) => k).filter((k) => k % every === 0), uv = [], idx = [], R = N / rows, C = ACROSS / cols, shape = new THREE.BufferGeometry();
+    const of = this.locks.map((_, k) => k).filter((k) => k % every === 0), uv = [], idx = [], R = this.n / rows, C = ACROSS / cols, shape = new THREE.BufferGeometry();
     of.forEach((k, n) => {
       for (let i = 0; i <= R; i++) for (let j = 0; j <= C; j++) uv.push((j / C) * 0.35 + this.locks[k].tint, i / R * (this.locks[k].grain ?? 1));
       for (let i = 0; i < R; i++) for (let j = 0; j < C; j++) { const v = (n * (R + 1) + i) * (C + 1) + j; idx.push(v, v + 1, v + C + 1, v + 1, v + C + 2, v + C + 1); }
@@ -341,7 +358,7 @@ export class Hair {
      It comes back as a mesh that view/inked/bundle.js can put in with the rest
      of him. Call it on a chibi in his stance */
   carved() {
-    const whole = this.head, M = (N / FAR[1] + 1) * (ACROSS / FAR[2] + 1);
+    const whole = this.head, M = (this.n / FAR[1] + 1) * (ACROSS / FAR[2] + 1);
     this.head = this.cut(...FAR); this.settle(); this.draw(DOT);
     const { shape: g, of, rows, cols } = this.head, { position: P, normal: Q } = g.attributes, on = new Uint16Array(P.count * 4), by = new Float32Array(P.count * 4);
     for (let v = 0; v < P.count; v++) {
@@ -349,7 +366,7 @@ export class Hair {
       a.fromBufferAttribute(P, v).applyMatrix4(this.back); P.setXYZ(v, a.x, a.y, a.z);
       b.fromBufferAttribute(Q, v).transformDirection(this.back); Q.setXYZ(v, b.x, b.y, b.z);
       // what lies on his head stays there, and only what hangs down from it swings
-      const loose = this.bend[L * (N + 1) + i] * eased(1, 1.5, a.sub(this.mid).divide(this.fat).length());
+      const loose = this.bend[L * (this.n + 1) + i] * eased(1, 1.5, a.sub(this.mid).divide(this.fat).length());
       on[v * 4 + 1] = 1 + L % 2; by[v * 4] = 1 - loose; by[v * 4 + 1] = loose;
     }
     g.setAttribute("skinIndex", new THREE.BufferAttribute(on, 4)); g.setAttribute("skinWeight", new THREE.BufferAttribute(by, 4));
@@ -406,7 +423,7 @@ export class Hair {
     this.readBones();
     const { pos, old, to, bend, pace } = this, h = STEP * pace;
     for (let j = 0; j < bend.length; j++) {
-      const { off, speed } = this.swings[Math.floor(j / (N + 1)) % 2], by = bend[j];
+      const { off, speed } = this.swings[Math.floor(j / (this.n + 1)) % 2], by = bend[j];
       for (let k = 0; k < 3; k++) { const x = (pos[j * 3 + k] = to[j * 3 + k] + off.getComponent(k) * by); old[j * 3 + k] = x - speed.getComponent(k) * by * h; }
     }
   }
@@ -414,7 +431,7 @@ export class Hair {
   /* takes a box out to the tips of it */
   span(box) {
     if (this.kept) { const { boundingBox: { min: A, max: B } } = this.still.geometry; for (let i = 0; i < 8; i++) box.expandByPoint(a.set(i & 1 ? A.x : B.x, i & 2 ? A.y : B.y, i & 4 ? A.z : B.z).applyMatrix4(this.now)); return; }
-    for (const k of this.head.of) box.expandByPoint(a.fromArray(this.pos, (k * (N + 1) + N) * 3));
+    for (const k of this.head.of) box.expandByPoint(a.fromArray(this.pos, (k * (this.n + 1) + this.n) * 3));
   }
 
   /* where every joint wants to be. A root goes wherever the head goes, but
@@ -422,16 +439,16 @@ export class Hair {
      it, and the rest hangs as before. */
   readBones() {
     this.follow();
-    const { to, locks, now: D } = this;
+    const { to, locks, n, now: D } = this;
     this.unbody.copy(this.body.multiplyMatrices(this.neck.matrixWorld, this.neckBind)).invert();
-    this.turns.forEach((row, k) => row.forEach((m, i) => m.makeRotationFromQuaternion(between.slerpQuaternions(tipped, level, eased(...HANG[k], i / N) * HANG[k][2]))));
-    const { on, long, size } = this;
+    this.turns.forEach((row, k) => row.forEach((m, i) => m.makeRotationFromQuaternion(between.slerpQuaternions(tipped, level, eased(...HANG[k], i / n) * HANG[k][2]))));
+    const { on, long, size } = this, passes = 4 * (n / N) ** 2;
     for (const L of this.head.of) {
       const { path, hang, brow, dip } = locks[L], turns = this.turns[hang];
-      let j = L * (N + 1) * 3;
+      let j = L * (n + 1) * 3;
       a.copy(path[0]).applyMatrix4(D);
       at[0] = a.x; at[1] = a.y; at[2] = a.z;
-      for (let i = 0; i <= N; i++, j += 3) {
+      for (let i = 0; i <= n; i++, j += 3) {
         if (i) {
           const e = turns[i].elements, x = on[j], y = on[j + 1], z = on[j + 2];
           at[0] += (e[0] * x + e[4] * y + e[8] * z) * size; at[1] += (e[1] * x + e[5] * y + e[9] * z) * size; at[2] += (e[2] * x + e[6] * y + e[10] * z) * size;
@@ -440,8 +457,8 @@ export class Hair {
         to[j] = at[0]; to[j + 1] = at[1]; to[j + 2] = at[2];
       }
       // where the ear turns a lock back, it turns in a curve
-      if (brow !== null) for (let pass = 0; pass < 4; pass++) for (let c = j - N * 3; c < j - 3; c++) to[c] = (to[c - 3] + 2 * to[c] + to[c + 3]) / 4;
-      for (let i = N; i > 0; i--) { j -= 3; const x = to[j] - to[j - 3], y = to[j + 1] - to[j - 2], z = to[j + 2] - to[j - 1]; long[j / 3] = sqrt(x * x + y * y + z * z); }
+      if (brow !== null) for (let pass = 0; pass < passes; pass++) for (let c = j - n * 3; c < j - 3; c++) to[c] = (to[c - 3] + 2 * to[c] + to[c + 3]) / 4;
+      for (let i = n; i > 0; i--) { j -= 3; const x = to[j] - to[j - 3], y = to[j + 1] - to[j - 2], z = to[j + 2] - to[j - 1]; long[j / 3] = sqrt(x * x + y * y + z * z); }
     }
   }
 
@@ -493,19 +510,19 @@ export class Hair {
   drop() { this.settle(12); }      // in the middle of a battle, as in cloth.js
 
   substep() {
-    const { pos, old, to, locks, bend, late, long, posed, size, pace } = this, bx = this.blow.x, bz = this.blow.z, { air: { x: ax, z: az }, calmer } = this;
-    if (pace > 1 && pace !== this.fastAt) { this.fastAt = pace; for (let i = 0; i < this.fast.length; i++) { const by = this.pull[i]; this.fast[i] = by < 0 ? by : 1 - pow(1 - by, pace); } }
-    const pull = pace > 1 ? this.fast : this.pull, keep = pow(KEEP, pace), even = 1 - pow(0.4, pace);
+    const { pos, old, to, locks, bend, late, long, posed, size, pace, n } = this, bx = this.blow.x, bz = this.blow.z, { air: { x: ax, z: az }, calmer } = this;
+    if (!this.fast.has(pace)) this.fast.set(pace, this.pull.map((by) => (by < 0 ? by : 1 - pow(1 - by, pace))));
+    const pull = this.fast.get(pace), keep = pow(KEEP, pace), even = 1 - pow(0.4, pace * (n / N) ** 2);
     this.time += STEP * pace;
     const t = this.time, breath = 0.5 + 0.5 * sin(t * 0.9) * sin(t * 0.37 + 1), wild = this.gust, tame = 1 - wild;
     const beat = t * mix(1.7, 13, wild), swing = t * mix(1.1, 9, wild), wide = mix(0.016, 0.025, wild);
     for (const L of this.head.of) {
-      const first = L * (N + 1), k = first * 3;
+      const first = L * (n + 1), k = first * 3;
       const { lee, over, brow, dip, cheek, path } = locks[L];   // the wind would press what hangs over his brow into it, so that only stirs from side to side
       pos[k] = to[k]; pos[k + 1] = to[k + 1]; pos[k + 2] = to[k + 2];
       // gusts travel across the head, so neighbours bend together
       const phase = to[k] * 9 + to[k + 1] * 7 + to[k + 2] * 9, aside = wide * mix(0.06, 1, lee) * sin(swing + phase * 1.7);
-      for (let i = 1; i <= N; i++) {
+      for (let i = 1; i <= n; i++) {
         const g = first + i, j = g * 3, h = j - 3, by = pull[g];
         if (by < 0) { for (let c = j; c < j + 3; c++) pos[c] = old[c] = to[c]; continue; }
         const far = posed ? 0 : bend[g] * size, wave = sin(beat - late[g] + phase);
@@ -520,11 +537,11 @@ export class Hair {
         at[0] = pos[h] + dx * f; at[1] = pos[h + 1] + dy * f; at[2] = pos[h + 2] + dz * f;
         this.clear(brow, dip);
         if (cheek) this.skim(cheek, path[i].x);
-        if (over && (i > N / 2 || this.collar.body)) this.rest();
+        if (over && (i > n / 2 || this.collar.body)) this.rest();
         pos[j] = at[0]; pos[j + 1] = at[1]; pos[j + 2] = at[2];
       }
       // it bends along its whole length, and never in a zigzag where one joint has been pushed aside and the next has not
-      for (let c = k + 3; c < k + N * 3; c++) pos[c] = mix(pos[c], to[c] + (pos[c - 3] - to[c - 3] + pos[c + 3] - to[c + 3]) / 2, even);
+      for (let c = k + 3; c < k + n * 3; c++) pos[c] = mix(pos[c], to[c] + (pos[c - 3] - to[c - 3] + pos[c + 3] - to[c + 3]) / 2, even);
     }
   }
 
@@ -540,7 +557,7 @@ export class Hair {
     if (this.was) {
       a.subVectors(out, this.was);
       a.multiplyScalar(0.72 + 0.24 * max(0, a.dot(this.blow)) / (a.length() + 1e-6));
-      for (const q of [this.pos, this.old]) for (const L of this.head.of) for (let i = L * (N + 1) * 3, end = i + (N + 1) * 3; i < end; i += 3) { q[i] += a.x; q[i + 1] += a.y; q[i + 2] += a.z; }
+      for (const q of [this.pos, this.old]) for (const L of this.head.of) for (let i = L * (this.n + 1) * 3, end = i + (this.n + 1) * 3; i < end; i += 3) { q[i] += a.x; q[i + 1] += a.y; q[i + 2] += a.z; }
     } else this.was = new THREE.Vector3();
     this.was.copy(out);
     this.gust += (this.gustTo - this.gust) * min(1, dt * (this.gustTo > this.gust ? 11 : 4));
@@ -557,30 +574,33 @@ export class Hair {
     if (this.kept) return;
     out.copy(this.mid).applyMatrix4(this.now);      // the middle of this head, not of whichever was moved last
     const under = this.collar?.body ? -0.05 * this.size : -Infinity;      // hair that lies on his back has its face turned out from that, where the head would have it look down into him
-    const { pos, size, taper } = this, { of, rows, cols, wide, shape } = this.head, P = shape.attributes.position, Q = shape.attributes.normal, p = P.array, q = Q.array, { x: ox, y: oy, z: oz } = out;
+    const { pos, size, blade, n, posed } = this, { of, rows, cols, wide, shape } = this.head, P = shape.attributes.position, Q = shape.attributes.normal, p = P.array, q = Q.array, { x: ox, y: oy, z: oz } = out;
+    // what is the same for every blade: how far across it each point is, how much of its width that is raised there, and how much its face shows of the lock itself
+    const strips = ACROSS / cols, side = [], hump = [], own = [], least = pixel * 0.8;
+    for (let g = 0; g <= strips; g++) { const s = (g / strips) * 2 - 1; side.push(s); hump.push((1 - s * s) * 0.32); own.push(0.45 / sqrt(1 + s * s * 0.36)); }      // n and the way across are square to each other
     let v = 0;
     for (const k of of) {
-      const base = k * (N + 1), l = this.locks[k];
-      for (let i = 0; i <= N; i += rows) {
-        const j = (base + i) * 3, h = (base + max(0, i - 1)) * 3, m = (base + min(N, i + 1)) * 3;
+      const base = k * (n + 1), away = posed && this.locks[k].ear === -posed;
+      for (let i = 0; i <= n; i += rows) {
+        const j = (base + i) * 3, h = i ? j - 3 : j, m = i < n ? j + 3 : j, X = pos[j], Y = pos[j + 1], Z = pos[j + 2];
         // d: along the lock. a: out from the head. n: its face, which is as much of a as is square to d, turned round it
         let dx = pos[m] - pos[h], dy = pos[m + 1] - pos[h + 1], dz = pos[m + 2] - pos[h + 2], f = 1 / (sqrt(dx * dx + dy * dy + dz * dz) || 1);
         dx *= f; dy *= f; dz *= f;
-        let ax = pos[j] - ox, ay = max(under, pos[j + 1] - oy), az = pos[j + 2] - oz;
+        let ax = X - ox, ay = max(under, Y - oy), az = Z - oz;
         f = 1 / (sqrt(ax * ax + ay * ay + az * az) || 1); ax *= f; ay *= f; az *= f;
         f = ax * dx + ay * dy + az * dz;
         let nx = ax - dx * f, ny = ay - dy * f, nz = az - dz * f;
         f = 1 / (sqrt(nx * nx + ny * ny + nz * nz) || 1); nx *= f; ny *= f; nz *= f;
-        const sx = dy * nz - dz * ny, sy = dz * nx - dx * nz, sz = dx * ny - dy * nx, by = l.twist * i / N, C = cos(by), S = sin(by);
+        const sx = dy * nz - dz * ny, sy = dz * nx - dx * nz, sz = dx * ny - dy * nx, C = blade[j + 1], S = blade[j + 2];
         const cx = sx * C - nx * S, cy = sy * C - ny * S, cz = sz * C - nz * S;     // across it
         nx = nx * C + sx * S; ny = ny * C + sy * S; nz = nz * C + sz * S;
-        const w = this.posed && l.ear === -this.posed ? 0 : max(l.wide * wide * taper[i] * size, pixel * 0.8);
-        for (let g = 0; g <= ACROSS; g += cols, v += 3) {
-          const s = (g / ACROSS) * 2 - 1, hump = (1 - s * s) * w * 0.32;
-          p[v] = pos[j] + cx * s * w + nx * hump; p[v + 1] = pos[j + 1] + cy * s * w + ny * hump; p[v + 2] = pos[j + 2] + cz * s * w + nz * hump;
-          const e = 0.45 / sqrt(1 + s * s * 0.36);       // n and the way across are square to each other
-          const bx = (nx + cx * s * 0.6) * e + ax * 0.55, bY = (ny + cy * s * 0.6) * e + ay * 0.55, bz = (nz + cz * s * 0.6) * e + az * 0.55, u = 1 / (sqrt(bx * bx + bY * bY + bz * bz) || 1);
-          q[v] = bx * u; q[v + 1] = bY * u; q[v + 2] = bz * u;
+        const w = away ? 0 : max(blade[j] * wide * size, least);
+        ax *= 0.55; ay *= 0.55; az *= 0.55;
+        for (let g = 0; g <= strips; g++, v += 3) {
+          const s = side[g], t = s * w, up = hump[g] * w, e = own[g], r = s * 0.6 * e;
+          p[v] = X + cx * t + nx * up; p[v + 1] = Y + cy * t + ny * up; p[v + 2] = Z + cz * t + nz * up;
+          const bx = nx * e + cx * r + ax, by = ny * e + cy * r + ay, bz = nz * e + cz * r + az, u = 1 / (sqrt(bx * bx + by * by + bz * bz) || 1);
+          q[v] = bx * u; q[v + 1] = by * u; q[v + 2] = bz * u;
         }
       }
     }

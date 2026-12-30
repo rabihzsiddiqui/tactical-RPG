@@ -557,7 +557,7 @@ export class Fighter {
   gaze() {
     if (this.lift < 0.01) return;
     const h = this.bones.Head;
-    this.root.updateMatrixWorld(true);
+    h.parent.updateWorldMatrix(true, false);
     bearing(h.parent, qp);
     qh.copy(qp).multiply(h.quaternion);
     face.set(0, 0, 1).applyQuaternion(qh);

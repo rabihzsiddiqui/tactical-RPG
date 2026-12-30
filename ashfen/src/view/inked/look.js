@@ -145,6 +145,7 @@ const LEAST_MS = 9.5;         // on a phone, the least there is from one picture
 const SHUTTER_MS = 80;        // how long the shutter is open while the camera falls
 const RUN_MS = 250;           // about how long each level of detail is tried for, see rehearse()
 const still = matchMedia("(prefers-reduced-motion: reduce)");     // for whoever has asked their machine for less of that, neither of these two
+const STAYS = 0.02;           // metres that somebody may have gone since the shadows were drawn, and still count as standing there
 const SHOCK_MS = 60, LINES_MS = 330;      // how long the picture is flat ink when a critical lands, and how long lines run in on a blow
 
 export function createLook({ renderer, scene, isEnabled }) {
@@ -169,9 +170,9 @@ export function createLook({ renderer, scene, isEnabled }) {
   const sight = createSight(scene, night.lights, cast);
   const { director, attacks } = createExchange({ fx, cast, isEnabled, onHit: (v) => { paper.sheet.uHit.value = v; }, onStrike: (k, great) => { if (!still.matches) blow = { k, great, t: 0 }; } });
   const middle = new THREE.Vector3(), head = new THREE.Vector3();
-  /* dark: how long ago the shadows on the map were drawn. calm: whether the last picture was the map with nobody doing more than stand about. blow: the last
-     one that landed, how strong it was and how long ago */
-  let time = 0, row = null, dark = 0, calm = false, blow = null;
+  /* dark: how long ago the shadows on the map were drawn. skipped: whether the last picture went without something that a phone only does in every other one.
+     calm: whether it was the map with nobody doing more than stand about. blow: the last one that landed, how strong it was and how long ago */
+  let time = 0, row = null, dark = 0, skipped = false, calm = false, blow = null;
 
   /* the land as it lies now, and all that stands on it */
   const lay = (near = 0) => {
@@ -270,6 +271,9 @@ export function createLook({ renderer, scene, isEnabled }) {
       table.visible = mix < 0.15;                // marks, bars and washes belong to the map, and would grow with it
       if (table.visible) { marks.draw(time); reach.step(Math.max(dtMs, 0) / 1000); for (const u of units) u.view.hpBar?.step(Math.max(dtMs, 0) / 1000); }
       sight.on = true; sight.aim(camera);
+      /* over the map, while nobody does more than stand about, the lines go once more in every other picture on a phone, for all that moves there is the grass.
+         So whoever sways does that in the ones in between, or his lines would be a little off him, and their shadows are drawn in these */
+      const again = LEAN && calm && dt > 0 && (skipped = !skipped);
       for (const u of units) {
         const v = u.view, { state } = u.anim;
         if (!v.group.visible) continue;         // he has fallen to ash
@@ -281,7 +285,7 @@ export function createLook({ renderer, scene, isEnabled }) {
         // whoever looks on while two others fight only stands about too, but on a computer that may show
         const idle = !v.led && !v.picked && !v.busy && !v.fallen && !v.gives;
         v.stale = dt <= 0;
-        const by = dt <= 0 ? 0 : (v.away && !v.gives) || (LEAN && idle && v.adrift) ? v.drift(dt) : v.due(dt, idle && (mix === 0 || (LEAN && mix === 1 && !director.fights(v))));
+        const by = dt <= 0 ? 0 : (v.away && !v.gives) || (LEAN && idle && v.adrift) ? v.drift(dt) : v.due(dt, idle && (mix === 0 || (LEAN && mix === 1 && !director.fights(v))), again);
         if (by) v.step(by);
       }
       sight.sort();
@@ -292,11 +296,16 @@ export function createLook({ renderer, scene, isEnabled }) {
       director.between(wash.uGone.value);
       // while nobody does more than stand about, their shadows can do with half as many drawings as they have themselves, and on a phone a quarter
       calm = mix === 0 && dt > 0 && cast.every((v) => v.calm || v.dozing || !v.group.visible);
-      const hold = calm && (dark += dt) < TICK;
-      if (!hold) dark = 0;
+      /* and on a phone the moon may skip every other picture for as long as nobody goes anywhere, on the map and in a fight, where it only throws the long shadows
+         on the ground, and the lamp those on the two of them. Whoever does takes his along, and so does everyone while the land spreads */
+      const stays = LEAN && cast.every((v) => !v.group.visible || v.fighter.root.position.distanceToSquared(v.shade) < STAYS ** 2);
+      const hold = calm ? (dark += dt) < TICK || (LEAN && !again) : stays && (skipped = !skipped);
+      if (!hold) { dark = 0; for (const v of cast) v.shade.copy(v.fighter.root.position); }
       light(near, director.scene(middle), Math.exp(lerp(Math.log(26), Math.log(11), near)), hold);
       for (const f of cast) if (f.group.visible && f.seen && f.moved) { f.moved = false; f.fighter.hair?.draw(2 * camera.position.distanceTo(f.fighter.point("Head", head)) * Math.tan(camera.fov * Math.PI / 360) / view.dh); }
-      paper.render(scene, fx.scene, camera, { dist, near, lines: lines !== false, time, bars: table.visible, spark: fx.spark, shut: (mix > 0 && mix < 1) || director.swift ? SHUTTER_MS / Math.max(dtMs, 1) : 0 });
+      for (const f of cast) f.only(true);
+      paper.render(scene, fx.scene, camera, { dist, near, lines: lines !== false, again: again && calm, time, bars: table.visible, spark: fx.spark, shut: (mix > 0 && mix < 1) || director.swift ? SHUTTER_MS / Math.max(dtMs, 1) : 0 });
+      for (const f of cast) f.only(false);
     },
 
     /* the faces on the panels: the same figures at their real proportions,

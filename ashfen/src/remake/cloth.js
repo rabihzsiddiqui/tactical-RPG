@@ -21,9 +21,9 @@ const MOST = 3;           // and the most there ever are in one
 
 /* how many short steps go in one, when dt has gone by since the last picture. A picture that comes late used to need more steps to catch up, which
    made the next one later still, and so a phone that was only a little too slow went down to half its speed. So when it is late the steps are made
-   longer instead, and there are never more than two or three. at: how long they are at the least. once: for someone seen from far off on a phone, who
-   has a single step for each picture */
-export const paced = (dt, at, once, step = STEP) => (once ? Math.round(min(MOST, max(1, dt / step)) * 4) / 4 : max(at, Math.ceil(min(dt, 0.05) / step * 2 - 1e-6) / 4));
+   longer instead, and there are never more than two or three. at: how long they are at the least. once: on a phone, where there is a single step for
+   each picture, as long as that. It is a short one while time runs slowly */
+export const paced = (dt, at, once, step = STEP) => (once ? Math.round(min(MOST, max(0.25, dt / step)) * 4) / 4 : max(at, Math.ceil(min(dt, 0.05) / step * 2 - 1e-6) / 4));
 
 const every = (n, least) => { const by = max(1, Math.floor((n - 1) / max(least - 1, (n - 1) / 3))), out = []; for (let i = 0; i < n - 1; i += by) out.push(i); if (n - 1 - out.at(-1) < by / 2 && out.length > 2) out.pop(); return [...out, n - 1]; };
 /* and for each of all of them, between which two of those it lies and how far along */
@@ -69,7 +69,7 @@ export class Cloth {
     this.spread = spread;
     this.about = about?.map(([A, B]) => ({ A, B, at: new THREE.Vector3() }));
     this.calm = false;   // and while he only stands there: longer steps
-    this.once = false;   // and on a phone: one step a picture, see paced()
+    this.once = false;   // on a phone: one step a picture, see paced()
     this.pace = 1;
     this.flare = 0;      // how much further off him a cape hangs for each metre below his hips, to clear a skirt that stands out from them
     this.wind = wind; this.quick = quick; this.low = low; this.carried = quick ? 0.98 : back ? 0.62 : 0.9; this.time = 0; this.left = 0;
@@ -314,11 +314,12 @@ export class Cloth {
         pos[j] -= dx * f; pos[j + 1] -= dy * f; pos[j + 2] -= dz * f;
       }
       this.join();
+      const solid = !this.once || (ITER - it) % 2;      // on a phone what is in its way only stops it in every other round, and in the last
       if (low) for (let i = first; i < n; i += 3) {
         const over = pos[i + 1] - pins[(i / 3) % cols].world.y;
         if (over > 0) this.shove(i, 0, -over, 0);
       }
-      for (const { a: A, b: B, r: real, lean, full, ahead } of this.capsules) {
+      if (solid) for (const { a: A, b: B, r: real, lean, full, ahead } of this.capsules) {
         const wide = this.few && !back ? real + BETWEEN : real, more = real * lean, most = real * full, ax = A.x, ay = A.y, az = A.z, dx = B.x - ax, dy = B.y - ay, dz = B.z - az, ll = dx * dx + dy * dy + dz * dz || 1e-6, along = sqrt(ll) / 0.12;
         for (let i = first; i < n; i += 3) {
           const px = pos[i] - ax, py = pos[i + 1] - ay, pz = pos[i + 2] - az, u = min(1, max(0, (px * dx + py * dy + pz * dz) / ll)), r = wide + (more + most * u) * u;
@@ -329,13 +330,13 @@ export class Cloth {
           this.shove(i, x * by, y * by, z * by);
         }
       }
-      if (!this.few) for (const { i, out: { x: ox, y: oy, z: oz }, far, over: { x: ux, y: uy, z: uz }, top } of this.lid) {
+      if (solid && !this.few) for (const { i, out: { x: ox, y: oy, z: oz }, far, over: { x: ux, y: uy, z: uz }, top } of this.lid) {
         const out = pos[i] * ox + pos[i + 1] * oy + pos[i + 2] * oz - far; if (out > 0) this.shove(i, -ox * out, -oy * out, -oz * out);
         const up = pos[i] * ux + pos[i + 1] * uy + pos[i + 2] * uz - top; if (up > 0) this.shove(i, -ux * up, -uy * up, -uz * up);
       }
       if (back) {
         this.taut();
-        this.lean();
+        if (solid) this.lean();
       }
       for (let i = first + 1; i < n; i += 3) if (pos[i] < floor + 0.03) pos[i] = floor + 0.03;
     }

@@ -19,6 +19,7 @@
 import * as THREE from "three";
 import { bearing } from "../../remake/bearing.js";
 import { part } from "../../remake/fighter.js";
+import { LEAN } from "../../remake/lean.js";
 import { Idle } from "./idle.js";
 
 /* the chibi of each unit. The real build is whatever fighter.js made.
@@ -96,6 +97,7 @@ const ONE = [1, 1];
 /* the row of a bone in a unit's bulk table */
 const bulkOf = (C, b) => C.bulk[part(b)];
 const STOPS = [0, 0.2, 0.4, 0.6, 0.8, 1]; // builds at which the feet are measured
+const FORMS = 1 / 12;                     // how much further he has to be from one to the other before a phone changes his face
 const m4 = new THREE.Matrix4(), along = new THREE.Vector3(), hips = new THREE.Vector3(), p = new THREE.Vector3(), arm = new THREE.Quaternion(), flat = new THREE.Quaternion(), DOWN = new THREE.Vector3(0, -1, 0);
 
 /* where a point of the face goes in the chibi, in millimetres from the head
@@ -143,7 +145,7 @@ export class Proportions {
     if (fighter.hung) { const { bone, at, turn } = fighter.hung; this.hung = { bone, at: [at, bone.position.clone()], turn: [turn, bone.quaternion.clone()] }; }
     this.soles = feet.legs.map((l) => ({ heel: l.heel.map((p) => p.clone()), toes: l.toes.map((p) => p.clone()) }));
     this.features = C.eyes ? this.warp() : [];
-    this.k = 1;
+    this.k = this.formed = 1;
     this.tilt = 0;                 // how much higher than usual he looks in a fight, at someone who stands above him
     this.idle = new Idle(fighter);
     fighter.mixer.stopAllAction(); fighter.now = null; fighter.idle(0); fighter.mixer.update(0.4);
@@ -266,8 +268,10 @@ export class Proportions {
     });
     const [sx, sy] = [f.rig.scale.x / R.scale[0], f.rig.scale.y / R.scale[1]];
     for (const c of f.cloths) { c.tailor?.(sx, sy, lerp(C.cloth, 1, k)); c.flare = lerp(C.flare, c.held ?? 0, k); }
-    // only the face he is wearing, until he is done changing
+    // only the face he is wearing, until he is done changing. On a phone it does so in a dozen steps, which nobody can tell while the camera falls
     const done = k <= 0 || k >= 1;
+    if (LEAN && !done && Math.abs(k - this.formed) < FORMS) return;
+    this.formed = k;
     for (const { mesh, attr, from, to } of this.features) {
       if (!done && !mesh.visible) continue;
       const a = attr.array;

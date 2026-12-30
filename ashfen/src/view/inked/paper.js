@@ -252,7 +252,7 @@ export function createPaper(renderer) {
   const bright = pass(BRIGHT, { tIn: U(null) }), blur = pass(BLUR, { tIn: U(null), uDir: U(new THREE.Vector2()) });
   const sheet = pass(SHEET, { tIn: U(null), tB0: U(blooms[0][0].texture), tB1: U(blooms[1][0].texture), tB2: U(blooms[2][0].texture), uTexel: texel, uPx: inkShared.uPx, uAspect: U(1.7), uHit: U(0), uClose: close, uPlain: U(0), uTime: U(0), uGrain: inkShared.uPx, uLines: U(0), uShock: U(0), uBlow: U(new THREE.Vector2(0.5, 0.5)), uTint: U(new THREE.Color(0.30, 0.012, 0.022)), uOff: U(new THREE.Vector2()) });
   const rtAway = new THREE.WebGLRenderTarget(4, 4, { depthBuffer: false }), pixel = new Uint8Array(4);
-  const then = { view: new THREE.Matrix4(), s: 1, moving: false };       // the camera and the land a frame ago
+  const then = { view: new THREE.Matrix4(), s: 1, moving: false, lined: false };       // the camera and the land a frame ago, and whether its lines are still there
   const shapes = pieces(), moon = new THREE.Vector3(), level = new THREE.Vector3();
   const draw = (mat, target) => { quad.material = mat; renderer.setRenderTarget(target); renderer.render(quadScene, quadCam); };
 
@@ -294,12 +294,14 @@ export function createPaper(renderer) {
       sheet.uniforms.uAspect.value = smear.uniforms.uAspect.value = w / h;
       inkShared.uPx.value = Math.max(0.6, h / 1080);
       this.depth.uRes.value.set(w, h);
+      then.lined = false;
     },
     /* dist: how far the camera is from what it looks at. near: 0 over the
        map, 1 in the 1 to 1 scene. shut: how many frames long the shutter is
        open, or 0 for no smear. plain: without the glow and the dark edge.
-       bars: whether there are any to be seen. spark: the light of a hit, from fx.js */
-    render(scene, fxScene, camera, { dist, near, lines = true, shut = 0, plain = false, spark = null, bars = false, time = 0 }) {
+       bars: whether there are any to be seen. spark: the light of a hit, from fx.js. again: whether the lines of the last frame will do for this one
+       as well, if the camera is where it was */
+    render(scene, fxScene, camera, { dist, near, lines = true, again = false, shut = 0, plain = false, spark = null, bars = false, time = 0 }) {
       this.depth.uNear.value = camera.near; this.depth.uFar.value = camera.far;
       shapes.uniforms.uFocus.value = dist;
       close.value = near;
@@ -322,13 +324,17 @@ export function createPaper(renderer) {
       renderer.render(scene, camera);
       renderer.shadowMap.autoUpdate = scene.matrixWorldAutoUpdate = false;      // both are done, and hold for the rest of the frame
 
-      renderer.setRenderTarget(rtFig);
-      if (lines) {
-        camera.layers.set(INK_LAYER);
-        scene.overrideMaterial = shapes; renderer.setOpaqueSort(byKind);
-        renderer.render(scene, camera);
-        scene.overrideMaterial = null; renderer.setOpaqueSort(byPaint);
-      } else renderer.clear();
+      const now = camera.projectionMatrix.clone().multiply(camera.matrixWorldInverse);
+      if (!(again && lines && then.lined && now.equals(then.view))) {
+        renderer.setRenderTarget(rtFig);
+        if (lines) {
+          camera.layers.set(INK_LAYER);
+          scene.overrideMaterial = shapes; renderer.setOpaqueSort(byKind);
+          renderer.render(scene, camera);
+          scene.overrideMaterial = null; renderer.setOpaqueSort(byPaint);
+        } else renderer.clear();
+      }
+      then.lined = lines;
       if (near > 0.02) draw(brush, rtBrushed);
       draw(ink, rtInk);
 
@@ -336,7 +342,7 @@ export function createPaper(renderer) {
       renderer.setRenderTarget(rtInk);
       if (fxScene) { camera.layers.set(0); renderer.render(fxScene, camera); }
 
-      const now = camera.projectionMatrix.clone().multiply(camera.matrixWorldInverse), su = smear.uniforms;
+      const su = smear.uniforms;
       let out = rtInk;
       if (shut > 0 && then.moving) {
         su.uBack.value.copy(now).invert(); su.uThen.value.copy(then.view); su.uShut.value = shut;

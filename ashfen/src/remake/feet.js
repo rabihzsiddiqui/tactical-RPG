@@ -188,11 +188,11 @@ export class Feet {
     this.rest.setFromMatrixPosition(this.pelvis.matrixWorld);
     if (!this.push) this.alone();
     else { if (this.push.on < 1 && !this.push.free) this.aims(); this.reach(dt); }
-    let moved = this.tilt(CLEAR);
-    // a stretched arm turns his hand a little otherwise than it was told to, so look again
-    for (let k = 0; moved && k < 2; k++) { rig.parent.updateMatrixWorld(true); if (!this.tilt(CLEAR - 0.001)) break; }
-    for (const l of this.legs) moved = this.bend(l) || moved;
-    if (moved) rig.parent.updateMatrixWorld(true);
+    // all but his hand and his legs is where it belongs by now, and stays there
+    let turned = this.tilt(CLEAR);
+    for (let k = 0; turned && k < 2; k++) { this.hand.updateMatrixWorld(true); turned = this.tilt(CLEAR - 0.001); }      // a stretched arm turns his hand a little otherwise than it was told to, so look again
+    if (turned) this.hand.updateMatrixWorld(true);
+    for (const l of this.legs) if (this.bend(l)) l.joints[0].updateMatrixWorld(true);
   }
 
   /* on whatever ground there is, as the clip has him */
