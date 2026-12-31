@@ -254,6 +254,7 @@ export const soldier = {
   dye: { cloth: LEATHER, leather: LEATHER, metal: IRON },
   build: [1.02, 1.03, 1.02], head: 1.06,
   thick: { upperarm: 1.02, lowerarm: 1.05, hand: 1.08, thigh: 1.05, calf: 1.08, foot: 1.04, ball: 1.04, neck: 1.15 },
+  pole: true,      // see clears() in feet.js
   // his shield before his belly, the spear drawn back at his hip and its point at the other's throat
   stance: { from: "Idle_Shield_Loop", turn: 0.4, arm: {
     upperarm_r: [0.2149, 0.7492, -0.3063, -0.5465], lowerarm_r: [0.9055, 0.07, 0.1648, 0.3846], hand_r: [-0.513, 0.1313, 0.1276, 0.8386],

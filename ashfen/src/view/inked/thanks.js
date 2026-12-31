@@ -285,6 +285,7 @@ export class Thanks extends Rooted {
     this.limbs = Object.entries(own.limbs ?? {}).map(([bone, keys]) => [bone, tracks(keys)]);
     this.ms = own.long * 1000 / PACE;
     this.there = own.hand && tracks(own.hand[3]);
+    this.up = own.up * (this.f.now.getClip() === this.f.clips.Worn ? 2 : 1);      // when the arms are there. They have further to go from where they lean on something
   }
 
   /* moves a place in the world so far to their right, up and ahead of them */
@@ -331,7 +332,7 @@ export class Thanks extends Rooted {
       for (const [bone, by] of this.limbs) add(flex, bone, ...by(t));
       const pose = this.arms ? this.pose(t) : null;
       own.each?.(t, this, pose);
-      if (pose) f.pose = { ...pose, on: smoothstep(t, 0, own.up) * (1 - smoothstep(t, long - BACK, long)) };
+      if (pose) f.pose = { ...pose, on: smoothstep(t, 0, this.up) * (1 - smoothstep(t, long - BACK, long)) };
       this.place({ x: -near * back, y: up, z: left * back, flex }, go.map((g, i) => g(t, at[i])), legs ? 1 : smoothstep(t, 0, 0.16) * (1 - smoothstep(t, long - 0.2, long)));
       if (legs) f.feet.push.hip.lerp(spot.copy(f.feet.rest).setY(f.feet.rest.y + f.feet.raised), smoothstep(t, long - 0.25, long));      // his feet are where his stance has them by then, on stairs as well, so only his hips have to go back to it
       while (deeds.length && t >= deeds[0][0]) deeds.shift()[1](this);

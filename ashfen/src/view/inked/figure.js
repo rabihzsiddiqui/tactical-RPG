@@ -13,9 +13,10 @@ import { LEAN } from "../../remake/lean.js";
 import { gust } from "../../remake/wind.js";
 import { bare, bundle } from "./bundle.js";
 import { lighten } from "./light.js";
+import { when } from "./limp.js";
 import { Proportions } from "./proportions.js";
 import { Ready } from "./ready.js";
-import { clearing, even, footing, lowered, rise } from "./relief.js";
+import { clearing, cloth, even, footing, highest, lowered, rise } from "./relief.js";
 import { fuse } from "./shapes.js";
 
 const { clamp } = THREE.MathUtils;
@@ -39,13 +40,15 @@ export const land = {
 };
 
 const STRIDE = { kaelen: 0.98, garrick: 1.21, bram: 1.27, nessa: 0.95, ilya: 0.98, mira: 0.93, soldier: 1.1, sniper: 1.18, mercenary: 1.03, doran: 1.14, brigand: 1.2, brigand2: 1.01 };   // metres a second the walk covers as it was made, on their legs
-const BRISK = 1.9;                                // and how much quicker than that it may go before it stops looking like walking
+const BRISK = 1.9, HOBBLE = 1.6;                  // and how much quicker than that it may go before it stops looking like walking, or a limp like one
 const WIND = 3;                                   // the most wind walking may blow through his cape and hair, in metres a second
 const CLOSE = 0.3;                                // how far along from chibi to real he is when he takes on all his detail: halfway down, in the thick of the blur
 const go = new THREE.Vector3(), sole = new THREE.Vector3(), spot = new THREE.Vector3();
 /* how high the ground is under a point of a boot, in metres, and how high it would be there without its steps */
 const lies = (how) => (x, z) => { land.find(sole.set(x, 0, z), sole); return (how(sole.x, sole.z) - lowered(sole.x, sole.z)) * TILE; };
-const under = lies(footing), slope = lies(rise);
+const top = (x, z) => { land.find(sole.set(x, 0, z), sole); return highest(sole.x, sole.z) * TILE; };
+const under = lies(footing), slope = lies(rise), about = { steps: under, cloth: lies(cloth), top };
+const REACH = 1;                      // how far from him what he holds can be up on the map, tiles
 
 /* the corners of a box round everything that hangs from o, in its own space */
 const corners = (o) => {
@@ -58,6 +61,8 @@ const SETTLED = LEAN ? 0.3 : 0.8;        // seconds he has to have stood still b
 export const TICK = LEAN ? 0.062 : 0.031;      // and then this many go by between one move and the next, or as many as a frame takes. He sways by less than a dot in that time, or two on a phone
 const TURNS = LEAN ? 4 : 2;                    // in how many groups they take turns, so that they do not all move in the same frame
 const FLESH = 0.42;         // metres that he may be thick about one of his joints. That is his head on the map, which is far larger than it should be
+const UP_IN = 0.24;            // seconds in which someone who is worn out is up in his guard
+const DOWN_IN = 0.6;           // and in which he is down again
 const hem = new THREE.Box3(), NOWHERE = new THREE.Vector3();
 
 /* What is bound to his bones lies in the rig just as the rig itself does. So one matrix will do for all of it, and one for the way back, where
@@ -88,7 +93,7 @@ export class Figure {
     this.build.to(0);
     this.ready = new Ready(this.fighter);
     this.fighter.feet.slope = slope;
-    this.spot = new THREE.Vector3(Infinity, 0, 0); this.even = false;      // where he was when it was last looked whether the ground is level round him, and whether it is
+    this.spot = new THREE.Vector3(Infinity, 0, 0); this.even = this.open = false;      // where he was when it was last looked whether the ground is level round him, whether it is, and whether it is as far as what he holds can reach
     this.picked = false;           // whether he is the one the player has selected
     // his weapon is made of twenty pieces that never move against each other
     const { blade } = this.fighter, still = (of, but) => { const out = []; const look = (o) => { if (o === but || o.userData.moves) return; if (o.isMesh && !o.isSkinnedMesh) out.push(o); o.children.forEach(look); }; look(of); return out; };
@@ -109,6 +114,9 @@ export class Figure {
     this.gait = "idle";
     this.busy = false;             // a blow or a fall has the body, so leave its clips alone
     this.fallen = false;
+    this.low = false;              // there is less than half of his life left in him, and he stands and walks like it, see worn.js
+    this.firm = this.fought = false;      // and he has pulled himself together all the same, for a blow, see rallies(). fought: whether he was in the middle of one a frame ago
+    this.keeps = false;            // whether the next one in this fight is his, so that he stays like that until then
     this.mats = [];                // what scene.js would tint or fade. Nothing does, here
     this.haze = { value: new THREE.Vector3() };
     this.veil = 1;
@@ -166,7 +174,7 @@ export class Figure {
     mend(f); this.group.visible = true;
     f.feet.push = f.feet.roams = null; f.flex = f.planted = null; f.pose = { on: 0 }; f.pitch = f.peers = 0; f.flash(0, 0, 0); f.archery?.gather(); f.breeze = null;
     f.mixer.stopAllAction(); f.now = null; f.restless = "Stance";
-    this.gait = "idle"; this.busy = this.fallen = this.picked = false; this.led = this.haste = this.thrown = this.whirl = 0; this.flow = this.home = this.gives = this.slips = null; this.shift.set(0, 0, 0);
+    f.heeds = f.heed = 0; this.gait = "idle"; this.busy = this.fallen = this.picked = this.low = this.firm = this.fought = this.keeps = false; this.led = this.haste = this.thrown = this.whirl = 0; this.flow = this.home = this.gives = this.slips = null; this.shift.set(0, 0, 0);
     this.ready.reset();
     this.grow(0);
     f.idle(0); f.mixer.update(0.4);
@@ -212,32 +220,65 @@ export class Figure {
     root.rotation.y = this.root.rotation.y + this.whirl;
     // where it is level round him his feet need not ask about every point of a boot. In a blow they go further than that
     const { x, z } = this.root.position;
-    if (x !== this.spot.x || z !== this.spot.z) { this.spot.set(x, 0, z); this.even = even(x, z); }
+    if (x !== this.spot.x || z !== this.spot.z) { this.spot.set(x, 0, z); this.even = even(x, z); this.open = this.even && even(x, z, REACH) && even(x, z, 0.75 * REACH); }
     this.fighter.feet.large = land.s;
     if (this.fighter.heft) this.fighter.heft.on = this.busy;
-    this.fighter.feet.under = this.even && !this.busy && !clearing.k && !this.shift.x && !this.shift.z ? null : under;
+    const still = !this.busy && !clearing.k && !this.shift.x && !this.shift.z;
+    this.fighter.feet.under = still && this.even ? null : under; this.fighter.feet.about = still && this.open ? null : about;
   }
 
   /* the place he belongs to, in tiles. He may have stepped aside from it for somebody */
   own(out) { out.copy(this.root.position); return this.gives ? out.sub(this.gives.at) : out; }
 
   /* how much quicker or slower than it was made his walk goes at that pace */
-  quick(speed) { return clamp(speed / this.stride, 0.55, BRISK); }
+  quick(speed) { return clamp(speed / this.stride, 0.55, this.low ? HOBBLE : BRISK); }
   /* and how far he is in it, from 0, as his left foot comes down, over 0.5, where his right one does, to 1 */
   get turned() { const { fighter: f } = this; return this.gait === "walk" ? f.now.time / f.clips.Walk.duration : 0; }
+  /* the clip he walks with. Somebody who has little life left in him limps, see limp.js */
+  get walks() { return this.low && this.fighter.clips.Limp ? "Limp" : "Walk"; }
+  /* how far he is in the clip once he is that far in his steps. The beat of a limp is not even */
+  when(step) { return this.walks === "Limp" ? when(this.key, step) : step; }
 
   /* walking, at so many metres a second over the ground, or standing. On the
      map that is more than any walk covers, so there his steps only quicken
      as far as still looks like walking */
   walk(speed) {
     const gait = speed > 0 ? "walk" : "idle", quick = this.quick(speed), { fighter: f } = this;
-    const stand = this.picked && gait === "idle" && !this.busy ? "Ready" : "Stance", settled = f.restless === stand;
+    if (this.fought && !this.busy && !this.keeps) this.firm = false;
+    this.fought = this.busy;
+    const stand = this.picked && gait === "idle" && !this.busy ? "Ready" : this.low && !this.firm ? "Worn" : "Stance", settled = f.restless === stand;
     f.restless = stand;
     if (this.busy || this.fallen) return;
     if (gait !== this.gait || (gait === "idle" && !settled)) {
       this.gait = gait;
-      if (speed > 0) f.play("Walk", { loop: true, speed: quick, fade: 0.2 }); else f.idle(this.picked ? 0.22 : 0.4);
+      if (speed > 0) { f.play(this.walks, { loop: true, speed: quick, fade: 0.2 }); if (this.low) f.mood("fierce"); } else f.idle(this.picked ? 0.22 : 0.4);
     } else if (speed > 0) f.now.timeScale = Math.max(0.1, quick + this.haste * f.clips.Walk.duration);
+  }
+
+  /* Worn out or not, for a blow of his own he pulls himself together: he comes up into his guard, in so many seconds, and stays there until it is over.
+     He does not wait for that, but strikes on his way up, see hunch in rooted.js. For one that is coming at him he stays down. eased: whether it is
+     because he has been healed. Gives back whether he had to */
+  rallies(fade = UP_IN, eased = false) {
+    const { fighter: f } = this;
+    if (!this.firms()) return false;
+    f.idle(fade); if (!eased) f.mood("fierce");
+    return true;
+  }
+  /* the same for someone who goes straight on into something else. Gives back whether he was worn out until now */
+  firms() {
+    const { fighter: f } = this;
+    this.firm = true;
+    if (f.restless === "Worn") f.restless = "Stance";
+    return f.now.getClip() === f.clips.Worn;
+  }
+  /* and then he goes down again, unless the next blow is his as well. anyway: the one he has just taken leaves him no choice */
+  sags(fade = DOWN_IN, anyway = false) {
+    const { fighter: f } = this;
+    if (this.keeps && !anyway) return;
+    this.firm = false;
+    if (!this.low || this.fallen) return;
+    f.restless = "Worn";
+    if (f.now.getClip() === f.clips.Stance) f.idle(fade);
   }
 
   /* a box and a ball round him as he is now */
@@ -322,7 +363,8 @@ export class Figure {
     this.carry(dt); this.faced = this.root.rotation.y;
     if (this.fallen) this.build.lie(); else this.build.regard(this.root.rotation.y + (this.gives ? this.whirl + this.fighter.peers : 0));
     const waits = this.gait === "idle" && !this.busy;
-    this.ready.step(dt, this.picked && waits, this.busy, this.root.rotation.y, waits && !this.fallen && this.build.k < 0.02);
+    this.ready.step(dt, this.picked && waits, this.busy, this.root.rotation.y, waits && !this.fallen && this.build.k < 0.02 && this.fighter.restless !== "Worn");
+    if (this.fighter.prop) this.fighter.prop.raised = this.ready.raised;
     if (!this.busy) (this.gives ?? this.slips)?.bends();
     this.fighter.breeze = 0.25 + 0.75 * gust(this.root.position.x, this.root.position.z);
     this.fighter.step(dt);

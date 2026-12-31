@@ -67,6 +67,8 @@ const BLOWS = ["Sword_Regular_A", "Sword_Regular_C", "Sword_Attack", "Sword_Bloc
 const BONES = [["spine_01", 0.32], ["spine_03", 0.34], ["neck_01", -0.4], ["upperarm_r", 0.36]], WRIST = [["lowerarm_r", 0.5], ["hand_r", 0.45]], TURNS = [[0.6, 0.09], [0.42, 0.45]];
 const basis = (x, y) => new THREE.Quaternion().setFromRotationMatrix(shape.makeBasis(x, y, x.clone().cross(y))), squared = (v, from) => v.clone().addScaledVector(from, -v.dot(from)).normalize();   // a turn from two of its axes, and one direction squared up with another
 const TRUNK = ["pelvis", "spine_01", "spine_02", "spine_03", "neck_01", "Head"], LIMBS = ["l", "r"].flatMap((s) => ["clavicle", "upperarm", "lowerarm", "hand", "thigh", "calf"].map((n) => `${n}_${s}`));
+const HEEDS = 0.28;  // seconds in which he gets it up to look at somebody
+const HANGS = 1.1;   // how far down he looks when his head hangs as low as it goes, for every metre ahead
 const FAST = 18;   // how fast the point of a weapon goes, in metres a second, for as long as it is still the clip that swings it
 
 /* the part of him a bone belongs to, whichever side it is on. Fingers go with the hand */
@@ -169,7 +171,7 @@ export class Fighter {
     this.weld(); this.sew();
     if (W.thick) this.thicken(W.thick);
     if (own) reshape(this, own, slim);
-    this.feet = new Feet(this.rig, this.bones, this.weapon, this.blade);
+    this.feet = new Feet(this.rig, this.bones, { weapon: this.weapon, blade: this.blade, shield: this.shield, pole: W.pole });
     this.faces = this.rig.children.filter((o) => o.userData.mood);
     this.mood("calm");
 
@@ -203,6 +205,10 @@ export class Fighter {
     this.look = null;                // a way to look other than where he is turned, radians
     this.peers = 0;                  // and how far round to his left he looks from there, after somebody who comes by, radians
     this.bow = this.bowTo = 0;       // and how much lower than usual he then holds it
+    this.heeds = this.heed = 0;      // whether he has got it up all the same to look at whoever is coming for him, and how far up that is by now
+    this.droop = null;               // how far it hangs once he is worn out, from 0 to 1, by how far he is into standing like that, see view/inked/worn.js
+    this.sag = 0;                    // and how far it does now
+    this.prop = null;                // what he leans on then, see there as well
     this.breeze = null;              // the wind, see windward()
     this.pitch = 0;                  // how far he bends forward out of the clip, for a blow at someone who stands lower. Back, if it is below 0
     this.heft = W.heft ? new Heft(this, W.heft) : null;      // how what he holds hangs back and runs on, see heft.js
@@ -470,6 +476,7 @@ export class Fighter {
   }
   /* puts on one of the faces in face.js. A unit in a helmet has none, only a light behind the eye slits */
   mood(name) {
+    this.wears = name;
     for (const o of this.faces) o.visible = o.userData.mood === name;
     this.coal?.color.setRGB(...(name === "fierce" ? [7, 1.2, 0.28] : [0.01, 0.005, 0.005]));
   }
@@ -511,7 +518,7 @@ export class Fighter {
 
   step(dt) {
     this.heft?.feel(dt);
-    this.feet.undo();
+    this.feet.undo(); const { Walk, Limp, Stance, Ready, Worn, Death01 } = this.clips, plays = this.now.getClip(); this.feet.walks = plays === Walk || plays === Limp; this.feet.calm = this.feet.walks || [Stance, Ready, Worn].includes(plays); this.feet.fallen = plays === Death01 && this.now.time > Death01.duration - 0.05;
     for (const [b, was] of this.held.splice(0).reverse()) b.quaternion.copy(was);      // a bone may have been turned twice
     this.mixer.update(dt);
     const to = this.twistTo?.[Math.min(this.twistTo.length - 1, Math.round(this.now.time * 60))] ?? 0;
@@ -520,12 +527,14 @@ export class Fighter {
     const facing = this.now.getClip() === this.clips[this.restless] || this.now.getClip() === this.clips.Brace;
     this.lift += ((facing ? 1 : 0) - this.lift) * Math.min(1, dt * 7);
     this.bow += (this.bowTo - this.bow) * Math.min(1, dt * 26);
+    const worn = this.droop ? this.wilts(dt) : 0;
     this.gaze();
     this.carry(dt);
     if (this.pitch) for (const n of ["spine_01", "spine_03"]) this.bend(this.bones[n], AHEAD, this.pitch / 2);
     this.sway(TRUNK);
     if (this.regard) this.lookTo();
     this.hold(dt);
+    this.prop?.step(dt, worn);
     this.sway(LIMBS);
     if (this.heft?.swings) this.heft.lay({ r: 1 - (this.pose.r?.grip ?? 0) * this.pose.on });
     if (this.open) for (const [n, to] of Object.entries(this.open.to)) { const b = this.bones[n]; this.held.push([b, b.quaternion.clone()]); b.quaternion.slerp(qh.fromArray(to), this.open.on); }
@@ -546,10 +555,21 @@ export class Fighter {
   poise(dt) {
     const h = this.bones.Head;
     this.feet.plant(dt);
+    const [{ turned, slid }] = this.feet.holds;
+    if ((turned || slid) && (this.second || this.braced || this.pose.l?.haft)) { this.clasp(); this.bones.upperarm_l.updateMatrixWorld(true); }      // his other hand goes with it
     h.matrixWorld.multiplyMatrices(h.parent.matrixWorld, h.matrix.compose(h.position, h.quaternion, ONE));
     h.matrixWorld.compose(spot.setFromMatrixPosition(h.matrixWorld), bearing(h, qh), size.setScalar(this.head));
     this.facing.set(0, 0, 1).applyQuaternion(qh);
     for (const c of h.children) c.updateMatrixWorld(true);
+  }
+
+  /* worn out, his head hangs, with his eyes shut, and comes up now and then, with his teeth clenched. Gives back how much of him that is by now */
+  wilts(dt) {
+    this.heed += THREE.MathUtils.clamp(this.heeds - this.heed, -dt / HEEDS, dt / HEEDS);
+    const act = this.mixer.existingAction(this.clips.Worn), much = act?.isRunning() ? act.getEffectiveWeight() : 0, far = much ? this.droop(act.time) * (1 - this.heed) : 0, face = far > 0.5 ? "lowered" : "fierce";
+    this.sag = far * much; this.feet.leans = much > 0 && this.now === act && !!this.prop;
+    if (much > 0.5 && this.now === act && this.wears !== face) this.mood(face);
+    return much;
   }
 
   /* the stock guard stance looks at the floor. While standing, bring the
@@ -562,7 +582,7 @@ export class Fighter {
     qh.copy(qp).multiply(h.quaternion);
     face.set(0, 0, 1).applyQuaternion(qh);
     if (this.look !== null) aim.set(Math.sin(this.look), this.chin, Math.cos(this.look)).normalize();
-    else aim.set(Math.sin(this.root.rotation.y), this.chin - this.bow, Math.cos(this.root.rotation.y) + 0.22 + (this.now.getClip() === this.clips.Brace ? this.aside : 0)).normalize();
+    else aim.set(Math.sin(this.root.rotation.y), this.chin * (1 - this.sag) - this.bow - HANGS * this.sag, Math.cos(this.root.rotation.y) + 0.22 + (this.now.getClip() === this.clips.Brace ? this.aside : 0)).normalize();
     if (this.peers) aim.applyAxisAngle(UP, this.peers);
     turn.setFromUnitVectors(face, aim).slerp(still, 1 - this.lift * 0.85);
     h.quaternion.copy(qp.invert().multiply(turn.multiply(qh)));
@@ -588,7 +608,9 @@ export class Fighter {
      The right hand may also have a fist, the place in the world where it is
      to hold what it holds, elbow, which way that points then, and grip, from
      0 to 1, how much of the arm is worked out from there. swift is how fast
-     that elbow may go round, radians a second. See lunge.js */
+     that elbow may go round, radians a second. round is about how far round the
+     hand is from the elbow when a steady one begins, for someone whose arm is
+     so far from there that it could be taken for the other way. See lunge.js */
   hold(dt = 0) {
     const { on } = this.pose;
     if (!on || on > 0.999) this.went.clear();
@@ -611,6 +633,7 @@ export class Fighter {
         hand = basis(y.clone().cross(z), y);
       } else hand = basis(fore.clone().cross(off(way(p.thumb), fore)), fore);
       if (p.fist && p.grip) { this.grasp(p, hand, way(p.elbow), upper, fore, dt); hinge = upper.clone().cross(fore).normalize(); }
+      if (this.pose.steady) this.rolled[s] ??= p.round;
       this.lay(s, hinge, upper, fore, hand, on, this.went, this.pose.steady && this.rolled);
     }
   }

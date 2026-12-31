@@ -42,10 +42,13 @@ function off(X, Z) {
   for (const [x, y] of paving) d = Math.min(d, Math.max(Math.abs(X + CX - x), Math.abs(Z + CZ - y)) - 0.5);
   return Math.max(0, d);
 }
-const over = (X, Z, share) => { const e = earth(X, Z), x = Math.round(X + CX), y = Math.round(Z + CZ); return e === BED ? (inB(x, y) && cell(x, y).bridge ? cell(x, y).walk : e) : lerp(e, TOP, share); };
+/* low: how high the steps begin, if they are on lower ground than that */
+const over = (X, Z, share, low = BED) => { const e = earth(X, Z), x = Math.round(X + CX), y = Math.round(Z + CZ); return e === BED ? (inB(x, y) && cell(x, y).bridge ? cell(x, y).walk : e) : lerp(Math.max(e, low), TOP, share); };
+/* They are all built as high as if there was a hill under them. There is one, but for the corner where it falls away to a plain, and there they end in a wall */
+const built = (d) => (d < FEET ? FOOT : BED);
 
 /* what a foot comes down on */
-export const tread = (X, Z) => { const d = off(X, Z); return over(X, Z, d >= FEET ? 0 : d <= LEDGE ? 1 : 1 - Math.ceil((d - LEDGE) / TREAD) / STEPS); };
+export const tread = (X, Z) => { const d = off(X, Z); return over(X, Z, d >= FEET ? 0 : d <= LEDGE ? 1 : 1 - Math.ceil((d - LEDGE) / TREAD) / STEPS, built(d)); };
 /* a bridge has a railing along either side, and nobody stands on the kerb of it. How far from the middle of the last tile that begins, and on which sides
    of a tile there is one. See bridge.js */
 const KERB = 0.43;
@@ -56,7 +59,20 @@ export const footing = (X, Z) => { const x = Math.round(X + CX), y = Math.round(
 /* the way up or down as a walker has it: over the steps without a jolt */
 export const rise = (X, Z) => over(X, Z, 1 - clamp(off(X, Z) / (FEET + TREAD / 2), 0, 1));
 /* and what lies on it all like a cloth: from edge to edge of the steps */
-const cloth = (X, Z) => over(X, Z, 1 - clamp((off(X, Z) - LEDGE) / (TREAD * STEPS), 0, 1));
+export const cloth = (X, Z) => { const d = off(X, Z); return over(X, Z, 1 - clamp((d - LEDGE) / (TREAD * STEPS), 0, 1), built(d)); };
+
+/* No point of a sword is worth a closer look while it is higher than any of the ground near there, and that is nearly all of them. So for every PATCH of the map,
+   in tiles, this has the highest there is on it and a little way round it. Worked out when somebody first holds something over it */
+const PATCH = 0.1, WIDTH = 256, tops = new Float32Array(WIDTH * WIDTH).fill(NaN);
+export function highest(X, Z) {
+  const i = Math.floor(X / PATCH), j = Math.floor(Z / PATCH), at = i + WIDTH / 2 + (j + WIDTH / 2) * WIDTH;
+  if (Number.isNaN(tops[at])) {
+    let h = -Infinity;
+    for (let a = -1; a <= 6; a++) for (let b = -1; b <= 6; b++) { const x = (i + a / 5) * PATCH, z = (j + b / 5) * PATCH; h = Math.max(h, footing(x, z), cloth(x, z)); }
+    tops[at] = h + 0.003;
+  }
+  return tops[at] ?? Infinity;
+}
 
 /* A hill between the camera and a fight would hide the two of them up to the
    knee, and end in the picture at a line. So on that side of a fight the land

@@ -253,7 +253,7 @@ export function away(key, { from, was, o, lead, room, near = 9, aside, side, fee
     };
   });
   return {
-    end, there: 250, went: o + g, feet, yaw, open: open * shows, hips: (t) => ({ x: x(t), y: y(t), z: z(t) }), pose: over,
+    end, there: 250, home: w, went: o + g, feet, yaw, open: open * shows, hips: (t) => ({ x: x(t), y: y(t), z: z(t) }), pose: over,
     dust: [...go.dust, ...home.dust].map(([t, i, k, to = 1]) => [t, i ? 1 - hind : hind, to, k]).sort((p, q) => p[0] - q[0]),
     dash: home.fast ? [w + n * 0.12, n * 0.7] : null,
     bent: (t) => smooth(t, a, a + 70) * (1 - smooth(t, w + n * 0.6, w + n)),
@@ -268,7 +268,7 @@ export function under(key, { from, was, o, lead, room, aside, hind }) {
   const e = pose({ lean: 0.14, back: [0.2, 0, 0.62], head: [-0.1, -0.35], arm: [...row.out.arm], off: [0.1, 0.6, 0.2] }), d = pose({ lean: 0.16, back: [0.24, 0, 0.5], head: [-0.2, -0.3], arm: [...(row.low ?? row.down).arm], off: [0, 0.5, 0.3] }), h = pose({ lean: 0.08, back: [0.08, 0, -0.1], off: [-0.05, 0.2, 0.1] });
   const over = tracks([[a, STILL], [-20, e], [90, e], [w - 30, d], [w + n * 0.55, h], [end, STILL]]), unwind = track([[a, from.yaw], [a + 150, 0]]);
   return {
-    end, there: 200, went: o + g, feet: steps.map((s, i) => foot(s, was[i])), yaw: unwind, open, hips: (t) => ({ x: x(t), y: y(t), z: z(t) }), pose: over,
+    end, there: 200, home: w, went: o + g, feet: steps.map((s, i) => foot(s, was[i])), yaw: unwind, open, hips: (t) => ({ x: x(t), y: y(t), z: z(t) }), pose: over,
     dust: [[10, out, 1, 8], [w + n * 0.24, out, 1, 5]], dash: null, bent: (t) => smooth(t, a, a + 70) * (1 - smooth(t, w + n * 0.5, w + n)),
   };
 }
