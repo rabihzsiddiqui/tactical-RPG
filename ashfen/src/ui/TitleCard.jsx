@@ -13,7 +13,7 @@ import Version from "./Version.jsx";
    planned under the same title. */
 /* `loading` is how much of the board is ready, 0 to 1, while Begin has to
    wait for it, below 0 if it could not be loaded, and null otherwise. Only
-   the inked test battle, /?duel, has anything to wait for.
+   the inked game has anything to wait for, /?original does not.
 
    `optimize` is there with it too: `state` is "no", "busy" or "done", `at` is
    how far along it is, 0 to 1, and `on` does it. It is not offered to someone

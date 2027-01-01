@@ -1,5 +1,5 @@
-/* what lies over the map when the map has the whole window, which so far is
-   the inked test battle's, /?duel. The original game keeps its frame, with
+/* what lies over the map when the map has the whole window, which is
+   the inked game's. The original, /?original, keeps its frame, with
    a header over the map and cards beside it, and uses none of this.
 
      top left      where this is, the turn, the phase, the foes left

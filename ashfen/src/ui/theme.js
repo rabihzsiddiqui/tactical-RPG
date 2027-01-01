@@ -2,8 +2,8 @@
 
 /* the text face, for every label, number and sentence (see the @font-face
    in index.css). Labels are this, uppercased and tracked out. The inked
-   test battle, /?duel, sets --text-face to a face of its own, .inked in
-   index.css; nothing else does, so everywhere else this is Spectral. */
+   look sets --text-face to a face of its own, .inked in index.css. The
+   original game, /?original, does not, so there this is Spectral. */
 export const SERIF = "var(--text-face, Spectral, Georgia, 'Iowan Old Style', 'Times New Roman', serif)";
 /* the display face, for the phase banner and anything else that wants
    carved capitals. The web font behind it is subset to uppercase (see the
@@ -13,10 +13,11 @@ export const SERIF = "var(--text-face, Spectral, Georgia, 'Iowan Old Style', 'Ti
    battle's, as above. */
 export const DISPLAY = "var(--display-face, Cinzel, 'Trajan Pro', Optima, Georgia, serif)";
 
-/* whether this is the inked test battle, /?duel. Its panels are the original
-   game's, laid out alike, in another dress: the colours below, and for the
-   rest gothic.js. */
-export const INKED = typeof location !== "undefined" && new URLSearchParams(location.search).has("duel");
+/* whether this is the game in the inked look, which it is unless the original
+   was asked for, at /?original. Its panels are the original's, laid out
+   alike, in another dress: the colours below, and for the rest gothic.js.
+   It was a test battle at /?duel once, and that address still opens it. */
+export const INKED = typeof location !== "undefined" && !new URLSearchParams(location.search).has("original");
 
 const DAY = {
   parch: "#e9e0c8", parchDim: "#d8ccae", ink: "#221c12", inkSoft: "#5c5140",

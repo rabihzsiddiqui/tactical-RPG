@@ -54,12 +54,11 @@ const OPTIMIZE_KEY = "tactical-rpg-optimize";
 const SPEED_KEY = "tactical-rpg-speed";      // whether the line of view/speed.js is shown
 /* whether the full window's game takes the whole screen on Begin. It does unless that was switched off */
 const FULLSCREEN_KEY = "tactical-rpg-fullscreen";
-/* /?duel is the test battle for the inked look: whoever has been made for it, on the
-   same map, drawn by view/inked. Without it the game is what it always was, and none
-   of that code is fetched. */
+/* the game is drawn by view/inked, with everyone who has been made for it. At
+   /?original it is what it was before the remake, and none of that code is fetched. */
 const DUEL = INKED;
 if (DUEL) setRemakeMusic();
-/* the test battle's map has the whole window, with FieldHud.jsx over it in
+/* the inked game's map has the whole window, with FieldHud.jsx over it in
    place of the header, the cards and the row of buttons. The original game
    keeps its frame. */
 const FULL = DUEL;

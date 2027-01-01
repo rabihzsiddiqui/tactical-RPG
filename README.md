@@ -8,6 +8,26 @@ changes the odds, and a fallen unit stays dead for the rest of the battle.
 The title is a placeholder. The game currently ships with one level, **Ashfen
 Pass**, and more are planned.
 
+**[Play it in the browser](https://tactical-rpg-rust.vercel.app)**
+
+## Before and after
+
+The first version of the game was built out of boxes. The remake keeps its
+rules, its map and its twelve fighters, and everything you see is drawn anew as
+a dark fantasy night in the manner of 1990s animation.
+
+[![One battle, wiping back and forth between the original and the remake](docs/battle.webp)](https://tactical-rpg-rust.vercel.app/compare/battle.mp4)
+
+One battle in both versions. [Watch it in full quality, with sound](https://tactical-rpg-rust.vercel.app/compare/battle.mp4)
+
+[![All twelve fighters up close, first in the original and then in the remake](docs/cast.webp)](https://tactical-rpg-rust.vercel.app/compare/cast.mp4)
+
+All twelve fighters up close. [Watch it in full quality, with sound](https://tactical-rpg-rust.vercel.app/compare/cast.mp4)
+
+The original is still here. You can
+[play it](https://tactical-rpg-rust.vercel.app/?original), and its code is kept
+as it was on the [`original`](https://github.com/rabihzsiddiqui/tactical-RPG/tree/original) branch.
+
 ## Running it
 
 ```sh
@@ -22,10 +42,9 @@ npm run lint     # oxlint
 
 ## How to play
 
-The game explains itself. The title card has a **How to play** button, the
-button row under the map has **Help**, and the pause menu has **Field manual**.
-Pressing `?` or `H` opens the same manual anywhere in the app, and `Esc` closes
-it. It has five tabs:
+The game explains itself. The title card has a **How to play** button and the
+menu has **Field manual**. Pressing `?` or `H` opens the same manual anywhere in
+the app, and `Esc` closes it. It has five tabs:
 
 | Tab | Covers |
 | --- | --- |
@@ -52,8 +71,10 @@ then pick an action. Sword beats axe, axe beats lance, lance beats sword.
 ashfen/
   src/core/    rules: map, weapons, pathfinding, combat math, enemy AI, turn flow
   src/view/    three.js: scene, meshes, shaders, audio
+  src/remake/  the figures: bodies, faces, hair, armour, cloth, weapons
   src/ui/      react overlay: HUD, action menu, forecast, field manual
-  public/      icons and audio
+  public/      icons, fonts, audio, and the two videos above
+docs/            the moving pictures in this file
 ashfen-pass.jsx  the original single-file prototype, kept for reference
 ```
 
@@ -63,49 +84,42 @@ state plus a list of events, and `src/view/scene.js` plays those events back
 against the live scene. Tests live beside the modules they cover, in
 `src/core/*.test.js`.
 
-## The remake
+## How it is drawn
 
-`/remake.html` is an alternate version of the game in a dark fantasy style, one
-battle scene so far. It reuses `src/core` and changes nothing in the original.
-See `ashfen/src/remake/README.md`.
+The map is painted and lies under the moon, with a ruined keep on its ridge and a
+ruined city and a burning mountain beyond it. On it stand chibi figures. Whoever
+attacks walks up to the other. While he walks the camera falls to the two of them,
+the land spreads out to its real size and they grow to their real proportions for
+the blows. Whoever else stands behind them is still there, at the back of the
+picture. Nessa and the Sniper shoot from where they stand, and the camera goes over
+to the other one with the arrow. Once the camera is back over the map, whoever was
+beaten falls to ash where he lies and is gone.
 
-### The test battle
+The drawing is in `ashfen/src/view/inked`, which `src/view/scene.js` uses in place
+of the original's meshes, camera moves and post pass. `look.js` lists what each file
+there does. The figures come from `ashfen/src/remake`, which has a README of its own.
+At `/?original` none of that loads and the game is drawn as it first was.
 
-`/?duel` plays the real game, on the real map, with everyone who has been
-made for it, in the remake's style: a painted map under the moon, with the ruined keep from the first duel on its ridge, the ruined city and the burning mountain
-beyond it, and chibi units. Whoever attacks walks up to the other. While he
-walks the camera falls to the two of them, the land spreads out to its real size
-and they grow to their real proportions for the blows. Whoever else stands behind
-them is still there, at the back of the picture. Nessa and the Sniper shoot from where they
-stand, and the camera goes over to the other one with the arrow. Once the camera is back over
-the map, whoever was beaten falls to ash where he lies and is gone.
+`/remake.html` is the scene the remake began with, Kaelen against Garrick.
 
-```sh
-cd ashfen
-npm run dev     # then open http://localhost:5173/?duel
-```
+### Graphics and fullscreen
 
-It has a Graphics setting in the menu's Options (Auto, High, Medium or Low). Auto
+The menu's Options have a Graphics setting (Auto, High, Medium or Low). Auto
 is always one of those three: High on a computer, Medium on a phone, and a lower
 one only where the drawing is what is slow and the lower level gives at least a
 quarter more frames. "Optimize first", on the title card and in Options, finds
 that out before the battle by drawing a fight at each level out of sight; see
 `rehearse()` in `src/view/inked/look.js` and `finish.js`.
 
-Begin opens it fullscreen where the browser allows that. The Fullscreen switch in
-Options turns that off, and the choice is remembered; see `src/ui/fullscreen.js`.
-
-The drawing of it is in `ashfen/src/view/inked`, which `src/view/scene.js` uses
-in place of its own meshes, camera moves and post pass. `look.js` lists what each
-file there does. Without `?duel` none of it loads and the full roster plays as
-before.
+Begin opens the game fullscreen where the browser allows that. The Fullscreen switch
+in Options turns that off, and the choice is remembered; see `src/ui/fullscreen.js`.
 
 ### The version number
 
-The title card and the menu of `/?duel` show which version this is, such as 2.36.
-Version 1 is the original game and version 2 the remake. The number after the point
-counts the updates in it, so 2.9 is followed by 2.10. An update is a pull request
-merged into the remake.
+The title card and the menu show which version this is, such as 2.36. Version 1 is
+the original game and version 2 the remake. The number after the point counts the
+updates in it, so 2.9 is followed by 2.10. An update is a pull request merged into
+`main`.
 
 Nobody has to raise it. `ashfen/version.js` counts the merges in the git history
 whenever the game is built or started. Work that is not merged yet has the number it

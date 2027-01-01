@@ -103,9 +103,9 @@ export const RES = [
   { label: "native", h: 0 },
 ];
 
-/* who fights the test battle for the inked look, at /?duel: those who have
-   been made for it. The rest of ROSTER is left out of that one game and not
-   changed, and everyone stands where he always starts */
+/* who fights in the inked look: those who have been made for it, which is
+   all of ROSTER by now. Whoever is added there and has no figure yet is left
+   out until his name is in here, and /?original has everyone */
 const DUEL = ["Kaelen", "Bram", "Doran", "Nessa", "Ilya", "Mira", "Garrick", "Mercenary", "Soldier", "Sniper", "Brigand"];
 export function newGame({ duel = false } = {}) {
   const units = ROSTER.map(makeUnit);

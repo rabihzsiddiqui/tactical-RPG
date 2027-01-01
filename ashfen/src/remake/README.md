@@ -5,7 +5,7 @@ over a painted backdrop, moonlight behind and candlelight in front.
 
 It is a second page beside the game. `src/core` is used exactly as it stands, so
 the odds, damage and order of blows are the real ones. The game imports from this
-folder in one place only: the test battle at `/?duel` borrows the fighters,
+folder in one place only: the game itself borrows the fighters,
 see `src/view/inked`.
 
 ```sh
@@ -32,20 +32,20 @@ if it cannot keep up.
 | `fighter.js` | a character: body, face, hair, armour, cloth, animation. `WARDROBE` is where a new one goes |
 | `armour.js` | plate, sword and axe, built from code and moulded to the body |
 | `garrick.js` | Garrick: his horned helm, black plate, spiked shoulders, the pelt round his neck and his torn cape |
-| `bram.js` | Bram: his face, beard and cropped hair, his plate, lance, shield and helmet. He fights in the test battle only |
-| `nessa.js` | Nessa: her face and tied hair, her breastplate, laced waist and long coat, bow, quiver and arm guard. She fights in the test battle only |
+| `bram.js` | Bram: his face, beard and cropped hair, his plate, lance, shield and helmet. He fights in the game only |
+| `nessa.js` | Nessa: her face and tied hair, her breastplate, laced waist and long coat, bow, quiver and arm guard. She fights in the game only |
 | `archery.js` | what makes a bow work: the string that follows the hand, the limbs that bend after it, the arrows, an archer's poses, and what keeps the drawing arm out of the body |
-| `ilya.js` | Ilya: her face, ears and circlet, her coat of petals and the robe under it, and the branch that holds her fire. She fights in the test battle only |
-| `mira.js` | Mira: her face, the scarf and the long cloth wound over it, coat, tunic, vials, satchel and staff. She heals in the test battle only |
+| `ilya.js` | Ilya: her face, ears and circlet, her coat of petals and the robe under it, and the branch that holds her fire. She fights in the game only |
+| `mira.js` | Mira: her face, the scarf and the long cloth wound over it, coat, tunic, vials, satchel and staff. She heals in the game only |
 | `robes.js` | what Ilya and Mira are both dressed with: a long skirt that stays on their legs when they fall, the skirts of a coat over it, wide sleeves, a sash's hanging ends, cloth over the shoulders, and what hangs from the head |
 | `tresses.js` | hair down to the waist |
 | `spells.js` | the light of magic: a flame, a burst of fire, sparks and motes, and the ring and shafts of a healing. `fx.js` has it as `fx.spells` |
 | `soldier.js` | The Soldier: his face, stubble and cropped hair, his kettle hat, mail and quilted tunic, chest plate, spear and round shield |
 | `sniper.js` | The Sniper: his hood and face veil, ragged mantle, the iron on his bow arm, buckled coat, bow and quiver. He shoots as Nessa does |
-| `mercenary.js` | the Mercenary: his clean shaven face with the cut on it and combed back hair, his coat, shoulder plates and longsword. He fights in the test battle only |
+| `mercenary.js` | the Mercenary: his clean shaven face with the cut on it and combed back hair, his coat, shoulder plates and longsword. He fights in the game only |
 | `rough.js` | what the axe fighters share: bare arms muscle by muscle, sleeveless tunic, belts, beards, long hair, pelts and an axe |
-| `doran.js` | Doran: his square face and red chops, tied back hair, shoulder guards, bracers, the hide about his hips and his axe. He fights in the test battle only |
-| `brigands.js` | the two Brigands, `brigand` heavy and bald and `brigand2` thin and long haired, each with his own chipped and rusted axe. They fight in the test battle only |
+| `doran.js` | Doran: his square face and red chops, tied back hair, shoulder guards, bracers, the hide about his hips and his axe. He fights in the game only |
+| `brigands.js` | the two Brigands, `brigand` heavy and bald and `brigand2` thin and long haired, each with his own chipped and rusted axe. They fight in the game only |
 | `fullplate.js` | Kaelen's harness and circlet, after his character sheet |
 | `harness.js` | plate for Bram and Garrick, cut to their own bodies: chest, collar, hip plates that go with the thigh, arms and legs |
 | `bespoke.js` | boots, leg wraps and straps cut to whoever wears them, and how such a piece is laid on his own body |

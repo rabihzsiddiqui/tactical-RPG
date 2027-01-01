@@ -1,4 +1,4 @@
-/* the dress of the inked battle's HUD, /?duel: dark fantasy, in place of the
+/* the dress of the inked battle's HUD: dark fantasy, in place of the
    plain panels of the original game. The panels, their places, their sizes
    and what they say are the components' own; this lays old gilt scrollwork
    (gilt.js) round them, brocade behind them, vellum under the manual, and

@@ -66,7 +66,7 @@ export const MUSIC_TRACK_NAMES = Object.keys(MUSIC_TRACKS);
 // the track a fresh session and every restart begin on
 export let DEFAULT_MUSIC_TRACK = "raven";
 
-/* the remake (/?duel and /remake.html) has Rabih's remix in conquest's place
+/* the remake (the game itself and /remake.html) has Rabih's remix in conquest's place
    and begins on it. Each calls this once as it loads, before anything reads
    the default. The original game never does, so it keeps its own conquest
    and starts on raven.
@@ -118,7 +118,7 @@ const SFX_FILES = {
 };
 
 /* the close-up on the face before a critical, which only the inked style
-   has (/?duel and /remake.html), so the original game never fetches these.
+   has, so the original game, /?original, never fetches these.
    The buildup and the bolt are a file each, so that both go off with the
    picture even if it runs late, and because the time from the bolt to the
    blow is another for everyone. That blow is the weapon's own, see WEAPONS.

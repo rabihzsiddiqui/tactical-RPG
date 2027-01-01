@@ -1,4 +1,4 @@
-/* the ornament of the inked battle's HUD (/?duel): scrollwork, frames and
+/* the ornament of the inked battle's HUD: scrollwork, frames and
    dividers in old gilt, drawn here as svg and handed to the style sheet in
    gothic.js as data urls. Nothing is fetched for it and the original game
    never calls any of it.
