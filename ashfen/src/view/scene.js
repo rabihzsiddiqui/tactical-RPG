@@ -24,16 +24,20 @@ import {
 import {
   POST_VERT, POST_FRAG, TILE_VERT, TILE_FRAG, RING_FRAG, WATER_VERT, WATER_FRAG,
 } from "./shaders.js";
-import { tween, stepTweens, resetTweens, hitStop, easeOutCubic, easeInOutQuad } from "./anim.js";
+import { tween, stepTweens, resetTweens, hitStop, easeOutCubic, easeInOutQuad, AFTER_BLOW_MS, AFTER_CRIT_MS } from "./anim.js";
 import { createDirector } from "./camera.js";
 import { createAttackPlayer, CARRY } from "./attacks.js";
 import { createEffects } from "./effects.js";
 import { createTileFog, updateTileFog, tileFog, tileFogProp } from "./tilefog.js";
 import { createWind } from "./wind.js";
 import { createSky, SKY_HORIZON } from "./sky.js";
+import { createPace } from "./pace.js";
+import { cardOf, createSpeed } from "./speed.js";
+import { PYRE_MS } from "../ui/pyre.js";
+import { TOLL_ROOM } from "../ui/toll.js";
 import { renderPortraits } from "./portrait.js";
 import {
-  playUnitSelect, playActionSelect, playBack, playCritHit, playMiss, playNoDamage, playDeath,
+  playUnitSelect, playActionSelect, playBack, playCritHit, playBlow, playMiss, playNoDamage, playDeath,
   playFinalHit, playLevelUp, playAttackHit, playHeal, playPlayerPhase, playEnemyPhase as playEnemyPhaseSfx,
   playVictory, playThreatCheck, playZoomIn, playDefeat, stopMusic,
 } from "./audio.js";
@@ -71,6 +75,9 @@ const MENU_BESIDE = 18;       // px between the unit and the action menu beside 
 const MENU_RISE = 20;         // px the action menu's top sits above the unit's head
 const FORECAST_GAP = 12;      // px between the forecast and the pair's heads, or their health bars below
 const PANEL_EDGE = 8;         // px both keep from the map's edges
+const FLOAT_ROOM = 50;        // px a miss keeps from the picture's edges, in the inked look: it climbs 38 (ui/Floaters.jsx)
+const MENU_LOW = 60;           // px down to where the Menu button ends, alone up there in a fight
+const TOLL_NEAR = 1.2, TOLL_WIDE = 1.45, TOLL_FAR = 0.95;      // how large the inked look's numbers are, in a fight, in a fight in a wide window, and on the map (ui/toll.js)
 const PANEL_RIGHT_CLEAR = 92; // px both keep free down the map's right for the Menu and zoom buttons, UnitHud's MENU_CLEAR
 
 /* every light on the board, tuned for this map specifically. If a second
@@ -96,9 +103,14 @@ export const RES = [
   { label: "native", h: 0 },
 ];
 
-export function newGame() {
+/* who fights in the inked look: those who have been made for it, which is
+   all of ROSTER by now. Whoever is added there and has no figure yet is left
+   out until his name is in here, and /?original has everyone */
+const DUEL = ["Kaelen", "Bram", "Doran", "Nessa", "Ilya", "Mira", "Garrick", "Mercenary", "Soldier", "Sniper", "Brigand"];
+export function newGame({ duel = false } = {}) {
+  const units = ROSTER.map(makeUnit);
   return {
-    units: ROSTER.map(makeUnit),
+    units: duel ? units.filter((u) => DUEL.includes(u.name)) : units,
     turn: 1, phase: "player", status: "playing",
     sel: null, danger: false, inspect: null, forecast: null,
     /* auto battle: while true the player's units act on their own, one at
@@ -123,18 +135,30 @@ export function newGame() {
 
 /* mounts the three.js scene into `mount`, wires input and the game flow,
    and returns a cleanup function. `menuRef`, `forecastRef` and `apiRef` are
-   React refs so the frame loop and the api object stay live across renders. */
-export function mountScene({ mount, menuRef, forecastRef, g, camRef, setCam, setFloats, tick, apiRef }) {
+   React refs so the frame loop and the api object stay live across renders.
+   `hudRef` holds how far the html over the map is stretched (HudLayer.jsx),
+   1 where it is not: every point and size handed to it is divided by that.
+
+   `createLook` is the inked look's, from inked/look.js, or nothing for the
+   voxel look this file draws itself. With it, `look` stands in for the
+   terrain, the units' bodies, the camera's cut-in, the blows, the sky and
+   the post pass; what the game does is the same either way. It takes a
+   while to be ready to be drawn: `onReady` hears how far along that is, 0
+   to 1, and until it is 1 the board is dark and takes no orders. `easel` is
+   the look's own renderer, which outlives this scene. */
+export function mountScene({ mount, menuRef, forecastRef, hudRef, g, camRef, setCam, setFloats, tick, apiRef, createLook, easel, onReady = () => {} }) {
   /* ---- renderer ---- */
-  const renderer = new THREE.WebGLRenderer({ antialias: false });
+  const renderer = easel ? easel() : new THREE.WebGLRenderer({ antialias: false });
   renderer.setPixelRatio(1);
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = LIGHTS.shadowType;
   mount.appendChild(renderer.domElement);
+  const speed = createSpeed(mount, renderer);
+  let last = 0, worked = 0;    // when the frame before this one began, for that, and how long the page was at work on it
   const cv = renderer.domElement;
   Object.assign(cv.style, {
     width: "100%", height: "100%", display: "block",
-    imageRendering: "pixelated", touchAction: "none",
+    imageRendering: createLook ? "auto" : "pixelated", touchAction: "none",
   });
 
   const scene = new THREE.Scene();
@@ -194,6 +218,13 @@ export function mountScene({ mount, menuRef, forecastRef, g, camRef, setCam, set
   bounce.position.set(...LIGHTS.bounce.pos);
   scene.add(bounce);
 
+  /* the inked look, and what the board's own things hang from: the scene
+     itself, or the look's table, which is scaled up from tiles to metres */
+  const look = createLook?.({ renderer, scene, isEnabled: () => camRef.current.cinematics !== false });
+  const pace = look && createPace(look.least);
+  let card = null;
+  const world = look ? look.table : scene;
+
   /* ---- world ---- */
   /* the haze uniforms every solid shares: the terrain, the props and the
      units. Water and the overlays stay clear of it. */
@@ -201,7 +232,7 @@ export function mountScene({ mount, menuRef, forecastRef, g, camRef, setCam, set
   const ground = new THREE.Mesh(buildTerrain(), tileFog(new THREE.MeshLambertMaterial({ vertexColors: true }), haze));
   ground.receiveShadow = true;
   ground.castShadow = true;
-  scene.add(ground);
+  if (!look) scene.add(ground);
 
   /* the water. WATER_FRAG places its foam by reading the shore field, a
      distance-to-land texture over the map, so uOrigin/uSize are what turn
@@ -230,7 +261,7 @@ export function mountScene({ mount, menuRef, forecastRef, g, camRef, setCam, set
 
   for (let y = 0; y < MH; y++) {
     for (let x = 0; x < MW; x++) {
-      const t = cell(x, y);
+      const t = look ? {} : cell(x, y); // the look has its own of all these
       if (t.water) {
         const wp = new THREE.Mesh(waterGeo, waterMat);
         wp.rotation.x = -Math.PI / 2;
@@ -270,7 +301,7 @@ export function mountScene({ mount, menuRef, forecastRef, g, camRef, setCam, set
         p.rotation.x = -Math.PI / 2;
         p.position.set(x - CX, lvlH(x, y) + 0.01, y - CZ);
         p.userData.tile = { x, y };
-        scene.add(p);
+        world.add(p);
         pickables.push(p);
       }
     }
@@ -282,44 +313,52 @@ export function mountScene({ mount, menuRef, forecastRef, g, camRef, setCam, set
     uniforms: { uTime: { value: 0 }, uColor: { value: new THREE.Color(hex) } },
     transparent: true, depthWrite: false,
   }));
-  const matMove = mkTileMat(0x5ea8ff);
-  const matAtk = mkTileMat(0xff6b60);
-  const matHeal = mkTileMat(0x5fc25a);
-  const matThreat = mkTileMat(0xd8484f);
+  /* the inked look paints them as one piece, see inked/reach.js */
+  const tints = look ? {} : { move: mkTileMat(0x5ea8ff), attack: mkTileMat(0xff6b60), heal: mkTileMat(0x5fc25a), threat: mkTileMat(0xd8484f) };
   const hlGeo = new THREE.PlaneGeometry(0.99, 0.99);
   const pool = [];
-  for (let i = 0; i < MW * MH * 2; i++) {
-    const m = new THREE.Mesh(hlGeo, matMove);
+  for (let i = 0; i < (look ? 0 : MW * MH * 2); i++) {
+    const m = new THREE.Mesh(hlGeo, tints.move);
     m.rotation.x = -Math.PI / 2;
     m.visible = false;
-    scene.add(noOutline(m));
+    world.add(noOutline(m));
     pool.push(m);
   }
   let poolUsed = 0;
-  const claim = (x, y, mat, lift) => {
+  const lie = look ? 0.25 : 1;      // how far off the ground rings lie, against how far they do under the first figures: these have low feet, which would be covered
+  /* kind: one of tints */
+  const claim = (x, y, kind, lift) => {
+    if (look) return look.reach.put(x, y, kind);
     const m = pool[poolUsed++];
     if (!m) return;
     m.visible = true;
-    m.material = mat;
+    m.material = tints[kind];
     m.position.set(x - CX, lvlH(x, y) + (lift || 0.03), y - CZ);
   };
   const releaseAll = () => {
+    if (look) return look.reach.clear();
     pool.forEach((m) => (m.visible = false));
     poolUsed = 0;
   };
 
-  const ringMat = new THREE.ShaderMaterial({
+  /* the inked look paints marks of its own, all of them in one go, and
+     gives out something to place and to show for each. See inked/marks.js */
+  const ringMat = look ? null : new THREE.ShaderMaterial({
     vertexShader: TILE_VERT, fragmentShader: RING_FRAG,
     uniforms: { uTime: { value: 0 }, uColor: { value: new THREE.Color(0xffe073) } }, transparent: true, depthWrite: false,
   });
-  const ring = new THREE.Mesh(new THREE.PlaneGeometry(1.25, 1.25), ringMat);
-  ring.rotation.x = -Math.PI / 2;
-  ring.visible = false;
-  scene.add(noOutline(ring));
+  const flatRing = (size, mat) => {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(size, size), mat);
+    m.rotation.x = -Math.PI / 2;
+    m.visible = false;
+    world.add(noOutline(m));
+    return m;
+  };
+  const ring = look ? look.mark("picked") : flatRing(1.25, ringMat);
 
   /* blue "hasn't acted yet" ring, one per unit, shown/hidden by
      syncUnitVisuals, distinct from the single reused gold selection ring */
-  const readyRingMat = new THREE.ShaderMaterial({
+  const readyRingMat = look ? null : new THREE.ShaderMaterial({
     vertexShader: TILE_VERT, fragmentShader: RING_FRAG,
     uniforms: { uTime: { value: 0 }, uColor: { value: new THREE.Color(0x5ea8ff) } }, transparent: true, depthWrite: false,
   });
@@ -330,15 +369,18 @@ export function mountScene({ mount, menuRef, forecastRef, g, camRef, setCam, set
   const POP_EMISSIVE = 0x1c1a16;
 
   /* ---- unit views ---- */
+  /* where a unit stands on its tile: the middle, or in the inked look a
+     little off it beside steps, see foothold() in inked/relief.js */
+  const inPlace = (u, out) => (look ? look.stand(u, out) : out.set(u.x - CX, lvlH(u.x, u.y), u.y - CZ));
   for (const u of g.units) {
-    const v = buildUnitMesh(u.pal, u.weaponKey, u.cls);
-    v.root.position.set(u.x - CX, lvlH(u.x, u.y), u.y - CZ);
+    const v = look ? look.figure(u) : buildUnitMesh(u.pal, u.weaponKey, u.cls);
+    inPlace(u, v.root.position);
     /* everyone starts facing south, toward the camera. Yaw 0 is south and
        Math.PI is north, the same mapping the "face" event uses below.
        Enemies used to spawn at Math.PI, which pointed them off the top of
        the board, away from the company they are there to fight. */
     v.root.rotation.y = 0;
-    scene.add(v.root);
+    world.add(v.root);
     u.view = v;
     u.anim = { state: "idle", phase: Math.random() * 6.28, targetYaw: v.root.rotation.y, walk: null, offset: new THREE.Vector3() };
     /* 0..1, how much of this unit the cut-in is letting you see. Only the
@@ -366,22 +408,18 @@ export function mountScene({ mount, menuRef, forecastRef, g, camRef, setCam, set
 
     /* green for the company, red for whoever is shooting at it, so a
        glance at the board tells you whose bar is whose */
-    const hpBar = buildHealthBar(u.team === "player" ? 0x5fc25a : 0xd94f45);
-    scene.add(hpBar.group);
+    const hpBar = look ? look.bar(u.team) : buildHealthBar(u.team === "player" ? 0x5fc25a : 0xd94f45);
+    world.add(hpBar.group);
     u.view.hpBar = hpBar;
 
-    const readyRing = new THREE.Mesh(new THREE.PlaneGeometry(1.05, 1.05), readyRingMat);
-    readyRing.rotation.x = -Math.PI / 2;
-    readyRing.visible = false;
-    scene.add(noOutline(readyRing));
-    u.view.readyRing = readyRing;
+    u.view.readyRing = look ? look.mark(u.lord ? "lord" : "ready") : flatRing(1.05, readyRingMat);
   }
 
   /* ---- wind ----
      see wind.js. Created here, after the board and the units, because it
      patches materials already in the scene, on top of the haze. The sun
      sets the angle cloud shadows fall at. */
-  const wind = createWind({ scene, sun });
+  const wind = look ? null : createWind({ scene, sun });
 
   /* ---- post ---- */
   /* the depth texture feeds the outlines in POST_FRAG. It is the same 24
@@ -410,7 +448,7 @@ export function mountScene({ mount, menuRef, forecastRef, g, camRef, setCam, set
   /* the grass and canopies sway in the colour pass, so they sway here too.
      Otherwise the depth edges would follow the blades and the creases
      would stay where the blades were. */
-  wind.sway(normalMat);
+  wind?.sway(normalMat);
   const sunDir = sun.position.clone().normalize();
   let lastOutlines = false;
   const postScene = new THREE.Scene();
@@ -446,6 +484,7 @@ export function mountScene({ mount, menuRef, forecastRef, g, camRef, setCam, set
     const r = mount.getBoundingClientRect();
     VW = Math.max(240, Math.floor(r.width));
     VH = Math.max(220, Math.floor(r.height));
+    if (look) { look.size(VW, VH); return; }
     renderer.setSize(VW, VH, false);
     applyRes();
   }
@@ -459,25 +498,29 @@ export function mountScene({ mount, menuRef, forecastRef, g, camRef, setCam, set
      from the cam state into `orbit` every tick and hands it over, and the
      director either passes it straight through or blends it toward the
      attack cut-in. See playEvents for when a cut-in starts. */
-  const director = createDirector({ isEnabled: () => camRef.current.cinematics !== false, scene });
+  const director = look ? look.director : createDirector({ isEnabled: () => camRef.current.cinematics !== false, scene });
 
   /* ---- attack beats and their effects ----
      one beat per weapon type, see attacks.js. The player adds its two
      projectile meshes to the scene once and reuses them. effects.js owns
      the trail, burst, flare and motes the same way; frame() steps them
      after animUnit so they see this frame's poses. */
-  const effects = createEffects({ scene });
-  const attacks = createAttackPlayer({ scene, director, effects });
+  const effects = look ? null : createEffects({ scene });
+  const attacks = look ? look.attacks : createAttackPlayer({ scene, director, effects });
   const orbit = { pos: new THREE.Vector3(), target: new THREE.Vector3(0, 0.4, 0), fov: 30 };
 
   /* ---- screen projection ---- */
   const tmp = new THREE.Vector3();
-  // `out` lets the frame loop project without allocating
+  // `out` lets the frame loop project without allocating. In the html's px, see hudRef
   function project(u, lift, out = { x: 0, y: 0 }) {
-    tmp.set(u.view.root.position.x, u.view.root.position.y + (lift ?? 1.0), u.view.root.position.z);
+    if (look) look.over(u.view, lift ?? 1.0, tmp);
+    else tmp.set(u.view.root.position.x, u.view.root.position.y + (lift ?? 1.0), u.view.root.position.z);
+    return onScreen(out);
+  }
+  function onScreen(out) {
     tmp.project(camera);
-    out.x = ((tmp.x + 1) / 2) * VW;
-    out.y = ((-tmp.y + 1) / 2) * VH;
+    out.x = ((tmp.x + 1) / 2) * VW / hudRef.current;
+    out.y = ((-tmp.y + 1) / 2) * VH / hudRef.current;
     return out;
   }
   const pt = { x: 0, y: 0 }; // scratch point for placing the action menu and the forecast in frame()
@@ -485,11 +528,45 @@ export function mountScene({ mount, menuRef, forecastRef, g, camRef, setCam, set
   /* a number rising off a unit, drawn by ui/Floaters.jsx. `kind` is hit,
      crit, heal or miss, which picks its size and the colour behind it */
   let floatId = 0;
-  function floater(u, text, kind) {
+  function floater(u, text, kind, src) {
+    if (look && kind !== "miss") return toll(u, text, kind, src);
     const p = project(u, 1.1);
+    if (look) { p.x = clamp(p.x, FLOAT_ROOM, VW / hudRef.current - PANEL_RIGHT_CLEAR - FLOAT_ROOM); p.y = Math.max(p.y, FLOAT_ROOM); }
     const id = ++floatId;
     setFloats((f) => [...f, { id, ...p, text, kind }]);
     setTimeout(() => setFloats((f) => f.filter((z) => z.id !== id)), 900);
+  }
+
+  /* the inked look's numbers for a blow and for a heal, see ui/toll.js, and
+     for fire, see ui/pyre.js. They stay with whoever they are for while the
+     camera moves: over their head on the map and in a tall window, and in a
+     wide one, where a fight leaves no room up there, beside it, on the far
+     side from whoever strikes or heals. `hold.draw` is there once the canvas
+     is (ui/Toll.jsx) */
+  const tolls = new Set();
+  function toll(u, text, kind, src) {
+    const near = !!g.cutIn && !g.cutIn.closing, from = src ?? g.units.find((z) => near && z.id === g.cutIn.srcId), side = from && from !== u && project(from, 0.5).x > project(u, 0.5, pt).x ? -1 : 1;
+    // the one before it makes way
+    for (const h of tolls) if (h.u === u) h.born = Math.min(h.born, performance.now() - (h.burns ? 700 : 760));
+    const wide = near && VW > VH, dull = text === "0", burns = !dull && !!src && wep(src).type === "anima";
+    const hold = { u, near, side, close: kind !== "heal", high: 0, born: performance.now(), room: TOLL_ROOM[kind === "hit" ? "blow" : kind], size: wide ? TOLL_WIDE : near ? TOLL_NEAR : TOLL_FAR, sharp: Math.min(2, window.devicePixelRatio || 1) * hudRef.current, burns, how: { way: side, dull }, draw: null };
+    const f = { id: ++floatId, text, kind, hold };
+    tolls.add(hold); setFloats((all) => [...all, f]);
+    setTimeout(() => { tolls.delete(hold); setFloats((all) => all.filter((z) => z !== f)); }, kind === "heal" ? 1200 : burns ? PYRE_MS : 900);
+  }
+  const foot = { x: 0, y: 0 };
+  function beside(hold, out) {
+    const { u, near, side, room, size, close } = hold;
+    const HW = VW / hudRef.current, HH = VH / hudRef.current, w = room[0] * size, h = room[1] * size;
+    hold.high = look.crown(u.view, tmp, hold.high);
+    onScreen(out);
+    if (near && VW > VH) {
+      const tall = project(u, 0, foot).y - out.y;
+      out.x += side * (close ? tall * 0.12 + w * 0.75 : tall * 0.18 + w * 0.62); out.y += tall * (close ? 0.25 : 0.18);
+    } else { out.y -= h * 0.62; if (near && !close) out.x += side * w * 0.3; }      // a ribbon right over somebody's head looks like a halo
+    out.y = clamp(out.y, PANEL_EDGE + h, HH - h);
+    out.x = clamp(out.x, PANEL_EDGE + w, HW - w - (near && out.y - h > MENU_LOW ? PANEL_EDGE : PANEL_RIGHT_CLEAR));
+    return out;
   }
 
   /* ---- unit animation ---- */
@@ -501,6 +578,8 @@ export function mountScene({ mount, menuRef, forecastRef, g, camRef, setCam, set
       return;
     }
 
+    /* the poses below are for a voxel body's parts. A figure is posed by
+       its own clips, in look.frame, so here it has none that count */
     if (a.state === "walk" && a.walk) {
       a.phase += dt * 9.5;
       const s = Math.sin(a.phase);
@@ -513,8 +592,8 @@ export function mountScene({ mount, menuRef, forecastRef, g, camRef, setCam, set
       p.body.position.y = Math.abs(Math.cos(a.phase)) * 0.035;
 
       const W = a.walk;
-      W.t += dt * 3.6;
-      const k = Math.min(1, W.t);
+      W.t += dt * (look ? look.pace : 3.6);
+      const k = clamp(W.t, 0, 1);
       const h0 = lvlH(W.from.x, W.from.y), h1 = lvlH(W.to.x, W.to.y);
       /* a step up or down onto a hill gets a small hop over it. The
          threshold tracks the shallowest real step in map.js, a hill at
@@ -525,9 +604,18 @@ export function mountScene({ mount, menuRef, forecastRef, g, camRef, setCam, set
         h0 + (h1 - h0) * k + arc,
         W.from.y + (W.to.y - W.from.y) * k - CZ
       );
+      if (look) look.way(W, k, root.position);
       const dx = W.to.x - W.from.x, dy = W.to.y - W.from.y;
-      a.targetYaw = dx > 0 ? Math.PI / 2 : dx < 0 ? -Math.PI / 2 : dy > 0 ? 0 : Math.PI;
-      if (k >= 1) {
+      a.targetYaw = (dx > 0 ? Math.PI / 2 : dx < 0 ? -Math.PI / 2 : dy > 0 ? 0 : Math.PI) + (W.veer ?? 0);
+      if (W.path.length === 1 && k >= W.leave) {
+        /* off to a fight, in the inked look: he counts as arrived, but goes
+           on walking where he is, and the camera's fall takes him from
+           here. See flyIn in inked/exchange.js */
+        u.x = W.to.x; u.y = W.to.y;
+        a.walk = null;
+        a.state = "led";
+        W.done();
+      } else if (k >= 1) {
         u.x = W.to.x; u.y = W.to.y;
         W.path.shift();
         if (W.path.length) {
@@ -572,15 +660,15 @@ export function mountScene({ mount, menuRef, forecastRef, g, camRef, setCam, set
       p.body.position.y = s * 0.014;
     }
 
-    if (a.state !== "walk") {
-      root.position.set(u.x - CX, lvlH(u.x, u.y), u.y - CZ);
+    if (a.state !== "walk" && a.state !== "led") {
+      inPlace(u, root.position);
     }
     root.position.add(a.offset);
 
     let d = a.targetYaw - root.rotation.y;
     while (d > Math.PI) d -= Math.PI * 2;
     while (d < -Math.PI) d += Math.PI * 2;
-    root.rotation.y += d * Math.min(1, dt * 12);
+    root.rotation.y += d * Math.min(1, dt * (look ? 7 : 12));
 
     /* the bar is a billboard: it copies the camera's rotation so its face
        is always square to the lens, then slides down its own local y,
@@ -590,17 +678,16 @@ export function mountScene({ mount, menuRef, forecastRef, g, camRef, setCam, set
        shows the same numbers, and back the moment the camera lets go. */
     const bar = u.view.hpBar.group;
     bar.visible = (!g.cutIn || g.cutIn.closing) && u.view.veil > 0.5;
-    bar.position.set(root.position.x, lvlH(u.x, u.y) + 0.12, root.position.z);
+    bar.position.set(root.position.x, (look ? root.position.y : lvlH(u.x, u.y)) + 0.12, root.position.z);
     bar.quaternion.copy(camera.quaternion);
     bar.translateY(-0.34);
     u.view.hpBar.fill.scale.x = Math.max(0.001, HP_BAR_W * (u.hp / u.maxHp));
-    u.view.readyRing.position.set(root.position.x, lvlH(u.x, u.y) + 0.05, root.position.z);
-    if (g.tutorial && u.lord) {
-      const pulse = 1 + Math.sin(performance.now() / 260) * 0.22;
-      u.view.readyRing.scale.setScalar(pulse);
-    } else {
-      u.view.readyRing.scale.setScalar(1);
-    }
+    /* a ring goes round his feet. The inked look marks the corners of his
+       tile, so it keeps to the middle of that, wherever on it he stands */
+    u.view.readyRing.position.set(look ? u.x - CX : root.position.x, lvlH(u.x, u.y) + 0.05 * lie, look ? u.y - CZ : root.position.z);
+    /* the first figures' lord swells on turn 1 as well, to say "start here".
+       In the inked look all marks keep one beat */
+    if (!look) u.view.readyRing.scale.setScalar(g.tutorial && u.lord ? 1 + Math.sin(performance.now() / 260) * 0.22 : 1);
   }
 
   /* turns `u` to look straight at `t`. Straight, not the nearest of the
@@ -610,10 +697,13 @@ export function mountScene({ mount, menuRef, forecastRef, g, camRef, setCam, set
     u.anim.targetYaw = Math.atan2(t.x - u.x, t.y - u.y);
   }
 
+  let leave = Infinity; // how far into its last step the next walk goes before the camera's fall takes it over, see doAttack
   function walkPath(u, path, from = { x: u.x, y: u.y }) {
     return new Promise((res) => {
       u.anim.state = "walk";
-      u.anim.walk = { path: path.slice(), from, to: path[0], t: 0, done: res };
+      u.anim.walk = { path: path.slice(), from, to: path[0], t: 0, done: res, leave };
+      leave = Infinity;
+      look?.clear(u, u.anim.walk, g.units);      // there, whoever stands on the way steps aside for him
     });
   }
 
@@ -638,6 +728,7 @@ export function mountScene({ mount, menuRef, forecastRef, g, camRef, setCam, set
   }
 
   async function die(u) {
+    if (look) return look.crumble(u.view); // the blow has already felled him, and he falls to ash where he lies
     await tween(420, (k) => {
       u.view.root.position.y = lvlH(u.x, u.y) - k * 0.5;
       u.view.mats.forEach((m) => (m.opacity = 1 - k));
@@ -652,31 +743,37 @@ export function mountScene({ mount, menuRef, forecastRef, g, camRef, setCam, set
     if (g.danger) {
       for (const k of threatSet(g.units)) {
         const [x, y] = k.split(",").map(Number);
-        claim(x, y, matThreat, 0.025);
+        claim(x, y, "threat", 0.025);
       }
     }
-    if (!s) { ring.visible = false; return; }
+    if (!s) { ring.visible = false; look?.reach.spread(null, g.danger ? "threat" : ""); return; }
     const u = g.units.find((z) => z.id === s.id);
     const isHealer = wep(u).staff;
     if (s.mode === "move") {
-      const rangeMat = isHealer ? matHeal : matAtk;
+      const range = isHealer ? "heal" : "attack";
+      /* as in Fire Emblem, a tile one of your own stands on is blue in the
+         inked look if the way can lead through it, and red only beyond that */
+      const walk = look ? s.dist : s.stand;
       for (const k of s.atk) {
-        if (s.stand.has(k)) continue;
+        if (walk.has(k)) continue;
         const [x, y] = k.split(",").map(Number);
-        claim(x, y, rangeMat, 0.032);
+        claim(x, y, range, 0.032);
       }
-      for (const k of s.stand) {
+      for (const k of walk.keys()) {
         const [x, y] = k.split(",").map(Number);
-        claim(x, y, matMove, 0.035);
+        claim(x, y, "move", 0.035);
       }
     } else if (s.mode === "target" || s.mode === "targetHeal") {
+      const from = g.forecast?.from; // the tile he will walk to first, see engageAttack
+      if (from) claim(from.x, from.y, "move", 0.035);
       for (const id of s.targets) {
         const t = g.units.find((z) => z.id === id);
-        if (t) claim(t.x, t.y, s.mode === "target" ? matAtk : matHeal, 0.04);
+        if (t) claim(t.x, t.y, s.mode === "target" ? "attack" : "heal", 0.04);
       }
     }
     ring.visible = true;
-    ring.position.set(u.x - CX, lvlH(u.x, u.y) + 0.05, u.y - CZ);
+    inPlace(u, ring.position).y += 0.05 * lie;
+    look?.reach.spread(u, `${s.id} ${s.mode} ${u.x} ${u.y}`);
   }
 
   function validTargets(u) {
@@ -738,6 +835,11 @@ export function mountScene({ mount, menuRef, forecastRef, g, camRef, setCam, set
     if (u.view.veil < 1) u.view.readyRing.visible = false;
   }
 
+  /* the unit auto battle is playing right now. Nothing is selected then, so
+     it needs its own word for "this one is on its way": without it the blue
+     ring stayed lit under the unit through its walk and into the cut-in */
+  let autoId = null;
+
   /* replaces the per-unit dim (acted) / restore (fresh turn) and the blue
      "hasn't acted yet" ring, both driven off the same acted flag */
   function syncUnitVisuals() {
@@ -745,7 +847,7 @@ export function mountScene({ mount, menuRef, forecastRef, g, camRef, setCam, set
       if (u.hp <= 0) continue;
       applyUnitAlpha(u);
 
-      const isSelected = g.sel && g.sel.id === u.id;
+      const isSelected = u.id === (g.sel ? g.sel.id : autoId);
       u.view.readyRing.visible = g.phase === "player" && g.status === "playing"
         && u.team === "player" && !u.acted && !isSelected;
     }
@@ -795,6 +897,9 @@ export function mountScene({ mount, menuRef, forecastRef, g, camRef, setCam, set
      move event between them, and one cut-in framing the first pair would
      hold through the second pair's exchange off camera.
 
+     In the inked look a death waits for the camera instead: he lies where he
+     fell until it is back over the map, and falls to ash there.
+
      A staff heal gets the same treatment as a one-event run, so the staff
      beat plays from the cut-in camera like every other weapon. Instant
      heals (vulnerary, terrain) stay out: nothing animates for them. */
@@ -818,6 +923,7 @@ export function mountScene({ mount, menuRef, forecastRef, g, camRef, setCam, set
   const VEIL_END = 0.15;     // keeps the two fighters themselves out of the test
   const VEIL_OUT_MS = 220;   // finishes inside the 300ms fly-in
   const VEIL_IN_MS = 260;
+  const BEFORE_ASH_MS = 140; // the board is there to be seen before anything happens on it
 
   /* the units standing on the line a projectile is about to fly down.
      Measured flat, since a projectile's arc is vertical and only its
@@ -866,6 +972,7 @@ export function mountScene({ mount, menuRef, forecastRef, g, camRef, setCam, set
         const src = g.units.find((z) => z.id === events[i].srcId);
         const tgt = g.units.find((z) => z.id === events[i].tgtId);
         if (src && tgt && src !== tgt) { faceToward(src, tgt); faceToward(tgt, src); }
+        look?.attacks.begin(events.slice(i, end));
       }
       if (end > i && director.enabled) {
         const first = events[i];
@@ -880,6 +987,7 @@ export function mountScene({ mount, menuRef, forecastRef, g, camRef, setCam, set
           srcId: src.id, tgtId: tgt.id, kind: first.type, closing: false,
           f: first.type === "strike" ? forecastOf(src, tgt) : null,
           amount: first.type === "heal" ? first.amount : 0,
+          left: look && (director.side(src, tgt).mirror ? tgt : src).id, // who stands on the left of the picture, where that is not simply the player
         };
         tick();
         /* the rush of the camera getting there. Fired beside flyIn rather
@@ -901,7 +1009,9 @@ export function mountScene({ mount, menuRef, forecastRef, g, camRef, setCam, set
           veilTo(blocked, 0, VEIL_OUT_MS),
         ]);
         let crit = false;
+        const after = [];
         for (; i < end; i++) {
+          if (look && events[i].type === "death") { after.push(events[i]); continue; }
           crit = crit || (events[i].type === "strike" && events[i].hit && events[i].crit);
           await playEvent(events[i]);
         }
@@ -913,6 +1023,11 @@ export function mountScene({ mount, menuRef, forecastRef, g, camRef, setCam, set
         /* the veil is back at 1, so this is what relights the ready rings
            applyUnitAlpha put out */
         if (blocked.length) syncUnitVisuals();
+        /* still part of the exchange, so the field's own panels stay away */
+        for (const e of after) {
+          await sleep(BEFORE_ASH_MS);
+          await playEvent(e);
+        }
         g.cutIn = null;
         tick();
       } else {
@@ -946,29 +1061,33 @@ export function mountScene({ mount, menuRef, forecastRef, g, camRef, setCam, set
            onImpact at the frame of contact, so the feedback below lands
            on the hit rather than after the whole motion */
         await attacks.play(src, tgt, {
-          hit: e.hit, crit,
+          hit: e.hit, dmg: e.dmg, crit, dead: e.hit && e.hpAfter <= 0,
           onImpact: () => {
             if (!e.hit) {
               floater(tgt, "miss", "miss");
-              playMiss();
-              nudge(tgt, ddx / dl, ddz / dl, 0.16, 260);
+              if (look) playBlow(wep(src).type, e); else playMiss();
+              if (!look) nudge(tgt, ddx / dl, ddz / dl, 0.16, 260);
             } else {
               tgt.hp = e.hpAfter;
-              flash(tgt, crit);
-              floater(tgt, e.dmg + (crit ? "!" : ""), crit ? "crit" : "hit");
+              if (!look) flash(tgt, crit);
+              floater(tgt, e.dmg + (crit ? "!" : ""), crit ? "crit" : "hit", src);
               /* impact, in the order the eye reads it: the scene holds on
                  the frame of contact, then the screen jolts and the target
                  recoils together. Shake scales with weapon might, so an
                  axe lands harder than a sword and a staff not at all. It
                  follows the cinematics toggle because it is camera motion. */
-              hitStop(crit ? 120 : 70);
-              if (director.enabled) director.shake(mt * 0.005 * (crit ? 1.8 : 1), 120 + mt * 14);
-              nudge(tgt, ddx / dl, ddz / dl, crit ? 0.22 : 0.12, 220);
+              if (!look) { // the look's blows hold, shake and stagger on their own
+                hitStop(crit ? 120 : 70);
+                if (director.enabled) director.shake(mt * 0.005 * (crit ? 1.8 : 1), 120 + mt * 14);
+                nudge(tgt, ddx / dl, ddz / dl, crit ? 0.22 : 0.12, 220);
+              }
               // crit always gets its own sound, even on a killing or 0-damage
               // blow. finalHit is for a *non-crit* kill specifically; a
               // crit that also kills still gets Death.wav right after, from
-              // the "death" event below
-              if (crit) playCritHit();
+              // the "death" event below. The look has a sound for every weapon,
+              // and another for whoever wears no plate
+              if (look) playBlow(wep(src).type, { ...e, dead: e.hpAfter <= 0, bare: !look.plated(tgt) });
+              else if (crit) playCritHit();
               else if (e.hpAfter <= 0) playFinalHit();
               else if (e.dmg === 0) playNoDamage();
               else playAttackHit();
@@ -979,7 +1098,7 @@ export function mountScene({ mount, menuRef, forecastRef, g, camRef, setCam, set
         /* the recovery already sits between impact and here, so this is
            shorter than the old post-lunge pause and the pacing per strike
            comes out about the same */
-        await sleep(crit ? 240 : 100);
+        await sleep(crit ? AFTER_CRIT_MS : AFTER_BLOW_MS);
         break;
       }
       case "death": {
@@ -1003,7 +1122,7 @@ export function mountScene({ mount, menuRef, forecastRef, g, camRef, setCam, set
           hit: true, crit: false,
           onImpact: () => {
             tgt.hp += e.amount;
-            floater(tgt, "+" + e.amount, "heal");
+            floater(tgt, "+" + e.amount, "heal", src);
             playHeal();
             tick();
           },
@@ -1086,7 +1205,7 @@ export function mountScene({ mount, menuRef, forecastRef, g, camRef, setCam, set
     playBack();
     const u = g.units.find((z) => z.id === g.sel.id);
     u.x = g.sel.ox; u.y = g.sel.oy;
-    u.view.root.position.set(u.x - CX, lvlH(u.x, u.y), u.y - CZ);
+    inPlace(u, u.view.root.position);
     g.sel.mode = "move";
     g.forecast = null;
     paintSel();
@@ -1130,6 +1249,10 @@ export function mountScene({ mount, menuRef, forecastRef, g, camRef, setCam, set
      in range, and skip straight past "move here, then choose Attack/Heal" */
   async function engageAttack(u, tile, target) {
     playActionSelect();
+    /* in the inked look the walk belongs to the attack: the forecast opens
+       on the tile he would strike from, and he sets out once it is
+       confirmed, so that the walk runs straight into the camera's fall */
+    if (look) return foresee(u, tile, target, false);
     const nu = await moveUnitTo(u, tile.x, tile.y);
     setReady(nu);
     g.sel.mode = "target";
@@ -1139,10 +1262,21 @@ export function mountScene({ mount, menuRef, forecastRef, g, camRef, setCam, set
     tick();
   }
 
+  /* the forecast of what `u` would do from `tile`, opened before a step is taken */
+  function foresee(u, tile, target, heal) {
+    g.sel.mode = heal ? "targetHeal" : "target";
+    g.sel.targets = [target.id];
+    g.forecast = { attackerId: u.id, targetId: target.id, from: tile, heal };
+    paintSel();
+    tick();
+  }
+
   /* the heal's click-to-engage: walk into reach, then open the heal
-     forecast, as engageAttack opens the battle one */
+     forecast, as engageAttack opens the battle one. In the inked look the
+     walk comes after the forecast here too */
   async function engageHeal(u, tile, target) {
     playActionSelect();
+    if (look) return foresee(u, tile, target, true);
     const nu = await moveUnitTo(u, tile.x, tile.y);
     setReady(nu);
     g.sel.mode = "targetHeal";
@@ -1172,25 +1306,40 @@ export function mountScene({ mount, menuRef, forecastRef, g, camRef, setCam, set
      and a panel cleared in finishGlue came back for those and went again */
   async function doAttack(targetId) {
     playActionSelect();
-    const attackerId = g.sel.id;
+    const attackerId = g.sel.id, from = g.forecast?.from;
+    if (look) setReady(null);      // there he lowers his weapon as he sets out, and it stays down when he is back
     g.forecast = null;
     g.inspect = null;
     releaseAll();
     ring.visible = false;
     busy = true;
     tick();
+    if (from) await goUpTo(attackerId, from, targetId);
     await applyResolve(resolveAttack(coreState(), attackerId, targetId, Math.random));
     busy = false;
     finishGlue();
   }
 
+  /* the walk that was put off until the forecast was confirmed, see
+     engageAttack. The camera's fall takes over its last step */
+  async function goUpTo(id, from, targetId) {
+    const u = g.units.find((z) => z.id === id);
+    if (u.x === from.x && u.y === from.y) return;
+    g.sel.mode = "going";
+    if (director.enabled) leave = look.leave(from, g.units.find((z) => z.id === targetId));
+    await moveUnitTo(u, from.x, from.y);
+    busy = true;
+  }
+
   async function doHeal(targetId) {
     playActionSelect();
-    const healerId = g.sel.id;
+    const healerId = g.sel.id, from = g.forecast?.from;
+    if (look) { setReady(null); releaseAll(); ring.visible = false; }      // as in doAttack
     g.forecast = null;
     g.inspect = null;
     busy = true;
     tick();
+    if (from) await goUpTo(healerId, from, targetId);
     await applyResolve(resolveHeal(coreState(), healerId, targetId));
     busy = false;
     finishGlue();
@@ -1263,7 +1412,7 @@ export function mountScene({ mount, menuRef, forecastRef, g, camRef, setCam, set
       const s = g.units.find((z) => z.id === g.sel.id);
       if (s && (s.x !== g.sel.ox || s.y !== g.sel.oy)) {
         s.x = g.sel.ox; s.y = g.sel.oy;
-        s.view.root.position.set(s.x - CX, lvlH(s.x, s.y), s.y - CZ);
+        inPlace(s, s.view.root.position);
       }
     }
     g.tutorial = false;
@@ -1289,11 +1438,16 @@ export function mountScene({ mount, menuRef, forecastRef, g, camRef, setCam, set
   /* one unit's auto turn: walk where planAuto says, then act there */
   async function autoAct(u) {
     const plan = planAuto(u, g.units);
-    setReady(u);
+    autoId = u.id;
+    if (!look) setReady(u);        // there the stance is for whoever the player picks, and takes a moment
+    syncUnitVisuals();
     tick();
     if (plan.x !== u.x || plan.y !== u.y) {
       const path = routeTo(moveField(u, g.units), u.x, u.y, plan.x, plan.y);
-      if (path.length) await applyResolve(resolveMove(coreState(), u.id, path));
+      if (path.length) {
+        if (look && director.enabled && (plan.kind === "attack" || plan.kind === "heal")) leave = look.leave(plan, g.units.find((z) => z.id === plan.target)); // as in doAttack
+        await applyResolve(resolveMove(coreState(), u.id, path));
+      }
     }
     const id = u.id;
     if (plan.kind === "attack") {
@@ -1306,6 +1460,7 @@ export function mountScene({ mount, menuRef, forecastRef, g, camRef, setCam, set
     } else {
       await applyResolve(resolveWait(coreState(), id));
     }
+    autoId = null;
     finishGlue();
   }
 
@@ -1493,9 +1648,11 @@ export function mountScene({ mount, menuRef, forecastRef, g, camRef, setCam, set
 
     if (s.mode === "move") {
       if ((here && here.id === u.id) || s.stand.has(K(x, y))) return void commitMove(u, x, y);
-      if (here && here.team === "player" && !here.acted) return void select(here);
+      const eng = here && findEngageTile(u, s, here);
+      /* a tap on one of your own picks them instead, but in the inked look
+         not if they are hurt and the one picked can heal them */
+      if (here && here.team === "player" && !here.acted && !(look && eng)) return void select(here);
       if (here) {
-        const eng = findEngageTile(u, s, here);
         if (eng) return void (wep(u).staff ? engageHeal(u, eng, here) : engageAttack(u, eng, here));
         g.inspect = here.id;
         tick();
@@ -1508,16 +1665,19 @@ export function mountScene({ mount, menuRef, forecastRef, g, camRef, setCam, set
     }
     /* picking the target is a committed choice like any other, so it
        sounds like one: the same select as tapping an enemy straight from
-       a selection, which moves and opens the forecast in one go */
+       a selection, which moves and opens the forecast in one go. Tapping
+       the one whose forecast is up already leaves it as it is: it holds
+       the tile the unit has yet to walk to (see foresee), and a new one
+       without it had them strike from where they stood, however far off */
     if (s.mode === "target" && here && s.targets.includes(here.id)) {
       playActionSelect();
-      g.forecast = { attackerId: u.id, targetId: here.id };
+      if (g.forecast?.targetId !== here.id) g.forecast = { attackerId: u.id, targetId: here.id };
       tick();
       return;
     }
     if (s.mode === "targetHeal" && here && s.targets.includes(here.id)) {
       playActionSelect();
-      g.forecast = { attackerId: u.id, targetId: here.id, heal: true };
+      if (g.forecast?.targetId !== here.id) g.forecast = { attackerId: u.id, targetId: here.id, heal: true };
       tick();
     }
   }
@@ -1548,6 +1708,17 @@ export function mountScene({ mount, menuRef, forecastRef, g, camRef, setCam, set
     // the map's zoom buttons; they voice themselves, see ZoomButtons.jsx
     zoomBy,
     zoomRange,
+    /* "Optimize first", see rehearse() in inked/look.js. The board takes no
+       orders meanwhile, and if something is going on there it waits for that.
+       size: how large the map is going to be, if that is not what it is now.
+       onProgress: how far along it is, 0 to 1. again: even if this has been
+       found out for that size on an earlier visit */
+    optimize: look && (async (size, onProgress, again) => {
+      while (busy || director.active) { if (!cv.isConnected) return; await sleep(200); }
+      busy = away = true;
+      try { await look.rehearse(camera, orbit, g.units, camRef.current, { size, onProgress, again }); }
+      finally { resize(); busy = away = false; prevT = performance.now(); runAuto(); }
+    }),
   };
 
   /* dev builds only: the reference cut-in, a fixed shot for judging the look
@@ -1558,7 +1729,7 @@ export function mountScene({ mount, menuRef, forecastRef, g, camRef, setCam, set
      without playing a strike or resolving anything. Holds, with the board
      locked, until called again, then puts the facing back. Vite drops the
      block from the build. */
-  if (import.meta.env.DEV) {
+  if (import.meta.env.DEV && !look) {
     let held = null;    // { src, tgt, yaw, tyaw, blocked } while the shot holds, null when released
     let moving = false; // a press during the fly in or out is ignored
     apiRef.current.refCutIn = async () => {
@@ -1604,10 +1775,10 @@ export function mountScene({ mount, menuRef, forecastRef, g, camRef, setCam, set
      sun decides which ridge faces are lit; the lowland takes the board's
      haze colour and wind, and the river runs on out of the map on the
      board's water material. */
-  const sky = createSky({ scene, sun, haze, wind, water: waterMat });
+  const sky = look ? null : createSky({ scene, sun, haze, wind, water: waterMat });
 
   /* ---- loop ---- */
-  let raf = 0, prevT = performance.now();
+  let raf = 0, prevT = performance.now(), away = false, idle = 0;      // away: the inked look is drawing out of sight, so nothing may move
   let couldPan = null; // whether the cursor last showed a drag could pan
   /* the orbit distance at which BOARD exactly fills the frame.
 
@@ -1641,7 +1812,9 @@ export function mountScene({ mount, menuRef, forecastRef, g, camRef, setCam, set
 
   function frame(now) {
     raf = requestAnimationFrame(frame);
-    const dt = Math.min(0.05, (now - prevT) / 1000);
+    if (away || (pace && !pace.due(now))) return;
+    const begun = performance.now();
+    const waited = now - prevT, dt = Math.min(0.05, waited / 1000);
     prevT = now;
     const o = camRef.current;
     if (o.res !== lastRes) applyRes();
@@ -1678,18 +1851,15 @@ export function mountScene({ mount, menuRef, forecastRef, g, camRef, setCam, set
       cv.style.cursor = pannable ? "grab" : "";
     }
     orbit.fov = o.fov;
-    director.apply(camera, orbit, dt * 1000);
+    if (look) look.aim(camera, orbit, dt * 1000);
+    else director.apply(camera, orbit, dt * 1000);
     updateTileFog(haze, camera.position.distanceTo(director.target), director.mix);
 
     const t = now / 1000;
-    matMove.uniforms.uTime.value = t;
-    matAtk.uniforms.uTime.value = t;
-    matHeal.uniforms.uTime.value = t;
-    matThreat.uniforms.uTime.value = t;
-    ringMat.uniforms.uTime.value = t;
-    readyRingMat.uniforms.uTime.value = t;
+    for (const m of Object.values(tints)) m.uniforms.uTime.value = t;
+    if (!look) ringMat.uniforms.uTime.value = readyRingMat.uniforms.uTime.value = t;
     waterMat.uniforms.uTime.value = t;
-    wind.update(t);
+    wind?.update(t);
     /* posterisation eases off during a cut-in. POST_FRAG quantises the
        frame to uLevels steps and skips the step entirely at 63 and above.
        At grid distance the banding is the look; at cut-in distance it
@@ -1701,22 +1871,26 @@ export function mountScene({ mount, menuRef, forecastRef, g, camRef, setCam, set
     /* radial blur while the camera is in transit, see POST_FRAG */
     postMat.uniforms.uRush.value = director.rush;
 
+    look?.give(animDt);
     g.units.forEach((u) => animUnit(u, animDt));
     g.units.forEach((u) => u.view.haze.value.copy(u.view.root.position));
-    effects.update(animDt * 1000, camera);
+    effects?.update(animDt * 1000, camera);
 
+    const HW = VW / hudRef.current, HH = VH / hudRef.current;   // the map's size in the html's px
+    for (const h of tolls) if (h.draw) { beside(h, pt); h.draw(pt.x, pt.y, now - h.born); }
     if (g.sel) {
       const u = g.units.find((z) => z.id === g.sel.id);
       if (u && ring.visible) {
-        ring.position.set(u.view.root.position.x, u.view.root.position.y + 0.05, u.view.root.position.z);
+        if (look) ring.position.copy(u.view.readyRing.position);
+        else ring.position.set(u.view.root.position.x, u.view.root.position.y + 0.05, u.view.root.position.z);
       }
       if (menuRef.current && g.sel.mode === "action") {
         const el = menuRef.current, w = el.offsetWidth, h = el.offsetHeight, E = PANEL_EDGE;
         project(u, 1.15, pt);
         const right = pt.x + MENU_BESIDE;
-        const x = right + w <= VW - PANEL_RIGHT_CLEAR ? right : pt.x - MENU_BESIDE - w;
-        el.style.left = clamp(x, E, VW - w - PANEL_RIGHT_CLEAR) + "px";
-        el.style.top = clamp(pt.y - MENU_RISE, E, VH - h - E) + "px";
+        const x = right + w <= HW - PANEL_RIGHT_CLEAR ? right : pt.x - MENU_BESIDE - w;
+        el.style.left = clamp(x, E, HW - w - PANEL_RIGHT_CLEAR) + "px";
+        el.style.top = clamp(pt.y - MENU_RISE, E, HH - h - E) + "px";
       }
     }
     /* the forecast, centred over its enemy, above the pair when it fits
@@ -1732,11 +1906,18 @@ export function mountScene({ mount, menuRef, forecastRef, g, camRef, setCam, set
         const footY = Math.max(project(a, -0.45, pt).y, project(d, -0.45, pt).y);
         const above = headY - FORECAST_GAP - h, below = footY + FORECAST_GAP;
         const top = above >= E ? above
-          : below + h <= VH - E ? below
-          : headY > VH - footY ? above : below;
-        el.style.left = clamp(cx - w / 2, E, VW - w - PANEL_RIGHT_CLEAR) + "px";
-        el.style.top = clamp(top, E, VH - h - E) + "px";
+          : below + h <= HH - E ? below
+          : headY > HH - footY ? above : below;
+        el.style.left = clamp(cx - w / 2, E, HW - w - PANEL_RIGHT_CLEAR) + "px";
+        el.style.top = clamp(top, E, HH - h - E) + "px";
       }
+    }
+
+    if (look) {
+      if (g.banner.n >= 0 || idle++ < 3) look.frame(camera, g.units, animDt, dt * 1000, o, waited, pace.soonest(worked));      // behind the title card there is nothing to see
+      speed.show(o.speed && g.banner.n >= 0, begun, begun - last, () => `${pace.rate} Hz, ${look.how()}, ${card ??= cardOf(renderer)}`); last = begun;
+      worked = performance.now() - begun;
+      return;
     }
 
     sky.follow(camera, o.post);
@@ -1781,10 +1962,19 @@ export function mountScene({ mount, menuRef, forecastRef, g, camRef, setCam, set
   }
   syncUnitVisuals();
   /* last, for the same seeded-draw reason as the sky: see portrait.js */
-  renderPortraits(renderer, g.units);
+  let gone = false;
+  if (look) {
+    busy = away = true;
+    look.prepare(g.units, (k) => { if (!gone && k < 1) onReady(k); }, () => gone).catch((e) => console.error(e)).then(() => {
+      if (gone) return;
+      busy = away = false; prevT = performance.now();
+      onReady(1); runAuto();
+    });
+  } else renderPortraits(renderer, g.units);
   raf = requestAnimationFrame(frame);
 
   return () => {
+    gone = true;
     cancelAnimationFrame(raf);
     phaseToken++;
     resetTweens();
@@ -1796,7 +1986,8 @@ export function mountScene({ mount, menuRef, forecastRef, g, camRef, setCam, set
     cv.removeEventListener("wheel", onWheel);
     rt.dispose();
     normalRT.dispose();
-    renderer.dispose();
+    look?.dispose(); speed.dispose();
+    if (!easel) renderer.dispose();
     if (cv.parentNode) cv.parentNode.removeChild(cv);
   };
 }

@@ -1,6 +1,6 @@
 /* small shared ui fragments, used across App and the panel components */
 
-import { C, SERIF, DISPLAY, rgba } from "./theme.js";
+import { C, SERIF, DISPLAY, INKED, rgba } from "./theme.js";
 
 export function Card({ children }) {
   return (
@@ -12,6 +12,7 @@ export function Card({ children }) {
 }
 
 export function Eyebrow({ children }) {
+  if (INKED) return <div className="rubric">{children}</div>;
   return (
     <div className="uppercase" style={{
       fontFamily: SERIF, fontSize: 9, letterSpacing: "0.22em", color: C.inkSoft,
@@ -29,6 +30,7 @@ export function Pill({ k, v, tone }) {
 }
 
 export function Btn({ children, on, disabled, active, strong, light }) {
+  if (INKED) return <button className={"rbtn small" + (light && !strong ? " penned" : strong && !light ? " strong" : "")} onClick={on} disabled={disabled}>{children}</button>;
   return (
     <button onClick={on} disabled={disabled} style={{
       fontFamily: SERIF, fontSize: 11, letterSpacing: "0.08em", padding: "10px 14px",

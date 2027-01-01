@@ -2,9 +2,14 @@ import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import { VitePWA } from 'vite-plugin-pwa'
+import { version } from './version.js'
 
 // https://vite.dev/config/
 export default defineConfig({
+  // two pages: the game, and the remake's first battle scene at /remake.html
+  build: { rollupOptions: { input: { main: 'index.html', remake: 'remake.html' } } },
+  // the version number, for src/ui/Version.jsx
+  define: { 'import.meta.env.VITE_VERSION': JSON.stringify(version()) },
   plugins: [
     react(),
     tailwindcss(),
@@ -29,7 +34,13 @@ export default defineConfig({
       workbox: {
         // the music tracks are large (up to ~5.5MB); cache them at runtime on first
         // play rather than blocking install on precaching it
-        globPatterns: ['**/*.{js,css,html,svg,png,ico,woff2}'],
+        // .glb is the bodies and moves the figures are made from: without them
+        // the installed game could not begin offline
+        globPatterns: ['**/*.{js,css,html,svg,png,ico,woff2,glb}'],
+        // /remake.html is a page of its own: never precached with the game, and
+        // never answered with the game's index.html. Nor are the videos
+        globIgnores: ['**/remake*'],
+        navigateFallbackDenylist: [/^\/remake/, /^\/compare\//],
         runtimeCaching: [
           {
             urlPattern: /\/audio\/.*\.mp3$/,

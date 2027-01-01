@@ -6,7 +6,7 @@
    gold +1, which come in one after another the way the genre counts a
    level up; the rest are dimmed. */
 
-import { C, SERIF, DISPLAY, rgba } from "./theme.js";
+import { C, SERIF, DISPLAY, SCRIM_RGB, rgba } from "./theme.js";
 import { Face, Rule } from "./UnitHud.jsx";
 
 const IN_MS = 200;     // the card's pop in
@@ -24,7 +24,7 @@ const SMALL = { fontFamily: SERIF, fontSize: 9, letterSpacing: "0.14em", textTra
    gains simply appear. */
 export const LEVEL_UP_CSS = `
   .lvup-dim { position: absolute; inset: 0; z-index: 30; display: flex; align-items: center; justify-content: center;
-    background: rgba(10,12,18,0.5); pointer-events: none; animation: scrimIn ${IN_MS}ms ease-out; }
+    background: rgba(${SCRIM_RGB},0.5); pointer-events: none; animation: scrimIn ${IN_MS}ms ease-out; }
   .lvup { box-sizing: border-box; width: ${WIDTH}px; max-width: calc(100% - 16px); padding: 12px 13px 12px 12px;
     background: ${rgba(C.table, 0.92)}; border: 1px solid rgba(0,0,0,0.7);
     outline: 1px solid ${rgba(C.gold, 0.7)}; outline-offset: -4px;
@@ -54,7 +54,7 @@ export default function LevelUp({ lv, units }) {
               fontFamily: DISPLAY, fontWeight: 600, fontSize: 11, lineHeight: "14px", letterSpacing: "0.22em",
               textTransform: "uppercase", color: C.gold,
             }}>Level up</div>
-            <div className="truncate" style={{
+            <div className="truncate metal" style={{
               fontFamily: DISPLAY, fontWeight: 600, fontSize: 17, lineHeight: "22px", letterSpacing: "0.14em",
               textTransform: "uppercase", color: C.parch,
             }}>{u.name}</div>

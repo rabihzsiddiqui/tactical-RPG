@@ -23,8 +23,9 @@ import { wep, wepBonus } from "../core/combat.js";
 import { cell } from "../core/map.js";
 import { portraitOf } from "../view/portrait.js";
 import { playDrag } from "../view/audio.js";
-import { C, SERIF, DISPLAY, rgba } from "./theme.js";
+import { C, SERIF, DISPLAY, INKED, rgba } from "./theme.js";
 import WeaponIcon from "./WeaponIcon.jsx";
+import Life from "./Life.jsx";
 
 /* the Menu button's clearance, the face and the fade timing are shared
    with the forecast (Forecast.jsx), and the face with the battle HUD */
@@ -96,22 +97,24 @@ function Line({ k, v }) {
 
 /* the unit's portrait, with the team's colour behind the face, the way a
    portrait window says whose side a unit is on before the name does.
-   `children` lie over it, for the battle HUD's health gauge. */
-export function Face({ u, children }) {
-  const src = portraitOf(u);
+   `looks` is "right" or "left" where he has someone across from him, and
+   otherwise he looks the way his side does. `children` lie over it, for the
+   battle HUD's health gauge. */
+export function Face({ u, looks, size = FACE, children }) {
+  const src = portraitOf(u, looks ? looks === "right" : undefined);
   return (
-    <div style={{
-      position: "relative", width: FACE, height: FACE, flex: "0 0 auto",
-      background: u.team === "player" ? C.blue : C.red,
-      border: "1px solid rgba(0,0,0,0.7)", boxSizing: "content-box", overflow: "hidden",
+    <div className={"face " + u.team} style={{
+      position: "relative", width: size, height: size, flex: "0 0 auto", boxSizing: "content-box",
+      ...(!INKED && { background: u.team === "player" ? C.blue : C.red, border: "1px solid rgba(0,0,0,0.7)", overflow: "hidden" }),
     }}>
-      {src && <img src={src} alt="" width={FACE} height={FACE} style={{ display: "block" }} draggable={false} />}
+      {src && <img src={src} alt="" width={size} height={size} style={{ display: "block" }} draggable={false} />}
       {children}
     </div>
   );
 }
 
 export function Rule({ faint }) {
+  if (INKED) return <div className={faint ? "hair" : "knot"} />;
   return <div style={faint
     ? { height: 1, margin: "6px 0", background: C.rule, opacity: 0.25 }
     : { height: 1, margin: "9px 0 7px", background: C.gold, opacity: 0.85 }} />;
@@ -199,13 +202,13 @@ export default function UnitHud({ u }) {
 
           <div className="flex items-center gap-1.5" style={{ marginTop: 4 }}>
             <span style={SMALL}>HP</span>
-            <div className="flex-1" style={{ height: 6, background: C.table, border: "1px solid " + rgba(C.rule, 0.55) }}>
-              {/* keyed by unit, so moving to another unit swaps the bar
-                  rather than sliding it from the last unit's health */}
+            {/* keyed by unit, so moving to another unit swaps the bar
+                rather than sliding it from the last unit's health */}
+            {INKED ? <Life key={shown.id} team={shown.team} hp={hp / shown.maxHp} /> : <div className="flex-1" style={{ height: 6, background: C.table, border: "1px solid " + rgba(C.rule, 0.55) }}>
               <div key={shown.id} className="uhud-fill" style={{
                 transform: `scaleX(${hp / shown.maxHp})`, background: ally ? C.blueLite : C.redLite,
               }} />
-            </div>
+            </div>}
             <span style={{ fontFamily: SERIF, fontSize: 12, color: C.parch, minWidth: 38, textAlign: "right" }}>
               {hp}/{shown.maxHp}
             </span>

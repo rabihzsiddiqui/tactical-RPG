@@ -97,11 +97,11 @@ export default function EndScreen({ g, onRestart }) {
   const mvp = win ? mvpOf(g.units) : null;
   return (
     <div className="end" role="dialog" aria-label={win ? "Victory" : "Defeat"}>
-      <div className="end-panel" style={{ "--end-accent": rgba(accent, 0.75) }}>
+      <div className={"end-panel " + (win ? "won" : "lost")} style={{ "--end-accent": rgba(accent, 0.75) }}>
         <div style={{ ...SMALL, fontSize: 10, letterSpacing: "0.24em", color: accent }}>{LEVEL_NAME}</div>
         {/* the tracking is added after the last letter too, so it comes
             back off the right edge to sit centred, as in PhaseBanner */}
-        <div className="end-title" style={{
+        <div className="end-title metal" style={{
           fontFamily: DISPLAY, fontWeight: 600, fontSize: "clamp(34px, calc(var(--view-h) * 0.1), 52px)",
           lineHeight: 1.05, letterSpacing: "0.18em", marginRight: "-0.18em", marginTop: 6,
           textTransform: "uppercase", color: accent,

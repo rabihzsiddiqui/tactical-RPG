@@ -51,6 +51,11 @@ export function resetTweens() {
   frozenMs = 0;
 }
 
+/* the rest between one blow of an exchange and the next, longer after a
+   critical. Kept here because the inked look has to know it ahead of time,
+   to begin the buildup of a critical in it. */
+export const AFTER_BLOW_MS = 100, AFTER_CRIT_MS = 240;
+
 /* easings. tween() hands out linear progress and the caller shapes it,
    which keeps the primitive dumb and lets one tween drive two curves. */
 export const easeOutCubic = (k) => 1 - Math.pow(1 - k, 3);

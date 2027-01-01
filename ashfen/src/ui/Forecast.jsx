@@ -7,12 +7,11 @@
    since this shows both faces anyway.
 
    The two faces meet across the numbers, the attacker's on the left
-   looking right and the defender's on the right looking left (portrait.js
-   turns them by team, and only the player ever sees a forecast). Each
-   side's damage, hit, crit and number of attacks sit either side of one
-   column of labels, with dashes for a side that cannot strike back. The
-   weapon triangle is an arrow after each weapon: up for the side it
-   favours, down for the other.
+   looking right and the defender's, or whoever is healed, on the right
+   looking left. Each side's damage, hit, crit and number of attacks sit
+   either side of one column of labels, with dashes for a side that cannot
+   strike back. The weapon triangle is an arrow after each weapon: up for
+   the side it favours, down for the other.
 
    Each health bar pulses over the part the exchange could take from it:
    the other side's damage times its attacks, crits aside, so a bar that
@@ -29,8 +28,9 @@
 
 import { Fragment, useState } from "react";
 import { wep } from "../core/combat.js";
-import { C, SERIF, DISPLAY, rgba } from "./theme.js";
+import { C, SERIF, DISPLAY, INKED, rgba } from "./theme.js";
 import WeaponIcon from "./WeaponIcon.jsx";
+import Life from "./Life.jsx";
 import { RuleBtn } from "./primitives.jsx";
 import { MENU_CLEAR, FACE, FADE_MS, Face, Rule } from "./UnitHud.jsx";
 import { handOff } from "./morph.js";
@@ -138,6 +138,22 @@ export function Numbers({ l, r, heal, style }) {
   );
 }
 
+/* one side's numbers in a single line, each after its label, for the battle
+   HUD where it lies flat along the foot of a wide view */
+export function Line({ s, heal, right }) {
+  const all = heal ? [["Heal", "+" + heal]] : LABELS.map((k, i) => [k, s ? vals(s)[i] : null]);
+  return (
+    <div className="flex items-baseline" style={{ gap: 11, justifyContent: right ? "flex-end" : "flex-start", whiteSpace: "nowrap" }}>
+      {all.map(([k, v]) => (
+        <span key={k} className="flex items-baseline" style={{ gap: 4 }}>
+          <span style={{ ...SMALL, letterSpacing: "0.1em", lineHeight: "15px" }}>{k}</span>
+          <span style={{ fontFamily: SERIF, fontSize: 13, lineHeight: "15px", color: v == null ? C.rule : C.parch }}>{v ?? "--"}</span>
+        </span>
+      ))}
+    </div>
+  );
+}
+
 /* one side's health, the bar in a bordered track draining toward the middle
    of the panel, so how much is left reads against the whole. Shared with
    the battle HUD, where `drain` lets the fill slide as each strike lands.
@@ -167,13 +183,13 @@ export function Hp({ u, right, drain, loss, gain }) {
   return (
     <div className="min-w-0">
       <div className="flex items-center gap-1.5 min-w-0" style={row}>
-        <div className="flex-1 flex" style={{
+        {INKED ? <Life team={u.team} hp={hp / u.maxHp} loss={lost / u.maxHp} gain={gained / u.maxHp} drain={drain} right={right} /> : <div className="flex-1 flex" style={{
           height: 6, background: C.table, border: "1px solid " + rgba(C.rule, 0.55),
           justifyContent: right ? "flex-end" : "flex-start",
         }}>
           {/* the pulsing part always sits on the side toward the middle */}
           {right ? [pulse, kept] : [kept, pulse]}
-        </div>
+        </div>}
         <span style={count}>{hp}/{u.maxHp}</span>
       </div>
       {(loss != null || gain != null) && (
@@ -203,8 +219,10 @@ const reach = (s) => (s ? s.dmg * (s.doubles ? 2 : 1) : 0);
    heal { a, d, heal }: healer, target and the amount; null to go.
    `boxRef` is the ref scene.js places. `into` is true while a cut-in is
    up, which is how a null `fc` after Attack or Heal knows the HUD has
-   taken over and it should drop out rather than fade. */
-export default function Forecast({ fc, boxRef, into, onAttack, onHeal, onCancel }) {
+   taken over and it should drop out rather than fade. `walks` is true when
+   the attacker has yet to walk over: the HUD comes a while after Attack
+   then, so this only fades, and the HUD opens on its own. */
+export default function Forecast({ fc, boxRef, into, walks, onAttack, onHeal, onCancel }) {
   /* the last pair shown, kept so the fade out has faces to fade. Units
      are stable objects, so a new pair is a new attacker or defender. */
   const [last, setLast] = useState(fc);
@@ -224,11 +242,11 @@ export default function Forecast({ fc, boxRef, into, onAttack, onHeal, onCancel 
       </div>
 
       <div className="flex items-center" style={{ gap: 8, marginTop: 7 }}>
-        <Face u={a} />
+        <Face u={a} looks="right" />
         {healing
           ? <Numbers heal={heal} style={{ flex: "1 1 0", minWidth: 0 }} />
           : <Numbers l={f.a} r={f.counters ? f.d : null} style={{ flex: "1 1 0", minWidth: 0 }} />}
-        <Face u={d} />
+        <Face u={d} looks="left" />
       </div>
 
       {/* top-aligned, so the HP label sits level with the bars and not
@@ -242,7 +260,7 @@ export default function Forecast({ fc, boxRef, into, onAttack, onHeal, onCancel 
       <Rule />
       <div className="flex" style={{ gap: 8 }}>
         <RuleBtn strong tabIndex={fc ? 0 : -1} on={() => {
-          if (boxRef.current) handOff(boxRef.current.getBoundingClientRect());
+          if (boxRef.current && !walks) handOff(boxRef.current.getBoundingClientRect());
           if (healing) onHeal(d.id); else onAttack(d.id);
         }}>{healing ? "Heal" : "Attack"}</RuleBtn>
         <RuleBtn tabIndex={fc ? 0 : -1} on={onCancel}>Back</RuleBtn>

@@ -5,14 +5,17 @@
 
    The weapon and terrain tables are built from core/data.js and core/map.js
    rather than retyped, so the manual can't drift out of sync with the rules
-   the game actually runs. */
+   the game actually runs.
+
+   `full` is set where the map has the whole window (FieldHud.jsx), and
+   only changes where the manual says things are. */
 
 import { useState, useEffect } from "react";
 import { TYPES, LEVEL_NAME } from "../core/map.js";
 import { WEAPONS } from "../core/data.js";
 import { GAME_TITLE } from "./meta.js";
 import { playHelp } from "../view/audio.js";
-import { C, SERIF } from "./theme.js";
+import { C, SERIF, INKED, SCRIM_RGB } from "./theme.js";
 import { Eyebrow, Btn } from "./primitives.jsx";
 
 const TABS = [
@@ -88,7 +91,7 @@ function Table({ cols, head, rows }) {
 
 /* --------------------------------- tabs -------------------------------- */
 
-function Basics() {
+function Basics({ full }) {
   return (
     <>
       <Section title="What kind of game is this">
@@ -106,7 +109,7 @@ function Basics() {
       <Section title="How you win and lose">
         <P>
           <b>Victory:</b> defeat every enemy unit on the map. That is what &ldquo;rout the enemy
-          company&rdquo; means. The Foes counter at the top of the screen shows how many are left.
+          company&rdquo; means. {full ? "The top left corner of the screen" : "The Foes counter at the top of the screen"} shows how many are left.
         </P>
         <P>
           <b>Defeat:</b> Kaelen, your Lord, is killed, or your entire company is wiped out. The
@@ -129,13 +132,14 @@ function Basics() {
           Acting with a unit means walking somewhere, which is optional, and then choosing one
           action: <b>Attack</b>, <b>Heal</b>, <b>Vulnerary</b> or <b>Wait</b>. That ends the
           unit&rsquo;s turn. It dims and cannot be picked again until next turn. Units you have
-          not used yet carry a glowing ring at their feet.
+          not used yet {full ? "have the corners of their tile marked in blue" : "carry a glowing ring at their feet"}.
         </P>
       </Section>
 
       <Section title="Your first turn, step by step">
         <Steps items={[
-          "Tap one of your blue units. Kaelen, the one with the pulsing ring, is a good start.",
+          full ? "Tap one of your units, the ones with blue corners round them. Kaelen, whose corners are the brightest, is a good start."
+            : "Tap one of your blue units. Kaelen, the one with the pulsing ring, is a good start.",
           "The blue tiles are everywhere he can walk this turn. The red tiles are everywhere he could strike from those positions.",
           "Tap a blue tile to walk there. Tapping the unit's own tile keeps him where he is.",
           "A small menu opens. Pick Attack, then tap a red enemy in reach.",
@@ -144,14 +148,14 @@ function Basics() {
           "Watch the Enemy Phase play out, then do it again, with fewer enemies each time.",
         ]} />
         <P>
-          The line of text under the map always names the next thing to do, so you can follow it
+          The line of text {full ? "at the bottom of the screen" : "under the map"} always names the next thing to do, so you can follow it
           instead of memorising any of this.
         </P>
       </Section>
 
       <Section title="Advice for a first run">
         <P>
-          Turn on <b>Show threat</b> before you move anyone. It shades every tile an enemy could
+          Turn on <b>{full ? "Threat" : "Show threat"}</b> before you move anyone. It shades every tile an enemy could
           reach and attack next phase. Staying outside that shading is the most useful habit in
           this genre.
         </P>
@@ -169,7 +173,7 @@ function Basics() {
   );
 }
 
-function Controls() {
+function Controls({ full }) {
   return (
     <>
       <Section title="On the map">
@@ -194,22 +198,30 @@ function Controls() {
       <Section title="Buttons">
         <Term k="Menu">
           The button in the top right corner of the map. Holds Resume, End turn, auto battle
-          and this manual. Its Options hold the graphics resolution, the attack
+          {full ? ", this manual and the field log, which lists what has happened so far" : " and this manual"}. Its
+          Options hold {full ? "fullscreen, the weapon triangle, the size of the HUD, how fine the graphics are, a line that shows how fast the game runs, whether to optimize first" : "the graphics resolution"}, the attack
           cinematics, outlines, music on and off, the track, and both volumes.
         </Term>
         <Term k="Zoom">
           The plus and minus in the bottom right corner of the map step the camera in and out, a
           steadier way than a pinch on a phone. Each dims at the end of its range.
         </Term>
+        {full && (
+          <Term k="Weapon triangle">
+            Stands in the bottom left corner. Tap a unit and its weapon lights up, with a green
+            arrow where the match-up favours you and a red one where it does not. Click it for the
+            details, or hide it in the Menu, under Options.
+          </Term>
+        )}
         <Term k="Auto battle">
-          Under the map and in the Menu. While it is on, your units take their turns on their
+          {full ? "Auto, below the Menu button, and in the Menu itself." : "Under the map and in the Menu."} While it is on, your units take their turns on their
           own: everyone strikes where they can, Kaelen included, the cleric heals, and a badly
           hurt unit drinks its vulnerary. Kaelen turns down a fight a counter could kill him in,
           and holds back once badly hurt. It carries on turn after turn until you switch it off,
           and then the unit already moving finishes first.
         </Term>
-        <Term k="Show threat">
-          Shades every tile the enemy could attack next phase. Toggle it freely. It changes
+        <Term k={full ? "Threat" : "Show threat"}>
+          {full && "Below the Menu button. "}Shades every tile the enemy could attack next phase. Toggle it freely. It changes
           nothing in the game state.
         </Term>
         <Term k="Back">
@@ -218,15 +230,15 @@ function Controls() {
         </Term>
         <Term k="End turn">
           Lives in the Menu. Ends the Player Phase, including for any unit you have not used, so
-          check for a leftover glowing ring first.
+          check for {full ? "leftover blue corners" : "a leftover glowing ring"} first.
         </Term>
       </Section>
 
       <Section title="Keyboard">
         <Term k="? or H">Opens and closes this manual.</Term>
         <Term k="Esc">
-          Closes this manual. With it closed, opens and closes the Menu, and backs out of
-          Options first.
+          Closes this manual{full && " or the weapon triangle\u2019s details"}. With {full ? "them" : "it"} closed, opens
+          and closes the Menu, and backs out of Options first.
         </Term>
         <Term k="Arrows, Enter">Move through the Menu and pick.</Term>
       </Section>
@@ -391,7 +403,7 @@ function Terrain() {
   );
 }
 
-function Glossary() {
+function Glossary({ full }) {
   return (
     <>
       <Section title="The battlefield">
@@ -404,7 +416,7 @@ function Glossary() {
           Enemy Phase, and you cannot interrupt it.
         </Term>
         <Term k="Acted">
-          A unit that has already taken its action this turn. It dims and loses its ring.
+          A unit that has already taken its action this turn. {full ? "Its blue corners are gone until your next turn." : "It dims and loses its ring."}
         </Term>
         <Term k="Movement range">
           The blue tiles, meaning everywhere the selected unit can walk this turn once terrain
@@ -415,7 +427,7 @@ function Glossary() {
           movement range.
         </Term>
         <Term k="Threat range">
-          What Show threat displays: every tile the enemy could attack on their next phase.
+          What {full ? "the Threat button" : "Show threat"} displays: every tile the enemy could attack on their next phase.
         </Term>
         <Term k="Lord">
           Your commander, Kaelen. Losing him loses the battle, which makes him both your best unit
@@ -498,7 +510,7 @@ const PANELS = { basics: Basics, controls: Controls, combat: Combat, terrain: Te
 
 /* -------------------------------- shell -------------------------------- */
 
-export default function HelpOverlay({ onClose, startTab = "basics" }) {
+export default function HelpOverlay({ onClose, startTab = "basics", full = false }) {
   const [tab, setTab] = useState(startTab);
   const Panel = PANELS[tab] || Basics;
 
@@ -521,16 +533,15 @@ export default function HelpOverlay({ onClose, startTab = "basics" }) {
 
   return (
     <div className="fixed inset-0 flex items-center justify-center"
-      style={{ zIndex: 70, background: "rgba(10,12,18,0.86)", padding: 12 }}>
-      <div className="flex flex-col" style={{
-        background: C.parch, color: C.ink, border: "2px solid " + C.ink,
-        boxShadow: "4px 4px 0 rgba(0,0,0,0.5)",
-        width: "min(560px, 100%)", maxHeight: "min(88vh, 720px)",
+      style={{ zIndex: 70, background: `rgba(${SCRIM_RGB},0.86)`, padding: 12 }}>
+      <div className="vellum flex flex-col" style={{
+        ...(!INKED && { background: C.parch, color: C.ink, border: "2px solid " + C.ink, boxShadow: "4px 4px 0 rgba(0,0,0,0.5)" }),
+        width: "min(560px, 100%)", maxHeight: "min(calc(var(--win-h, 100vh) * 0.88), 720px)",
         fontFamily: SERIF, animation: "popIn .16s ease-out",
       }}>
         {/* header: title, tabs, and a close affordance that stays put while
             the body scrolls under it */}
-        <div style={{ padding: "12px 14px 8px", borderBottom: "2px solid " + C.ink, flex: "0 0 auto" }}>
+        <div className="page-head" style={{ padding: "12px 14px 8px", borderBottom: "2px solid " + C.ink, flex: "0 0 auto" }}>
           <div className="flex items-start justify-between gap-2">
             <div>
               <div style={{ fontFamily: SERIF, fontSize: 9, letterSpacing: "0.22em", color: C.inkSoft }}>
@@ -538,7 +549,7 @@ export default function HelpOverlay({ onClose, startTab = "basics" }) {
               </div>
               <div style={{ fontSize: 20 }}>Field Manual</div>
             </div>
-            <button onClick={onClose} aria-label="Close the field manual" style={{
+            <button onClick={onClose} aria-label="Close the field manual" className="page-x" style={INKED ? undefined : {
               fontFamily: SERIF, fontSize: 15, lineHeight: 1, padding: "8px 11px", minHeight: 36,
               background: "transparent", color: C.ink, border: "2px solid " + C.ink,
               cursor: "pointer", touchAction: "manipulation", WebkitTapHighlightColor: "transparent",
@@ -546,7 +557,7 @@ export default function HelpOverlay({ onClose, startTab = "basics" }) {
           </div>
           <div className="flex flex-wrap gap-1" style={{ marginTop: 10 }}>
             {TABS.map(([id, label]) => (
-              <button key={id} onClick={() => pickTab(id)} style={{
+              <button key={id} onClick={() => pickTab(id)} className="page-tab" aria-pressed={tab === id} style={INKED ? undefined : {
                 fontFamily: SERIF, fontSize: 10, letterSpacing: "0.1em", padding: "7px 9px", minHeight: 32,
                 background: tab === id ? C.ink : "transparent",
                 color: tab === id ? C.parch : C.inkSoft,
@@ -558,11 +569,11 @@ export default function HelpOverlay({ onClose, startTab = "basics" }) {
           </div>
         </div>
 
-        <div style={{ padding: "12px 14px 16px", overflowY: "auto", flex: "1 1 auto", WebkitOverflowScrolling: "touch" }}>
-          <Panel />
+        <div className="page-body" style={{ padding: "12px 14px 16px", overflowY: "auto", flex: "1 1 auto", WebkitOverflowScrolling: "touch" }}>
+          <Panel full={full} />
         </div>
 
-        <div style={{ padding: "10px 14px", borderTop: "1px solid " + C.rule, flex: "0 0 auto" }}>
+        <div className="page-foot" style={{ padding: "10px 14px", borderTop: "1px solid " + C.rule, flex: "0 0 auto" }}>
           <Btn light strong on={onClose}>Close</Btn>
         </div>
       </div>
